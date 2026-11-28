@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0-dev.40",
+  "version": "0.2.0-dev.41",
   "stage": "offline-catalog",
   "distributions": [
     "home-assistant",
@@ -12,8 +12,8 @@
     "support": 2,
     "legal": 3
   },
-  "releaseVersion": "0.2.0-dev.40",
-  "sourceCommit": "d20af4c496d515e6a252894ee6ef12f1ec5967ae",
+  "releaseVersion": "0.2.0-dev.41",
+  "sourceCommit": "d2b13d1dd8c0a0772966ad65ce02eb61aa143d26",
   "distribution": "home-assistant",
   "packageKind": "source-addon",
   "architecture": "linux/arm64",
@@ -22,17 +22,17 @@
   "repositoryPath": "artesaos-piloto",
   "baseVersion": "0.1.23",
   "metadataVersion": 1,
-  "preparedAt": "2026-11-28T20:16:20.442Z",
+  "preparedAt": "2026-11-28T20:20:55.436Z",
   "builtAt": null,
-  "businessSourceSha256": "916167d77918a9f52cc19cb2c8e05cd8a9b0160d6f483b7b56f74169f5d66cf3",
+  "businessSourceSha256": "2afb9753402be421774ddd306f212f4dedcf028daeeb0976eb9137a57a53c0a2",
   "validation": {
-    "sourceCommit": "d20af4c496d515e6a252894ee6ef12f1ec5967ae",
+    "sourceCommit": "d2b13d1dd8c0a0772966ad65ce02eb61aa143d26",
     "status": "pending-supervisor",
     "directedChecks": [
       {
         "name": "branch-reconciliation",
         "status": "passed",
-        "evidence": "release-candidate congelada no SHA d20af4c496d515e6a252894ee6ef12f1ec5967ae após promoção fast-forward de development."
+        "evidence": "release-candidate congelada no SHA d2b13d1dd8c0a0772966ad65ce02eb61aa143d26 após promoção fast-forward de development."
       },
       {
         "name": "core-base-pin",
@@ -45,9 +45,9 @@
         "evidence": "schemaVersions e package.json/package-lock.json sem alteração; sem migrações ou dependências novas."
       },
       {
-        "name": "build-failure-analysis-dev38-dev39",
+        "name": "build-failure-analysis-dev38-dev39-dev40",
         "status": "passed",
-        "evidence": "Logs do Supervisor identificaram erro de narrowing, exclusão da pasta test, regex mal escapada e asserção de seletor obsoleta. Correções registradas no source SHA d20af4c496d515e6a252894ee6ef12f1ec5967ae."
+        "evidence": "Logs do Supervisor identificaram e corrigiram os erros TS2339, TS2367, regex e asserção obsoleta. No dev.40, 22/22 testes passaram; dev.41 remove a comparação redundante."
       },
       {
         "name": "woocommerce-category-taxonomy-review",
@@ -217,6 +217,6 @@
       "logo.png": "7e500016222b0a5bf395be8ed17447edeb3e2af9"
     }
   },
-  "exportMethod": "Git Data API incremental from frozen release-candidate; corrected directed test files, release metadata and Dockerfile labels copied only into artesaos-piloto. test/ included in build context and excluded from runtime image.",
+  "exportMethod": "Git Data API incremental from frozen release-candidate; updated ProductSettings.tsx, common release manifest, Dockerfile labels and publication evidence copied only into artesaos-piloto. test/ included in build context and excluded from runtime image.",
   "exporterScript": "scripts/prepare-ha-source.py not executed: UI-only backend guard rejects server/categories.ts. Incremental Git Data API route retained from dev.37 backend candidate precedent; npm test remains a mandatory Supervisor build gate."
 }
