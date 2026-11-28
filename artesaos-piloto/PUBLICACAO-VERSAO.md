@@ -1,29 +1,25 @@
-# Publicação de candidata — 0.2.0-dev.41
+# Publicação instalada — 0.2.0-dev.41
 
 - Fonte privada: `mmcromero/fabricacao_e_orcamentos`
 - Branch congelada: `release-candidate`
 - SHA da fonte: `d2b13d1dd8c0a0772966ad65ce02eb61aa143d26`
-- Destino: `mmcromero/hassio-addons:main/artesaos-piloto/`
-- Slug preservado: `artesaos_piloto`
+- Catálogo: `mmcromero/hassio-addons`
+- Slug Supervisor: `45c28620_artesaos_piloto`
 - Arquitetura: `aarch64`
-- Build: Node.js 24.19.0 pelo Supervisor no Raspberry Pi
+- Versão instalada: `0.2.0-dev.41`
 
-## Escopo
+## Evidências do Supervisor
 
-Importação de fabricação com conciliação WooCommerce e Excel. WooCommerce é a fonte prioritária de categorias, incluindo categorias vazias; a planilha apenas complementa categorias ausentes. A prévia das categorias antecede a conciliação dos produtos. Nenhuma importação real é confirmada automaticamente.
+- Build ARM64 concluído: `Build 45c28620/aarch64-addon-artesaos_piloto:0.2.0-dev.41 done`.
+- Supervisor: `App successfully updated`.
+- Estado após atualização: `started`.
+- `version_latest=0.2.0-dev.41`; `update_available=false`.
+- Dockerfile concluiu `npm test && npm run build && verify-ha-source-schema && verify-portable-runtime`.
+- A suíte executou 22 testes na execução anterior e todos passaram; dev.41 removeu o único erro TypeScript restante e o build ARM64 completo terminou com sucesso.
 
-## Histórico de validação no Supervisor
+## Pendente
 
-- dev.38: erros de narrowing TypeScript e testes excluídos do contexto Docker.
-- dev.39: 22 testes passaram; build interrompido por comparação discriminada redundante (TS2367).
-- dev.40: comparação redundante removida; build completo aguardando nova execução.
-
-## Validação
-
-- Suíte Node.js 24 observada no dev.40: 22/22 PASS.
-- Build TypeScript/Node 24 dev.41: pendente.
-- Verificação de schema, runtime e build Supervisor: pendentes.
-- Instalação e homologação funcional: pendentes.
-- Nenhuma categoria ou produto real foi gravado durante a preparação.
-
-Candidata experimental para homologação no Home Assistant; não é uma declaração de estabilidade.
+- Verificação visual/funcional na sessão autenticada do proprietário.
+- Consulta real da árvore WooCommerce pelo fluxo autenticado.
+- Prévia dos 149 registros e confirmação humana separada.
+- Nenhuma categoria ou produto real foi gravado nesta publicação.
