@@ -33,7 +33,10 @@ main{max-width:1600px;margin:auto;padding:22px clamp(12px,2vw,28px) 60px}
 @media(max-width:1100px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:760px){.toolbar{grid-template-columns:1fr 1fr}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.top{padding:14px}.stats{width:100%;justify-content:space-between}.viewer{grid-template-columns:1fr}.viewerimg{min-height:260px}.viewerimg img{max-height:55vh}main{padding:14px 10px 45px}}
 @media(max-width:390px){.actions{grid-template-columns:1fr}.groups{grid-template-columns:1fr}.toolbar{grid-template-columns:1fr}}
-#tinderPanel{max-width:900px;margin:auto;text-align:center}#tinderPhoto{height:min(62vh,650px);width:100%;object-fit:contain;background:#17191d;border-radius:12px}#tinderActions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0;align-items:stretch}#tinderActions button{min-height:68px;font-weight:800;font-size:16px;border:0;color:#fff}#tinderActions .tinderNo{background:#a93226;height:100%}.tinderRight{display:grid;grid-template-rows:1fr 1fr;gap:10px}.tinderProducts{background:#176b42}.tinderInstitutional{background:#245b91}#tinderActions button:disabled{opacity:.45}[hidden]{display:none!important}</style>
+#tinderPanel{max-width:900px;margin:auto;text-align:center}#tinderPhoto{height:min(62vh,650px);width:100%;object-fit:contain;background:#17191d;border-radius:12px}#tinderActions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0;align-items:stretch}#tinderActions button{min-height:68px;font-weight:800;font-size:16px;border:0;color:#fff}#tinderActions .tinderNo{background:#a93226;height:100%}.tinderRight{display:grid;grid-template-rows:1fr 1fr;gap:10px}.tinderProducts{background:#176b42}.tinderInstitutional{background:#245b91}#tinderActions button:disabled{opacity:.45}[hidden]{display:none!important}/* Tinder manual é a única interface de trabalho ativa; galeria IA legada fica fora de uso. */
+#galleryTab,#galleryMain,.stats,#modal{display:none!important}
+#tinderTab{display:none!important}
+</style>
 </head>
 <body>
 <header class="top">
