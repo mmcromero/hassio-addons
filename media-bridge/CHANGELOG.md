@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.19 — 2026-11-29
+- Corrige a quebra de linha do teste dirigido que impedia a compilação ARM64 da candidata 0.1.18.
+
+
 ## 0.1.18 — 2026-11-29
 - Restringe o Tinder às fotografias pendentes do manifesto (600 ativos), sem varrer outras 5 mil mídias do diretório.
 - Exclui as classificações automáticas aceitas, decisões humanas e itens já enfileirados.
