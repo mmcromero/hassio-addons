@@ -699,6 +699,43 @@ class TinderTests(unittest.TestCase):
             finally:
                 server.shutdown(); server.server_close(); thread.join(timeout=3)
 
+    def test_media_gallery_returns_all_photos_and_three_local_classifications(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            class Client(FakeClient):
+                def list_items(self, path):
+                    return {"files": {"Fotos de 2023": ["a.jpg", "b.jpg", "c.jpg"],
+                                      "Fotos de 2024": ["d.jpg"]}.get(path, []), "folders": []}
+            bridge = MediaBridge(Client(), AuditLog(os.path.join(tmp, "audit")),
+                                 "/MIDIAS2/UMDOISLAB-ACERVO", "catalogo-bridge")
+            reviews = ReviewStore(os.path.join(tmp, "reviews"))
+            reviews.save("Fotos de 2023/a.jpg", "NAO_INTERESSA")
+            reviews.save("Fotos de 2023/b.jpg", "UM_DOIS_LAB_PRODUTOS")
+            reviews.save("Fotos de 2024/d.jpg", "UM_DOIS_LAB_INSTITUCIONAL")
+            server = ThreadingHTTPServer(("127.0.0.1", 0),
+                build_handler(bridge, "k"*40, reviews,
+                              inventory_store=LocalInventoryStore(os.path.join(tmp, "inventory"))))
+            thread = threading.Thread(target=server.serve_forever, daemon=True); thread.start()
+            try:
+                base = "http://127.0.0.1:%d" % server.server_address[1]
+                headers = {"X-Bridge-Key": "k"*40}
+                with urlopen(Request(base + "/v1/media", headers=headers), timeout=3) as response:
+                    gallery = json.loads(response.read())
+                with urlopen(Request(base + "/v1/tinder", headers=headers), timeout=3) as response:
+                    tinder = json.loads(response.read())
+                self.assertEqual(gallery["total"], 4)
+                self.assertEqual(len(gallery["paths"]), 4)
+                self.assertEqual(gallery["pending"], 1)
+                self.assertEqual(gallery["classified"], 3)
+                self.assertEqual(gallery["categories"], {
+                    "NAO_INTERESSA": 1,
+                    "UM_DOIS_LAB_PRODUTOS": 1,
+                    "UM_DOIS_LAB_INSTITUCIONAL": 1})
+                self.assertEqual(tinder["paths"], ["Fotos de 2023/c.jpg"])
+                self.assertEqual(tinder["total"], 4)
+                self.assertEqual(tinder["completed"], 3)
+            finally:
+                server.shutdown(); server.server_close(); thread.join(timeout=3)
+
     def test_local_inventory_store_persists_four_year_roots_without_manifest(self):
         with tempfile.TemporaryDirectory() as tmp:
             class Client(FakeClient):
