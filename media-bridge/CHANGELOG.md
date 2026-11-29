@@ -73,3 +73,8 @@
 - Retira a seleção de grupo da confirmação inicial de pertencimento.
 - Mantém imagens sem sugestão identificadas como aguardando IA, sem iniciar classificação em massa.
 - Adiciona cliente HTTP interno autenticado entre Media Bridge e n8n; a chave não é enviada ao navegador.
+
+
+## 0.1.9 — corrigir porta interna do n8n (29/11/2026)
+- Corrige o destino interno da API n8n para `a0d7b954-n8n:80`, respeitando a porta do container indicada pelo Supervisor (80/tcp → 5678 no host).
+- Mantém a API protegida por allowlist do IP interno do Media Bridge; nenhuma chave de autenticação adicional é exposta.

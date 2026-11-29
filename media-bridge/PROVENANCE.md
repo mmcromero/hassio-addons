@@ -59,3 +59,8 @@
 - Media Bridge consulta n8n pelo host interno `a0d7b954-n8n:5678` com a mesma credencial privada X-Bridge-Key já usada na ponte.
 - Decisões atualizam somente colunas humanas por IDs únicos; sugestões e campos de IA permanecem intactos.
 - Build ARM64 e smoke test de integração no Home Assistant pendentes.
+
+
+## Candidata 0.1.9 — porta interna n8n (29/11/2026)
+- Evidência Supervisor: n8n expõe container port 80/tcp, mapeado para host port 5678; a ponte deve acessar diretamente a porta 80 do container.
+- A API de galeria permanece restrita ao IP interno atual do Media Bridge 172.30.33.27 via webhook ipWhitelist.

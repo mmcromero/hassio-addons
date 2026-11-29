@@ -92,3 +92,7 @@ O FileBrowser Quantum 2.1.0 retorna a listagem de /api/resources/items como obje
 - A chave de autenticação fica na ponte/add-on; o navegador nunca recebe a chave do n8n.
 - Conteúdo que pareça conter dados de documentos pessoais é mascarado na resposta da API antes de chegar ao navegador.
 - O workflow de triagem automática permanece desativado; esta integração não dispara chamadas de IA nem reclassificação em massa.
+
+
+## Correção de rede interna — 0.1.9
+A ponte usa o endereço do container n8n na porta interna 80 (`a0d7b954-n8n:80`), não a porta 5678 publicada no host. Isso mantém a comunicação na rede interna entre add-ons e permite aplicar a lista de IPs autorizados do webhook sem passar pelo NAT do host. A lista do webhook permite somente o IP interno atual do Media Bridge (`172.30.33.27`).

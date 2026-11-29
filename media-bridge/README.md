@@ -13,7 +13,7 @@ Galeria visual e painel de revisão humana do acervo UmDoisLab no MIDIAS2, integ
 - Movimentações aceitam apenas arquivos individuais e verificam SHA-256 antes/depois.
 - A pasta dos originais no Windows permanece fora do escopo.
 
-## Galeria 0.1.7\n\n- Navegação pelas pastas do acervo, miniaturas sob demanda, busca local e visualização ampliada.\n- Revisão humana: 1-2_LAB, NAO_INTERESSA e REVISAR.\n- Para 1-2_LAB, exige grupo MINIATURAS_3D, BRINCOS ou INSTITUCIONAL.\n- Decisões append-only em /data/reviews.jsonl, com permissão 0600.\n- A galeria não move, renomeia, coloca em quarentena ou exclui arquivos.\n\n## Galeria integrada ao manifesto n8n — 0.1.8
+## Galeria 0.1.7\n\n- Navegação pelas pastas do acervo, miniaturas sob demanda, busca local e visualização ampliada.\n- Revisão humana: 1-2_LAB, NAO_INTERESSA e REVISAR.\n- Para 1-2_LAB, exige grupo MINIATURAS_3D, BRINCOS ou INSTITUCIONAL.\n- Decisões append-only em /data/reviews.jsonl, com permissão 0600.\n- A galeria não move, renomeia, coloca em quarentena ou exclui arquivos.\n\n## Galeria integrada ao manifesto n8n — 0.1.9
 
 - As sugestões já gravadas no manifesto `UmDoisLab_Acervo_Manifesto` são exibidas junto às fotos, com confiança, justificativa, observações e sugestão de grupo quando disponível.
 - As decisões humanas da Fase 1 são gravadas diretamente na Data Table do n8n por IDs únicos. A galeria não mantém uma segunda fonte de verdade local.

@@ -554,7 +554,7 @@ class ReviewStore:
 
 def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None = None, manifest: N8nManifestClient | None = None):
     reviews = reviews or ReviewStore("/tmp/media-bridge-reviews-test.jsonl")
-    manifest = manifest or N8nManifestClient(api_key, os.environ.get("N8N_WEBHOOK_BASE_URL", "http://a0d7b954-n8n:5678/webhook"))
+    manifest = manifest or N8nManifestClient(api_key, os.environ.get("N8N_WEBHOOK_BASE_URL", "http://a0d7b954-n8n:80/webhook"))
     class Handler(BaseHTTPRequestHandler):
         server_version = "UmdoislabMediaBridge/0.1"
 
