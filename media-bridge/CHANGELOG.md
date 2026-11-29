@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.14 — 2026-11-29
+- Preserva no log/resposta sanitizada o status HTTP e o detalhe retornado pelo n8n quando o manifesto recusa a chamada, facilitando diagnóstico sem expor credenciais.
+- Adiciona teste unitário para resposta HTTP 403 e garante que a chave não apareça na mensagem de erro.
+
 ## 0.1.13 — 2026-11-29
 - Mantém X-Bridge-Key no tráfego servidor-servidor e remove o encaminhamento de X-Hass-Source para o n8n; esse marcador identifica a origem no proxy HA e não deve ser retransmitido entre serviços.
 - Teste unitário garante que GET/POST usem X-Bridge-Key sem encaminhar X-Hass-Source.
