@@ -81,6 +81,13 @@ describe("GitHub Projects V2 no detalhe do projeto", () => {
     const result = await client.getBoard({ projectId: "portal-governanca" });
     expect(result.board?.board.id).toBe(board.id);
   });
+  it("reconhece um quadro existente com prefixo Kanban no título", async () => {
+    const { client, board, calls } = fixture({ linked: false, title: "Kanban Portal de Governança", repositories: [] });
+    const setup = await client.ensureBoard({ projectId: "portal-governanca" });
+    expect(setup.action).toBe("linked_existing");
+    expect(board.repositories).toContain("mmcromero/portal-governanca");
+    expect(calls.some(call => JSON.parse(call.init.body || "{}").query?.includes("linkProjectV2ToRepository"))).toBe(true);
+  });
   it("cria e associa um Project V2 quando não existe quadro correspondente", async () => {
     const { client, calls, boards } = fixture({ linked: false, title: "Quadro de outro projeto", repositories: ["mmcromero/outro"] });
     const setup = await client.ensureBoard({ projectId: "portal-governanca" });

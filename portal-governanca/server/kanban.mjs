@@ -197,7 +197,14 @@ export function createProjectKanbanClient({ projectsToken = "", issuesToken = ""
         const aliases = new Set([
           project.name,
           project.id,
-          ...project.repositories.map(repository => repository.fullName.split("/").pop())
+          "Kanban " + project.name,
+          project.name + " Kanban",
+          "Kanban " + project.id,
+          project.id + " Kanban",
+          ...project.repositories.flatMap(repository => {
+            const name = repository.fullName.split("/").pop();
+            return [name, "Kanban " + name, name + " Kanban"];
+          })
         ].map(normalizeTitle).filter(Boolean));
         const matches = all.filter(board => aliases.has(normalizeTitle(board.title)));
 
