@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.23 — 2026-11-29
+- Corrige o endpoint do Tinder para chamar a enumeração de imagens no cliente FileBrowser, onde o método está implementado.
+- Corrige o teste de inventário para invocar o método no objeto correto.
+
+
 ## 0.1.22 — 2026-11-29
 - Ajusta os testes legados do Tinder para validar o novo inventário direto das quatro pastas anuais e as três categorias; elimina asserções antigas vinculadas ao manifesto n8n.
 - Adiciona teste HTTP de persistência/retomada e de reset das classificações locais, fila e cache legado.
