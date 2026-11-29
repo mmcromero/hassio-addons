@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 from http.server import ThreadingHTTPServer
 
-from service import AuditLog, BridgeError, DecisionQueue, FileBrowserClient, ManifestSnapshotStore, MediaBridge, N8nManifestClient, ReviewStore, build_handler, safe_relative_path
+from service import AuditLog, BridgeError, DecisionQueue, FileBrowserClient, LocalInventoryStore, ManifestSnapshotStore, MediaBridge, N8nManifestClient, ReviewStore, build_handler, safe_relative_path
 
 
 class FakeClient:
