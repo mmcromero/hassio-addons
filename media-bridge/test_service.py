@@ -430,20 +430,53 @@ class ReviewStoreTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.store = ReviewStore(os.path.join(self.tmp.name, 'reviews.jsonl'))
     def tearDown(self): self.tmp.cleanup()
-    def test_save_and_latest_review(self):
-        self.store.save('Fotos de 2025/foto.jpg', 'REVISAR')
-        self.store.save('Fotos de 2025/foto.jpg', '1-2_LAB', 'BRINCOS')
-        self.assertEqual(self.store.list_latest()['Fotos de 2025/foto.jpg']['top_group'], 'BRINCOS')
-    def test_non_relevant_review_does_not_accept_group(self):
-        with self.assertRaises(BridgeError): self.store.save('Fotos de 2025/foto.jpg', 'NAO_INTERESSA', 'BRINCOS')
-    def test_relevant_review_requires_allowed_group(self):
-        with self.assertRaises(BridgeError): self.store.save('Fotos de 2025/foto.jpg', '1-2_LAB')
-        with self.assertRaises(BridgeError): self.store.save('Fotos de 2025/foto.jpg', '1-2_LAB', 'OUTRO')
-    def test_invalid_classification_is_rejected(self):
-        with self.assertRaises(BridgeError): self.store.save('Fotos de 2025/foto.jpg', 'APAGAR')
+    def test_save_all_three_manual_decisions(self):
+        for decision in ("NAO_INTERESSA", "UM_DOIS_LAB_PRODUTOS", "UM_DOIS_LAB_INSTITUCIONAL"):
+            saved = self.store.save("Fotos de 2025/" + decision + ".jpg", decision)
+            self.assertEqual(saved["relevance_class"], decision)
+        self.assertEqual(len(self.store.list_latest()), 3)
+    def test_manual_decisions_reject_legacy_and_unknown_classes(self):
+        for decision in ("1-2_LAB", "REVISAR", "APAGAR"):
+            with self.subTest(decision=decision), self.assertRaises(BridgeError):
+                self.store.save("Fotos de 2025/foto.jpg", decision)
+    def test_manual_decision_rejects_extra_group(self):
+        with self.assertRaises(BridgeError):
+            self.store.save("Fotos de 2025/foto.jpg", "UM_DOIS_LAB_PRODUTOS", "BRINCOS")
+    def test_reset_clears_all_local_classifications(self):
+        self.store.save("Fotos de 2025/foto.jpg", "UM_DOIS_LAB_PRODUTOS")
+        self.store.reset()
+        self.assertEqual(self.store.list_latest(), {})
+        self.assertEqual(os.stat(self.store.path).st_mode & 0o777, 0o600)
     def test_path_traversal_is_rejected(self):
-        with self.assertRaises(BridgeError): self.store.save('../foto.jpg', 'REVISAR')
+        with self.assertRaises(BridgeError):
+            self.store.save("../foto.jpg", "NAO_INTERESSA")
 
+
+class TinderInventoryTests(unittest.TestCase):
+    def test_inventory_scans_only_four_year_folders_and_ignores_sidecars_and_videos(self):
+        class InventoryClient(FakeClient):
+            def list_items(self, path):
+                self.calls.append(("list", path))
+                return {
+                    "files": {
+                        "Fotos de 2023": ["a.jpg", "a.jpg.supplemental-metadata.json", "clip.mp4"],
+                        "Fotos de 2024": ["b.png"],
+                        "Fotos de 2025": ["c.jpeg"],
+                        "Fotos de 2026": ["d.webp"],
+                    }.get(path, []),
+                    "folders": {"Fotos de 2025": ["subpasta"]}.get(path, []),
+                }
+        client = InventoryClient()
+        bridge = MediaBridge(client, AuditLog(os.path.join(tempfile.gettempdir(), "tinder-test-audit.jsonl")),
+                             "/MIDIAS2/UMDOISLAB-ACERVO", "catalogo-bridge")
+        result = bridge.tinder_images()
+        self.assertEqual(result["paths"], [
+            "Fotos de 2023/a.jpg", "Fotos de 2024/b.png",
+            "Fotos de 2025/c.jpeg", "Fotos de 2026/d.webp"
+        ])
+        self.assertNotIn(("list", "Produtos UmDois3D"), client.calls)
+        self.assertNotIn(("list", "Umdoislab"), client.calls)
+        self.assertNotIn(("list", "Umdoislab - Brincos"), client.calls)
 class GalleryStaticTests(unittest.TestCase):
     def test_gallery_html_is_served(self):
         with tempfile.TemporaryDirectory() as tmp:
