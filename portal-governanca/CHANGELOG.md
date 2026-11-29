@@ -1,3 +1,10 @@
+## 0.1.0-dev.74 — 29/11/2026
+
+- Corrige a asserção da regressão de UI introduzida na dev.73: o render usa `state.setup.action` após a guarda de existência, sem optional chaining.
+- A primeira tentativa de build ARM64 da dev.73 executou 217 testes: 216 aprovados e 1 falhou exclusivamente por essa expectativa incorreta do teste; a imagem não foi construída nem instalada. O add-on anterior permaneceu iniciado.
+- Mantém as correções do Kanban otimista, ordenação antes do card-alvo, bloqueio de movimentos concorrentes, rollback e uso exclusivo de Projects V2 existentes.
+- Supervisor executará novamente a suíte Vitest completa e o build TypeScript/Vite/ARM64 nesta candidata.
+
 ## 0.1.0-dev.73 — 29/11/2026
 
 - Restaura a movimentação e reordenação otimistas do Kanban: o card aparece imediatamente no destino com indicação de confirmação pendente.

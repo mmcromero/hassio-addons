@@ -1,12 +1,12 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.73",
+  "addon_version": "0.1.0-dev.74",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "c1b25a16e58e0f51df45685c9f38bb05479a16da",
+  "source_commit": "b7107f77c8da94ce1411d84c44277c2d1f6eef5d",
   "source_worktree": {
     "state": "clean",
     "status_entries": [],
-    "fingerprint_sha256": "4ecae3f64ab6a550f478077d57ba40f327ec145e7f1273d23b0e1f8f1170c548"
+    "fingerprint_sha256": "047d351b2bf90c7fe21cf11e4fbcd6b9cc86558d9f27f2cf9529d64962298878"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -16,17 +16,17 @@
   },
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
-  "npm_lockfile_sha256": "16a389f362fc2f3673800dba1e11318b0ea44199b815a98935b163c152b3a957",
-  "package_manifest_sha256": "d76900e4a4c635db7a2e1289edac8afe6724105717210d1233a7e7f9d9b17f10",
+  "npm_lockfile_sha256": "9f9a558274dce4b13bcc92dbba88b577b961fea803730e5b4411ebb9ef717159",
+  "package_manifest_sha256": "e976649db35c83fbf4c9bc91da2a37d934d6730f56b46ef622461b2883018e38",
   "build_strategy": "Supervisor Docker multi-stage build; npm ci + npm test + npm run build on target architecture",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "a270fb8baad26c278343fa60a7ea71d3a374bea5e232ce81a9c81d9c00ca27da"
+      "sha256": "ed0142b2ea8c72230e74d868317743dac7de0be73f610727e651cd44919d89fa"
     },
     {
       "path": "config.yaml",
-      "sha256": "5a18a8c3fdd47ad29fbca08a0ba8a2584c9616c03961dcb0590422d2ff534a4a"
+      "sha256": "4ecbacc854d0203c2e8ec6a612e417e7455243569f566d3a6d8fc00cd2a76520"
     },
     {
       "path": "config/design-system.lock.json",
@@ -58,11 +58,11 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "16a389f362fc2f3673800dba1e11318b0ea44199b815a98935b163c152b3a957"
+      "sha256": "9f9a558274dce4b13bcc92dbba88b577b961fea803730e5b4411ebb9ef717159"
     },
     {
       "path": "package.json",
-      "sha256": "1ca6c8583dd00e13c29ab0aa57a975c3a7357684d9fc8265d671c02e767311a2"
+      "sha256": "ee9f4ae85c7c931d487c20a00fcd33060bbfbf78f9fa71e0fa7d27608a2e3493"
     },
     {
       "path": "public/brand-icon.png",
@@ -266,7 +266,7 @@
     },
     {
       "path": "tests/project-context-ui.test.mjs",
-      "sha256": "c7e4417b19920269758f6367922c963d7499fdbdba1a1474e095800062834576"
+      "sha256": "e2f1b18dff0de0987dd8782f82f1a5252674ce9151b93d79787bbe8b7f65db36"
     },
     {
       "path": "tests/project-navigation.test.mjs",

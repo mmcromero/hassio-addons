@@ -120,7 +120,7 @@ describe("Kanban — interação otimista e confirmação remota", () => {
     expect(kanban).toContain("Gravar no GitHub");
   });
   it("não cria quadro e oferece acesso ao Projects do repositório quando não encontra um existente", () => {
-    expect(kanban).toContain('state.setup?.action === "needs_link"');
+    expect(kanban).toContain('state.setup.action === "needs_link"');
     expect(kanban).toContain("Nenhum quadro existente foi localizado.");
     expect(kanban).toContain("O Portal não cria quadros automaticamente.");
     expect(server).not.toContain("createProjectV2");
