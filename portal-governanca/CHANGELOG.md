@@ -1,3 +1,9 @@
+## 0.1.0-dev.67 — 29/11/2026
+
+- Corrige as duas allowlists HTTP do backend para permitir o POST same-origin de preparação automática do Kanban pelo Ingress.
+- Centraliza a política de rotas POST permitidas e adiciona teste de regressão para a rota `/api/v1/kanban/ensure`.
+- Mantém as demais rotas, a validação Origin same-origin e o acesso exclusivo pelo Ingress.
+
 ## 0.1.0-dev.64 — 29/11/2026
 
 - Adiciona a aba Kanban na Central do Projeto com leitura, movimentação/reordenação de cards e gerenciamento seguro de colunas GitHub Projects V2.

@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {getIngressBasePath,isIngressPeer,isLoopbackPeer,isN8nPeer,normalizePeerAddress,stripIngressPath} from "../server/ingress.mjs";
+import {getIngressBasePath,isAllowedPostPath,isIngressPeer,isLoopbackPeer,isN8nPeer,normalizePeerAddress,stripIngressPath} from "../server/ingress.mjs";
 describe("fronteira de confiança do Home Assistant Ingress",()=>{
  it("normaliza IPv4 mapeado em IPv6 e valida o peer real",()=>{
   expect(normalizePeerAddress("::ffff:172.30.32.2")).toBe("172.30.32.2");

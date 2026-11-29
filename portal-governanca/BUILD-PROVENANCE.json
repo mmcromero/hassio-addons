@@ -1,12 +1,12 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.66",
+  "addon_version": "0.1.0-dev.67",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "3af6b79e2adddd431d3d2be6a4992c219892ac5c",
+  "source_commit": "aea0e94dcd08d586b1a79bc4af0804a2d06cc342",
   "source_worktree": {
     "state": "clean",
     "status_entries": [],
-    "fingerprint_sha256": "05401f8de20ebdd93d0cdf09dbf6e3c0d1dddc2d1f09638c1a1b1794757b72c3"
+    "fingerprint_sha256": "cd1ec6d871cceaa9071c0c50c1e8b211e5489d685144df32536b6aff403a8c36"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -16,17 +16,17 @@
   },
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
-  "npm_lockfile_sha256": "a89d0259a7c5659d40487d34c168f04b8cffbb40230559db461044835accf7e2",
-  "package_manifest_sha256": "e0e637a7a71b28635a75f4e562586b416575de25d6787784581e77c918775013",
+  "npm_lockfile_sha256": "690f02856638e661d43f32d6dd6ff8c4e2eca83a219068c6ebcf3bfaf5ddcfdf",
+  "package_manifest_sha256": "94a62c688b89a36ffbfd76d733de9490bce7724507e62d5d17a9513d2bd61845",
   "build_strategy": "Supervisor Docker multi-stage build; npm ci + npm test + npm run build on target architecture",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "b12b0e5d1e295e415e4a841db2f7dc32bd85e20b84740a4d91af3731ba879c5a"
+      "sha256": "38e2581f20736a20fcc505ec4801cc80c9ec62531c5bfe8910530f6cc9eba9b0"
     },
     {
       "path": "config.yaml",
-      "sha256": "ec287c5faa6a759aa957b5b5f13e9aa742d43a8ebff0604461f1f1fd69fd4a02"
+      "sha256": "6d85389fdde259fe9551e28a6676961ca86c18a05bc719387e0fafee9225d93b"
     },
     {
       "path": "config/design-system.lock.json",
@@ -58,11 +58,11 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "a89d0259a7c5659d40487d34c168f04b8cffbb40230559db461044835accf7e2"
+      "sha256": "690f02856638e661d43f32d6dd6ff8c4e2eca83a219068c6ebcf3bfaf5ddcfdf"
     },
     {
       "path": "package.json",
-      "sha256": "93a0b58e4e901b30cd99641edd151001e90ac38cfa3c747f9144834d90f36453"
+      "sha256": "d391769f2ee21181b0f1cf10c7ff63aa3fcd7c784515175f68e01586b9ce5188"
     },
     {
       "path": "public/brand-icon.png",
@@ -70,7 +70,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "3ad14fc483dc26d01b33ca4a7ab1c8c78d24ffe25bf18d4389cc3b7ec28cab6d"
+      "sha256": "0fe1ef4a0986e3504c682a85eedca385ed8c18269de7f8761d37383d04e152da"
     },
     {
       "path": "run.sh",
@@ -102,11 +102,11 @@
     },
     {
       "path": "server/index.mjs",
-      "sha256": "96ced9467e60577bb2627078b9ae39187e386e67937557a2f6b035d44ce0dd32"
+      "sha256": "adff09961815faf76ccf95076df5018d2fc16ac3eb45503866ae081fe68e5860"
     },
     {
       "path": "server/ingress.mjs",
-      "sha256": "101218c8bcd5e0ad43934411bb09ec8fb6293c54d9b1c247d0c75b3038d24d6b"
+      "sha256": "3ebd247dc3ad8c76094bf908a11c0f467337c6217185685f3dc82a6c81ffdaec"
     },
     {
       "path": "server/kanban.mjs",
@@ -226,7 +226,7 @@
     },
     {
       "path": "tests/ingress.test.mjs",
-      "sha256": "743f126830925c58d2db5c5fff0128a64c033dbd5209f3c10218063d6ab77926"
+      "sha256": "0f25e8b9203252bb4b47ab99efcf10b0e1af234d0b8a36d4d988cc28a60ff01d"
     },
     {
       "path": "tests/kanban.test.mjs",

@@ -10,7 +10,7 @@ import {createLedger} from "./ledger.mjs";
 import {createCredentialCatalog} from "./credential-catalog.mjs";
 import {createRunnerBridge} from "./runner-bridge.mjs";
 import {filterUnrecordedAgentEvents} from "./agent-events.mjs";
-import {getIngressBasePath,isIngressPeer,isLoopbackPeer,isN8nPeer,stripIngressPath} from "./ingress.mjs";
+import {getIngressBasePath,isIngressPeer,isLoopbackPeer,isN8nPeer,isAllowedPostPath,stripIngressPath} from "./ingress.mjs";
 
 if(process.env.NODE_ENV==="development")await import("dotenv/config");
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
@@ -193,13 +193,13 @@ const server=http.createServer(async(req,res)=>{
   pathname=stripIngressPath(rawPath,basePath);
   if(pathname===null){text(res,404,"Not found");return;}
   if(rawPath===basePath){res.writeHead(308,securityHeaders({Location:basePath+"/","Cache-Control":"no-store"}));res.end();return;}
-  if(req.method!=="GET"&&req.method!=="HEAD"&&!(req.method==="POST"&&(rawPath.endsWith("/api/v1/projects/register")||rawPath.endsWith("/api/v1/projects/quick-register")||rawPath.endsWith("/api/v1/projects/unregister")||rawPath.endsWith("/api/v1/records")||rawPath.endsWith("/api/v1/agent-events")||rawPath.endsWith("/api/v1/missions")||rawPath.endsWith("/api/v1/timeline/collect")||rawPath.endsWith("/api/v1/timeline/end")||rawPath.endsWith("/api/v1/timeline/cancel")||rawPath.endsWith("/api/v1/credentials")||rawPath.endsWith("/api/v1/credentials/status")||rawPath.endsWith("/api/v1/kanban/move")||rawPath.endsWith("/api/v1/kanban/cards")||rawPath.endsWith("/api/v1/kanban/reorder")||rawPath.endsWith("/api/v1/kanban/columns")))){text(res,405,"Method not allowed",{Allow:"GET, HEAD, POST"});return;}
+  if(req.method!=="GET"&&req.method!=="HEAD"&&!(req.method==="POST"&&isAllowedPostPath(pathname))){text(res,405,"Method not allowed",{Allow:"GET, HEAD, POST"});return;}
  }else if(!authorized(req)){
   text(res,401,"Autenticação necessária",{"WWW-Authenticate":'Basic realm="Portal de Governança", charset="UTF-8"'});
   return;
  }
- if(pathname.startsWith("/api/")&&req.method!=="GET"&&!((pathname==="/api/v1/projects/register"||pathname==="/api/v1/projects/quick-register"||pathname==="/api/v1/projects/unregister"||pathname==="/api/v1/records"||pathname==="/api/v1/agent-events"||pathname==="/api/v1/missions"||pathname==="/api/v1/timeline/collect"||pathname==="/api/v1/timeline/end"||pathname==="/api/v1/timeline/cancel"||pathname==="/api/v1/credentials"||pathname==="/api/v1/credentials/status"||pathname==="/api/v1/kanban/move"||pathname==="/api/v1/kanban/cards"||pathname==="/api/v1/kanban/reorder"||pathname==="/api/v1/kanban/columns")&&req.method==="POST")){
-  json(res,405,{error:{code:"METHOD_NOT_ALLOWED",message:"Método não permitido para este endpoint."}},{Allow:pathname==="/api/v1/projects/register"||pathname==="/api/v1/projects/quick-register"||pathname==="/api/v1/projects/unregister"||pathname==="/api/v1/records"||pathname==="/api/v1/agent-events"||pathname==="/api/v1/missions"||pathname==="/api/v1/timeline/collect"||pathname==="/api/v1/timeline/end"||pathname==="/api/v1/timeline/cancel"||pathname==="/api/v1/credentials"||pathname==="/api/v1/credentials/status"||pathname==="/api/v1/kanban/move"||pathname==="/api/v1/kanban/cards"||pathname==="/api/v1/kanban/reorder"||pathname==="/api/v1/kanban/columns"?"GET, POST":"GET"});return;
+ if(pathname.startsWith("/api/")&&req.method!=="GET"&&!(req.method==="POST"&&isAllowedPostPath(pathname))){
+  json(res,405,{error:{code:"METHOD_NOT_ALLOWED",message:"Método não permitido para este endpoint."}},{Allow:isAllowedPostPath(pathname)?"GET, POST":"GET"});return;
  }
  if(pathname==="/api/v1/projects/register"&&req.method==="POST"){
   if(!sameOrigin(req)){json(res,403,{error:{code:"ORIGIN_NOT_ALLOWED",message:"Origem da solicitação não autorizada."}});return;}

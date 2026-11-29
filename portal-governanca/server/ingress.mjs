@@ -42,3 +42,26 @@ export function isN8nPeer(value,allowedPeer){
  const expected=normalizePeerAddress(allowedPeer);
  return Boolean(expected&&normalizePeerAddress(value)===expected);
 }
+
+const POST_API_PATHS = new Set([
+  "/api/v1/projects/register",
+  "/api/v1/projects/quick-register",
+  "/api/v1/projects/unregister",
+  "/api/v1/records",
+  "/api/v1/agent-events",
+  "/api/v1/missions",
+  "/api/v1/timeline/collect",
+  "/api/v1/timeline/end",
+  "/api/v1/timeline/cancel",
+  "/api/v1/credentials",
+  "/api/v1/credentials/status",
+  "/api/v1/kanban/ensure",
+  "/api/v1/kanban/move",
+  "/api/v1/kanban/cards",
+  "/api/v1/kanban/reorder",
+  "/api/v1/kanban/columns"
+]);
+
+export function isAllowedPostPath(pathname){
+ return typeof pathname === "string" && POST_API_PATHS.has(pathname);
+}
