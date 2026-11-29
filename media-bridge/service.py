@@ -461,11 +461,13 @@ class N8nManifestClient:
         self.api_key = api_key
         self.base_url = base_url.rstrip("/")
 
-    def request(self, endpoint: str, method: str = "GET", payload=None):
+    def request(self, endpoint: str, method: str = "GET", payload=None, source: str | None = None):
         if endpoint not in ("umdoislab-galeria-sugestoes", "umdoislab-galeria-decisao"):
             raise BridgeError("Endpoint do manifesto não permitido", 404)
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
-        headers = {"Accept": "application/json", "X-Bridge-Key": self.api_key}
+        headers = {"Accept": "application/json"}
+        if source == "core.ingress":
+            headers["X-Hass-Source"] = "core.ingress"
         if data is not None:
             headers["Content-Type"] = "application/json"
         req = Request(self.base_url + "/" + endpoint, data=data, headers=headers, method=method)
@@ -495,11 +497,11 @@ class N8nManifestClient:
             raise BridgeError("Formato inválido da API do manifesto", 502)
         return result
 
-    def suggestions(self):
-        return self.request("umdoislab-galeria-sugestoes", "GET")
+    def suggestions(self, source: str | None = None):
+        return self.request("umdoislab-galeria-sugestoes", "GET", source=source)
 
-    def save_decision(self, payload):
-        return self.request("umdoislab-galeria-decisao", "POST", payload)
+    def save_decision(self, payload, source: str | None = None):
+        return self.request("umdoislab-galeria-decisao", "POST", payload, source=source)
 
 
 class ReviewStore:
@@ -669,7 +671,7 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
                 elif route == "/v1/reviews":
                     self._send(200, reviews.list_latest())
                 elif route == "/v1/suggestions":
-                    self._send(200, manifest.suggestions())
+                    self._send(200, manifest.suggestions(self.headers.get("X-Hass-Source")))
                 else:
                     self._send(404, {"error": "not_found"})
             except BridgeError as exc:
@@ -707,7 +709,7 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
                     if any(type(value) is not int or value <= 0 for value in row_ids):
                         raise BridgeError("IDs de revisão inválidos")
                     result = manifest.save_decision({"asset_path": "/" + path, "row_ids": row_ids,
-                        "decision": decision, "notes": str(body.get("notes", ""))[:1000]})
+                        "decision": decision, "notes": str(body.get("notes", ""))[:1000]}, source=self.headers.get("X-Hass-Source"))
                     self._send(200 if result.get("ok") else 409, result)
                 except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
                     self._send(400, {"error": "JSON inválido"})

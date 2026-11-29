@@ -78,3 +78,8 @@
 ## 0.1.9 — corrigir porta interna do n8n (29/11/2026)
 - Corrige o destino interno da API n8n para `a0d7b954-n8n:80`, respeitando a porta do container indicada pelo Supervisor (80/tcp → 5678 no host).
 - Mantém a API protegida por allowlist do IP interno do Media Bridge; nenhuma chave de autenticação adicional é exposta.
+
+
+## 0.1.10 — encaminhar contexto de Ingress à API n8n (29/11/2026)
+- A ponte encaminha `X-Hass-Source: core.ingress` somente quando a chamada original foi validada pelo Home Assistant Ingress.
+- O n8n mantém o allowlist de IP do Media Bridge; não depende da credencial X-Bridge-Key, que foi comprovada inválida para a instância n8n.

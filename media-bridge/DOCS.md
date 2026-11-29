@@ -96,3 +96,7 @@ O FileBrowser Quantum 2.1.0 retorna a listagem de /api/resources/items como obje
 
 ## Correção de rede interna — 0.1.9
 A ponte usa o endereço do container n8n na porta interna 80 (`a0d7b954-n8n:80`), não a porta 5678 publicada no host. Isso mantém a comunicação na rede interna entre add-ons e permite aplicar a lista de IPs autorizados do webhook sem passar pelo NAT do host. A lista do webhook permite somente o IP interno atual do Media Bridge (`172.30.33.27`).
+
+
+## 0.1.10 — confiança no Ingress
+A ponte encaminha `X-Hass-Source: core.ingress` à API n8n somente quando a solicitação original foi validada pelo Ingress do Home Assistant. O n8n continua restrito ao IP interno do Media Bridge (`172.30.33.27`). A chamada não reutiliza a credencial `X-Bridge-Key` inválida nem expõe segredo ao navegador.

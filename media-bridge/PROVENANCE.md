@@ -64,3 +64,8 @@
 ## Candidata 0.1.9 — porta interna n8n (29/11/2026)
 - Evidência Supervisor: n8n expõe container port 80/tcp, mapeado para host port 5678; a ponte deve acessar diretamente a porta 80 do container.
 - A API de galeria permanece restrita ao IP interno atual do Media Bridge 172.30.33.27 via webhook ipWhitelist.
+
+
+## Candidata 0.1.10 — cabeçalho de origem Ingress
+- O Media Bridge encaminha `X-Hass-Source: core.ingress` apenas para requisições cuja origem foi validada pelo proxy Supervisor.
+- A API n8n mantém `ipWhitelist` restrito a 172.30.33.27 e `authentication: none`; acesso direto fora do add-on não é permitido.
