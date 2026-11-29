@@ -465,7 +465,9 @@ class N8nManifestClient:
         if endpoint not in ("umdoislab-galeria-sugestoes", "umdoislab-galeria-decisao"):
             raise BridgeError("Endpoint do manifesto não permitido", 404)
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
-        headers = {"Accept": "application/json"}
+        # The bridge key stays server-side. The n8n webhook validates this
+        # header; it is never exposed to the browser or included in URLs.
+        headers = {"Accept": "application/json", "X-Bridge-Key": self.api_key}
         if source == "core.ingress":
             headers["X-Hass-Source"] = "core.ingress"
         if data is not None:
