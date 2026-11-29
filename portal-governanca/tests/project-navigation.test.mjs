@@ -23,6 +23,10 @@ describe("project-aware portal navigation",()=>{
   expect(runnerProjectId("avisaqui")).toBe("avisaqui");
   expect(runnerProjectId("outro-projeto")).toBeNull();
  });
+ it("restores the Kanban section from a reloadable project URL",()=>{
+  expect(parsePortalHash("#project/portal-governanca/kanban")).toEqual({view:"projects",projectId:"portal-governanca",section:"kanban"});
+  expect(buildPortalHash({view:"projects",projectId:"portal-governanca",section:"kanban"})).toBe("#project/portal-governanca/kanban");
+ });
  it("preserves project context on the global overview route",()=>{
   expect(parsePortalHash("#overview?project=avisaqui")).toEqual({view:"overview",projectId:"avisaqui",section:"overview"});
   expect(buildPortalHash({view:"overview",projectId:"avisaqui",section:"overview"})).toBe("#overview?project=avisaqui");

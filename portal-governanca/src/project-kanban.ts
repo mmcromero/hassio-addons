@@ -1,0 +1,191 @@
+import "./project-kanban.css";
+import { createProjectKanbanCard, getProjectKanban, getProjectKanbanCard, moveProjectKanbanCard, reorderProjectKanbanCard, updateProjectKanbanColumns, type KanbanBoard, type KanbanBoardSummary, type KanbanCardDetail, type KanbanItem } from "./kanban-api";
+
+type Dialog = "details" | "move" | "create" | "columns" | null;
+type State = { projectId: string; root: HTMLElement | null; loaded: boolean; loading: boolean; busy: boolean; error: string; message: string; boards: KanbanBoardSummary[]; board: KanbanBoard | null; selectedBoardId: string | null; search: string; dialog: Dialog; itemId: string | null; detail: KanbanCardDetail | null; detailLoading: boolean; columnsDraft: { id: string | null; name: string; color: string }[] };
+const states = new Map<string, State>();
+const esc = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] || c));
+const kindLabel = (kind: KanbanItem["kind"]) => kind === "pull_request" ? "Pull request" : kind === "draft" ? "Rascunho" : "Issue";
+const numberLabel = (item: KanbanItem) => item.number ? (item.kind === "pull_request" ? "PR #" : "#") + item.number : "Rascunho";
+const stateLabel = (state: string | null) => !state ? "Sem estado" : state.toLowerCase() === "open" ? "Aberta" : state.toLowerCase() === "closed" ? "Fechada" : state;
+function createState(projectId: string): State { return { projectId, root: null, loaded: false, loading: false, busy: false, error: "", message: "", boards: [], board: null, selectedBoardId: null, search: "", dialog: null, itemId: null, detail: null, detailLoading: false, columnsDraft: [] }; }
+function filteredItems(state: State): KanbanItem[] {
+  const query = state.search.trim().toLocaleLowerCase("pt-BR");
+  return (state.board?.items || []).filter(item => !query || (item.title + " " + (item.number || "") + " " + kindLabel(item.kind)).toLocaleLowerCase("pt-BR").includes(query));
+}
+function lanes(state: State): string {
+  if (!state.board) return "";
+  const groups = state.board.columns.map(column => ({ id: column.id, name: column.name, color: column.color.toLowerCase() }));
+  if (state.board.items.some(item => !item.columnId)) groups.push({ id: "", name: "Sem status", color: "gray" });
+  return groups.map(group => {
+    const cards = filteredItems(state).filter(item => (item.columnId || "") === group.id);
+    return '<section class="pk-lane" ' + (group.id ? 'data-drop-column="' + esc(group.id) + '"' : '') + ' style="--pk-lane-color:var(--pk-' + esc(group.color) + ',#98a2b3)"><header class="pk-lane-head"><h4>' + esc(group.name) + '</h4><span class="pk-count">' + cards.length + '</span></header><div class="pk-lane-stack">' +
+      (cards.length ? cards.map(item => '<article class="pk-card" draggable="true" data-kanban-item="' + esc(item.id) + '" data-column-id="' + esc(item.columnId || '') + '"><div class="pk-card-meta"><span>' + esc(numberLabel(item)) + '</span><span class="pk-kind">' + esc(kindLabel(item.kind)) + '</span></div><h5>' + esc(item.title) + '</h5><div class="pk-card-foot"><span class="pk-state ' + (item.state?.toLowerCase() === "closed" ? "is-closed" : "") + '">' + esc(stateLabel(item.state)) + '</span><div class="pk-card-actions"><button type="button" data-action="details" data-item="' + esc(item.id) + '">Detalhes</button><button type="button" data-action="move" data-item="' + esc(item.id) + '" ' + (state.busy ? "disabled" : "") + '>Mover</button></div></div></article>').join("") : '<p class="pk-empty">' + (state.search ? "Nenhum card corresponde à busca." : "Nenhum card nesta coluna.") + '</p>') +
+      '</div></section>';
+  }).join("");
+}
+function dialogMarkup(state: State): string {
+  const item = state.board?.items.find(entry => entry.id === state.itemId);
+  if (state.dialog === "details") {
+    const detail = state.detail;
+    const meta = detail ? [detail.number ? numberLabel({ ...detail, columnId: null, updatedAt: null } as KanbanItem) : "Rascunho", kindLabel(detail.kind), "Coluna: " + detail.column, detail.state ? "Estado: " + stateLabel(detail.state) : ""].filter(Boolean) : [];
+    return '<dialog class="pk-dialog pk-dialog-wide" data-dialog aria-labelledby="pk-detail-title"><div class="pk-dialog-head"><div><p class="pk-eyebrow">DETALHES DO CARD</p><h3 id="pk-detail-title">' + esc(detail?.title || "Carregando card…") + '</h3></div><button type="button" class="pk-close" data-action="close" aria-label="Fechar">×</button></div>' +
+      (state.detailLoading ? '<p class="pk-help">Consultando conteúdo no GitHub…</p>' : detail ? '<div class="pk-meta">' + meta.map(value => '<span>' + esc(value) + '</span>').join("") + detail.labels.map(label => '<span>Etiqueta: ' + esc(label) + '</span>').join("") + detail.assignees.map(user => '<span>Responsável: ' + esc(user) + '</span>').join("") + '</div><div class="pk-detail-body">' + (detail.bodyError ? '<p class="pk-warning">' + esc(detail.bodyError) + '</p>' : '') + '<pre>' + esc(detail.body || (detail.bodyError ? "" : "(sem descrição)")) + '</pre></div><div class="pk-dialog-actions">' + (detail.url ? '<a class="pk-primary" href="' + esc(detail.url) + '" target="_blank" rel="noopener noreferrer">Abrir no GitHub ↗</a>' : '') + '<button type="button" data-action="close">Fechar</button></div>' : '<p class="pk-help">Não foi possível carregar o conteúdo.</p>') + '</dialog>';
+  }
+  if (state.dialog === "move") {
+    const targetColumns = (state.board?.columns || []).filter(column => column.id !== item?.columnId);
+    return '<dialog class="pk-dialog" data-dialog aria-labelledby="pk-move-title"><form data-form="move"><div class="pk-dialog-head"><div><p class="pk-eyebrow">ATUALIZAR STATUS</p><h3 id="pk-move-title">Mover card</h3></div><button type="button" class="pk-close" data-action="close" aria-label="Fechar">×</button></div><p class="pk-help">' + esc(item?.title || "Escolha a coluna de destino.") + '</p>' +
+      (targetColumns.length ? '<label>Coluna de destino<select name="column" required>' + targetColumns.map(column => '<option value="' + esc(column.id) + '">' + esc(column.name) + '</option>').join("") + '</select></label>' : '<p class="pk-help">Não há outra coluna disponível para este card.</p>') +
+      '<div class="pk-dialog-actions"><button type="button" data-action="close">Cancelar</button><button class="pk-primary" type="submit" ' + (state.busy || !targetColumns.length ? "disabled" : "") + '>Gravar no GitHub</button></div></form></dialog>';
+  }
+  if (state.dialog === "columns") {
+    const colors = [{ id: "GRAY", label: "Cinza" }, { id: "BLUE", label: "Azul" }, { id: "GREEN", label: "Verde" }, { id: "YELLOW", label: "Amarelo" }, { id: "ORANGE", label: "Laranja" }, { id: "RED", label: "Vermelho" }, { id: "PINK", label: "Rosa" }, { id: "PURPLE", label: "Roxo" }];
+    return '<dialog class="pk-dialog pk-dialog-wide" data-dialog aria-labelledby="pk-columns-title"><form data-form="columns"><div class="pk-dialog-head"><div><p class="pk-eyebrow">ESTRUTURA DO PROJECT V2</p><h3 id="pk-columns-title">Colunas do quadro</h3></div><button type="button" class="pk-close" data-action="close" aria-label="Fechar">×</button></div><p class="pk-help">A exclusão de uma coluna só é permitida quando ela não contém cards. A alteração será gravada no GitHub Projects.</p><div class="pk-columns-list">' + state.columnsDraft.map((column, index) => '<div class="pk-column-editor"><label>Nome<input data-column-name="' + index + '" maxlength="40" value="' + esc(column.name) + '" required></label><label>Cor<select data-column-color="' + index + '">' + colors.map(color => '<option value="' + color.id + '" ' + (column.color === color.id ? "selected" : "") + '>' + color.label + '</option>').join("") + '</select></label><button type="button" data-action="remove-column" data-index="' + index + '" aria-label="Remover coluna ' + esc(column.name) + '">Remover</button></div>').join("") + '</div><button type="button" class="pk-add-column" data-action="add-column">+ Adicionar coluna</button><div class="pk-dialog-actions"><button type="button" data-action="close">Cancelar</button><button class="pk-primary" type="submit" ' + (state.busy ? "disabled" : "") + '>Salvar colunas no GitHub</button></div></form></dialog>';
+  }
+  if (state.dialog === "create") return '<dialog class="pk-dialog" data-dialog aria-labelledby="pk-create-title"><form data-form="create"><div class="pk-dialog-head"><div><p class="pk-eyebrow">GITHUB PROJECTS V2</p><h3 id="pk-create-title">Novo card</h3></div><button type="button" class="pk-close" data-action="close" aria-label="Fechar">×</button></div><label>Coluna<select name="column" required>' + (state.board?.columns || []).map(column => '<option value="' + esc(column.id) + '">' + esc(column.name) + '</option>').join("") + '</select></label><label>Título<input name="title" maxlength="200" required></label><label>Descrição (opcional)<textarea name="body" maxlength="20000" rows="5"></textarea></label><p class="pk-help">Será criado um rascunho no Project V2, não uma Issue no repositório.</p><div class="pk-dialog-actions"><button type="button" data-action="close">Cancelar</button><button class="pk-primary" type="submit" ' + (state.busy ? "disabled" : "") + '>Criar card</button></div></form></dialog>';
+  return "";
+}
+function render(root: HTMLElement, state: State): void {
+  const selector = state.boards.length > 1 ? '<label class="pk-board-select"><span>Quadro</span><select data-board><option value="">Selecione</option>' + state.boards.map(board => '<option value="' + esc(board.id) + '" ' + (state.selectedBoardId === board.id ? "selected" : "") + '>' + esc(board.title) + ' · #' + board.number + '</option>').join("") + '</select></label>' : "";
+  const toolbar = '<div class="pk-toolbar"><label class="pk-search"><span class="pk-sr-only">Pesquisar cards</span><input type="search" data-search placeholder="Pesquisar Issue ou card" value="' + esc(state.search) + '"></label>' + selector + '<button type="button" data-action="columns" ' + (!state.board || state.busy ? "disabled" : "") + '>Colunas</button><button type="button" data-action="refresh" ' + (state.loading || state.busy ? "disabled" : "") + '>Atualizar</button><button type="button" class="pk-primary" data-action="create" ' + (!state.board || state.busy ? "disabled" : "") + '>+ Novo card</button></div>';
+  let content = "";
+  if (state.loading && !state.board) content = '<div class="pk-panel" role="status">Carregando GitHub Projects…</div>';
+  else if (state.error && !state.board) content = '<div class="pk-panel pk-error" role="alert"><strong>Não foi possível carregar o Kanban.</strong><p>' + esc(state.error) + '</p><button type="button" data-action="refresh">Tentar novamente</button></div>';
+  else if (!state.boards.length) content = '<div class="pk-panel"><strong>Nenhum Project V2 vinculado.</strong><p>Associe ao GitHub Project um dos repositórios cadastrados neste projeto do Portal.</p></div>';
+  else if (!state.board) content = '<div class="pk-panel"><strong>Selecione o quadro deste projeto.</strong><p>Mais de um Project V2 está vinculado aos repositórios cadastrados.</p>' + (state.boards.length > 1 ? '<select data-board><option value="">Selecione um quadro</option>' + state.boards.map(board => '<option value="' + esc(board.id) + '">' + esc(board.title) + ' · #' + board.number + '</option>').join("") + '</select>' : '') + '</div>';
+  else content = '<div class="pk-board-heading"><div><h4>' + esc(state.board.board.title) + '</h4><p>GitHub Projects V2 · ' + state.board.items.length + ' cards · ' + state.board.columns.length + ' colunas</p></div><a href="' + esc(state.board.board.url) + '" target="_blank" rel="noopener noreferrer">Abrir quadro no GitHub ↗</a></div><div class="pk-board-scroll"><div class="pk-board">' + lanes(state) + '</div></div>';
+  const feedback = state.error ? '<p class="pk-feedback is-error" role="alert">' + esc(state.error) + '</p>' : state.message ? '<p class="pk-feedback is-success" role="status">' + esc(state.message) + '</p>' : '<p class="pk-feedback" aria-live="polite">' + (state.loading ? "Sincronizando…" : state.board ? "Sincronizado com GitHub Projects V2." : "") + '</p>';
+  root.innerHTML = '<section class="project-kanban" aria-label="Kanban do projeto"><header class="pk-header"><div><p class="pk-eyebrow">GESTÃO DO PROJETO</p><h3>Kanban</h3><p>Issues e cards vinculados ao GitHub Projects V2.</p></div>' + toolbar + '</header>' + feedback + content + dialogMarkup(state) + '</section>';
+  if (state.dialog) root.querySelector<HTMLDialogElement>("[data-dialog]")?.showModal();
+}
+async function load(root: HTMLElement, state: State, refresh = false): Promise<void> {
+  if (state.loading) return;
+  state.loading = true; state.error = ""; render(state.root || root, state);
+  try {
+    const result = await getProjectKanban(state.projectId, state.selectedBoardId, refresh);
+    state.boards = result.boards; state.board = result.board;
+    if (result.board) state.selectedBoardId = result.board.board.id;
+    else if (!state.boards.some(board => board.id === state.selectedBoardId)) state.selectedBoardId = null;
+    state.loaded = true;
+  } catch (error) { state.error = error instanceof Error ? error.message : "Falha ao consultar GitHub Projects."; state.loaded = true; }
+  finally { state.loading = false; render(state.root || root, state); }
+}
+function close(root: HTMLElement, state: State): void { state.dialog = null; state.itemId = null; state.detail = null; state.detailLoading = false; render(root, state); }
+async function details(root: HTMLElement, state: State, itemId: string): Promise<void> {
+  if (!state.board) return;
+  state.itemId = itemId; state.detail = null; state.detailLoading = true; state.dialog = "details"; render(root, state);
+  try { state.detail = await getProjectKanbanCard(state.projectId, state.board.board.id, itemId); }
+  catch (error) { state.error = error instanceof Error ? error.message : "Não foi possível abrir o card."; }
+  finally { state.detailLoading = false; render(state.root || root, state); }
+}
+async function move(root: HTMLElement, state: State, toColumnId: string): Promise<void> {
+  if (!state.board || !state.itemId || state.busy) return;
+  const item = state.board.items.find(entry => entry.id === state.itemId); if (!item) return;
+  state.busy = true; state.error = ""; state.message = "Movendo card no GitHub…"; render(state.root || root, state);
+  try {
+    const result = await moveProjectKanbanCard({ projectId: state.projectId, boardId: state.board.board.id, itemId: item.id, toColumnId, expectedColumnId: item.columnId });
+    state.dialog = null; state.message = result.verified ? "Movimentação confirmada no GitHub." : "O GitHub recebeu a ação, mas a releitura não confirmou a coluna.";
+    await load(state.root || root, state, true);
+  } catch (error) { state.error = error instanceof Error ? error.message : "Não foi possível mover o card."; }
+  finally { state.busy = false; render(state.root || root, state); }
+}
+async function reorder(root: HTMLElement, state: State, itemId: string, afterItemId: string | null): Promise<void> {
+  if (!state.board || state.busy) return;
+  const item = state.board.items.find(entry => entry.id === itemId); if (!item) return;
+  state.busy = true; state.error = ""; state.message = "Reordenando cards no GitHub…"; render(state.root || root, state);
+  try {
+    const result = await reorderProjectKanbanCard({ projectId: state.projectId, boardId: state.board.board.id, itemId, afterItemId, expectedColumnId: item.columnId });
+    state.message = result.verified ? "Ordem confirmada no GitHub." : "A ordem foi enviada, mas a releitura não confirmou a posição.";
+    await load(state.root || root, state, true);
+  } catch (error) { state.error = error instanceof Error ? error.message : "Não foi possível reordenar o card."; }
+  finally { state.busy = false; render(state.root || root, state); }
+}
+export function mountProjectKanban(root: HTMLElement, projectId: string): void {
+  let state = states.get(projectId); if (!state) { state = createState(projectId); states.set(projectId, state); }
+  state.root = root;
+  if (root.dataset.kanbanBound !== "true") {
+    root.dataset.kanbanBound = "true";
+    root.addEventListener("click", event => {
+      const target = (event.target as HTMLElement).closest<HTMLElement>("[data-action]"); if (!target) return;
+      const action = target.dataset.action;
+      if (action === "refresh") { state!.message = ""; void load(root, state!, true); }
+      else if (action === "close") close(root, state!);
+      else if (action === "details" && target.dataset.item) void details(root, state!, target.dataset.item);
+      else if (action === "move" && target.dataset.item) { state!.itemId = target.dataset.item; state!.dialog = "move"; render(root, state!); }
+      else if (action === "create") { state!.dialog = "create"; render(root, state!); }
+      else if (action === "columns" && state!.board) { state!.columnsDraft = state!.board.columns.map(column => ({ id: column.id, name: column.name, color: column.color.toUpperCase() })); state!.dialog = "columns"; render(root, state!); }
+      else if (action === "add-column" && state!.dialog === "columns") { state!.columnsDraft.push({ id: null, name: "Nova coluna", color: "GRAY" }); render(root, state!); }
+      else if (action === "remove-column" && state!.dialog === "columns") { const index = Number(target.dataset.index); if (Number.isInteger(index) && index >= 0) { state!.columnsDraft.splice(index, 1); render(root, state!); } }
+    });
+    root.addEventListener("change", event => {
+      const target = event.target as HTMLSelectElement;
+      if (target.matches("[data-board]")) { state!.selectedBoardId = target.value || null; state!.board = null; state!.message = ""; void load(root, state!, false); }
+      else if (target.matches("[data-column-color]")) { const index = Number(target.dataset.columnColor); if (state!.columnsDraft[index]) state!.columnsDraft[index].color = target.value; }
+    });
+    root.addEventListener("input", event => {
+      const target = event.target as HTMLInputElement;
+      if (target.matches("[data-search]")) { state!.search = target.value; const board = root.querySelector<HTMLElement>(".pk-board"); if (board) board.innerHTML = lanes(state!); }
+      else if (target.matches("[data-column-name]")) { const index = Number(target.dataset.columnName); if (state!.columnsDraft[index]) state!.columnsDraft[index].name = target.value; }
+    });
+    root.addEventListener("dragstart", event => {
+      const card = (event.target as HTMLElement).closest<HTMLElement>("[data-kanban-item]");
+      if (!card || state!.busy) { event.preventDefault(); return; }
+      const id = card.dataset.kanbanItem || "";
+      if (event instanceof DragEvent && event.dataTransfer) { event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", id); }
+    });
+    root.addEventListener("dragover", event => {
+      if ((event.target as HTMLElement).closest("[data-drop-column]")) event.preventDefault();
+    });
+    root.addEventListener("drop", event => {
+      if (!(event instanceof DragEvent) || !event.dataTransfer || state!.busy || !state!.board) return;
+      const target = event.target as HTMLElement;
+      const itemId = event.dataTransfer.getData("text/plain");
+      const item = state!.board.items.find(entry => entry.id === itemId);
+      if (!item) return;
+      const targetCard = target.closest<HTMLElement>("[data-kanban-item]");
+      if (targetCard) {
+        const anchorId = targetCard.dataset.kanbanItem || "";
+        const anchor = state!.board.items.find(entry => entry.id === anchorId);
+        if (!anchor || anchor.id === item.id) return;
+        event.preventDefault();
+        if (anchor.columnId !== item.columnId) { state!.itemId = itemId; void move(root, state!, anchor.columnId || ""); }
+        else void reorder(root, state!, itemId, anchor.id);
+        return;
+      }
+      const lane = target.closest<HTMLElement>("[data-drop-column]");
+      if (!lane) return;
+      const columnId = lane.dataset.dropColumn || "";
+      if (!columnId) return;
+      event.preventDefault();
+      if (item.columnId !== columnId) { state!.itemId = itemId; void move(root, state!, columnId); }
+      else {
+        const siblings = state!.board.items.filter(entry => entry.columnId === columnId && entry.id !== itemId);
+        void reorder(root, state!, itemId, siblings.at(-1)?.id || null);
+      }
+    });
+    root.addEventListener("submit", event => {
+      const form = event.target as HTMLFormElement, kind = form.dataset.form; if (!kind) return; event.preventDefault();
+      const data = new FormData(form);
+      if (kind === "move") void move(root, state!, String(data.get("column") || ""));
+      if (kind === "columns" && state!.board && !state!.busy) {
+        const columns = state!.columnsDraft.map(column => ({ ...column, name: column.name.trim() }));
+        state!.busy = true; state!.message = "Atualizando colunas no GitHub…"; state!.error = ""; render(state!.root || root, state!);
+        void updateProjectKanbanColumns({ projectId: state!.projectId, boardId: state!.board!.board.id, columns })
+          .then(result => { state!.dialog = null; state!.message = result.verified ? "Colunas atualizadas e confirmadas no GitHub." : "O GitHub recebeu a alteração, mas a releitura não confirmou todas as colunas."; return load(state!.root || root, state!, true); })
+          .catch(error => { state!.error = error instanceof Error ? error.message : "Não foi possível atualizar as colunas."; })
+          .finally(() => { state!.busy = false; render(state!.root || root, state!); });
+      }
+      if (kind === "create" && state!.board && !state!.busy) {
+        const title = String(data.get("title") || "").trim(), body = String(data.get("body") || ""), column = String(data.get("column") || "");
+        if (!title || !column) return;
+        state!.busy = true; state!.message = "Criando rascunho no GitHub Projects…"; state!.error = ""; render(state!.root || root, state!);
+        void createProjectKanbanCard({ projectId: state!.projectId, boardId: state!.board!.board.id, title, body, toColumnId: column })
+          .then(result => { state!.dialog = null; state!.message = result.verified ? "Card criado e colocado na coluna selecionada." : result.warning || "Card criado; confira a coluna no GitHub."; return load(state!.root || root, state!, true); })
+          .catch(error => { state!.error = error instanceof Error ? error.message : "Não foi possível criar o card."; })
+          .finally(() => { state!.busy = false; render(state!.root || root, state!); });
+      }
+    });
+  }
+  render(root, state);
+  if (!state.loaded && !state.loading) void load(root, state);
+}

@@ -47,8 +47,8 @@ describe("estrutura vertical do Portal",()=>{
   expect(css).toContain(".integration-card > .ds-card > .ds-card-body{");
   expect(css).toContain("display:flex;flex-direction:row;align-items:center");
  });
- it("mantém as oito abas da central individual",()=>{
-  for(const id of ["overview","development","homologation","evidence","decisions","resources","agents","environments"])expect(main).toContain("id:'"+id+"'");
+ it("mantém as nove abas da central individual",()=>{
+  for(const id of ["overview","development","kanban","homologation","evidence","decisions","resources","agents","environments"])expect(main).toContain("id:'"+id+"'");
   expect(main).toContain("project-section-content");
  });
  it("preserva header, navegação e footer e atualiza apenas main entre rotas",()=>{

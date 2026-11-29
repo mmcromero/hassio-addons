@@ -36,6 +36,7 @@ RUN chmod 0755 /app/run.sh \
  && node --version \
  && node -e 'const v=process.versions.node.split(".").map(Number); if(v[0]<20||(v[0]===20&&v[1]<11)) process.exit(1)' \
  && node --check /app/server/index.mjs \
+ && node --check /app/server/kanban.mjs \
  && node --check /app/server/credential-catalog.mjs \
  && node --check /app/server/github.mjs \
  && node --check /app/server/ingress.mjs \

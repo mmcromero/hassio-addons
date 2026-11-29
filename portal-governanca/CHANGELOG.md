@@ -1,3 +1,9 @@
+## 0.1.0-dev.63 — 29/11/2026
+
+- Adiciona a aba Kanban na Central do Projeto com leitura, movimentação/reordenação de cards e gerenciamento seguro de colunas GitHub Projects V2.
+- Exibe detalhes de Issues e permite criar rascunhos; mantém edição de conteúdo da Issue no GitHub.
+- Adiciona credencial opcional `github_projects_token`, separada dos tokens de leitura e cadastro.
+
 ## 0.1.0-dev.62 — 29/11/2026
 
 - Exibe também a finalidade e o local de configuração nos cards de credenciais, além dos demais metadados.

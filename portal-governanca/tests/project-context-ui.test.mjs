@@ -4,6 +4,7 @@ import fs from "node:fs";
 const main=fs.readFileSync(new URL("../src/main.ts",import.meta.url),"utf8");
 const api=fs.readFileSync(new URL("../src/api/client.ts",import.meta.url),"utf8");
 const server=fs.readFileSync(new URL("../server/index.mjs",import.meta.url),"utf8");
+const kanban=fs.readFileSync(new URL("../src/project-kanban.ts",import.meta.url),"utf8");
 
 describe("central de projeto e contexto universal",()=>{
  it("mantém apenas operações globais no menu principal",()=>{
@@ -67,6 +68,18 @@ describe("central de projeto e contexto universal",()=>{
   expect(main).toContain("GitHub Codespaces");
   expect(main).toContain("runnerProjectId(p.id)");
   expect(main).toContain("projectIdsMatch(m.projectId, projectId)");
+ });
+ it("monta o Kanban somente na aba do projeto e mantém a API isolada",()=>{
+  expect(main).toContain("projectSection === 'kanban'");
+  expect(main).toContain("data-project-kanban");
+  expect(main).toContain("mountProjectKanban");
+  expect(server).toContain("/api/v1/kanban");
+  expect(server).toContain("createProjectKanbanClient");
+ });
+ it("não oferece a coluna atual como destino ao mover um card",()=>{
+  expect(kanban).toContain("filter(column => column.id !== item?.columnId)");
+  expect(kanban).toContain("Não há outra coluna disponível para este card.");
+  expect(kanban).toContain("state.busy || !targetColumns.length");
  });
  it("não mostra evidência de build do Portal dentro de outros projetos",()=>{
   expect(main).toContain("projectId === 'portal-governanca' ? buildEvidencePanel()");

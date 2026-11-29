@@ -1,0 +1,118 @@
+import { describe, expect, it } from "vitest";
+import { createProjectKanbanClient, ProjectKanbanError } from "../server/kanban.mjs";
+
+function fixture({ linked = true } = {}) {
+  let column = "todo";
+  let createdId = null;
+  const board = { id: "PVT_kwHOA", number: 7, title: "Portal de Governança", url: "https://github.com/users/mmcromero/projects/7", repositories: linked ? ["mmcromero/portal-governanca"] : ["mmcromero/outro"] };
+  let options = [{ id: "todo", name: "A fazer", color: "GRAY" }, { id: "doing", name: "Em execução", color: "BLUE" }];
+  const items = [{ id: "ITEM_1", kind: "issue", number: 12, title: "Implementar Kanban", url: "https://github.com/mmcromero/portal-governanca/issues/12", state: "OPEN", columnId: column }];
+  const calls = [];
+  const response = data => ({ ok: true, status: 200, json: async () => data });
+  const fetchImpl = async (url, init = {}) => {
+    calls.push({ url: String(url), init });
+    if (String(url).includes("graphql")) {
+      const body = JSON.parse(init.body || "{}"), query = body.query || "";
+      if (query.includes("projectsV2(first:50")) return response({ data: { user: { projectsV2: { nodes: [{ ...board, closed: false, repositories: { nodes: board.repositories.map(nameWithOwner => ({ nameWithOwner })) } }], pageInfo: { hasNextPage: false, endCursor: null } } } } });
+      if (query.includes("fields(first:50)")) return response({ data: { node: { fields: { nodes: [{ id: "FIELD_STATUS", name: "Status", options }] } } } });
+      if (query.includes("items(first:100")) {
+        const rows = [...items];
+        if (createdId) rows.push({ id: createdId, kind: "draft", title: "Novo rascunho", url: null, state: null, columnId: column, draftBody: "Descrição" });
+        return response({ data: { node: { items: { nodes: rows.map(item => ({ id: item.id, updatedAt: "2026-11-28T12:00:00Z", content: item.kind === "draft" ? { __typename: "DraftIssue", title: item.title, body: item.draftBody } : { __typename: "Issue", number: item.number, title: item.title, url: item.url, state: item.state }, fieldValueByName: { optionId: item.columnId, name: options.find(option => option.id === item.columnId)?.name } })), pageInfo: { hasNextPage: false, endCursor: null } } } } });
+      }
+      if (query.includes("updateProjectV2ItemFieldValue")) { column = body.variables.option; const target = items.find(item => item.id === body.variables.item); if (target) target.columnId = column; return response({ data: { updateProjectV2ItemFieldValue: { projectV2Item: { id: body.variables.item } } } }); }
+      if (query.includes("updateProjectV2Field")) {
+        options = body.variables.options.map((option, index) => ({ id: option.id || "column_new_" + index, name: option.name, color: option.color }));
+        return response({ data: { updateProjectV2Field: { projectV2Field: { id: "FIELD_STATUS", options } } } });
+      }
+      if (query.includes("updateProjectV2ItemPosition")) {
+        const index = items.findIndex(item => item.id === body.variables.item);
+        const [moved] = items.splice(index, 1);
+        const anchor = body.variables.after ? items.findIndex(item => item.id === body.variables.after) : -1;
+        items.splice(anchor + 1, 0, moved);
+        return response({ data: { updateProjectV2ItemPosition: { items: { totalCount: items.length } } } });
+      }
+      if (query.includes("addProjectV2DraftIssue")) { createdId = "DRAFT_1"; return response({ data: { addProjectV2DraftIssue: { projectItem: { id: createdId } } } }); }
+      throw new Error("GraphQL inesperado: " + query.slice(0, 80));
+    }
+    if (String(url).includes("/issues/12")) return response({ title: "Implementar Kanban", state: "open", body: "Descrição interna da Issue", labels: [{ name: "P1" }], assignees: [{ login: "mmcromero" }] });
+    throw new Error("URL inesperada: " + url);
+  };
+  const client = createProjectKanbanClient({
+    projectsToken: "projects-token", issuesToken: "issues-token", fetchImpl,
+    getPortfolio: async () => ({ projects: [{ id: "portal-governanca", repositories: [{ fullName: "mmcromero/portal-governanca" }] }] })
+  });
+  return { client, calls, board, items };
+}
+
+describe("GitHub Projects V2 no detalhe do projeto", () => {
+  it("associa o quadro somente quando ele está ligado a um repositório do projeto", async () => {
+    const linked = fixture();
+    const result = await linked.client.getBoard({ projectId: "portal-governanca" });
+    expect(result.board?.board.title).toBe("Portal de Governança");
+    expect(result.board?.items).toHaveLength(1);
+    const unlinked = fixture({ linked: false });
+    const empty = await unlinked.client.getBoard({ projectId: "portal-governanca" });
+    expect(empty.boards).toHaveLength(0);
+    expect(empty.board).toBeNull();
+  });
+  it("lê o conteúdo interno da Issue pela credencial de leitura existente", async () => {
+    const { client, calls } = fixture();
+    const board = await client.getBoard({ projectId: "portal-governanca" });
+    const detail = await client.getCard({ projectId: "portal-governanca", boardId: board.board.board.id, itemId: "ITEM_1" });
+    expect(detail.body).toBe("Descrição interna da Issue");
+    expect(detail.labels).toEqual(["P1"]);
+    expect(calls.some(call => call.url.includes("/issues/12"))).toBe(true);
+  });
+  it("bloqueia uma movimentação baseada em status desatualizado", async () => {
+    const { client, calls } = fixture();
+    await expect(client.moveCard({ projectId: "portal-governanca", boardId: "PVT_kwHOA", itemId: "ITEM_1", toColumnId: "doing", expectedColumnId: "done" })).rejects.toMatchObject({ status: 409, code: "KANBAN_CONFLICT" });
+    expect(calls.some(call => JSON.parse(call.init.body || "{}").query?.includes("updateProjectV2ItemFieldValue"))).toBe(false);
+  });
+  it("move o card e confirma o status relendo o Project V2", async () => {
+    const { client } = fixture();
+    const result = await client.moveCard({ projectId: "portal-governanca", boardId: "PVT_kwHOA", itemId: "ITEM_1", toColumnId: "doing", expectedColumnId: "todo" });
+    expect(result.verified).toBe(true);
+    expect(result.toColumnId).toBe("doing");
+  });
+  it("impede remover coluna que ainda contém cards", async () => {
+    const { client } = fixture();
+    await expect(client.updateColumns({ projectId: "portal-governanca", boardId: "PVT_kwHOA", columns: [{ id: "doing", name: "Em execução", color: "BLUE" }] }))
+      .rejects.toMatchObject({ status: 409, code: "KANBAN_COLUMN_NOT_EMPTY" });
+  });
+  it("renomeia e adiciona colunas com confirmação de releitura", async () => {
+    const { client } = fixture();
+    const result = await client.updateColumns({ projectId: "portal-governanca", boardId: "PVT_kwHOA", columns: [
+      { id: "todo", name: "A fazer agora", color: "GRAY" },
+      { id: "doing", name: "Em execução", color: "BLUE" },
+      { id: null, name: "Concluído", color: "GREEN" }
+    ] });
+    expect(result.verified).toBe(true);
+    expect(result.columns.map(column => column.name)).toEqual(["A fazer agora", "Em execução", "Concluído"]);
+  });
+  it("reordena cards dentro da mesma coluna e confirma a posição", async () => {
+    const { client, items } = fixture();
+    items.push({ id: "ITEM_2", kind: "issue", number: 13, title: "Segunda Issue", url: "https://github.com/mmcromero/portal-governanca/issues/13", state: "OPEN", columnId: "todo" });
+    const result = await client.reorderCard({ projectId: "portal-governanca", boardId: "PVT_kwHOA", itemId: "ITEM_1", afterItemId: "ITEM_2", expectedColumnId: "todo" });
+    expect(result.verified).toBe(true);
+    expect(items.map(item => item.id)).toEqual(["ITEM_2", "ITEM_1"]);
+  });
+  it("cria um rascunho e o coloca na coluna escolhida", async () => {
+    const { client } = fixture();
+    const result = await client.createCard({ projectId: "portal-governanca", boardId: "PVT_kwHOA", title: "Novo card", body: "Descrição", toColumnId: "doing" });
+    expect(result.itemId).toBe("DRAFT_1");
+    expect(result.verified).toBe(true);
+  });
+  it("não envia o corpo de DraftIssue na resposta resumida do quadro", async () => {
+    const { client } = fixture();
+    await client.createCard({ projectId: "portal-governanca", boardId: "PVT_kwHOA", title: "Novo card", body: "Descrição privada", toColumnId: "doing" });
+    const result = await client.getBoard({ projectId: "portal-governanca" });
+    const draft = result.board.items.find(item => item.id === "DRAFT_1");
+    expect(draft).toBeDefined();
+    expect(draft).not.toHaveProperty("draftBody");
+  });
+  it("não tenta consultar GitHub Projects sem a credencial separada", async () => {
+    const client = createProjectKanbanClient({ getPortfolio: async () => ({ projects: [{ id: "portal-governanca", repositories: [{ fullName: "mmcromero/portal-governanca" }] }] }) });
+    await expect(client.getBoard({ projectId: "portal-governanca" })).rejects.toBeInstanceOf(ProjectKanbanError);
+  });
+});

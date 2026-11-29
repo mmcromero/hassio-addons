@@ -1,6 +1,6 @@
 # Portal de Governança — add-on Home Assistant
 
-**Candidata:** 0.1.0-dev.48.
+**Candidata:** 0.1.0-dev.63.
 
 Add-on independente para Home Assistant OS, acessado exclusivamente pelo Ingress. Esta pasta é o pacote de distribuição gerado a partir do repositório-fonte mmcromero/portal-governanca; não é uma segunda fonte de código.
 
@@ -12,6 +12,8 @@ Add-on independente para Home Assistant OS, acessado exclusivamente pelo Ingress
 - Sem login Basic duplicado no Ingress.
 - GitHub é opcional; token Fine-grained somente leitura permanece no servidor.
 - Cadastro controlado de projetos usa credencial Fine-grained separada, opcional, para criar somente o marcador .portal-governanca.json.
+- Kanban usa `github_projects_token` opcional e separado, com escopo `project` para GitHub Projects V2; a leitura do conteúdo das Issues continua usando o token read-only existente.
+- Ações Kanban incluem mover e reordenar cards, gerenciar colunas com proteção contra remoção de colunas ocupadas e criar rascunhos no Project V2; edição de título/descrição de Issues continua no GitHub.
 - A integração Supervisor usa exclusivamente hassio_api com hassio_role default e um bridge isolado que consulta slugs allowlisted por GET. Não usa manager/admin, homeassistant_api, Docker API, host network ou portas públicas.
 - O token Supervisor permanece isolado no processo bridge; o processo Node principal não recebe SUPERVISOR_TOKEN, HASSIO_TOKEN ou SUPERVISOR_API.
 - Integração n8n é somente leitura e não executa nem ativa workflows.

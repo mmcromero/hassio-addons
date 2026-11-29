@@ -66,6 +66,23 @@ describe("build autossuficiente do add-on",()=>{
   expect(client).not.toContain("N8N_API_KEY");
   expect(client).not.toContain("X-N8N-API-KEY");
  });
+ it("isola o Kanban do projeto e sua credencial Projects V2",()=>{
+  const dockerPath=fs.existsSync(path.join(root,"Dockerfile"))?path.join(root,"Dockerfile"):path.join(root,"addon/Dockerfile");
+  const docker=fs.readFileSync(dockerPath,"utf8");
+  const config=fs.readFileSync(path.join(root,"addon/config.yaml"),"utf8");
+  const runPath=fs.existsSync(path.join(root,"run.sh"))?path.join(root,"run.sh"):path.join(root,"addon/run.sh");
+  const run=fs.readFileSync(runPath,"utf8");
+  const server=fs.readFileSync(path.join(root,"server/index.mjs"),"utf8");
+  expect(fs.existsSync(path.join(root,"server/kanban.mjs"))).toBe(true);
+  expect(docker).toContain("node --check /app/server/kanban.mjs");
+  expect(config).toContain('github_projects_token: "password?"');
+  expect(run).toContain("GITHUB_PROJECTS_TOKEN");
+  expect(server).toContain("createProjectKanbanClient");
+  expect(server).toContain("/api/v1/kanban/move");
+  expect(server).toContain("/api/v1/kanban/reorder");
+  expect(server).toContain("/api/v1/kanban/columns");
+  expect(server).toContain("sameOrigin(req)");
+ });
  it("Dockerfile executa npm ci, testes e build antes da imagem runtime",()=>{
   const dockerPath=fs.existsSync(path.join(root,"Dockerfile"))?path.join(root,"Dockerfile"):path.join(root,"addon/Dockerfile");
   const docker=fs.readFileSync(dockerPath,"utf8");

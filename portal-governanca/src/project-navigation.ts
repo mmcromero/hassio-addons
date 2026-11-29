@@ -1,9 +1,9 @@
 export type PortalView = "overview" | "agents" | "missions" | "projects" | "register" | "environments" | "automations" | "credentials";
-export type ProjectSection = "overview" | "development" | "homologation" | "evidence" | "decisions" | "agents" | "environments" | "resources";
+export type ProjectSection = "overview" | "development" | "kanban" | "homologation" | "evidence" | "decisions" | "agents" | "environments" | "resources";
 export type PortalRoute = { view: PortalView; projectId: string | null; section: ProjectSection };
 
 const views = new Set<PortalView>(["overview","agents","missions","projects","register","environments","automations","credentials"]);
-const sections = new Set<ProjectSection>(["overview","development","homologation","evidence","decisions","agents","environments","resources"]);
+const sections = new Set<ProjectSection>(["overview","development","kanban","homologation","evidence","decisions","agents","environments","resources"]);
 const idPattern = /^[a-z0-9]+(?:[-_][a-z0-9]+)*$/;
 
 export function parsePortalHash(hash: string): PortalRoute {
