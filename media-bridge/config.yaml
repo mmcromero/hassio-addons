@@ -1,6 +1,6 @@
 name: "Fábrica de Ideias - Gerenciador de Mídias"
 slug: umdoislab_media_bridge
-version: "0.1.17"
+version: "0.1.18"
 description: "Ponte interna autenticada para organizar a cópia do acervo da Umdoislab no MIDIAS2."
 url: https://github.com/mmcromero/hassio-addons/tree/main/media-bridge
 arch:
