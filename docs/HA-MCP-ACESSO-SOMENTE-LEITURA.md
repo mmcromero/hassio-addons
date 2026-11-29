@@ -1,7 +1,7 @@
 # HA-MCP — acesso operacional de leitura e escrita pelo ChatGPT
 
 **Registro:** 22/11/2026 · **Responsável:** Infraestrutura / Governança  
-**Estado:** HA-MCP e túnel n8n migrado para o Raspberry Pi; consultas pelos dois túneis homologadas após interromper o processo do Windows. Recuperação após reinício do Core/host ainda pendente.  
+**Estado:** HA-MCP e túnel n8n migrados para o Raspberry Pi; consultas pelos dois túneis homologadas após interromper o processo do Windows. A recuperação independente após indisponibilidade do Core/host continua pendente e está documentada na [Issue #79 — HA-EMERGENCY-MCP-001](https://github.com/mmcromero/hassio-addons/issues/79) e no [estudo técnico](HA-EMERGENCY-MCP-001.md).  
 **Escopo:** referência central para todas as equipes dos projetos que compartilham o Home Assistant. Esta página pública não é um perfil de conexão nem contém credenciais.
 
 ## ATUALIZAÇÃO VIGENTE — 25/11/2026: escrita autorizada pelo proprietário
