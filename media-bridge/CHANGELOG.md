@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.28 — 2026-11-29
+- Ao abrir o app, inicia automaticamente o Tinder manual (antes o painel ficava em estado de carregamento até clicar novamente na aba Tinder).
+- Mantém a Galeria completa acessível pela aba própria; o Tinder continua restrito às fotografias sem classificação.
+- Teste estático garante o acionamento automático de `tinderLoad()` no carregamento inicial.
+
+
 ## 0.1.27 — 2026-11-29
 - Restaura a navegação entre Tinder Manual e Galeria completa; remove a ocultação global que escondia galeria, modal e indicadores.
 - Galeria lista o inventário integral das quatro pastas anuais, independentemente de classificação, com filtros para sem classificação e cada uma das três categorias manuais.
