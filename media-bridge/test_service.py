@@ -637,9 +637,10 @@ class TinderTests(unittest.TestCase):
             bridge = MediaBridge(Client(), AuditLog(os.path.join(tmp,"audit")), "/MIDIAS2/UMDOISLAB-ACERVO", "catalogo-bridge")
             reviews = ReviewStore(os.path.join(tmp,"reviews"))
             snapshot = ManifestSnapshotStore(os.path.join(tmp,"manifest"))
-            snapshot.save({"totalAssets":2,"items":[
+            snapshot.save({"totalAssets":3,"items":[
                 {"asset_path":"/Fotos/a.jpg","pending_row_ids":[],"suggestions":[{"review_status":"ACEITO_AUTOMATICAMENTE"}]},
-                {"asset_path":"/Fotos/b.jpg","pending_row_ids":[7],"suggestions":[{"review_status":"PENDENTE_REVISAO_HUMANA"}]}
+                {"asset_path":"/Fotos/b.jpg","pending_row_ids":[7],"suggestions":[{"review_status":"PENDENTE_REVISAO_HUMANA"}]},
+                {"asset_path":"/Fotos/video.mp4","pending_row_ids":[8],"suggestions":[{"review_status":"PENDENTE_REVISAO_HUMANA"}]}
             ]})
             queue = DecisionQueue(os.path.join(tmp,"queue"))
             server = ThreadingHTTPServer(("127.0.0.1",0),build_handler(bridge,"k"*40,reviews,None,snapshot,queue))
@@ -652,6 +653,7 @@ class TinderTests(unittest.TestCase):
                         return json.loads(response.read())
                 self.assertEqual(call()["paths"],["Fotos/b.jpg"])
                 self.assertEqual(call()["total"],2)
+                self.assertNotIn("Fotos/video.mp4",call()["paths"])
                 self.assertEqual(call({"path":"Fotos/b.jpg","decision":"1-2_LAB"})["relevance_class"],"1-2_LAB")
                 self.assertEqual(call()["paths"],[])
                 self.assertEqual(call()["completed"],2)
