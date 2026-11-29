@@ -83,20 +83,31 @@ A primeira tentativa de build da galeria falhou: 5 testes falharam e 1 apresento
 O FileBrowser Quantum 2.1.0 retorna a listagem de /api/resources/items como objeto com a propriedade files, contendo nomes de arquivos (strings), não objetos com name/type. A galeria normaliza esses nomes e filtra imagens pela extensão antes de solicitar miniaturas. O endpoint de preview continua fornecendo MIME e bytes reais pela ponte. A validação da galeria deve confirmar contagem de imagens e miniaturas visíveis numa pasta conhecida.
 
 
-## Integração n8n da galeria — versão 0.1.8
+## Integração n8n da galeria — 0.1.15+
 
-- GET interno `/v1/suggestions` consulta o workflow autenticado `UmDoisLab — API da Galeria e Manifesto` e apresenta os resultados da Data Table `UmDoisLab_Acervo_Manifesto`.
-- As sugestões são agrupadas por caminho de arquivo e as decisões já confirmadas são exibidas como estado humano, sem sobrescrever os campos originais da IA.
-- POST interno `/v1/decision` encaminha a decisão humana e os IDs pendentes ao n8n. O n8n atualiza cada registro pelo ID interno, nunca usa o caminho como chave de atualização.
-- A Fase 1 não exige top_group. As sugestões de grupo da IA aparecem apenas como informação não confirmada.
-- A chave de autenticação fica na ponte/add-on; o navegador nunca recebe a chave do n8n.
-- Conteúdo que pareça conter dados de documentos pessoais é mascarado na resposta da API antes de chegar ao navegador.
-- O workflow de triagem automática permanece desativado; esta integração não dispara chamadas de IA nem reclassificação em massa.
+### Direção da comunicação
 
+A comunicação de dados ocorre somente de n8n → Media Bridge. Os webhooks experimentais GET/POST foram removidos e o workflow não expõe endpoints de entrada.
 
-## Correção de rede interna — 0.1.9
-A ponte usa o endereço do container n8n na porta interna 80 (`a0d7b954-n8n:80`), não a porta 5678 publicada no host. Isso mantém a comunicação na rede interna entre add-ons e permite aplicar a lista de IPs autorizados do webhook sem passar pelo NAT do host. A lista do webhook permite somente o IP interno atual do Media Bridge (`172.30.33.27`).
+### Sincronização do manifesto
 
+- O workflow ativo lê a Data Table UmDoisLab_Acervo_Manifesto, agrupa os registros por asset_path e envia o snapshot ao endpoint autenticado POST /v1/manifest/sync.
+- O snapshot é gravado em /data/manifest.json por escrita atômica, com permissão 0600 e validação de caminhos e duplicações.
+- A Data Table do n8n continua sendo a fonte oficial. O JSON local é somente cache de leitura para a galeria.
+- GET /v1/suggestions serve o cache local. GET /v1/sync-status informa o estado e o horário da última sincronização.
 
-## 0.1.10 — confiança no Ingress
-A ponte encaminha `X-Hass-Source: core.ingress` à API n8n somente quando a solicitação original foi validada pelo Ingress do Home Assistant. O n8n continua restrito ao IP interno do Media Bridge (`172.30.33.27`). A chamada não reutiliza a credencial `X-Bridge-Key` inválida nem expõe segredo ao navegador.
+### Decisões humanas
+
+- POST /v1/decision valida origem, caminho, tipo de arquivo e IDs; grava a decisão em /data/decisions.jsonl (append-only, fsync, permissão 0600).
+- O workflow agenda GET /v1/decisions/pending, atualiza cada linha do manifesto por ID único e relê os registros.
+- O ACK só é aceito quando a releitura confirma todos os IDs e a quantidade atualizada corresponde ao lote.
+- GET /v1/decision-status permite à interface distinguir PENDING de CONFIRMED.
+- Em falha de n8n, a decisão permanece na fila e pode ser reprocessada; a atualização no manifesto é idempotente e não sobrescreve decisões humanas já existentes.
+
+### Segurança e escopo
+
+- X-Bridge-Key é usado somente em chamadas servidor-servidor n8n → Media Bridge; nunca é exposto ao navegador, URL ou Git.
+- Nenhum webhook experimental permanece ativo.
+- A classificação automática original permanece inativa; o workflow de sincronização não chama provedores de IA nem inicia classificação em massa.
+- A galeria exclui o acervo de brincos nesta etapa e não move, renomeia ou apaga arquivos.
+- Sugestões de IA permanecem separadas de human_decision. O manifesto é a fonte oficial das decisões confirmadas.
