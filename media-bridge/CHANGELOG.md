@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.17 — 2026-11-29
+- Adiciona Tinder manual independente do n8n, com decisões locais append-only e retomada após gravação.
+- Exclui da fila decisões humanas já registradas e sugestões automáticas aceitas no manifesto.
+- Preserva arquivos originais; permite classificar 1-2_LAB sem exigir grupo nesta primeira etapa.
+- Testes dirigidos cobrem persistência e exclusão/retomada da fila.
+
+
 ## 0.1.16 — 2026-11-29
 - A galeria exibe o estado real do snapshot (SYNCED/aguardando) e o horário da última sincronização.
 - Contador e filtro de pendentes excluem decisões já enfileiradas ou confirmadas, evitando contagem incorreta durante o ciclo de sincronização.
