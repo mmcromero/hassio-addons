@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.21 — 2026-11-29
+- Tinder manual independente do manifesto e da classificação automática: inventaria recursivamente somente Fotos de 2023, Fotos de 2024, Fotos de 2025 e Fotos de 2026.
+- Três decisões: Não interessa, Um Dois Lab Produtos e Um Dois Lab Institucional.
+- Interface com botão vermelho grande à esquerda e dois botões empilhados à direita; nome da marca sempre por extenso, sem numerais.
+- Reset explícito das classificações locais, fila de decisões e cache legado; originais preservados.
+- Testes cobrem as três decisões, reset, inclusão exclusiva das quatro pastas anuais e exclusão de sidecars/vídeos.
+
+
 ## 0.1.20 — 2026-11-29
 - Exclui vídeos, áudio e documentos da fila manual do Tinder; somente extensões de imagem/fotografia entram na revisão.
 - O contador passa a considerar somente imagens do manifesto, não todos os ativos mistos.
