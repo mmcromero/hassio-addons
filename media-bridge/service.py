@@ -486,10 +486,12 @@ class N8nManifestClient:
                 detail = {}
             error = detail.get("error") if isinstance(detail, dict) else None
             if isinstance(error, dict):
-                message = error.get("message") or error.get("code") or "Falha na API do manifesto"
+                message = error.get("message") or error.get("code")
             else:
-                message = detail.get("message") or error or detail.get("code") or "Falha na API do manifesto"
-            raise BridgeError(str(message)[:240], exc.code)
+                message = detail.get("message") or error or detail.get("code")
+            if not message:
+                message = raw.decode("utf-8", "replace").strip() or "resposta sem detalhe"
+            raise BridgeError(("Falha na API do manifesto (HTTP %d): %s" % (exc.code, str(message)))[:240], exc.code)
         except (URLError, TimeoutError, OSError) as exc:
             raise BridgeError("Não foi possível conectar ao n8n para acessar o manifesto", 502) from exc
         if len(raw) > 8 * 1024 * 1024:
