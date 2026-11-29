@@ -922,7 +922,7 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
             if route == "/health":
                 self._send(200, {"ok": True, "service": "media-bridge", "configured": bridge is not None})
                 return
-            if route in ("/v1/items", "/v1/search", "/v1/metadata", "/v1/preview", "/v1/reviews") and bridge is None:
+            if route in ("/v1/items", "/v1/search", "/v1/metadata", "/v1/preview", "/v1/reviews", "/v1/media", "/v1/tinder") and bridge is None:
                 self._send(503, {"error": "not_configured"})
                 return
             if not allowed or route is None:
@@ -970,6 +970,21 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
                     mime, raw = bridge.client.preview(path, params.get("size", ["small"])[0])
                     self._send(200, {"mime": mime, "bytes": len(raw),
                                      "base64": base64.b64encode(raw).decode("ascii")})
+                elif route == "/v1/media":
+                    inventory = inventory_store.refresh(bridge)
+                    local_reviews = reviews.list_latest()
+                    counts = {"NAO_INTERESSA": 0, "UM_DOIS_LAB_PRODUTOS": 0,
+                              "UM_DOIS_LAB_INSTITUCIONAL": 0}
+                    for decision in local_reviews.values():
+                        category = decision.get("relevance_class")
+                        if category in counts:
+                            counts[category] += 1
+                    total = len(inventory["paths"])
+                    classified = sum(1 for path in inventory["paths"] if path in local_reviews)
+                    self._send(200, {"paths": inventory["paths"], "reviews": local_reviews,
+                                     "total": total, "classified": classified,
+                                     "pending": total - classified, "categories": counts,
+                                     "counts_by_year": inventory["counts"]})
                 elif route == "/v1/reviews":
                     self._send(200, reviews.list_latest())
                 elif route == "/v1/tinder":
