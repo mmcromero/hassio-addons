@@ -64,3 +64,12 @@
 - Normaliza FileBrowser /api/resources/items: o Quantum retorna {files: [nomes]} e a galeria agora converte cada nome em item de interface antes de filtrar imagens.
 - Mantém preview real pela ponte, classificação humana e persistência append-only.
 - Build ARM64 e homologação visual pendentes.
+
+
+## 0.1.8 — Galeria integrada ao manifesto n8n (29/11/2026)
+- Apresenta sugestões já persistidas na Data Table do n8n junto às miniaturas, com confiança, justificativa e notas visuais.
+- Registra decisões humanas diretamente no manifesto, por IDs únicos e com trilha de auditoria.
+- Preserva os campos originais de classificação da IA; não cria histórico paralelo como fonte de verdade.
+- Retira a seleção de grupo da confirmação inicial de pertencimento.
+- Mantém imagens sem sugestão identificadas como aguardando IA, sem iniciar classificação em massa.
+- Adiciona cliente HTTP interno autenticado entre Media Bridge e n8n; a chave não é enviada ao navegador.

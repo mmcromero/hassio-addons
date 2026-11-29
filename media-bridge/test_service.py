@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 from http.server import ThreadingHTTPServer
 
-from service import AuditLog, BridgeError, FileBrowserClient, MediaBridge, ReviewStore, build_handler, safe_relative_path
+from service import AuditLog, BridgeError, FileBrowserClient, MediaBridge, N8nManifestClient, ReviewStore, build_handler, safe_relative_path
 
 
 class FakeClient:
@@ -460,5 +460,36 @@ class GalleryStaticTests(unittest.TestCase):
                     self.assertIn('MINIATURAS_3D', body)
             finally:
                 server.shutdown(); server.server_close(); thread.join(timeout=3)
+
+class N8nManifestClientTests(unittest.TestCase):
+    def test_get_and_post_use_private_header_and_json(self):
+        seen = []
+        class LocalHandler(__import__("http.server").server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen.append(("GET", self.path, self.headers.get("X-Bridge-Key")))
+                raw = json.dumps({"items": [], "totalAssets": 0}).encode()
+                self.send_response(200); self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw))); self.end_headers(); self.wfile.write(raw)
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length", "0"))
+                body = json.loads(self.rfile.read(length))
+                seen.append(("POST", self.path, self.headers.get("X-Bridge-Key"), body))
+                raw = json.dumps({"ok": True, "updated": len(body.get("row_ids", []))}).encode()
+                self.send_response(200); self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw))); self.end_headers(); self.wfile.write(raw)
+            def log_message(self, *args): pass
+        server = ThreadingHTTPServer(("127.0.0.1", 0), LocalHandler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True); thread.start()
+        try:
+            client = N8nManifestClient("secret", "http://127.0.0.1:%d/webhook" % server.server_address[1])
+            self.assertEqual(client.suggestions()["totalAssets"], 0)
+            result = client.save_decision({"asset_path": "/Fotos/test.jpg", "row_ids": [12], "decision": "REVISAR"})
+            self.assertTrue(result["ok"])
+            self.assertEqual(seen[0], ("GET", "/webhook/umdoislab-galeria-sugestoes", "secret"))
+            self.assertEqual(seen[1][0:3], ("POST", "/webhook/umdoislab-galeria-decisao", "secret"))
+            self.assertEqual(seen[1][3]["row_ids"], [12])
+        finally:
+            server.shutdown(); server.server_close(); thread.join(timeout=3)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

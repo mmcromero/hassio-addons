@@ -81,3 +81,14 @@ A primeira tentativa de build da galeria falhou: 5 testes falharam e 1 apresento
 
 ## Correção de listagem — candidata 0.1.7
 O FileBrowser Quantum 2.1.0 retorna a listagem de /api/resources/items como objeto com a propriedade files, contendo nomes de arquivos (strings), não objetos com name/type. A galeria normaliza esses nomes e filtra imagens pela extensão antes de solicitar miniaturas. O endpoint de preview continua fornecendo MIME e bytes reais pela ponte. A validação da galeria deve confirmar contagem de imagens e miniaturas visíveis numa pasta conhecida.
+
+
+## Integração n8n da galeria — versão 0.1.8
+
+- GET interno `/v1/suggestions` consulta o workflow autenticado `UmDoisLab — API da Galeria e Manifesto` e apresenta os resultados da Data Table `UmDoisLab_Acervo_Manifesto`.
+- As sugestões são agrupadas por caminho de arquivo e as decisões já confirmadas são exibidas como estado humano, sem sobrescrever os campos originais da IA.
+- POST interno `/v1/decision` encaminha a decisão humana e os IDs pendentes ao n8n. O n8n atualiza cada registro pelo ID interno, nunca usa o caminho como chave de atualização.
+- A Fase 1 não exige top_group. As sugestões de grupo da IA aparecem apenas como informação não confirmada.
+- A chave de autenticação fica na ponte/add-on; o navegador nunca recebe a chave do n8n.
+- Conteúdo que pareça conter dados de documentos pessoais é mascarado na resposta da API antes de chegar ao navegador.
+- O workflow de triagem automática permanece desativado; esta integração não dispara chamadas de IA nem reclassificação em massa.

@@ -15,6 +15,7 @@ mapping = {
     "bridge_api_key": "BRIDGE_API_KEY",
     "audit_log": "AUDIT_LOG",
     "port": "PORT",
+    "n8n_webhook_base_url": "N8N_WEBHOOK_BASE_URL",
 }
 for source, target in mapping.items():
     if source in options and options[source] is not None:

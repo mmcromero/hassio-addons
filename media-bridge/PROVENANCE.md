@@ -51,3 +51,11 @@
 - Evidência runtime: GET /v1/preview para JPEG real retornou HTTP 200, MIME image/jpeg e 12.537 bytes.
 - Interface corrigida para normalizar files[] em objetos de galeria antes do filtro por extensão.
 - Build 0.1.7 e homologação visual pendentes.
+
+
+## Candidata 0.1.8 — integração n8n (29/11/2026)
+- Workflow API: `wFuv1XubyU7IQxOo` (publicado), endpoints autenticados GET sugestões e POST decisão humana.
+- Data Table: `SBJAgB7Rz8d1VHxn` (`UmDoisLab_Acervo_Manifesto`).
+- Media Bridge consulta n8n pelo host interno `a0d7b954-n8n:5678` com a mesma credencial privada X-Bridge-Key já usada na ponte.
+- Decisões atualizam somente colunas humanas por IDs únicos; sugestões e campos de IA permanecem intactos.
+- Build ARM64 e smoke test de integração no Home Assistant pendentes.

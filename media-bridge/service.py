@@ -455,6 +455,53 @@ class MediaBridge:
 
 
 
+class N8nManifestClient:
+    """Authenticated bridge to the n8n manifest API; the browser never sees its key."""
+    def __init__(self, api_key: str, base_url: str = "http://a0d7b954-n8n:5678/webhook"):
+        self.api_key = api_key
+        self.base_url = base_url.rstrip("/")
+
+    def request(self, endpoint: str, method: str = "GET", payload=None):
+        if endpoint not in ("umdoislab-galeria-sugestoes", "umdoislab-galeria-decisao"):
+            raise BridgeError("Endpoint do manifesto não permitido", 404)
+        data = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
+        headers = {"Accept": "application/json", "X-Bridge-Key": self.api_key}
+        if data is not None:
+            headers["Content-Type"] = "application/json"
+        req = Request(self.base_url + "/" + endpoint, data=data, headers=headers, method=method)
+        opener = build_opener(ProxyHandler({}), NoRedirect())
+        try:
+            with opener.open(req, timeout=30) as response:
+                raw = response.read(8 * 1024 * 1024 + 1)
+                status = response.status
+        except HTTPError as exc:
+            raw = exc.read(65536)
+            try:
+                detail = json.loads(raw.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                detail = {}
+            raise BridgeError(str(detail.get("message") or detail.get("error") or "Falha na API do manifesto"), exc.code)
+        except (URLError, TimeoutError, OSError) as exc:
+            raise BridgeError("Não foi possível conectar ao n8n para acessar o manifesto", 502) from exc
+        if len(raw) > 8 * 1024 * 1024:
+            raise BridgeError("Resposta do manifesto excede 8 MiB", 502)
+        if status < 200 or status >= 300:
+            raise BridgeError("Resposta HTTP inválida da API do manifesto", status)
+        try:
+            result = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise BridgeError("Resposta JSON inválida da API do manifesto", 502) from exc
+        if not isinstance(result, dict):
+            raise BridgeError("Formato inválido da API do manifesto", 502)
+        return result
+
+    def suggestions(self):
+        return self.request("umdoislab-galeria-sugestoes", "GET")
+
+    def save_decision(self, payload):
+        return self.request("umdoislab-galeria-decisao", "POST", payload)
+
+
 class ReviewStore:
     """Append-only human decisions; source photos are never changed."""
     ALLOWED = {"1-2_LAB", "NAO_INTERESSA", "REVISAR"}
@@ -505,8 +552,9 @@ class ReviewStore:
         return event
 
 
-def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None = None):
+def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None = None, manifest: N8nManifestClient | None = None):
     reviews = reviews or ReviewStore("/tmp/media-bridge-reviews-test.jsonl")
+    manifest = manifest or N8nManifestClient(api_key, os.environ.get("N8N_WEBHOOK_BASE_URL", "http://a0d7b954-n8n:5678/webhook"))
     class Handler(BaseHTTPRequestHandler):
         server_version = "UmdoislabMediaBridge/0.1"
 
@@ -570,7 +618,7 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
             if route == "/health":
                 self._send(200, {"ok": True, "service": "media-bridge", "configured": bridge is not None})
                 return
-            if route in ("/v1/items", "/v1/search", "/v1/metadata", "/v1/preview", "/v1/reviews") and bridge is None:
+            if route in ("/v1/items", "/v1/search", "/v1/metadata", "/v1/preview", "/v1/reviews", "/v1/suggestions") and bridge is None:
                 self._send(503, {"error": "not_configured"})
                 return
             if not allowed or route is None:
@@ -620,6 +668,8 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
                                      "base64": base64.b64encode(raw).decode("ascii")})
                 elif route == "/v1/reviews":
                     self._send(200, reviews.list_latest())
+                elif route == "/v1/suggestions":
+                    self._send(200, manifest.suggestions())
                 else:
                     self._send(404, {"error": "not_found"})
             except BridgeError as exc:
@@ -630,8 +680,41 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
             if not allowed or route is None:
                 self._send(403, {"error": "forbidden"})
                 return
-            # The browser gallery can save review decisions only. File operations
-            # remain available exclusively to callers holding the private bridge key.
+            # Gallery decisions are written to the n8n manifest, never to a parallel local ledger.
+            if route == "/v1/decision":
+                if not self._authorized() and not self._same_origin():
+                    self._send(403, {"error": "same_origin_required"})
+                    return
+                try:
+                    length = int(self.headers.get("Content-Length", "0"))
+                    if length <= 0 or length > 16384:
+                        raise BridgeError("Corpo ausente ou excede 16 KiB")
+                    body = json.loads(self.rfile.read(length).decode("utf-8"))
+                    if not isinstance(body, dict):
+                        raise BridgeError("JSON deve ser um objeto")
+                    path = safe_relative_path(str(body.get("asset_path", "")).lstrip("/"))
+                    if bridge is None:
+                        raise BridgeError("Ponte não configurada", 503)
+                    metadata = bridge.inspect(path)
+                    if not isinstance(metadata, dict) or not str(metadata.get("type", "")).lower().startswith("image/"):
+                        raise BridgeError("A revisão aceita somente imagens", 415)
+                    decision = body.get("decision")
+                    if decision not in ("1-2_LAB", "NAO_INTERESSA", "REVISAR"):
+                        raise BridgeError("Decisão humana inválida")
+                    row_ids = body.get("row_ids")
+                    if not isinstance(row_ids, list) or not 1 <= len(row_ids) <= 50:
+                        raise BridgeError("IDs de revisão ausentes ou fora do limite")
+                    if any(type(value) is not int or value <= 0 for value in row_ids):
+                        raise BridgeError("IDs de revisão inválidos")
+                    result = manifest.save_decision({"asset_path": "/" + path, "row_ids": row_ids,
+                        "decision": decision, "notes": str(body.get("notes", ""))[:1000]})
+                    self._send(200 if result.get("ok") else 409, result)
+                except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
+                    self._send(400, {"error": "JSON inválido"})
+                except BridgeError as exc:
+                    self._send(exc.status, {"error": str(exc)})
+                return
+            # Legacy local review route retained for backward compatibility only.
             if route == "/v1/reviews":
                 if not self._authorized() and not self._same_origin():
                     self._send(403, {"error": "same_origin_required"})
