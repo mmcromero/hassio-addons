@@ -469,7 +469,7 @@ class TinderInventoryTests(unittest.TestCase):
         client = InventoryClient()
         bridge = MediaBridge(client, AuditLog(os.path.join(tempfile.gettempdir(), "tinder-test-audit.jsonl")),
                              "/MIDIAS2/UMDOISLAB-ACERVO", "catalogo-bridge")
-        result = client.tinder_images()
+        result = bridge.tinder_images()
         self.assertEqual(result["paths"], [
             "Fotos de 2023/a.jpg", "Fotos de 2024/b.png",
             "Fotos de 2025/c.jpeg", "Fotos de 2026/d.webp"
