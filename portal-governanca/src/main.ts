@@ -162,7 +162,7 @@ function projectContextSelector(): string {
   const options = ['<option value="">Todos os projetos</option>', missing, ...projects().map(p =>
     '<option value="' + esc(p.id) + '" ' + (contextProjectId === p.id ? 'selected' : '') + '>' + esc(p.name) + '</option>'
   )].join('');
-  return '<label class="project-context"><span>Projeto</span><select aria-label="Contexto universal de projeto" data-project-context>' + options + '</select></label>';
+  return '<div class="project-context"><select aria-label="Contexto universal de projeto" data-project-context>' + options + '</select></div>';
 }
 
 function restoreRouteFromHash() {
@@ -1488,9 +1488,11 @@ function render() {
   // A navegação nunca é ocultada; somente o conteúdo de main é substituído.
   globalNav.hidden = false;
   header.className = 'topbar';
+  const contextSelector = projectContextSelector();
+  header.classList.toggle('project-focused', projectFocused);
   header.innerHTML = '<div class="page-title"><div class="kicker">ECOSSISTEMA MMCROMERO</div><h1>' +
     (projectFocused ? 'Central do Projeto' : view === 'register' ? 'Cadastrar projeto' : nav.find(n => n.id === view)?.label) +
-    '</h1></div><div class="top-actions">' + projectContextSelector() +
+    '</h1>' + (projectFocused ? contextSelector : '') + '</div><div class="top-actions">' + (projectFocused ? '' : contextSelector) +
     '<span class="connection"><span class="connection-dot"></span>' + esc(status) + '</span>' +
     '<button class="btn primary" type="button" data-refresh ' + (loading ? 'disabled' : '') + '>' +
     uiIcon('refresh') + (loading ? 'Consultando…' : 'Atualizar GitHub') + '</button></div>';

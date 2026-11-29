@@ -5,6 +5,8 @@ const main=fs.readFileSync(new URL("../src/main.ts",import.meta.url),"utf8");
 const api=fs.readFileSync(new URL("../src/api/client.ts",import.meta.url),"utf8");
 const server=fs.readFileSync(new URL("../server/index.mjs",import.meta.url),"utf8");
 const kanban=fs.readFileSync(new URL("../src/project-kanban.ts",import.meta.url),"utf8");
+const styles=fs.readFileSync(new URL("../src/styles.css",import.meta.url),"utf8");
+const kanbanCss=fs.readFileSync(new URL("../src/project-kanban.css",import.meta.url),"utf8");
 
 describe("central de projeto e contexto universal",()=>{
  it("mantém apenas operações globais no menu principal",()=>{
@@ -80,6 +82,32 @@ describe("central de projeto e contexto universal",()=>{
   expect(kanban).toContain("filter(column => column.id !== item?.columnId)");
   expect(kanban).toContain("Não há outra coluna disponível para este card.");
   expect(kanban).toContain("state.busy || !targetColumns.length");
+ });
+
+ it("posiciona o seletor universal abaixo de Central do Projeto sem label e preserva as demais rotas",()=>{
+  expect(main).toContain("header.classList.toggle('project-focused', projectFocused)");
+  expect(main).toContain("(projectFocused ? contextSelector : '')");
+  expect(main).toContain("(projectFocused ? '' : contextSelector)");
+  expect(main).toContain('<div class="project-context"><select aria-label="Contexto universal de projeto"');
+  expect(main).not.toContain('<span>Projeto</span><select aria-label="Contexto universal de projeto"');
+  expect(styles).toContain(".workspace > header.topbar.project-focused .page-title .project-context");
+ });
+ it("agrupa o título do quadro e os controles na mesma barra",()=>{
+  expect(kanban).toContain('class="pk-board-toolbar"');
+  expect(kanban).toContain('class="pk-board-heading"');
+  expect(kanban).toContain('class="pk-toolbar"');
+  expect(kanban).not.toContain('class="pk-header"');
+  expect(kanban).toContain(">Colunas</button>");
+  expect(kanban).toContain(">Atualizar</button>");
+  expect(kanban).toContain(">+ Novo card</button>");
+ });
+ it("mantém colunas altas com rolagem vertical interna e quadro horizontal no mobile",()=>{
+  expect(kanbanCss).toContain(".pk-lane{height:min(76vh,42rem)");
+  expect(kanbanCss).toContain(".pk-lane-stack{min-height:0;flex:1 1 auto;overflow-y:auto");
+  expect(kanbanCss).toContain(".pk-board-scroll{min-width:0;overflow-x:auto");
+  expect(kanbanCss).toContain("-webkit-overflow-scrolling:touch");
+  expect(kanbanCss).toContain(".pk-lane{height:min(74dvh,40rem)");
+  expect(kanbanCss).toContain("flex-basis:16.5rem;width:16.5rem;min-width:16.5rem");
  });
  it("não mostra evidência de build do Portal dentro de outros projetos",()=>{
   expect(main).toContain("projectId === 'portal-governanca' ? buildEvidencePanel()");
