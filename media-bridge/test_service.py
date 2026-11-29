@@ -493,5 +493,25 @@ class N8nManifestClientTests(unittest.TestCase):
         finally:
             server.shutdown(); server.server_close(); thread.join(timeout=3)
 
+
+    def test_http_error_preserves_sanitized_n8n_response_detail(self):
+        class LocalHandler(__import__("http.server").server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                raw = b"Origem interna nao autorizada."
+                self.send_response(403); self.send_header("Content-Length", str(len(raw)))
+                self.end_headers(); self.wfile.write(raw)
+            def log_message(self, *args): pass
+        server = ThreadingHTTPServer(("127.0.0.1", 0), LocalHandler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True); thread.start()
+        try:
+            client = N8nManifestClient("secret", "http://127.0.0.1:%d/webhook" % server.server_address[1])
+            with self.assertRaises(BridgeError) as raised:
+                client.suggestions()
+            self.assertEqual(raised.exception.status, 403)
+            self.assertIn("Origem interna nao autorizada", str(raised.exception))
+            self.assertNotIn("secret", str(raised.exception))
+        finally:
+            server.shutdown(); server.server_close(); thread.join(timeout=3)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
