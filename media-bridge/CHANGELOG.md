@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.26 — 2026-11-29
+- Introduz catálogo local persistente em `/data/media_inventory.json`, gerado diretamente do FileBrowser e restrito às quatro pastas anuais aprovadas.
+- O endpoint do Tinder atualiza e grava esse inventário local antes de calcular pendências; não lê manifesto, sugestões ou Data Tables do n8n.
+- Adiciona teste de persistência do inventário local e identifica a interface como Tinder Manual.
+
+
+## 0.1.25 — 2026-11-29
+- Oculta a Galeria antiga baseada em manifesto n8n, seus filtros, contadores e modal. O Tinder manual passa a ser a única interface visível, evitando exibir sugestões/classificações legadas.
+
+
 ## 0.1.24 — 2026-11-29
 - Move o inventário Tinder para a classe MediaBridge, usando seu cliente FileBrowser; corrige a referência que causava falha de build/teste nas versões 0.1.21–0.1.23.
 - Mantém teste de integração com cliente simulado compatível com o contrato da ponte.
