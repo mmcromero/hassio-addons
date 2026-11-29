@@ -17,10 +17,11 @@ class FakeClient:
 
     def __init__(self):
         self.calls = []
+        self.deleted = set()
 
     def verify_identity(self, username, expected_scope):
         self.calls.append(("verify_identity", username, expected_scope))
-        return {"username": username, "scope": expected_scope, "delete": False}
+        return {"username": username, "scope": expected_scope, "delete": True}
 
     def list_items(self, path):
         self.calls.append(("list", path))
@@ -28,6 +29,8 @@ class FakeClient:
 
     def metadata(self, path):
         self.calls.append(("metadata", path))
+        if path in self.deleted:
+            raise BridgeError("Recurso não encontrado", 404)
         return {"path": path, "type": "directory" if path == "_QUARENTENA" else "file"}
 
     def sha256(self, path):
@@ -41,6 +44,11 @@ class FakeClient:
     def move(self, source, destination):
         self.calls.append(("move", source, destination))
         return {"succeeded": [{"fromPath": source, "toPath": destination}]}
+
+    def delete_resource(self, path):
+        self.calls.append(("delete", path))
+        self.deleted.add(path)
+        return {}
 
 
 class PathPolicyTests(unittest.TestCase):
@@ -63,7 +71,7 @@ class OperationTests(unittest.TestCase):
         self.client = FakeClient()
         self.tmp = tempfile.TemporaryDirectory()
         self.audit_path = os.path.join(self.tmp.name, "audit.jsonl")
-        self.bridge = MediaBridge(self.client, AuditLog(self.audit_path), "/MIDIAS2/Copia", "catalogo-operador")
+        self.bridge = MediaBridge(self.client, AuditLog(self.audit_path), "/MIDIAS2/UMDOISLAB-ACERVO", "catalogo-bridge")
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -83,7 +91,7 @@ class OperationTests(unittest.TestCase):
                                   apply=True, confirmation="MOVER")
         self.assertFalse(result["dry_run"])
         self.assertEqual(self.client.calls, [
-            ("verify_identity", "catalogo-operador", "/MIDIAS2/Copia"),
+            ("verify_identity", "catalogo-bridge", "/MIDIAS2/UMDOISLAB-ACERVO"),
             ("metadata", "Fotos/a.jpg"),
             ("sha256", "Fotos/a.jpg"),
             ("move", "Fotos/a.jpg", "Produtos/a.jpg"),
@@ -109,7 +117,7 @@ class OperationTests(unittest.TestCase):
         result = self.bridge.quarantine("Fora/a.jpg", apply=True, confirmation="QUARENTENA")
         self.assertFalse(result["dry_run"])
         self.assertEqual(self.client.calls, [
-            ("verify_identity", "catalogo-operador", "/MIDIAS2/Copia"),
+            ("verify_identity", "catalogo-bridge", "/MIDIAS2/UMDOISLAB-ACERVO"),
             ("metadata", "Fora/a.jpg"),
             ("sha256", "Fora/a.jpg"),
             ("metadata", "_QUARENTENA"),
@@ -117,6 +125,43 @@ class OperationTests(unittest.TestCase):
             ("move", "Fora/a.jpg", result["destination"]),
             ("sha256", result["destination"]),
         ])
+
+    def test_purge_quarantine_dry_run_does_not_mutate(self):
+        path = "_QUARENTENA/" + "a" * 32 + "/duplicada.jpg"
+        result = self.bridge.purge_quarantined_file(path)
+        self.assertTrue(result["dry_run"])
+        self.assertEqual(self.client.calls, [])
+
+    def test_purge_quarantine_requires_exact_quarantine_file_path(self):
+        for path in ("Fotos/duplicada.jpg", "_QUARENTENA/arquivo.jpg",
+                     "_QUARENTENA/" + "a" * 32 + "/sub/arquivo.jpg"):
+            with self.subTest(path=path), self.assertRaises(BridgeError):
+                self.bridge.purge_quarantined_file(path, apply=True,
+                                                    confirmation="PURGAR_QUARENTENA")
+        self.assertEqual(self.client.calls, [])
+
+    def test_purge_quarantine_applies_and_verifies_absence(self):
+        path = "_QUARENTENA/" + "a" * 32 + "/duplicada.jpg"
+        result = self.bridge.purge_quarantined_file(
+            path, apply=True, confirmation="PURGAR_QUARENTENA")
+        self.assertFalse(result["dry_run"])
+        self.assertEqual(self.client.calls, [
+            ("verify_identity", "catalogo-bridge", "/MIDIAS2/UMDOISLAB-ACERVO"),
+            ("metadata", path), ("sha256", path), ("delete", path), ("metadata", path)
+        ])
+        with open(self.audit_path, encoding="utf-8") as handle:
+            records = [json.loads(line) for line in handle]
+        self.assertEqual(records[0]["result"], "started")
+        self.assertEqual(records[1]["result"], "success")
+        self.assertEqual(records[1]["sha256"], "a" * 64)
+
+    def test_purge_quarantine_rejects_directory(self):
+        self.client.metadata = lambda path: {"path": path, "type": "directory"}
+        path = "_QUARENTENA/" + "a" * 32 + "/duplicada.jpg"
+        with self.assertRaises(BridgeError):
+            self.bridge.purge_quarantined_file(
+                path, apply=True, confirmation="PURGAR_QUARENTENA")
+        self.assertNotIn(("delete", path), self.client.calls)
 
     def test_create_folder_is_dry_run_by_default(self):
         result = self.bridge.create_folder("Produtos/Pracinha")
@@ -153,35 +198,35 @@ class OperationTests(unittest.TestCase):
 
     def test_expected_scope_must_be_a_specific_working_subfolder(self):
         permissions = {"view": True, "download": True, "modify": True,
-                       "create": True, "delete": False}
+                       "create": True, "delete": True}
         for scope in ("/", "/MIDIAS2", "/MIDIAS2/../system", "/media/MIDIAS2/Copia"):
             with self.subTest(scope=scope):
                 client = FileBrowserClient(
                     "http://db21ed7f-filebrowser-quantum:8072", "x" * 40
                 )
                 client.request = lambda *args, _scope=scope, **kwargs: {
-                    "username": "catalogo-operador",
+                    "username": "catalogo-bridge",
                     "permissions": {"admin": False, "api": True,
                                     "share": False, "realtime": False},
                     "scopes": [{"scope": _scope, "permissions": permissions}],
                 }
                 with self.assertRaises(BridgeError):
-                    client.verify_identity("catalogo-operador", scope)
+                    client.verify_identity("catalogo-bridge", scope)
 
     def test_specific_midias2_subfolder_scope_is_accepted(self):
         permissions = {"view": True, "download": True, "modify": True,
-                       "create": True, "delete": False}
+                       "create": True, "delete": True}
         client = FileBrowserClient(
             "http://db21ed7f-filebrowser-quantum:8072", "x" * 40
         )
         client.request = lambda *args, **kwargs: {
-            "username": "catalogo-operador",
+            "username": "catalogo-bridge",
             "permissions": {"admin": False, "api": True,
                             "share": False, "realtime": False},
             "scopes": [{"scope": "/MIDIAS2/CopiaFinal",
                         "permissions": permissions}],
         }
-        result = client.verify_identity("catalogo-operador", "/MIDIAS2/CopiaFinal")
+        result = client.verify_identity("catalogo-bridge", "/MIDIAS2/CopiaFinal")
         self.assertEqual(result["scope"], "/MIDIAS2/CopiaFinal")
 
 
@@ -214,6 +259,35 @@ class FileBrowserClientTests(unittest.TestCase):
         base_path = client.discover_base_path()
         self.assertEqual(base_path, "/api/hassio_ingress/" + "a" * 32)
         self.assertTrue(opener.request.full_url.endswith(":8072/"))
+
+    def test_delete_resource_uses_quantum_delete_endpoint(self):
+        class Response:
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def read(self, size):
+                return b""
+
+        class Opener:
+            def open(self, request, timeout):
+                self.request = request
+                return Response()
+
+        client = FileBrowserClient(
+            "http://db21ed7f-filebrowser-quantum:8072", "x" * 40
+        )
+        client.base_path = "/api/hassio_ingress/" + "t" * 32
+        opener = Opener()
+        client.opener = opener
+        self.assertEqual(client.delete_resource("_QUARENTENA/" + "a" * 32 + "/x.jpg"), {})
+        self.assertEqual(opener.request.get_method(), "DELETE")
+        self.assertEqual(opener.request.get_header("Authorization"), "Bearer " + "x" * 40)
+        parsed = urlsplit(opener.request.full_url)
+        self.assertEqual(parsed.path, client.base_path + "/api/resources")
+        query = parse_qs(parsed.query)
+        self.assertEqual(query["source"], ["default"])
+        self.assertEqual(query["path"], ["/_QUARENTENA/" + "a" * 32 + "/x.jpg"])
 
     def test_sha256_streams_authenticated_download_endpoint(self):
         payload = b"umdoislab-media-bridge-test-payload"

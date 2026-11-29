@@ -9,7 +9,7 @@ Ponte interna autenticada entre o Home Assistant e o FileBrowser Quantum para or
 - Não usa Ingress. O acesso do agente é feito pelo proxy interno do Home Assistant MCP na porta 8090.
 - Sem credenciais, inicia em modo seguro: health responde `configured=false`; operações respondem 503.
 - Usa conta técnica não administradora do FileBrowser, com escopo único limitado à pasta final da cópia de trabalho.
-- Não existe operação de exclusão definitiva. Itens podem ser movidos para quarentena.
+- Não existe exclusão genérica: a purga definitiva é restrita a arquivos individuais previamente movidos para `_QUARENTENA/<operation-id>/`, com SHA-256 e auditoria.
 - Movimentações aceitam apenas arquivos individuais e verificam SHA-256 antes/depois.
 - A pasta dos originais no Windows permanece fora do escopo.
 

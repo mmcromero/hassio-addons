@@ -157,9 +157,9 @@ class FileBrowserClient:
             raise BridgeError("Escopo esperado deve ser uma pasta específica dentro de MIDIAS2", 503)
         if (perms.get("view") is not True or perms.get("download") is not True or
                 perms.get("modify") is not True or perms.get("create") is not True or
-                perms.get("delete") is not False):
-            raise BridgeError("Permissões por escopo fora da política (delete deve permanecer false)", 503)
-        return {"username": username, "scope": expected_scope, "delete": False}
+                perms.get("delete") is not True):
+            raise BridgeError("Permissões por escopo fora da política (delete deve estar true)", 503)
+        return {"username": username, "scope": expected_scope, "delete": True}
 
     def list_items(self, path: str):
         return self.request("GET", "/api/resources/items",
@@ -227,6 +227,11 @@ class FileBrowserClient:
                 "items": [{"fromSource": self.source, "fromPath": api_path(source_path),
                            "toSource": self.source, "toPath": api_path(destination_path)}]}
         return self.request("PATCH", "/api/resources", body=body)
+
+    def delete_resource(self, path: str):
+        """Delete one resource through the authenticated Quantum API."""
+        return self.request("DELETE", "/api/resources",
+                            query={"path": api_path(path), "source": self.source})
 
 
 class AuditLog:
@@ -370,6 +375,52 @@ class MediaBridge:
         self.audit.write({**plan, "sha256": file_hash, "result": "success"})
         return {"dry_run": False, "result": result, "sha256": file_hash, **plan}
 
+    @staticmethod
+    def _quarantine_file_path(path: str):
+        path = safe_relative_path(path)
+        parts = path.split("/")
+        if len(parts) != 3 or parts[0] != "_QUARENTENA":
+            raise BridgeError("A exclusão só aceita arquivos diretamente dentro de uma quarentena identificada")
+        try:
+            operation_id = uuid.UUID(parts[1])
+        except (ValueError, AttributeError):
+            raise BridgeError("Identificador de quarentena inválido") from None
+        if operation_id.hex != parts[1].lower() or not parts[2]:
+            raise BridgeError("Caminho de quarentena inválido")
+        return path
+
+    def purge_quarantined_file(self, path: str, *, apply=False, confirmation=None):
+        """Permanently remove one file already isolated in its operation quarantine."""
+        if type(apply) is not bool:
+            raise BridgeError("apply deve ser booleano")
+        path = self._quarantine_file_path(path)
+        plan = {"operation_id": uuid.uuid4().hex, "action": "purge_quarantined_file",
+                "path": path}
+        if not apply:
+            return {"dry_run": True, **plan}
+        if confirmation != "PURGAR_QUARENTENA":
+            raise BridgeError("Confirmação explícita PURGAR_QUARENTENA obrigatória", 403)
+        self._verify_write_scope()
+        self.audit.write({**plan, "result": "started"})
+        try:
+            metadata = self.client.metadata(path)
+            if not isinstance(metadata, dict) or metadata.get("type") != "file":
+                raise BridgeError("A purga aceita somente arquivos individuais em quarentena")
+            file_hash = self.client.sha256(path)
+            self.client.delete_resource(path)
+            try:
+                self.client.metadata(path)
+            except BridgeError as exc:
+                if exc.status != 404:
+                    raise
+            else:
+                raise BridgeError("FileBrowser não confirmou a remoção do arquivo", 502)
+        except Exception:
+            self.audit.write({**plan, "result": "failed"})
+            raise
+        self.audit.write({**plan, "sha256": file_hash, "result": "success"})
+        return {"dry_run": False, "sha256": file_hash, **plan}
+
 
 def build_handler(bridge: MediaBridge, api_key: str):
     class Handler(BaseHTTPRequestHandler):
@@ -442,6 +493,10 @@ def build_handler(bridge: MediaBridge, api_key: str):
                 elif self.path == "/v1/quarantine":
                     result = bridge.quarantine(body.get("path"), apply=body.get("apply", False),
                                                confirmation=body.get("confirmation"))
+                elif self.path == "/v1/purge-quarantine":
+                    result = bridge.purge_quarantined_file(
+                        body.get("path"), apply=body.get("apply", False),
+                        confirmation=body.get("confirmation"))
                 else:
                     self._send(404, {"error": "not_found"})
                     return

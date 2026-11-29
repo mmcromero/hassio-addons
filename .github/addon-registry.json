@@ -97,6 +97,16 @@
       ],
       "source_repo": "https://github.com/hassio-addons/app-vaultwarden",
       "upstream_project": "https://github.com/dani-garcia/vaultwarden"
+    },
+    {
+      "id": "media-bridge",
+      "directory": "media-bridge",
+      "slug": "umdoislab_media_bridge",
+      "architectures": [
+        "aarch64",
+        "amd64"
+      ],
+      "source_repo": "https://github.com/mmcromero/gerenciador-de-midias"
     }
   ]
 }

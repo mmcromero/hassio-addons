@@ -1,6 +1,6 @@
 name: "Fábrica de Ideias - Gerenciador de Mídias"
 slug: umdoislab_media_bridge
-version: "0.1.0"
+version: "0.1.1"
 description: "Ponte interna autenticada para organizar a cópia do acervo da Umdoislab no MIDIAS2."
 url: https://github.com/mmcromero/hassio-addons/tree/main/media-bridge
 arch:
@@ -19,8 +19,8 @@ ports_description:
 options:
   filebrowser_url: "http://db21ed7f-filebrowser-quantum:8072"
   filebrowser_api_token: ""
-  filebrowser_expected_username: "catalogo-operador"
-  filebrowser_expected_scope: ""
+  filebrowser_expected_username: "catalogo-bridge"
+  filebrowser_expected_scope: "/MIDIAS2/UMDOISLAB-ACERVO"
   filebrowser_source: "default"
   bridge_api_key: ""
   audit_log: "/data/audit.jsonl"
