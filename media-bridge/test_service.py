@@ -619,5 +619,41 @@ class GallerySyncEndpointTests(unittest.TestCase):
             status=json.loads(response.read().decode())
         self.assertEqual(status["status"],"CONFIRMED")
 
+
+class TinderTests(unittest.TestCase):
+    def test_local_phase_one_persists_without_group(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "reviews.jsonl")
+            store = ReviewStore(path)
+            store.save("Fotos/a.jpg", "1-2_LAB", phase_one=True)
+            self.assertEqual(ReviewStore(path).list_latest()["Fotos/a.jpg"]["relevance_class"], "1-2_LAB")
+            self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+
+    def test_tinder_excludes_accepted_and_resumes_after_post(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            class Client(FakeClient):
+                def list_items(self, path):
+                    return {"files": ["a.jpg", "b.jpg", "c.mp4"] if path else [], "folders": [] if path else ["Fotos"]}
+            bridge = MediaBridge(Client(), AuditLog(os.path.join(tmp,"audit")), "/MIDIAS2/UMDOISLAB-ACERVO", "catalogo-bridge")
+            reviews = ReviewStore(os.path.join(tmp,"reviews"))
+            snapshot = ManifestSnapshotStore(os.path.join(tmp,"manifest"))
+            snapshot.save({"items":[{"asset_path":"/Fotos/a.jpg","suggestions":[{"review_status":"ACEITO_AUTOMATICAMENTE"}]}]})
+            queue = DecisionQueue(os.path.join(tmp,"queue"))
+            server = ThreadingHTTPServer(("127.0.0.1",0),build_handler(bridge,"k"*40,reviews,None,snapshot,queue))
+            thread=threading.Thread(target=server.serve_forever,daemon=True); thread.start()
+            try:
+                url="http://127.0.0.1:%d/v1/tinder"%server.server_address[1]
+                headers={"X-Bridge-Key":"k"*40,"Content-Type":"application/json"}
+                def call(body=None):
+                    with urlopen(Request(url,data=json.dumps(body).encode() if body else None,headers=headers),timeout=3) as response:
+                        return json.loads(response.read())
+                self.assertEqual(call()["paths"],["Fotos/b.jpg"])
+                self.assertEqual(call({"path":"Fotos/b.jpg","decision":"1-2_LAB"})["relevance_class"],"1-2_LAB")
+                self.assertEqual(call()["paths"],[])
+                self.assertEqual(call()["completed"],2)
+                self.assertEqual(ReviewStore(reviews.path).list_latest()["Fotos/b.jpg"]["relevance_class"],"1-2_LAB")
+            finally:
+                server.shutdown(); server.server_close(); thread.join(timeout=3)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
