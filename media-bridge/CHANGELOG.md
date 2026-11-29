@@ -83,3 +83,7 @@
 ## 0.1.10 — encaminhar contexto de Ingress à API n8n (29/11/2026)
 - A ponte encaminha `X-Hass-Source: core.ingress` somente quando a chamada original foi validada pelo Home Assistant Ingress.
 - O n8n mantém o allowlist de IP do Media Bridge; não depende da credencial X-Bridge-Key, que foi comprovada inválida para a instância n8n.
+
+
+## 0.1.11 — diagnóstico da resposta da API n8n (29/11/2026)
+- Preserva código e mensagem estruturados retornados pelo endpoint n8n quando há HTTP 4xx/5xx, para diagnóstico preciso sem registrar chaves ou tokens.

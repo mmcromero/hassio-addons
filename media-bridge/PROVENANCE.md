@@ -69,3 +69,7 @@
 ## Candidata 0.1.10 — cabeçalho de origem Ingress
 - O Media Bridge encaminha `X-Hass-Source: core.ingress` apenas para requisições cuja origem foi validada pelo proxy Supervisor.
 - A API n8n mantém `ipWhitelist` restrito a 172.30.33.27 e `authentication: none`; acesso direto fora do add-on não é permitido.
+
+
+## Candidata 0.1.11 — diagnóstico de erro da API
+- Media Bridge extrai `error.message`/`error.code` do JSON de erro n8n e limita a mensagem a 240 caracteres; não inclui cabeçalhos ou credenciais.
