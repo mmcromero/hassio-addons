@@ -277,7 +277,7 @@ class MediaBridge:
 
     def _file_sha256(self, path: str):
         metadata = self.client.metadata(path)
-        if not isinstance(metadata, dict) or metadata.get("type") != "file":
+        if not isinstance(metadata, dict) or metadata.get("type") == "directory":
             raise BridgeError("A ponte só move arquivos individuais nesta versão; pastas não são aceitas")
         return self.client.sha256(path)
 

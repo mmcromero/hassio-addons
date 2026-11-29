@@ -31,7 +31,7 @@ class FakeClient:
         self.calls.append(("metadata", path))
         if path in self.deleted:
             raise BridgeError("Recurso não encontrado", 404)
-        return {"path": path, "type": "directory" if path == "_QUARENTENA" else "file"}
+        return {"path": path, "type": "directory" if path in ("_QUARENTENA", "_TESTE_OPERACIONAL") else "image/jpeg"}
 
     def sha256(self, path):
         self.calls.append(("sha256", path))

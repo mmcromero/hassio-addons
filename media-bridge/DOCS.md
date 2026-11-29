@@ -23,7 +23,7 @@ Criar token API para `catalogo-bridge` e armazená-lo somente no campo protegido
 - `filebrowser_api_token`: token API da conta técnica.
 - `filebrowser_expected_username`: `catalogo-bridge`.
 - `filebrowser_expected_scope`: `/MIDIAS2/UMDOISLAB-ACERVO`.
-- `filebrowser_source`: `default`.
+- `filebrowser_source`: `Default` (nome exato da fonte exibida pelo FileBrowser Quantum; diferencia maiúsculas/minúsculas).
 - `bridge_api_key`: segredo exclusivo da ponte.
 - `audit_log`: `/data/audit.jsonl`.
 - `port`: `8090`.
@@ -53,10 +53,14 @@ A porta 8090/tcp não é publicada no host. O agente acessa a ponte pela rede in
 - Antes do DELETE, registra `started`, verifica que o recurso é arquivo e calcula SHA-256; após o DELETE, confirma ausência via metadados e registra `success` ou `failed`.
 - Não há endpoint de exclusão genérica, overwrite ou acesso direto ao filesystem do host.
 - A rota permite que o orquestrador automatize a purga após a classificação e decisão de descarte. **Não existe ainda agendador/temporizador de retenção**: a política e o momento de disparo são responsabilidade da etapa de orquestração.
-- Movimentações calculam SHA-256 antes/depois por streaming (1 MiB por bloco). Divergência gera falha auditada e mantém o item no destino para inspeção; não há rollback automático.
+- Movimentações calculam SHA-256 antes/depois por streaming (1 MiB por bloco). O FileBrowser retorna MIME types para arquivos (ex.: image/jpeg, application/json) e `directory` para pastas; operações de arquivo rejeitam somente diretórios. Divergência gera falha auditada e mantém o item no destino para inspeção; não há rollback automático.
 - Toda escrita registra intenção e resultado em JSONL com permissão 0600.
 - O HD original do Windows nunca é acessado.
 
 ## Estado da versão 0.1.1
 
 A candidata contém a rota de purga restrita. A suíte e o `py_compile` são executados no Dockerfile durante o build do Supervisor no Raspberry Pi. Até a conclusão desse build, não declarar os testes como PASS. A purga ainda não deve ser usada no acervo real antes da homologação da versão instalada.
+
+
+## Compatibilidade de metadados FileBrowser
+O campo `type` retornado por `/api/resources` contém MIME type para arquivos (por exemplo `image/jpeg`, `application/json`) e `directory` para pastas. A ponte deve rejeitar somente `directory` nas rotas que exigem arquivos individuais; não comparar com o literal `file`.
