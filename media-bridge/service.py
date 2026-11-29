@@ -563,9 +563,197 @@ class ReviewStore:
         return event
 
 
-def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None = None, manifest: N8nManifestClient | None = None):
+class ManifestSnapshotStore:
+    """Persistent read-only cache of the n8n-owned manifest for gallery rendering."""
+    def __init__(self, path="/data/manifest.json"):
+        self.path = path
+        self.lock = threading.Lock()
+
+    def load(self):
+        try:
+            with open(self.path, "r", encoding="utf-8") as handle:
+                value = json.load(handle)
+        except FileNotFoundError:
+            return {"items": [], "totalRows": 0, "totalAssets": 0,
+                    "sync_status": "AWAITING_INITIAL_SYNC"}
+        except (OSError, json.JSONDecodeError):
+            return {"items": [], "totalRows": 0, "totalAssets": 0,
+                    "sync_status": "CACHE_UNAVAILABLE"}
+        if not isinstance(value, dict) or not isinstance(value.get("items"), list):
+            return {"items": [], "totalRows": 0, "totalAssets": 0,
+                    "sync_status": "CACHE_INVALID"}
+        return value
+
+    def save(self, payload):
+        if not isinstance(payload, dict) or not isinstance(payload.get("items"), list):
+            raise BridgeError("Manifesto inválido: items ausente", 400)
+        if len(payload["items"]) > 2000:
+            raise BridgeError("Manifesto excede 2000 fotografias", 413)
+        clean_items = []
+        seen = set()
+        for item in payload["items"]:
+            if not isinstance(item, dict):
+                raise BridgeError("Registro do manifesto inválido", 400)
+            path = item.get("asset_path")
+            if not isinstance(path, str) or not path.startswith("/"):
+                raise BridgeError("asset_path absoluto inválido", 400)
+            safe_relative_path(path[1:])
+            if path in seen:
+                raise BridgeError("Manifesto contém asset_path duplicado", 409)
+            seen.add(path)
+            row_ids = item.get("row_ids", [])
+            pending_ids = item.get("pending_row_ids", [])
+            if (not isinstance(row_ids, list) or
+                    any(type(v) is not int or v <= 0 for v in row_ids) or
+                    not isinstance(pending_ids, list) or
+                    any(type(v) is not int or v <= 0 for v in pending_ids)):
+                raise BridgeError("IDs do manifesto inválidos", 400)
+            clean_items.append(item)
+        value = {
+            "items": clean_items,
+            "totalRows": int(payload.get("totalRows", 0)),
+            "totalAssets": int(payload.get("totalAssets", len(clean_items))),
+            "synced_at": datetime.now(timezone.utc).isoformat(),
+            "sync_status": "SYNCED",
+        }
+        raw = json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        if len(raw) > 8 * 1024 * 1024:
+            raise BridgeError("Manifesto excede 8 MiB", 413)
+        parent = os.path.dirname(self.path) or "."
+        os.makedirs(parent, exist_ok=True)
+        tmp = self.path + ".tmp"
+        with self.lock:
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            try:
+                os.fchmod(fd, 0o600)
+                offset = 0
+                while offset < len(raw):
+                    offset += os.write(fd, raw[offset:])
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+            os.replace(tmp, self.path)
+            try:
+                dir_fd = os.open(parent, os.O_RDONLY)
+                try:
+                    os.fsync(dir_fd)
+                finally:
+                    os.close(dir_fd)
+            except OSError:
+                pass
+        return {"ok": True, "totalRows": value["totalRows"],
+                "totalAssets": value["totalAssets"], "synced_at": value["synced_at"]}
+
+
+class DecisionQueue:
+    """Durable append-only queue; n8n remains the authoritative manifest writer."""
+    ALLOWED = {"1-2_LAB", "NAO_INTERESSA", "REVISAR"}
+
+    def __init__(self, path="/data/decisions.jsonl"):
+        self.path = path
+        self.lock = threading.Lock()
+
+    def _events(self):
+        events = []
+        try:
+            with open(self.path, "r", encoding="utf-8") as handle:
+                for line in handle:
+                    try:
+                        item = json.loads(line)
+                        if isinstance(item, dict) and item.get("decision_id"):
+                            events.append(item)
+                    except json.JSONDecodeError:
+                        continue
+        except FileNotFoundError:
+            pass
+        return events
+
+    def _latest(self):
+        latest = {}
+        for event in self._events():
+            latest[event["decision_id"]] = event
+        return latest
+
+    def _append(self, event):
+        os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
+        line = (json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8")
+        fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        try:
+            os.fchmod(fd, 0o600)
+            offset = 0
+            while offset < len(line):
+                offset += os.write(fd, line[offset:])
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+    def enqueue(self, asset_path, row_ids, decision, notes=""):
+        if decision not in self.ALLOWED:
+            raise BridgeError("Decisão humana inválida", 400)
+        if not isinstance(asset_path, str) or not asset_path.startswith("/"):
+            raise BridgeError("Caminho absoluto inválido", 400)
+        safe_relative_path(asset_path[1:])
+        if not isinstance(row_ids, list) or not 1 <= len(row_ids) <= 50:
+            raise BridgeError("IDs de revisão ausentes ou fora do limite", 400)
+        if any(type(v) is not int or v <= 0 for v in row_ids):
+            raise BridgeError("IDs de revisão inválidos", 400)
+        row_ids = sorted(set(row_ids))
+        with self.lock:
+            latest = self._latest()
+            for item in latest.values():
+                if item.get("asset_path") == asset_path and item.get("status") == "PENDING":
+                    if item.get("row_ids") == row_ids and item.get("decision") == decision:
+                        return item
+                    raise BridgeError("Já existe uma decisão aguardando sincronização para esta fotografia", 409)
+            event = {"event": "queued", "decision_id": uuid.uuid4().hex,
+                     "asset_path": asset_path, "row_ids": row_ids,
+                     "decision": decision, "notes": str(notes or "")[:1000],
+                     "status": "PENDING", "created_at": datetime.now(timezone.utc).isoformat()}
+            self._append(event)
+            return event
+
+    def pending(self, limit=100):
+        items = [v for v in self._latest().values() if v.get("status") == "PENDING"]
+        items.sort(key=lambda v: v.get("created_at", ""))
+        return {"items": items[:limit], "count": len(items)}
+
+    def status(self, decision_id):
+        item = self._latest().get(str(decision_id))
+        if not item:
+            raise BridgeError("Decisão não encontrada", 404)
+        return item
+
+    def list_latest(self):
+        return list(self._latest().values())
+
+    def acknowledge(self, decisions):
+        if not isinstance(decisions, list) or not 1 <= len(decisions) <= 100:
+            raise BridgeError("Confirmações ausentes ou fora do limite", 400)
+        latest = self._latest()
+        confirmed = []
+        with self.lock:
+            for result in decisions:
+                if not isinstance(result, dict) or result.get("verified") is not True:
+                    raise BridgeError("Confirmação exige releitura positiva do manifesto", 409)
+                decision_id = str(result.get("decision_id", ""))
+                current = latest.get(decision_id)
+                if not current or current.get("status") != "PENDING":
+                    raise BridgeError("Decisão pendente não encontrada", 409)
+                updated = result.get("updated")
+                if type(updated) is not int or updated != len(current["row_ids"]):
+                    raise BridgeError("Quantidade atualizada não confere com os IDs pendentes", 409)
+                event = {**current, "event": "acknowledged", "status": "CONFIRMED",
+                         "updated": updated, "confirmed_at": datetime.now(timezone.utc).isoformat()}
+                self._append(event)
+                latest[decision_id] = event
+                confirmed.append(event)
+        return {"ok": True, "confirmed": len(confirmed), "items": confirmed}
+
+
+def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None = None, manifest: N8nManifestClient | None = None, manifest_store: ManifestSnapshotStore | None = None, decision_queue: DecisionQueue | None = None):
     reviews = reviews or ReviewStore("/tmp/media-bridge-reviews-test.jsonl")
-    manifest = manifest or N8nManifestClient(api_key, os.environ.get("N8N_WEBHOOK_BASE_URL", "http://a0d7b954-n8n:80/webhook"))
+    manifest_store = manifest_store or ManifestSnapshotStore("/tmp/media-bridge-manifest-test.json")
+    decision_queue = decision_queue or DecisionQueue("/tmp/media-bridge-decisions-test.jsonl")
     class Handler(BaseHTTPRequestHandler):
         server_version = "UmdoislabMediaBridge/0.1"
 
@@ -629,7 +817,7 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
             if route == "/health":
                 self._send(200, {"ok": True, "service": "media-bridge", "configured": bridge is not None})
                 return
-            if route in ("/v1/items", "/v1/search", "/v1/metadata", "/v1/preview", "/v1/reviews", "/v1/suggestions") and bridge is None:
+            if route in ("/v1/items", "/v1/search", "/v1/metadata", "/v1/preview", "/v1/reviews") and bridge is None:
                 self._send(503, {"error": "not_configured"})
                 return
             if not allowed or route is None:
@@ -680,7 +868,23 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
                 elif route == "/v1/reviews":
                     self._send(200, reviews.list_latest())
                 elif route == "/v1/suggestions":
-                    self._send(200, manifest.suggestions(self.headers.get("X-Hass-Source")))
+                    snapshot = manifest_store.load()
+                    snapshot["decisions"] = decision_queue.list_latest()
+                    self._send(200, snapshot)
+                elif route == "/v1/decision-status":
+                    decision_id = params.get("decision_id", [""])[0]
+                    self._send(200, decision_queue.status(decision_id))
+                elif route == "/v1/sync-status":
+                    snapshot = manifest_store.load()
+                    self._send(200, {"status": snapshot.get("sync_status", "UNKNOWN"),
+                                     "synced_at": snapshot.get("synced_at"),
+                                     "totalRows": snapshot.get("totalRows", 0),
+                                     "totalAssets": snapshot.get("totalAssets", 0)})
+                elif route == "/v1/decisions/pending":
+                    if not self._authorized():
+                        self._send(403, {"error": "forbidden"})
+                        return
+                    self._send(200, decision_queue.pending())
                 else:
                     self._send(404, {"error": "not_found"})
             except BridgeError as exc:
@@ -691,7 +895,38 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
             if not allowed or route is None:
                 self._send(403, {"error": "forbidden"})
                 return
-            # Gallery decisions are written to the n8n manifest, never to a parallel local ledger.
+            if route == "/v1/manifest/sync":
+                if not self._authorized():
+                    self._send(403, {"error": "forbidden"})
+                    return
+                try:
+                    length = int(self.headers.get("Content-Length", "0"))
+                    if length <= 0 or length > 8 * 1024 * 1024:
+                        raise BridgeError("Manifesto ausente ou excede 8 MiB", 413)
+                    body = json.loads(self.rfile.read(length).decode("utf-8"))
+                    self._send(200, manifest_store.save(body))
+                except (UnicodeDecodeError, json.JSONDecodeError):
+                    self._send(400, {"error": "JSON inválido"})
+                except BridgeError as exc:
+                    self._send(exc.status, {"error": str(exc)})
+                return
+            if route == "/v1/decisions/ack":
+                if not self._authorized():
+                    self._send(403, {"error": "forbidden"})
+                    return
+                try:
+                    length = int(self.headers.get("Content-Length", "0"))
+                    if length <= 0 or length > 65536:
+                        raise BridgeError("Confirmação ausente ou excede 64 KiB")
+                    body = json.loads(self.rfile.read(length).decode("utf-8"))
+                    if not isinstance(body, dict):
+                        raise BridgeError("JSON deve ser um objeto")
+                    self._send(200, decision_queue.acknowledge(body.get("decisions")))
+                except (UnicodeDecodeError, json.JSONDecodeError):
+                    self._send(400, {"error": "JSON inválido"})
+                except BridgeError as exc:
+                    self._send(exc.status, {"error": str(exc)})
+                return
             if route == "/v1/decision":
                 if not self._authorized() and not self._same_origin():
                     self._send(403, {"error": "same_origin_required"})
@@ -717,9 +952,12 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
                         raise BridgeError("IDs de revisão ausentes ou fora do limite")
                     if any(type(value) is not int or value <= 0 for value in row_ids):
                         raise BridgeError("IDs de revisão inválidos")
-                    result = manifest.save_decision({"asset_path": "/" + path, "row_ids": row_ids,
-                        "decision": decision, "notes": str(body.get("notes", ""))[:1000]}, source=self.headers.get("X-Hass-Source"))
-                    self._send(200 if result.get("ok") else 409, result)
+                    result = decision_queue.enqueue("/" + path, row_ids, decision,
+                                                     str(body.get("notes", ""))[:1000])
+                    self._send(200, {"ok": True, "queued": True,
+                                     "decision_id": result["decision_id"],
+                                     "status": result["status"],
+                                     "message": "Decisão registrada na fila persistente; aguardando confirmação do manifesto n8n."})
                 except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
                     self._send(400, {"error": "JSON inválido"})
                 except BridgeError as exc:
@@ -818,7 +1056,10 @@ def main():
         bridge = MediaBridge(client, audit, scope, username)
     port = int(os.environ.get("PORT", "8090"))
     reviews = ReviewStore(os.environ.get("REVIEWS_LOG", "/data/reviews.jsonl"))
-    server = ThreadingHTTPServer(("0.0.0.0", port), build_handler(bridge, api_key, reviews))
+    manifest_store = ManifestSnapshotStore(os.environ.get("MANIFEST_CACHE", "/data/manifest.json"))
+    decision_queue = DecisionQueue(os.environ.get("DECISION_QUEUE", "/data/decisions.jsonl"))
+    server = ThreadingHTTPServer(( "0.0.0.0", port),
+        build_handler(bridge, api_key, reviews, None, manifest_store, decision_queue))
     server.serve_forever()
 
 
