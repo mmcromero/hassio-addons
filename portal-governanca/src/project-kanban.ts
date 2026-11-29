@@ -1,14 +1,14 @@
 import "./project-kanban.css";
-import { createProjectKanbanCard, ensureProjectKanban, getProjectKanban, getProjectKanbanCard, moveProjectKanbanCard, reorderProjectKanbanCard, updateProjectKanbanColumns, type KanbanBoard, type KanbanBoardSummary, type KanbanCardDetail, type KanbanItem } from "./kanban-api";
+import { createProjectKanbanCard, ensureProjectKanban, getProjectKanban, getProjectKanbanCard, moveProjectKanbanCard, reorderProjectKanbanCard, updateProjectKanbanColumns, type KanbanBoard, type KanbanBoardSummary, type KanbanCardDetail, type KanbanItem, type KanbanSetupResponse } from "./kanban-api";
 
 type Dialog = "details" | "move" | "create" | "columns" | null;
-type State = { projectId: string; root: HTMLElement | null; loaded: boolean; loading: boolean; busy: boolean; error: string; message: string; boards: KanbanBoardSummary[]; board: KanbanBoard | null; selectedBoardId: string | null; search: string; dialog: Dialog; itemId: string | null; detail: KanbanCardDetail | null; detailLoading: boolean; columnsDraft: { id: string | null; name: string; color: string }[] };
+type State = { projectId: string; root: HTMLElement | null; loaded: boolean; loading: boolean; busy: boolean; error: string; message: string; setup: KanbanSetupResponse | null; boards: KanbanBoardSummary[]; board: KanbanBoard | null; selectedBoardId: string | null; search: string; dialog: Dialog; itemId: string | null; detail: KanbanCardDetail | null; detailLoading: boolean; columnsDraft: { id: string | null; name: string; color: string }[] };
 const states = new Map<string, State>();
 const esc = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] || c));
 const kindLabel = (kind: KanbanItem["kind"]) => kind === "pull_request" ? "Pull request" : kind === "draft" ? "Rascunho" : "Issue";
 const numberLabel = (item: KanbanItem) => item.number ? (item.kind === "pull_request" ? "PR #" : "#") + item.number : "Rascunho";
 const stateLabel = (state: string | null) => !state ? "Sem estado" : state.toLowerCase() === "open" ? "Aberta" : state.toLowerCase() === "closed" ? "Fechada" : state;
-function createState(projectId: string): State { return { projectId, root: null, loaded: false, loading: false, busy: false, error: "", message: "", boards: [], board: null, selectedBoardId: null, search: "", dialog: null, itemId: null, detail: null, detailLoading: false, columnsDraft: [] }; }
+function createState(projectId: string): State { return { projectId, root: null, loaded: false, loading: false, busy: false, error: "", message: "", setup: null, boards: [], board: null, selectedBoardId: null, search: "", dialog: null, itemId: null, detail: null, detailLoading: false, columnsDraft: [] }; }
 function filteredItems(state: State): KanbanItem[] {
   const query = state.search.trim().toLocaleLowerCase("pt-BR");
   return (state.board?.items || []).filter(item => !query || (item.title + " " + (item.number || "") + " " + kindLabel(item.kind)).toLocaleLowerCase("pt-BR").includes(query));
@@ -49,11 +49,14 @@ function render(root: HTMLElement, state: State): void {
   const selector = state.boards.length > 1 ? '<label class="pk-board-select"><span>Quadro</span><select data-board><option value="">Selecione</option>' + state.boards.map(board => '<option value="' + esc(board.id) + '" ' + (state.selectedBoardId === board.id ? "selected" : "") + '>' + esc(board.title) + ' · #' + board.number + '</option>').join("") + '</select></label>' : "";
   const toolbar = '<div class="pk-toolbar"><label class="pk-search"><span class="pk-sr-only">Pesquisar cards</span><input type="search" data-search placeholder="Pesquisar Issue ou card" value="' + esc(state.search) + '"></label>' + selector + '<button type="button" data-action="columns" ' + (!state.board || state.busy ? "disabled" : "") + '>Colunas</button><button type="button" data-action="refresh" ' + (state.loading || state.busy ? "disabled" : "") + '>Atualizar</button><button type="button" class="pk-primary" data-action="create" ' + (!state.board || state.busy ? "disabled" : "") + '>+ Novo card</button></div>';
   let content = "";
+  const setupNeedsLink = Boolean(state.setup && (state.setup.action === "needs_link" || state.setup.action === "created_unlinked") && state.setup.repositoryProjectsUrl);
+  const linkPanel = setupNeedsLink ? '<div class="pk-panel pk-link-panel"><strong>' + (state.setup?.action === "created_unlinked" ? "Quadro criado. Falta vinculá-lo ao repositório." : "Quadro encontrado. Falta vinculá-lo ao repositório.") + '</strong><p>O quadro <strong>' + esc(state.setup?.boardTitle || "deste projeto") + '</strong> está pronto. No GitHub, abra Projects, clique em <strong>Link a project</strong> e selecione esse quadro. O endereço abaixo já aponta para o repositório correto: ' + esc(state.setup?.repositoryFullName || "") + '.</p>' + (state.setup?.warning ? '<p>' + esc(state.setup.warning) + '</p>' : '') + '<a class="pk-primary" href="' + esc(state.setup?.repositoryProjectsUrl || "") + '" target="_blank" rel="noopener noreferrer">Abrir Projects do repositório ↗</a><button type="button" data-action="refresh" ' + (state.loading || state.busy ? "disabled" : "") + '>Já vinculei — verificar</button></div>' : "";
   if (state.loading && !state.board) content = '<div class="pk-panel" role="status">Localizando ou preparando o quadro deste projeto…</div>';
   else if (state.error && !state.board) content = '<div class="pk-panel pk-error" role="alert"><strong>Não foi possível carregar o Kanban.</strong><p>' + esc(state.error) + '</p><button type="button" data-action="refresh">Tentar novamente</button></div>';
-  else if (!state.boards.length) content = '<div class="pk-panel"><strong>Nenhum quadro disponível.</strong><p>O Portal não conseguiu confirmar a preparação automática do GitHub Project. Atualize para tentar novamente.</p></div>';
+  else if (setupNeedsLink && !state.board) content = linkPanel;
+  else if (!state.boards.length && !state.board) content = '<div class="pk-panel"><strong>Nenhum quadro disponível.</strong><p>Não foi possível localizar ou criar o GitHub Project. Atualize para tentar novamente.</p></div>';
   else if (!state.board) content = '<div class="pk-panel"><strong>Selecione o quadro deste projeto.</strong><p>Mais de um Project V2 está vinculado aos repositórios cadastrados.</p>' + (state.boards.length > 1 ? '<select data-board><option value="">Selecione um quadro</option>' + state.boards.map(board => '<option value="' + esc(board.id) + '">' + esc(board.title) + ' · #' + board.number + '</option>').join("") + '</select>' : '') + '</div>';
-  else content = '<div class="pk-board-heading"><div><h4>' + esc(state.board.board.title) + '</h4><p>GitHub Projects V2 · ' + state.board.items.length + ' cards · ' + state.board.columns.length + ' colunas</p></div><a href="' + esc(state.board.board.url) + '" target="_blank" rel="noopener noreferrer">Abrir quadro no GitHub ↗</a></div><div class="pk-board-scroll"><div class="pk-board">' + lanes(state) + '</div></div>';
+  else content = linkPanel + '<div class="pk-board-heading"><div><h4>' + esc(state.board.board.title) + '</h4><p>GitHub Projects V2 · ' + state.board.items.length + ' cards · ' + state.board.columns.length + ' colunas</p></div><a href="' + esc(state.board.board.url) + '" target="_blank" rel="noopener noreferrer">Abrir quadro no GitHub ↗</a></div><div class="pk-board-scroll"><div class="pk-board">' + lanes(state) + '</div></div>';
   const feedback = state.error ? '<p class="pk-feedback is-error" role="alert">' + esc(state.error) + '</p>' : state.message ? '<p class="pk-feedback is-success" role="status">' + esc(state.message) + '</p>' : '<p class="pk-feedback" aria-live="polite">' + (state.loading ? "Sincronizando…" : state.board ? "Sincronizado com GitHub Projects V2." : "") + '</p>';
   root.innerHTML = '<section class="project-kanban" aria-label="Kanban do projeto"><header class="pk-header"><div><p class="pk-eyebrow">GESTÃO DO PROJETO</p><h3>Kanban</h3><p>Issues e cards vinculados ao GitHub Projects V2.</p></div>' + toolbar + '</header>' + feedback + content + dialogMarkup(state) + '</section>';
   if (state.dialog) root.querySelector<HTMLDialogElement>("[data-dialog]")?.showModal();
@@ -63,9 +66,9 @@ async function load(root: HTMLElement, state: State, refresh = false): Promise<v
   state.loading = true; state.error = ""; render(state.root || root, state);
   try {
     const setup = await ensureProjectKanban(state.projectId);
+    state.setup = setup;
     const result = await getProjectKanban(state.projectId, state.selectedBoardId, refresh);
-    if (setup.action === "created") state.message = setup.warning ? "Quadro criado e vinculado automaticamente. " + setup.warning : "Quadro criado e vinculado automaticamente ao repositório do projeto.";
-    else if (setup.action === "linked_existing") state.message = setup.warning ? "Quadro existente localizado e vinculado. " + setup.warning : "Quadro existente localizado e vinculado automaticamente.";
+    state.message = "";
     state.boards = result.boards; state.board = result.board;
     if (result.board) state.selectedBoardId = result.board.board.id;
     else if (!state.boards.some(board => board.id === state.selectedBoardId)) state.selectedBoardId = null;

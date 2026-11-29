@@ -21,3 +21,5 @@
 .pk-column-editor button,.pk-add-column{min-height:2.75rem;border:1px solid #e4e7ec;border-radius:.5rem;background:#fff;color:#344054;padding:.5rem .65rem;font-size:.75rem;font-weight:650;cursor:pointer}
 .pk-add-column{justify-self:start;border-style:dashed}
 @media(max-width:560px){.pk-column-editor{grid-template-columns:1fr 1fr}.pk-column-editor label:first-child{grid-column:1/-1}.pk-column-editor button{grid-column:1/-1}}
+
+.pk-panel a.pk-primary{display:inline-flex;align-items:center;justify-content:center;min-height:2.75rem;padding:.55rem .85rem;border:1px solid var(--accent,#315ee8);border-radius:.55rem;background:var(--accent,#315ee8);color:#fff;text-decoration:none;font-size:.8rem;font-weight:700}.pk-panel a.pk-primary:hover{filter:brightness(.96)}

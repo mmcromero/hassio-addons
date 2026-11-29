@@ -3,7 +3,7 @@ export type KanbanItem = { id: string; kind: "issue" | "pull_request" | "draft";
 export type KanbanBoardSummary = { id: string; number: number; title: string; url: string; repositories: string[] };
 export type KanbanBoard = { projectId: string; board: { id: string; number: number; title: string; url: string }; columns: KanbanColumn[]; items: KanbanItem[] };
 export type ProjectKanbanResponse = { projectId: string; boards: KanbanBoardSummary[]; board: KanbanBoard | null };
-export type KanbanSetupResponse = { action: "already_linked" | "linked_existing" | "created" | "multiple"; projectId: string; boardId: string | null; warning?: string };
+export type KanbanSetupResponse = { action: "already_linked" | "needs_link" | "created_unlinked" | "multiple"; projectId: string; boardId: string | null; boardNumber?: number | null; boardTitle?: string | null; boardUrl?: string; repositoryFullName?: string | null; repositoryProjectsUrl?: string | null; warning?: string };
 export type KanbanCardDetail = { id: string; kind: "issue" | "pull_request" | "draft"; number: number | null; title: string; url: string | null; state: string | null; column: string; labels: string[]; assignees: string[]; body: string; bodyError: string };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
