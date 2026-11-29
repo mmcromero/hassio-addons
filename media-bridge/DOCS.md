@@ -39,7 +39,7 @@ A porta 8090/tcp não é publicada no host. O agente acessa a ponte pela rede in
 ## Rotas
 
 - `GET /health`: saúde e estado de configuração.
-- `GET /v1/items?path=...`: lista arquivos e pastas.
+- `GET /v1/items?path=...`: lista arquivos e pastas. Respostas muito grandes podem exceder o limite do proxy; usar `python_transform` para resumir a listagem.
 - `GET /v1/metadata?path=...`: metadados.
 - `GET /v1/preview?path=...&size=small|large`: preview JPEG/PNG, limite 5 MiB.
 - `POST /v1/folders`: criar pasta; dry-run por padrão; aplicar com `apply=true` e `confirmation=CRIAR_PASTA`.
@@ -64,3 +64,12 @@ A candidata contém a rota de purga restrita. A suíte e o `py_compile` são exe
 
 ## Compatibilidade de metadados FileBrowser
 O campo `type` retornado por `/api/resources` contém MIME type para arquivos (por exemplo `image/jpeg`, `application/json`) e `directory` para pastas. A ponte deve rejeitar somente `directory` nas rotas que exigem arquivos individuais; não comparar com o literal `file`.
+
+
+## Galeria visual — candidata 0.1.4\n\n- Interface servida pelo próprio add-on via Home Assistant Ingress na porta 8090; ingress_entry omitido para entrada na raiz.\n- Peer de Ingress validado como 172.30.32.2; X-Ingress-Path validado e usado para aceitar caminho com ou sem prefixo dinâmico.\n- A interface lista pastas diretamente pela ponte e busca miniaturas sob demanda. Não usa n8n para visualizar ou revisar fotos.\n- Decisões humanas são registradas em /data/reviews.jsonl, sem alteração de arquivos. 1-2_LAB exige grupo principal MINIATURAS_3D, BRINCOS ou INSTITUCIONAL; NAO_INTERESSA não dispara exclusão.\n- A API de revisão valida que o caminho é uma imagem e aceita apenas os três estados aprovados. A galeria não expõe operações de arquivo; rotas mutáveis continuam exigindo X-Bridge-Key.\n- O Dockerfile copia web/index.html e executa py_compile e a suíte unitária no build ARM64 do Supervisor.\n\n## Busca indexada — candidata 0.1.3
+- `GET /v1/search?path=...&query=type:image&limit=...`: consulta somente leitura ao índice FileBrowser Quantum.
+- `path` é relativo à raiz autorizada; vazio significa a raiz da cópia.
+- `query` aceita filtros de busca do FileBrowser, por exemplo `type:image`, `type:video` ou `type:file`.
+- `limit` aceita 1–1000; filtros opcionais `newerThan` e `olderThan` recebem Unix timestamp em segundos.
+- O resultado é uma lista de metadados (path, size, created, modified, type, source, hasPreview), sem download do conteúdo.
+- A rota existe somente no branch `desenvolvimento` nesta candidata. Não está disponível na versão instalada 0.1.2 até build/publicação/instalação autorizados.

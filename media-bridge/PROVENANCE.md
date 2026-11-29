@@ -2,7 +2,7 @@
 
 - Repositório-fonte: https://github.com/mmcromero/gerenciador-de-midias
 - Branch-fonte: `desenvolvimento`
-- HEAD de origem no corte da candidata: `825800a5073311c882a42d41dc2aac907bbc7b99`
+- HEAD de origem no corte da candidata: `e207e2d9044fee4660e3d34eadd1a958f3c5e37f`
 - Código canônico: `bridge/service.py` blob `0bc2571a4096b3cc5aca8e33e5be748d5598b565`; `bridge/test_service.py` blob `878ede0930d3a5d4bcd0b0248f609cf2220ec0b4`; `bridge/entrypoint.py` permanece inalterado.
 - Pacote espelhado: `addon/service.py` e `addon/test_service.py` sincronizados byte a byte com os arquivos canônicos acima.
 - Manifesto: versão `0.1.2`; slug `umdoislab_media_bridge`; nome `Fábrica de Ideias - Gerenciador de Mídias`; arquiteturas `aarch64`, `amd64`.
@@ -10,4 +10,30 @@
 - Dockerfile executa `py_compile` e `python3 -m unittest -v` durante o build.
 - Correção: aceitar MIME types de arquivos retornados por FileBrowser e rejeitar somente `type=directory` em operações que exigem arquivos individuais.
 - Sem segredos no pacote; assets oficiais do catálogo permanecem os blobs `a0fdd10938db1b6a65aa60469e83ed1c7c9bd33a` e `7e500016222b0a5bf395be8ed17447edeb3e2af9`.
-- Build ARM64 do Supervisor concluído em 29/11/2026; `py_compile` e 25 testes unitários passaram no Dockerfile. Instalada: 0.1.2, started, sem update pendente. Teste reversível real de mover/restaurar JPEG de 299.008 bytes aprovado com SHA-256 idêntico `15e22ea85ce5a8f1fa3b2bec765bf856a531672389e1440f9845fd0ee16f0022`. Nenhuma mídia excluída. Purga real não exercitada.
+- Build ARM64, instalação e validação funcional da candidata: pendentes.
+
+
+## Evidência de build e operação — 29/11/2026
+- Fonte da correção final: `bridge/service.py` blob `0bc2571a4096b3cc5aca8e33e5be748d5598b565`; espelho add-on sincronizado byte a byte. Testes: `bridge/test_service.py` blob `878ede0930d3a5d4bcd0b0248f609cf2220ec0b4`.
+- Catálogo: commits `765d00b55cc112efe5a2b9e36abe4fa0d39c783a` e `88956ffebe7cef175482cc3b862e05939399756e`.
+- Supervisor ARM64 build `0.1.2` concluído; os comandos `py_compile` e `unittest` do Dockerfile finalizaram sem erro. 25 testes.
+- Instalado no Home Assistant: `0.1.2`, `started`, sem atualização pendente.
+- Teste reversível real: mover e restaurar um JPEG de 299.008 bytes; SHA-256 idêntico nas duas operações `15e22ea85ce5a8f1fa3b2bec765bf856a531672389e1440f9845fd0ee16f0022`. Metadados confirmaram retorno ao caminho original.
+- Nenhuma exclusão de mídia executada. Purga destrutiva não foi testada em arquivo real.
+
+
+## Candidata 0.1.3 — inventário por busca indexada (29/11/2026)
+- Código canônico `bridge/service.py`: blob `29589bce091258524f1c927e6973df04af22f351`.
+- Testes canônicos `bridge/test_service.py`: blob `70bdac97a93d08d21980066d0c41fe90e0bc8cda`; 29 métodos `test_*` definidos.
+- Espelhos `addon/service.py` e `addon/test_service.py` conferidos byte a byte com os arquivos canônicos.
+- Nova rota `GET /v1/search` encaminha consulta ao endpoint oficial `/api/tools/search` do FileBrowser Quantum, sempre com `scope` vinculado à identidade técnica e caminho relativo.
+- Limite local da ponte: 1–1000 resultados; filtros temporais opcionais.
+- Estado: candidata somente em `desenvolvimento`; testes, build ARM64, publicação e instalação ainda não executados.
+
+
+## Candidata 0.1.4 — Galeria (29/11/2026)
+- Interface addon/web/index.html servida pelo Media Bridge.
+- addon/service.py e bridge/service.py adicionam Ingress autenticado, leitura de imagens e persistência append-only das decisões em /data/reviews.jsonl.
+- O browser não recebe X-Bridge-Key; a sessão Home Assistant Ingress autoriza apenas leitura e gravação de decisões.
+- Operações de mover/quarentena/purga continuam exigindo a chave privada e não são expostas na galeria.
+- Build ARM64 e homologação visual ainda pendentes.

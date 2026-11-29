@@ -29,3 +29,20 @@
 - Corrige valor padrão da fonte FileBrowser para `Default`.
 - Build ARM64 e 25 testes executados com sucesso no Supervisor.
 - Teste real de movimentação e restauração aprovado com SHA-256 idêntico; nenhuma mídia excluída.
+
+
+## 0.1.3 — candidata em desenvolvimento (29/11/2026)
+- Adiciona `GET /v1/search`, consulta somente leitura ao índice do FileBrowser Quantum, limitada ao escopo autorizado da identidade técnica.
+- Retorna resultados com caminho, tamanho, datas, tipo MIME e disponibilidade de preview, permitindo inventário em páginas pela interface HA MCP.
+- Limite por consulta: 1–1000 resultados; consultas que atingirem 1000 devem ser subdivididas para não omitir itens.
+- Não altera arquivos do acervo, não calcula hashes em lote e não executa movimentações.
+- **Ainda não publicada nem instalada.** `py_compile`, suíte unitária (29 testes definidos) e build ARM64 do Supervisor pendentes.
+
+
+## 0.1.4 — candidata Galeria visual (29/11/2026)
+- Interface visual mobile-first integrada ao próprio Gerenciador de Mídias via Ingress do Home Assistant.
+- Navegação pelas nove pastas do acervo, miniaturas sob demanda, busca local, filtros de revisão e visualização ampliada.
+- Registra decisões humanas append-only em /data/reviews.jsonl: 1-2_LAB, NAO_INTERESSA e REVISAR.
+- Para 1-2_LAB, exige grupo MINIATURAS_3D, BRINCOS ou INSTITUCIONAL.
+- Não move, renomeia, coloca em quarentena ou exclui fotos; operações de arquivo continuam protegidas pela chave privada da ponte.
+- Valida peer e cabeçalho dinâmico do Ingress; não expõe segredos no navegador.
