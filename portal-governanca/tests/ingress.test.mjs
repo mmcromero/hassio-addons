@@ -43,4 +43,9 @@ describe("fronteira de confiança do Home Assistant Ingress",()=>{
   expect(isN8nPeer("172.30.32.2","172.30.33.18")).toBe(false);
  });
 
+ it("permite somente o endpoint same-origin do diagnóstico Kanban",()=>{
+  expect(isAllowedPostPath("/api/v1/kanban/diagnostic")).toBe(true);
+  expect(isAllowedPostPath("/api/v1/kanban/diagnostic/extra")).toBe(false);
+ });
+
 });

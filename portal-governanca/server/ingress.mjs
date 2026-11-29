@@ -55,6 +55,7 @@ const POST_API_PATHS = new Set([
   "/api/v1/timeline/cancel",
   "/api/v1/credentials",
   "/api/v1/credentials/status",
+  "/api/v1/kanban/diagnostic",
   "/api/v1/kanban/ensure",
   "/api/v1/kanban/move",
   "/api/v1/kanban/cards",

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createProjectKanbanClient, ProjectKanbanError } from "../server/kanban.mjs";
 
-function fixture({ linked = true, title = "Portal de Governança", repositories = null } = {}) {
+function fixture({ linked = true, title = "Portal de Governança", repositories = null, viewerLogin = "mmcromero", repositoryAccessible = true, projectsErrors = [] } = {}) {
   let column = "todo";
   let createdId = null;
   let options = [{ id: "todo", name: "A fazer", color: "GRAY" }, { id: "doing", name: "Em execução", color: "BLUE" }];
@@ -15,7 +15,16 @@ function fixture({ linked = true, title = "Portal de Governança", repositories 
     calls.push({ url: String(url), init });
     if (String(url).includes("graphql")) {
       const body = JSON.parse(init.body || "{}"), query = body.query || "";
-      if (query.includes("projectsV2(first:50")) return response({ data: { user: { projectsV2: { nodes: boards.map(entry => ({ ...entry, closed: false, repositories: { nodes: entry.repositories.map(nameWithOwner => ({ id: repositoryIds[nameWithOwner] || "REPO_OTHER", nameWithOwner })) } })), pageInfo: { hasNextPage: false, endCursor: null } } } } });
+      if (query.includes("viewer{login}")) return response({ data: { viewer: { login: viewerLogin }, user: { id: "USER_1", login: "mmcromero" } } });
+      if (query.includes("repository(owner:$owner,name:$name)")) {
+        const fullName = body.variables.owner + "/" + body.variables.name;
+        return response({ data: { repository: repositoryAccessible ? { id: repositoryIds[fullName] || "REPO_OTHER", nameWithOwner: fullName, isPrivate: true } : null } });
+      }
+      if (query.includes("projectsV2(first:50")) {
+        const payload = { data: { user: { projectsV2: { nodes: boards.map(entry => ({ ...entry, closed: false, repositories: { nodes: entry.repositories.map(nameWithOwner => ({ id: repositoryIds[nameWithOwner] || "REPO_OTHER", nameWithOwner })) } })), pageInfo: { hasNextPage: false, endCursor: null } } } } };
+        if (projectsErrors.length) payload.errors = projectsErrors;
+        return response(payload);
+      }
       if (query.includes("user(login:")) return response({ data: { user: { id: "USER_1" } } });
       if (query.includes("createProjectV2")) {
         const created = { id: "PVT_NEW", number: 8, title: body.variables.title, url: "https://github.com/users/mmcromero/projects/8", repositories: [] };
@@ -49,7 +58,7 @@ function fixture({ linked = true, title = "Portal de Governança", repositories 
   };
   const client = createProjectKanbanClient({
     projectsToken: "projects-token", issuesToken: "issues-token", fetchImpl,
-    getPortfolio: async () => ({ projects: [{ id: "portal-governanca", name: "Portal de Governança", repositories: [{ fullName: "mmcromero/portal-governanca" }] }] })
+    getPortfolio: async () => ({ projects: [{ id: "portal-governanca", name: "Portal de Governança", repositories: [{ fullName: "mmcromero/portal-governanca", nodeId: "REPO_PORTAL" }] }] })
   });
   return { client, calls, board, boards, items };
 }
@@ -181,4 +190,26 @@ describe("GitHub Projects V2 no detalhe do projeto", () => {
     const client = createProjectKanbanClient({ getPortfolio: async () => ({ projects: [{ id: "portal-governanca", repositories: [{ fullName: "mmcromero/portal-governanca" }] }] }) });
     await expect(client.getBoard({ projectId: "portal-governanca" })).rejects.toBeInstanceOf(ProjectKanbanError);
   });
+  it("diagnostica identidade, repositório privado e vínculo sem executar mutações", async () => {
+    const { client, calls } = fixture();
+    const result = await client.diagnoseProjectLink({ projectId: "portal-governanca" });
+    expect(result.viewerLogin).toBe("mmcromero");
+    expect(result.repository).toMatchObject({ accessible: true, isPrivate: true, nodeIdMatches: true });
+    expect(result.matchingBoards[0]?.linked).toBe(true);
+    expect(JSON.stringify(result)).not.toContain("projects-token");
+    const queries = calls.filter(call => call.url.includes("graphql")).map(call => JSON.parse(call.init.body).query);
+    expect(queries.every(query => query.trim().startsWith("query"))).toBe(true);
+  });
+  it("preserva erros GraphQL parciais da conexão de repositórios", async () => {
+    const { client } = fixture({ linked: false, title: "Portal de Governança", repositories: [], projectsErrors: [{ message: "Resource not accessible by integration", path: ["user","projectsV2","nodes",0,"repositories"], extensions: { type: "FORBIDDEN" } }] });
+    const result = await client.diagnoseProjectLink({ projectId: "portal-governanca" });
+    expect(result.errors.some(error => error.stage === "projects" && error.path?.includes("repositories"))).toBe(true);
+    expect(result.conclusion).toMatch(/parciais|erro/i);
+  });
+  it("identifica quando o token Projects não consegue resolver o repositório privado", async () => {
+    const { client } = fixture({ repositoryAccessible: false });
+    const result = await client.diagnoseProjectLink({ projectId: "portal-governanca" });
+    expect(result.repository.accessible).toBe(false);
+  });
+
 });

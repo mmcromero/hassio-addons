@@ -5,6 +5,7 @@ export type KanbanBoard = { projectId: string; board: { id: string; number: numb
 export type ProjectKanbanResponse = { projectId: string; boards: KanbanBoardSummary[]; board: KanbanBoard | null };
 export type KanbanSetupResponse = { action: "already_linked" | "needs_link" | "created_unlinked" | "multiple"; projectId: string; boardId: string | null; boardNumber?: number | null; boardTitle?: string | null; boardUrl?: string; repositoryFullName?: string | null; repositoryProjectsUrl?: string | null; warning?: string };
 export type KanbanCardDetail = { id: string; kind: "issue" | "pull_request" | "draft"; number: number | null; title: string; url: string | null; state: string | null; column: string; labels: string[]; assignees: string[]; body: string; bodyError: string };
+export type KanbanDiagnosticResponse = { projectId: string; checkedAt: string; viewerLogin: string | null; repository: { fullName: string; accessible: boolean; isPrivate: boolean | null; nodeIdMatches: boolean | null }; projects: { readable: boolean; count: number; complete: boolean }; matchingBoards: { number: number | null; title: string; url: string; repositories: string[]; linked: boolean }[]; errors: { stage: string; code: string | null; message: string; path: string | null; requestId: string | null }[]; conclusion: string };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" };
@@ -24,6 +25,9 @@ export function getProjectKanban(projectId: string, boardId?: string | null, ref
 
 export function ensureProjectKanban(projectId: string, refresh = false): Promise<KanbanSetupResponse> {
   return request("api/v1/kanban/ensure", { method: "POST", body: JSON.stringify({ projectId, refresh }) });
+}
+export function diagnoseProjectKanban(projectId: string): Promise<KanbanDiagnosticResponse> {
+  return request("api/v1/kanban/diagnostic", { method: "POST", body: JSON.stringify({ projectId }) });
 }
 
 export function getProjectKanbanCard(projectId: string, boardId: string, itemId: string): Promise<KanbanCardDetail> {

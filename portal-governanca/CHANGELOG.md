@@ -1,110 +1,362 @@
-## 0.1.0-dev.69 — 29/11/2026
+## 0.1.0-dev.70 — 29/11/2026
 
-- Corrige a verificação manual do vínculo GitHub Projects: o botão "Já vinculei — verificar" força uma nova leitura GraphQL e não reutiliza a lista de Projects em cache anterior à associação.
-- A chamada de verificação aguarda uma consulta em andamento, descarta o cache de 60 segundos e reaproveita a leitura atualizada para carregar o quadro.
-- Adiciona regressão que simula o vínculo feito fora do Portal sem limpar o cache manualmente.
-
-## 0.1.0-dev.68 — 29/11/2026
-
-- Corrige a inicialização do Kanban para criar User Projects sem `repositoryId`, seguindo o add-on funcional do Home Assistant.
-- Adiciona botão para vincular manualmente o quadro ao repositório correto pela interface do GitHub.
-- Reutiliza quadros homônimos não associados e confirma a associação antes de liberar o Kanban.
-- Mantém `github_projects_token` com escopo `project`; não exige `repo`.
+- Adiciona diagnóstico somente leitura do vínculo GitHub Projects V2.
+- Verifica identidade, acesso ao repositório privado, leitura de Projects e associação GraphQL.
+- Preserva erros GraphQL parciais; não retorna tokens, não altera quadros e não amplia permissões.
+- Protege o endpoint por Ingress e Origin same-origin e adiciona testes de regressão.
 
 ## 0.1.0-dev.67 — 29/11/2026
 
-- Corrige a allowlist de POST no Ingress para que a preparação automática do GitHub Projects V2 alcance o endpoint `/api/v1/kanban/ensure`.
-- Centraliza a lista de rotas POST permitidas e adiciona teste de regressão para impedir novo bloqueio antes do handler.
-- Preserva validação same-origin, Ingress obrigatório e as demais funcionalidades.
+- Corrige as duas allowlists HTTP do backend para permitir o POST same-origin de preparação automática do Kanban pelo Ingress.
+- Centraliza a política de rotas POST permitidas e adiciona teste de regressão para a rota `/api/v1/kanban/ensure`.
+- Mantém as demais rotas, a validação Origin same-origin e o acesso exclusivo pelo Ingress.
+
+## 0.1.0-dev.64 — 29/11/2026
+
+- Adiciona a aba Kanban na Central do Projeto com leitura, movimentação/reordenação de cards e gerenciamento seguro de colunas GitHub Projects V2.
+- Exibe detalhes de Issues e permite criar rascunhos; mantém edição de conteúdo da Issue no GitHub.
+- Adiciona credencial opcional `github_projects_token`, separada dos tokens de leitura e cadastro.
+- Corrige o teste de arquitetura para reconhecer config.yaml na raiz do pacote de distribuição.
+
+## 0.1.0-dev.62 — 29/11/2026
+
+- Exibe também a finalidade e o local de configuração nos cards de credenciais, além dos demais metadados.
+- Corrige expectativas de auditoria para refletir a ordem cronológica inversa (alteração mais recente primeiro).
+- Ajusta a busca automatizada para validar correspondência em consumidores, sem colisão com campos herdados do registro de exemplo.
+
+## 0.1.0-dev.61 — 29/11/2026
+
+- Adiciona o catálogo global de credenciais com pesquisa, filtros, projetos associados, consumidores, validade, situação e histórico de alterações.
+- Mantém valores secretos exclusivamente no Vaultwarden; o Portal registra somente metadados e a referência do item, sem campos de senha/token/chave.
+- Adiciona persistência própria em /data com escrita atômica, permissões 0600 e auditoria encadeada por SHA-256.
+- Bloqueia campos desconhecidos, conteúdo com padrões comuns de segredos e URLs de revogação com parâmetros.
+- Expõe API de leitura e gravação protegida pelo Ingress e Origin same-origin.
+- Adiciona testes de persistência, integridade, concorrência, validação e interface mobile-first.
+
+## 0.1.0-dev.60 — 28/11/2026
+
+- Adiciona ações rápidas Cadastrar e Descadastrar diretamente na lista de repositórios do Portfólio.
+- Cadastro rápido cria o marcador na branch padrão com ID/nome derivados do repositório, descrição do GitHub (ou fallback factual) e domínio padrão Tecnologia.
+- Reutiliza metadados de projeto existente quando ID e nome coincidem; gera ID livre com sufixo numérico em caso de colisão.
+- Descadastro é reversível: atualiza somente project.enabled=false, preserva o JSON e usa o SHA atual do marcador para evitar sobrescrever mudanças concorrentes.
+- Reativação de marcador desativado preserva os metadados originais e grava enabled=true.
+- Mantém cadastro manual, credenciais de leitura/escrita separadas e proteções de Ingress/Origin.
+- Acrescenta testes para criação rápida, reativação, descadastro, preservação de metadados, SHA e ausência de token de escrita.
+
+## 0.1.0-dev.59 — 28/11/2026
+
+- Restaura a listagem de repositórios GitHub no Portfólio, separando repositórios já cadastrados, ainda não cadastrados e outros estados.
+- Restaura o acionamento do formulário de cadastro manual pelo botão Cadastrar projeto.
+- Carrega o catálogo ao abrir o Portfólio, entrar diretamente na rota de cadastro ou retornar pela navegação.
+- Adiciona testes de regressão para a listagem e o fluxo de cadastro.
+
+## 0.1.0-dev.58 — 28/11/2026
+
+- Corrige a própria asserção do teste mobile: a ordem é verificada entre o último override responsivo e a regra de cabeçalho que ele deve sobrepor.
+- A dev.57 não foi instalada porque a nova asserção falhou; a falha era do teste de ordem, não uma falha adicional identificada no CSS.
+- Mantém o ajuste responsivo da dev.57: uma coluna, cabeçalho/topbar na primeira linha, navegação horizontal na segunda, conteúdo na terceira e footer na quarta em larguras até 900px.
+
+## 0.1.0-dev.57 — 28/11/2026
+
+- Corrige a cascata responsiva introduzida na dev.56: a regra global da navegação deixa de sobrescrever o breakpoint mobile.
+- Em larguras até 900px, App Shell usa uma coluna; header/topbar, navegação horizontal, conteúdo e footer recebem explicitamente as linhas/colunas corretas.
+- Corrige o cabeçalho da Visão Geral, que mantinha `grid-column:2` depois da redução para uma coluna.
+- Adiciona teste de regressão que verifica a ordem da regra mobile após as regras desktop do cabeçalho e a posição das quatro regiões.
+- Preserva os estilos desktop, a marca, o cabeçalho aprovado e o snapshot fixado do Design System.
+
+## 0.1.0-dev.56 — 28/11/2026
+
+- Corrige a regressão de teste da dev.55: a asserção de navegação agora exige sidebar persistente/sticky em vez do comportamento antigo de fluxo relativo.
+- Mantém o contrato global único do App Shell em todas as rotas, inclusive dentro de projetos.
+
+## 0.1.0-dev.55 — 28/11/2026
+
+- Corrige a regressão da Central do Projeto: o menu global não é mais ocultado ao entrar em um projeto.
+- Remove a grade especial de uma coluna que deslocava o cabeçalho e eliminava a coluna da navegação.
+- Todas as rotas reutilizam o mesmo App Shell: header, navegação lateral e footer permanecem nas mesmas regiões; somente o conteúdo de main é atualizado.
+- Sidebar mantém a coluna, altura e comportamento sticky globais também dentro de projetos.
+- Atualiza testes de regressão para proibir ocultação da navegação e overrides estruturais específicos da Central do Projeto.
+
+## 0.1.0-dev.54 — 28/11/2026
+
+- Reverte integralmente a alteração indevida de largura, padding, margens e posicionamento global do App Shell introduzida na dev.53.
+- Preserva os espaçamentos laterais anteriores.
+- Corrige somente os cards de integração: o Design System move os elementos para `.ds-card-body`; a disposição horizontal agora é aplicada ao contêiner correto, evitando ícones e textos encavalados.
+- Atualiza teste de regressão para verificar o layout horizontal do conteúdo dos cards e manter os valores de espaçamento anteriores.
+
+## 0.1.0-dev.53 — 28/11/2026
+
+- Corrige o grid do App Shell no desktop: sidebar com largura explícita de 233px, ocupando a primeira coluna e toda a altura disponível.
+- Remove o padding externo conflitante do host `ds-app-shell.workspace.shell`, que comprimia a coluna da navegação e aproximava o conteúdo da borda.
+- Reposiciona header, main e footer explicitamente na segunda coluna, preservando a composição aprovada e o comportamento responsivo.
+- Adiciona regressões CSS para largura da sidebar, reset do host e posicionamento do conteúdo.
+
+## 0.1.0-dev.52 — 28/11/2026
+
+- Corrige a asserção do teste de layout para refletir a atribuição dinâmica da classe topbar no elemento header.
+- Mantém a recuperação da composição aprovada do cabeçalho e dos ícones SVG das integrações, sem alterar as APIs e o contexto funcional.
+
+## 0.1.0-dev.51 — 28/11/2026
+
+- Recupera a composição do cabeçalho global do protótipo aprovado: kicker e título à esquerda; seletor, estado de conexão e ação Atualizar GitHub à direita.
+- Recupera os quatro ícones SVG das integrações (GitHub, Supervisor/layers, n8n/network, Protocolo de Agentes/bot) e os ícones de confirmação.
+- Recupera a composição horizontal e as dimensões dos cartões de integração, mantendo os valores dinâmicos reais do Portal.
+- Preserva a navegação contextual, as APIs, os dados e os componentes funcionais já existentes.
+
+## 0.1.0-dev.50 — 28/11/2026
+
+- Preserva integralmente o CSS aprovado do cabeçalho, restaurado da baseline dev.48.
+- Mantém a correção estrutural mínima: App Shell sem limite de largura/centralização e gap de 24px entre sidebar e conteúdo.
+- Mantém a largura original da sidebar (13,25rem), sem alterar padding, margem, alinhamento interno ou tipografia do cabeçalho.
+- Teste de regressão verifica explicitamente a preservação do espaçamento original do cabeçalho.
+
+## 0.1.0-dev.49 — 28/11/2026
+
+- Corrige o App Shell para ocupar toda a largura disponível, elimina centralização estreita e espaços laterais desperdiçados.
+- Sidebar alinhada ao topo e com altura mínima de viewport; gap explícito de 24px entre navegação e conteúdo.
+- Conteúdo recebe espaçamento lateral consistente; layout responsivo preservado em telas menores.
+- Corrige o rótulo de versão exibido no cabeçalho para acompanhar a versão publicada.
 
 # Changelog
 
-## 0.1.0-dev.64 — 29/11/2026
-- Adiciona aba Kanban isolada na Central do Projeto, sem alterar App Shell, navegação global, header, sidebar, footer ou demais abas.
-- Integra GitHub Projects V2 por vínculo explícito dos repositórios; permite visualizar Issues/PRs/rascunhos, consultar detalhes, mover/reordenar cards, gerenciar colunas e criar DraftIssues.
-- Segrega a credencial Projects V2 das credenciais existentes e verifica a movimentação por releitura do quadro.
-- O diálogo de movimentação exclui a coluna atual e impede submissão quando não existe destino alternativo.
-- Corrige o teste de arquitetura para localizar config.yaml na raiz do pacote usado pelo build do Supervisor.
+## 0.1.0-dev.48 — 28/11/2026
+- Ajusta o teste arquitetural para verificar a chamada real `git status --porcelain=v1` do empacotador, sem exigir uma string de comando inexistente.
+- Mantém o empacotador e os scripts incluídos no pacote e no contexto de testes do Supervisor.
 
-## 0.1.0-dev.59 — 28/11/2026
-- Restaurada no Portfólio a listagem de todos os repositórios GitHub, agrupada entre já cadastrados, disponíveis e demais estados.
-- Restaurado o acionamento do formulário de cadastro manual pelo botão do Portfólio.
-- Carregamento do catálogo ao abrir o Portfólio, acessar diretamente a rota de cadastro ou retornar por navegação.
-- Adicionados testes de regressão para impedir o desaparecimento da listagem e a quebra do botão de cadastro.
+# Changelog
 
-## 0.1.0-dev.45 — 28/11/2026
-- Corrige a estrutura do App Shell e os testes de regressão de layout e navegação.
-- Corrige incompatibilidades de compilação TypeScript identificadas durante a preparação do pacote.
-- Atualiza a classificação das dependências do Design System no lockfile.
-- Mantém a proveniência do snapshot do Design System vinculada ao commit oficial.
+## 0.1.0-dev.47 — 28/11/2026
+- Inclui `scripts/` no pacote e no estágio de testes do Supervisor, permitindo que o teste arquitetural valide o empacotador oficial dentro da imagem de build.
+- Corrige a falha da candidata dev.46: `tests/build-architecture.test.mjs` precisava ler `scripts/package-addon.mjs`, ausente no artefato.
+- Mantém o build, testes e compilação do frontend no Supervisor ARM64.
 
-# Changelog — Portal de Governança
+# Changelog
 
-## [0.1.0-dev.45] - 2026-11-28
+## 0.1.0-dev.46 — 28/11/2026
+- Corrige o foco após navegação entre telas para não disparar rolagem automática do navegador; preserva a posição visual ao trocar de rota.
+- Adiciona regressão automatizada para impedir o retorno do salto de rolagem.
+- Aguardando execução da suíte, build e homologação visual no Home Assistant.
 
-### Adicionado
-- Integração do App Shell oficial com regiões diretas header/navigation/main/footer; regiões globais permanecem montadas entre rotas e somente main recebe o conteúdo de cada tela.
-- Navegação global ocultada visualmente, sem ser removida do App Shell, na Central do Projeto para evitar duplicação com as abas locais.
-- Estados vazios explícitos para ambientes sem add-ons vinculados e projetos sem repositórios.
-- Testes de regressão para persistência do App Shell, estrutura DOM e estados vazios.
 
-### Alterado
-- Identidade provisória por projeto nos cards e no cabeçalho da Central do Projeto; sem afirmar que monogramas sejam logos oficiais.
-- Layout responsivo compartilhado para cards, formulários, metadados, abas, linha do tempo e navegação.
-- Atualização visual aplicada às oito abas da Central do Projeto e às telas globais.
+## 0.1.0-dev.43 — 27/11/2026
+- Centraliza homologações, evidências, decisões/histórico e recursos no contexto de cada projeto.
+- Adiciona seletor universal de projeto e rotas recarregáveis, com filtros no backend para registros e missões.
+- Mantém Missões, Automações, Ambientes e Agentes como áreas globais, com filtro contextual.
+- Adiciona links diretos ao GitHub nos cards e links de recursos do repositório; inclui inventário inicial Cloudflare/Artesão Digital com proveniência e data de observação.
+- Adiciona testes de navegação e isolamento por projeto.
 
-### Validação
-- Testes, build e homologação visual em navegador ainda pendentes; não declarar PASS para a candidata.
+## 0.1.0-dev.42 — 27/11/2026
+- Gera relatório JSON do build ARM64 somente após a suíte Vitest, o build do Design System e a compilação TypeScript/Vite concluírem com sucesso.
+- Vincula o relatório ao SHA do Portal, SHA do Design System, versão do add-on, digest do lockfile, arquitetura e versão Node.
+- Exibe na área Homologações a contagem real de testes/suítes aprovados, falhos e pendentes, sem converter build em homologação funcional.
+- Adiciona testes para validação estrita da proveniência e do resultado do build.
 
-## [0.1.0-dev.44] - 2026-11-28
+## 0.1.0-dev.41 — 27/11/2026
+- Na tela Cadastrar projeto, lista os repositórios já cadastrados primeiro.
+- Agrupa separadamente os repositórios ainda disponíveis para cadastro e os que estão em outros estados (marcador inválido/desativado, arquivado ou indisponível).
+- Aplica a mesma ordem no seletor do formulário; repositórios já cadastrados continuam desabilitados para evitar cadastro duplicado.
+- Ordena alfabeticamente dentro de cada grupo e não altera os dados recebidos do GitHub.
+- Adiciona testes unitários para prioridade, estabilidade dos dados e grupos apresentados na interface.
 
-### Adicionado
-- Snapshot do Design System fixado no SHA `feaae354526a6b5c4b1c4786374057c759de9b37`, incluindo `ds-app-shell`, helper de conformidade e estilos oficiais.
-- Script `npm run update:design-system` para atualizar o snapshot por commit explícito, com lock e proveniência reproduzíveis; sem atualização automática em produção.
-- Identidade provisória dos projetos nos cards da Visão geral, Portfólio e cabeçalho da central individual.
-- App Shell aplicado ao painel principal, com regiões semânticas header/main/footer e rodapé no fluxo estrutural.
-- Testes de regressão para pin/proveniência do Design System e estrutura App Shell.
+# Changelog
 
-### Alterado
-- Cards de projeto reorganizados em grade responsiva com marca, descrição, status, idade, repositórios e ações consistentes.
-- Navegação lateral, cabeçalho, cartões, abas e conteúdo alinhados à identidade visual aprovada.
+## 0.1.0-dev.40 — 27/11/2026
+- Acrescenta ao contexto de nova conversa a última Issue criada em cada repositório relacionado: número, título, estado, link, datas de criação e atualização.
+- Orienta o agente a abrir a Issue e ler seus comentários antes de iniciar o trabalho, confirmando se ela continua sendo a mais recente.
+- Distingue repositório sem Issues de consulta indisponível; não declara ausência quando a consulta falha ou a primeira página está ocupada por Pull Requests.
+- Obtém a Issue mais recente pela API de Issues do GitHub, sem depender da Search API.
+- Adiciona testes para composição do prompt e descoberta da Issue.
 
-## [0.1.0-dev.43] - 2026-11-27
+# Changelog
 
-### Adicionado
-- Central individual de projeto com abas para visão geral, desenvolvimento, homologações, evidências, decisões/histórico, recursos, agentes e ambientes.
-- Seletor universal de projeto com rotas persistentes e filtro de registros, missões, agentes, automações e ambientes.
-- Links diretos do card para GitHub e atalhos para repositório, Issues, PRs, Actions e Releases.
-- Inventário inicial de recursos externos com fonte, data de observação e grau de confiança; Artesão Digital inclui domínio público e Cloudflare Tunnel como última observação histórica, sem afirmar estado atual.
-- Testes de navegação, isolamento de contexto e filtragem por projeto.
+## 0.1.0-dev.39 — 27/11/2026
+- Adiciona link “Conversar sobre este projeto” em todos os cards.
+- Abre uma nova conversa no ChatGPT Web com resumo limitado do projeto, status, justificativa, idade e referências GitHub.
+- Não inclui credenciais, tokens ou conteúdo privado dos repositórios; orienta o ChatGPT a verificar acesso antes de assumir que pode ler repositórios privados.
+- Limita o tamanho do contexto e a quantidade de repositórios para evitar URLs excessivamente longas.
+- Adiciona testes unitários para composição, codificação e limites do prompt.
 
-### Alterado
-- Homologações, evidências e decisões/histórico deixam de ser itens globais do menu e passam a ser acessados dentro do projeto; Todos os projetos permanece disponível no seletor.
-- Visão geral permanece como página inicial; Missões, Automações, Ambientes e Agentes continuam globais.
-- Build evidence do Portal é exibido somente no contexto do projeto Portal de Governança.
+# Changelog
 
-## [0.1.0-dev.42] - 2026-11-27
+## 0.1.0-dev.38 — 27/11/2026
+- Adiciona etiqueta automática de ciclo de vida aos cards: EM DESENVOLVIMENTO, EM TESTE, HOMOLOGADO, FINALIZADO e CANCELADO.
+- Usa commits, Pull Requests não rascunho, workflows ativos, releases prévias, homologações PASS e eventos terminais explícitos.
+- Exibe STATUS NÃO IDENTIFICADO quando as evidências não permitem classificação segura.
+- Adiciona registro explícito de cancelamento no histórico do projeto; finalização e cancelamento são estados terminais distintos.
+- O contador de idade congela também no cancelamento.
+- Adiciona testes unitários para classificação, precedência e desfechos.
 
-### Adicionado
-- Relatório de evidência do build ARM64 gerado dentro da imagem a partir da proveniência do pacote e do relatório JSON real da suíte Vitest.
-- A tela Homologações apresenta versão, SHA da fonte, SHA do Design System, arquitetura, versão Node e contagem exata de testes/suítes aprovados, falhos e pendentes.
-- O build falha fechado se a proveniência estiver ausente/inválida, a arquitetura não for ARM64 ou a suíte não terminar sem falhas; o relatório não substitui homologação visual/funcional após instalação.
-- Testes unitários para validação do relatório de build e sua proveniência.
+# Changelog
 
-### Alterado
-- Dockerfile do add-on passa a gerar dist/build-evidence.json somente após build do Design System, suíte Vitest e compilação TypeScript/Vite concluídos.
+## 0.1.0-dev.37 — 26/11/2026
+- Exibe a idade em dias nos cards de todos os projetos, reutilizando a timeline histórica existente.
+- Carrega os históricos de forma sequencial; atualiza os contadores automaticamente a cada minuto.
+- Usa somente inícios confirmados ou estimados; marca estimativas com ≈ e não calcula idade quando a confiança é desconhecida.
+- Congela o contador em encerramento explícito registrado no ledger.
+- Adiciona testes unitários para início confirmado, estimado, desconhecido, ausência de início e encerramento.
 
-## [0.1.0-dev.27] - 2026-11-26
+## 0.1.0-dev.36 — 26/11/2026
+- Corrige o fixture do teste multi-projeto para extrair owner/repository sem incluir o sufixo do endpoint.
+- Mantém a implementação da timeline e toda a cobertura de segurança; repetir o build/testes no Supervisor ARM64 antes de homologar.
 
-### Adicionado
-- **Fase 6B: Protocolo de Comunicação de Agentes e Centro de Comando**:
-  - Especificação formal do protocolo v1.0 em `docs/PROTOCOLO-AGENTES.md`.
-  - Labels padronizadas de ciclo de vida criadas no GitHub (`agente:inicio`, `agente:atualizacao`, `agente:conclusao`, `agente:impedimento`, `agente:bastao`).
-  - Workflow draft versionado `agent-event-router` no repositório `n8n-plataforma` para ingestão assíncrona de eventos via webhook.
-  - Endpoints backend `POST /api/v1/agent-events` (com validação de schema, permissão restrita e idempotência por `event_id` UUID) e `GET /api/v1/agent-events` (com filtros por projeto, agente e limite).
-  - Endpoint backend `GET /api/v1/system-status` consolidando a integridade dos 4 canais de integração.
-  - UI como Centro de Comando: nova seção "Centro de comando" com monitoramento de atividade de agentes em tempo real, painel "Estado das Integrações" e simplificação dos formulários manuais do histórico.
-  - Suíte de testes `tests/agent-events.test.mjs` (5 testes adicionados).
+## 0.1.0-dev.35 — 26/11/2026
+- Implementa histórico cronológico por projeto com coleta GitHub incremental, persistência append-only e deduplicação no ledger existente.
+- Registra criação de repositório, primeiro commit, primeira Issue/PR, primeira release e marcos significativos com links e confiança explícita.
+- Agrega dias ativos por data local de São Paulo, sem exibir cada commit; preserva cursor por repositório e sinaliza histórico parcial.
+- Exibe início, existência, período com atividade, dias ativos e tempo desde o último marco; contador atualiza automaticamente a cada minuto.
+- Permite registrar encerramento explícito e congelar o contador; não infere encerramento por inatividade.
+- Adiciona testes para evidências, paginação, atualização incremental, início desconhecido, múltiplos projetos, BRT, deduplicação e encerramento. A primeira construção no Supervisor executou 82 testes: 81 passaram e 1 falhou por erro no fixture de caminho do cenário multi-projeto; a correção está na dev.36.
 
-### Corrigido
-- Compatibilidade cross-platform no `server/ledger.mjs`: substituição de flags numéricas literais de Linux por constantes nativas de `node:fs` (`O_CREAT`, `O_WRONLY`, `O_APPEND`, `O_NOFOLLOW`), eliminando falha `ENOENT` em ambientes Windows.
+## 0.1.0-dev.33 — 26/11/2026
+- Adiciona seção Missões para cadastrar e consultar prompts de ativação.
+- Adiciona API `GET/POST /api/v1/missions` e persistência append-only no ledger com estado inicial `received`.
+- Valida prompts, bloqueia padrões conhecidos de credenciais e preserva prompts UTF-8 de até 8.000 caracteres.
+- Adiciona testes de persistência, limites, UTF-8, preservação do prompt e integração arquitetural. Testes/build desta versão ainda não executados.
+
+## 0.1.0-dev.27 — 26/11/2026
+- Implementa a Fase 6B: Protocolo de Comunicação de Agentes e Portal como Centro de Comando.
+- Corrige compatibilidade de abertura cross-platform do ledger NDJSON (`O_CREAT` / `O_APPEND` / `O_WRONLY`).
+- Adiciona rotas backend `/api/v1/agent-events` (POST com idempotência via UUID e GET filtrado) e `/api/v1/system-status`.
+- Adiciona nova seção "Centro de comando" e painel "Estado das Integrações" na interface web.
+- Suíte expandida para 50 testes automatizados, todos aprovados.
+
+## 0.1.0-dev.26 — 26/11/2026
+- Corrige a tipagem do tipo de registro enviado pela interface; a compilação TypeScript volta a validar o formulário do ledger.
+- Mantém a suíte com 45 testes aprovados no build ARM64.
+
+
+## 0.1.0-dev.25 — 26/11/2026
+- Corrige quebra literal `\\n` na declaração do ledger em `src/main.ts`, que interrompia o TypeScript.
+- Mantém os 45 testes da suíte e permite prosseguir ao build Vite.
+
+
+## 0.1.0-dev.24 — 26/11/2026
+- Corrige as flags de abertura do ledger; permissões de arquivo passam como modo, sem O_EXCL acidental.
+- Corrige os dois casos de teste que falharam no build ARM64 dev.23.
+
+
+## 0.1.0-dev.23 — 26/11/2026
+- Entrega o módulo de homologações, evidências e decisões com histórico append-only e integridade SHA-256.
+- Inclui API e interface do ledger; a suíte completa será executada no build ARM64 do Supervisor.
+
+
+## 0.1.0-dev.22 — 26/11/2026
+- Corrige os testes arquiteturais após a inclusão dos quatro indicadores n8n.
+- Ajusta a localização do `run.sh` no pacote de distribuição, compatível com a raiz usada pelo Docker build.
+
+
+## 0.1.0-dev.21 — 26/11/2026
+- Inicia a Fase 4 com conector n8n somente leitura para workflows e metadados de execuções.
+- Adiciona opções protegidas independentes para URL base e API key n8n; nenhuma credencial é enviada ao frontend.
+- Acrescenta a seção Automações n8n com estados, contagens e últimas execuções sem dados internos.
+
+
+## 0.1.0-dev.20 — 26/11/2026
+- Corrige a integração Supervisor: o papel `default` não autoriza `/v2/apps/status` (403 confirmado em produção).
+- Substitui a listagem global por consultas GET allowlisted `/addons/{slug}/info`, compatíveis com papel `default`, usando lista declarativa de slugs conhecidos.
+
+
+## 0.1.0-dev.19 — 26/11/2026
+- Corrige a asserção da suíte de build: a tela contém quatro indicadores na visão geral e quatro no inventário Home Assistant.
+
+
+## 0.1.0-dev.18 — 26/11/2026
+- Adiciona inventário read-only de apps Home Assistant pelo endpoint Supervisor v2 `/apps/status`, usando papel `default`.
+- Isola o token Supervisor em processo bridge local; o BFF principal permanece sem a credencial.
+- Inclui vínculo declarativo entre add-ons e projetos e exibe estado/versões na seção Ambientes.
+- Adiciona testes de normalização, allowlist e isolamento de credenciais.
+
+
+## 0.1.0-dev.17 — 26/11/2026
+- Inclui `config.yaml` no contexto de build do Supervisor para que os testes de segurança validem o manifesto efetivamente distribuído.
+- Mantém a validação do manifesto, do entrypoint e das permissões sem retirar testes.
+
+
+## 0.1.0-dev.16 — 26/11/2026
+- Corrige os testes de segurança do cadastro para localizar os arquivos de configuração e entrypoint tanto no checkout-fonte quanto no pacote distribuído.
+- Mantém a suíte executada no build real do Supervisor, sem retirar os testes de segurança.
+
+
+## 0.1.0-dev.15 — 26/11/2026
+- Adiciona cadastro controlado de projetos com criação de `.portal-governanca.json` na branch padrão selecionada.
+- Mantém o token de leitura e adiciona credencial de escrita opcional e separada, sem ampliar permissões automaticamente.
+- Restringe POST ao Ingress confiável e à origem same-origin; recusa marcador existente e valida consistência do projeto.
+- Inclui tela de cadastro, inventário de repositórios e testes de segurança/integração.
+
+
+## 0.1.0-dev.14 — 26/11/2026
+- Mantém o cabeçalho das seções alinhado ao topo entre navegações e posiciona o rodapé no fim da área útil em páginas curtas, sem centralização vertical do workspace.
+
+
+## 0.1.0-dev.13 — 26/11/2026
+- Corrige a identidade visual do Portal usando o ícone oficial compartilhado pelo catálogo; substitui o marcador textual provisório.
+- Reorganiza os quatro indicadores da visão geral em blocos verticais com espaçamento e hierarquia tipográfica próprios.
+- Inclui os assets públicos da interface no pacote e no estágio de build do Supervisor.
+- Corrige a quebra de linha literal acidental no empacotador que impedia sua execução.
+- Inclui icon.png e logo.png no estágio de testes do Docker, garantindo que o teste de integridade dos assets execute no Supervisor.
+
+## 0.1.0-dev.12 — 25/11/2026
+
+- Corrige tipagem do snapshot opcional e do getter de projetos identificados; TypeScript passa a validar o estado vazio e navegação dinâmica.
+
+## 0.1.0-dev.11 — 25/11/2026
+
+- Inclui Dockerfile e entrypoint no contexto de teste do estágio de build para executar as verificações de arquitetura e isolamento.
+
+## 0.1.0-dev.10 — 25/11/2026
+
+- Corrige testes com quebras de linha válidas e rejeita explicitamente prefixos de Ingress com token de sessão divergente.
+
+## 0.1.0-dev.9 — 25/11/2026
+
+- Corrige a separação das instruções COPY no Dockerfile multi-stage; mantém build npm e testes no Supervisor.
+
+## 0.1.0-dev.8 — 25/11/2026\n\n- Remove a dependência de checkout irmão do Design System; inclui snapshot somente leitura no SHA fixado.\n- Move compilação do Design System, testes do Portal e build Vite para estágio multi-stage do Dockerfile executado pelo Supervisor.\n- O pacote de distribuição leva fontes, lockfile e proveniência; a imagem runtime recebe somente o frontend compilado e backend.\n- Mantém testes, validações de segurança, identidade e Ingress.\n\n## 0.1.0-dev.7 — 25/11/2026
+
+**Estado:** candidata na branch `desenvolvimento`; build/test/package e instalação HA ainda não comprovados.
+
+- Substitui o catálogo estático de quatro projetos pela descoberta opt-in via `.portal-governanca.json`.
+- Lista os repositórios do proprietário autorizado, examina a raiz da branch padrão e ignora os que não possuem o marcador.
+- Agrupa repositórios pelo mesmo `project.id`; não inclui projetos desativados.
+- Exibe estado vazio quando nenhum projeto foi identificado.
+- Mantém GitHub somente leitura e token exclusivamente no servidor.
+
+## 0.1.0-dev.5 — 25/11/2026
+
+- Inclui `icon.png` quadrado e `logo.png` horizontal, conforme o padrão de apresentação dos apps Home Assistant.
+- Empacotador passa a incluir os dois arquivos de identidade no artefato de distribuição.
+- Não altera o runtime nem as permissões do Portal.
+
+## 0.1.0-dev.4 — 25/11/2026
+
+- Remove `ingress_entry: /` redundante: a página inicial já está na raiz e o Supervisor acrescenta esse valor ao URL base, produzindo uma barra duplicada.
+- Mantém Ingress na porta 8099, sem publicar portas no host.
+
+## 0.1.0-dev.3 — 25/11/2026
+
+- Corrige PATH do processo isolado para localizar Node 22 em /usr/local/bin.
+- Mantém whitelist de ambiente e remoção das credenciais Supervisor.
+
+## 0.1.0-dev.2 — 25/11/2026
+
+- Corrige a imagem-base ARM64 para Node 22 Alpine explícita, sem depender de BUILD_FROM.
+- Inclui Bash no runtime para executar o entrypoint /app/run.sh.
+- Mantém acesso exclusivo por Ingress e permissões mínimas.
+
+## 0.1.0-dev.1 — 25/11/2026
+
+- Primeira configuração de add-on para Home Assistant OS.
+- Acesso por Ingress, restrito ao proxy Supervisor.
+- Painel administrativo; sem portas externas.
+- Token GitHub opcional, somente leitura, por opções protegidas do add-on.
+- Sem permissões Supervisor adicionais e sem integração n8n nesta fase.
+- Bundle da interface gerado a partir do Design System fixado por SHA e incluído no pacote de distribuição como artefato compilado.
+
+
+## 0.1.0-dev.8 — 25/11/2026
+
+- Remove a dependência de checkout irmão do Design System; inclui snapshot somente leitura no SHA fixado.
+- Move compilação do Design System, testes do Portal e build Vite para estágio multi-stage do Dockerfile executado pelo Supervisor.
+- O pacote de distribuição agora leva fontes, lockfile e proveniência; a imagem runtime recebe somente o frontend compilado e backend.
+- Não reduz testes nem remove validações de segurança; falhas de npm ci, testes ou build interrompem a construção da imagem.
+
