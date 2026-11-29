@@ -495,6 +495,11 @@ class GalleryStaticTests(unittest.TestCase):
                     self.assertIn('Não interessa', body)
                     self.assertNotIn('MINIATURAS_3D', body)
                     self.assertIn('tinderLoad();', body)
+                    self.assertIn('id="tinderStage"', body)
+                    self.assertIn('position:absolute;top:12px', body)
+                    self.assertIn('body.tinder-view .top{display:none}', body)
+                    self.assertLess(body.index('id="tinderStage"'), body.index('id="tinderHeading"'))
+                    self.assertNotIn('<h2>Tinder de Fotos</h2>', body)
             finally:
                 server.shutdown(); server.server_close(); thread.join(timeout=3)
 

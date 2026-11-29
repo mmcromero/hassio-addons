@@ -1,54 +1,92 @@
-# Proveniência — Media Bridge 0.1.27
+# Proveniência — Media Bridge (histórico de releases)
+
+## Candidata 0.1.29 — Tinder mobile UX (29/11/2026)
+
+- Fonte: `mmcromero/gerenciador-de-midias`, branch `release-candidate`, corte `80ce4ab304a6cee1bff8b7db264df89bf3c9a2d6`.
+- Manifesto do pacote: `addon/config.yaml`, versão `0.1.29`, nome `Fábrica de Ideias - Gerenciador de Mídias`, slug `umdoislab_media_bridge`, arquiteturas `aarch64` e `amd64`.
+- Interface: `addon/web/index.html` blob `24228eb46907f81736bac261cfe72fb084701daa`; espelho canônico `bridge/web/index.html` conferido com o mesmo blob.
+- Testes: `addon/test_service.py` blob `744c5e05bb28b2da339111f56343662588e8ab7b`; espelho `bridge/test_service.py` conferido com o mesmo blob.
+- Changelog: `addon/CHANGELOG.md` blob `ffea969dcd3019873f76609bec5431b7613b169b`.
+- Alteração: três botões existentes sobre a parte superior da fotografia; cabeçalho global oculto somente no Tinder; abas permanecem no topo; título/contador/caminho abaixo da foto; cabeçalho reaparece na Galeria.
+- Dockerfile preservado: executa `py_compile` e `python3 -m unittest -v` durante o build do Supervisor.
+- Manifesto preserva Ingress na porta interna 8090, sem mapeamento de porta no host. Assets oficiais do catálogo devem permanecer nos blobs `a0fdd10938db1b6a65aa60469e83ed1c7c9bd33a` (`icon.png`) e `7e500016222b0a5bf395be8ed17447edeb3e2af9` (`logo.png`).
+- Nenhum segredo incluído. Nenhuma fotografia, classificação ou dado persistente do add-on foi alterado pela candidata.
+- Estado no corte: build/testes pelo Supervisor, publicação, instalação e homologação ainda pendentes.
+
+---
+
+## Histórico — primeira versão 0.1.2
 
 - Repositório-fonte: https://github.com/mmcromero/gerenciador-de-midias
-- Branch de fonte: `main` (promoção aprovada da `release-candidate` 0.1.27).
-- Commit de promoção da fonte: `c833a52ce12502fad12bacf7c4bd8c87fc943c68`.
-- Versão: `0.1.27`; slug: `umdoislab_media_bridge`; nome: `Fábrica de Ideias - Gerenciador de Mídias`.
-- Arquiteturas declaradas: `aarch64`, `amd64`; build local pelo Supervisor a partir do Dockerfile.
-- Fonte FileBrowser: `Default`; escopo configurado: `/MIDIAS2/UMDOISLAB-ACERVO`.
-- Fonte canônica e pacote espelhado sincronizados byte a byte:
-  - `bridge/service.py` / `addon/service.py`: blob `3b2954293d862003ee645e58031529ad5bd0db8b`.
-  - `bridge/test_service.py` / `addon/test_service.py`: blob `3b3e06f6b8ec972e14495e7d76d4a2d06e7fd7fa`.
-  - `bridge/web/index.html` / `addon/web/index.html`: blob `bbfc9c22cdd3d93bc51e852ee1e52a9f4ec87d60`.
-  - `addon/config.yaml`: blob `44ed2a182ff5fde6c269805e61ec44aface873ae`.
-  - `addon/Dockerfile`: blob `6ccf5061ed290d2c4a468bff4f1c453cbed33636`.
-  - `addon/entrypoint.py`: blob `41764e3dd66c9d7d4339ead187542a954c08986f`.
-- A Galeria consulta o inventário local completo e mantém visíveis todas as fotografias, com estado e categoria; o Tinder consulta somente as fotografias sem classificação local.
-- As três categorias são `NAO_INTERESSA`, `UM_DOIS_LAB_PRODUTOS` e `UM_DOIS_LAB_INSTITUCIONAL`.
-- Nenhuma consulta ao manifesto, Data Tables ou workflows n8n participa da Galeria ou do Tinder manual.
+- Branch-fonte: `desenvolvimento`
+- HEAD de origem no corte da candidata: `e207e2d9044fee4660e3d34eadd1a958f3c5e37f`
+- Código canônico: `bridge/service.py` blob `0bc2571a4096b3cc5aca8e33e5be748d5598b565`; `bridge/test_service.py` blob `878ede0930d3a5d4bcd0b0248f609cf2220ec0b4`; `bridge/entrypoint.py` permanece inalterado.
+- Pacote espelhado: `addon/service.py` e `addon/test_service.py` sincronizados byte a byte com os arquivos canônicos acima.
+- Manifesto: versão `0.1.2`; slug `umdoislab_media_bridge`; nome `Fábrica de Ideias - Gerenciador de Mídias`; arquiteturas `aarch64`, `amd64`.
+- Fonte FileBrowser: `Default`.
 - Dockerfile executa `py_compile` e `python3 -m unittest -v` durante o build.
-- Assets oficiais do catálogo preservados e conferidos por Git blob SHA:
-  - `icon.png`: `a0fdd10938db1b6a65aa60469e83ed1c7c9bd33a`.
-  - `logo.png`: `7e500016222b0a5bf395be8ed17447edeb3e2af9`.
+- Correção: aceitar MIME types de arquivos retornados por FileBrowser e rejeitar somente `type=directory` em operações que exigem arquivos individuais.
+- Sem segredos no pacote; assets oficiais do catálogo permanecem os blobs `a0fdd10938db1b6a65aa60469e83ed1c7c9bd33a` e `7e500016222b0a5bf395be8ed17447edeb3e2af9`.
+- Build ARM64, instalação e validação funcional da candidata: pendentes.
 
-## Estado da distribuição
-- Pacote exportado para `mmcromero/hassio-addons:main/media-bridge/` em commits restritos à pasta do add-on.
-- Build ARM64 no Supervisor, instalação e homologação visual/HTTP da 0.1.27: ainda não executados nesta proveniência.
-- Não foram incluídos tokens, chaves, opções de runtime, banco de dados ou mídias privadas.
 
-## Correção pós-primeiro build — 0.1.27 (29/11/2026)
-- Primeiro build Supervisor: falhou com 50/51 testes aprovados; o único teste restante exigia indevidamente o grupo legado `MINIATURAS_3D` no HTML. A implementação atual usa as três categorias de classificação aprovadas.
-- Corrigida a asserção em `bridge/test_service.py` e `addon/test_service.py`; ambos sincronizados byte a byte. Blob do teste: `8d3c4383a7810f62e88b829944fcf6a1f57a0bf8`.
-- Changelog atualizado; blob `53193375e5a9dc7d673b049befbbe7572f11e768`.
-- Commit da fonte corrigida na main: `60b6c1083762b963e5c43a573bfe38143b291e08`.
-- Novo build Supervisor pendente; a versão 0.1.26 permanece instalada até a conclusão do build da 0.1.27.
+## Evidência de build e operação — 29/11/2026
+- Fonte da correção final: `bridge/service.py` blob `0bc2571a4096b3cc5aca8e33e5be748d5598b565`; espelho add-on sincronizado byte a byte. Testes: `bridge/test_service.py` blob `878ede0930d3a5d4bcd0b0248f609cf2220ec0b4`.
+- Catálogo: commits `765d00b55cc112efe5a2b9e36abe4fa0d39c783a` e `88956ffebe7cef175482cc3b862e05939399756e`.
+- Supervisor ARM64 build `0.1.2` concluído; os comandos `py_compile` e `unittest` do Dockerfile finalizaram sem erro. 25 testes.
+- Instalado no Home Assistant: `0.1.2`, `started`, sem atualização pendente.
+- Teste reversível real: mover e restaurar um JPEG de 299.008 bytes; SHA-256 idêntico nas duas operações `15e22ea85ce5a8f1fa3b2bec765bf856a531672389e1440f9845fd0ee16f0022`. Metadados confirmaram retorno ao caminho original.
+- Nenhuma exclusão de mídia executada. Purga destrutiva não foi testada em arquivo real.
 
-## Candidata 0.1.28 — inicialização automática do Tinder (29/11/2026)
-- Fonte principal promovida: `mmcromero/gerenciador-de-midias:main`, commit `e7e74e7adbf0d2ee55004def0cb42f9774cb61d4`.
-- Versão do manifesto: `0.1.28`.
-- Correção: o carregamento inicial chama `tinderLoad()` para preencher imediatamente o painel Tinder que já aparece aberto; a Galeria permanece acessível pela aba própria.
-- Teste estático atualizado e sincronizado entre `bridge/test_service.py` e `addon/test_service.py`: blob `e44b4a52827a0ce7a50f40f9ae7ac49c8daedeac`.
-- Interface sincronizada entre `bridge/web/index.html` e `addon/web/index.html`: blob `5783ab15a1364202595f4b5a458c09583f1da138`.
-- Configuração `addon/config.yaml`: blob `db0d34a7489d685b56146a199dc6828a8e79b0e4`.
-- Changelog: blob `4eef4d2b025ee66b4e2743d99be9ebb2ac98df1f`.
-- Build ARM64, instalação e homologação da 0.1.28 ainda pendentes neste registro.
 
-## Resultado real da 0.1.28 — 29/11/2026
-- Catálogo atualizado na pasta `media-bridge/` com config, teste e interface 0.1.28; assets oficiais preservados.
-- Supervisor reconheceu 0.1.28, construiu imagem ARM64 com sucesso (`Build ...:0.1.28 done`) e concluiu a atualização; app instalado `0.1.28`, estado `started`, sem update pendente.
-- O Dockerfile executa `py_compile` e `python3 -m unittest -v`; o build concluiu sem erro após a correção da asserção legada e do startup.
-- HTML via Ingress: HTTP 200; verificado Tinder e Galeria, chamada inicial `tinderLoad()` e ausência do grupo legado `MINIATURAS_3D`.
-- `GET /v1/media`: HTTP 200; total 3.934; classificadas 2; pendentes 3.932; categorias: `NAO_INTERESSA=2`, `UM_DOIS_LAB_PRODUTOS=0`, `UM_DOIS_LAB_INSTITUCIONAL=0`; contagens anuais 594, 1.312, 990 e 1.038.
-- `GET /v1/tinder`: HTTP 200; total 3.934, concluídas 2, pendentes 3.932.
-- A foto `Fotos de 2023/1700720316920.jpg`, classificada como `NAO_INTERESSA`, foi conferida na Galeria e ausente da fila Tinder. Preview real HTTP 200, MIME `image/jpeg`, 7.797 bytes.
-- Nenhum original foi movido, renomeado ou apagado. O n8n/manifesto/Data Tables não é consultado pela Galeria nem pelo Tinder manual.
+## Candidata 0.1.3 — inventário por busca indexada (29/11/2026)
+- Código canônico `bridge/service.py`: blob `29589bce091258524f1c927e6973df04af22f351`.
+- Testes canônicos `bridge/test_service.py`: blob `70bdac97a93d08d21980066d0c41fe90e0bc8cda`; 29 métodos `test_*` definidos.
+- Espelhos `addon/service.py` e `addon/test_service.py` conferidos byte a byte com os arquivos canônicos.
+- Nova rota `GET /v1/search` encaminha consulta ao endpoint oficial `/api/tools/search` do FileBrowser Quantum, sempre com `scope` vinculado à identidade técnica e caminho relativo.
+- Limite local da ponte: 1–1000 resultados; filtros temporais opcionais.
+- Estado: candidata somente em `desenvolvimento`; testes, build ARM64, publicação e instalação ainda não executados.
+
+
+## Candidata 0.1.4 — Galeria (29/11/2026)
+- Interface addon/web/index.html servida pelo Media Bridge.
+- addon/service.py e bridge/service.py adicionam Ingress autenticado, leitura de imagens e persistência append-only das decisões em /data/reviews.jsonl.
+- O browser não recebe X-Bridge-Key; a sessão Home Assistant Ingress autoriza apenas leitura e gravação de decisões.
+- Operações de mover/quarentena/purga continuam exigindo a chave privada e não são expostas na galeria.
+- Build ARM64 e homologação visual ainda pendentes.
+
+
+## Candidata 0.1.5 — correções pós-build (29/11/2026)
+- Corrigida validação de parâmetros em MediaBridge.search para não depender apenas do cliente FileBrowser real.
+- Corrigida gravação de newline no reviews.jsonl para permitir leitura de eventos consecutivos.
+- Modo seguro retorna HTTP 503 nas rotas operacionais sem configuração, preservando o contrato anterior.
+- Build 0.1.4 falhou: 5 testes e 1 erro. Build 0.1.5 pendente.
+
+
+## Candidata 0.1.7 — normalização da listagem (29/11/2026)
+- Evidência runtime 0.1.6: GET /v1/items?path=Fotos de 2025 retornou HTTP 200 e objeto com files: array de 2.950 nomes (strings).
+- Evidência runtime: GET /v1/preview para JPEG real retornou HTTP 200, MIME image/jpeg e 12.537 bytes.
+- Interface corrigida para normalizar files[] em objetos de galeria antes do filtro por extensão.
+- Build 0.1.7 e homologação visual pendentes.
+
+
+## Candidata 0.1.8 — integração n8n (29/11/2026)
+- Workflow API: `wFuv1XubyU7IQxOo` (publicado), endpoints autenticados GET sugestões e POST decisão humana.
+- Data Table: `SBJAgB7Rz8d1VHxn` (`UmDoisLab_Acervo_Manifesto`).
+- Media Bridge consulta n8n pelo host interno `a0d7b954-n8n:5678` com a mesma credencial privada X-Bridge-Key já usada na ponte.
+- Decisões atualizam somente colunas humanas por IDs únicos; sugestões e campos de IA permanecem intactos.
+- Build ARM64 e smoke test de integração no Home Assistant pendentes.
+
+
+## Candidata 0.1.9 — porta interna n8n (29/11/2026)
+- Evidência Supervisor: n8n expõe container port 80/tcp, mapeado para host port 5678; a ponte deve acessar diretamente a porta 80 do container.
+- A API de galeria permanece restrita ao IP interno atual do Media Bridge 172.30.33.27 via webhook ipWhitelist.
+
+
+## Candidata 0.1.10 — cabeçalho de origem Ingress
+- O Media Bridge encaminha `X-Hass-Source: core.ingress` apenas para requisições cuja origem foi validada pelo proxy Supervisor.
+- A API n8n mantém `ipWhitelist` restrito a 172.30.33.27 e `authentication: none`; acesso direto fora do add-on não é permitido.
+
+
+## Candidata 0.1.11 — diagnóstico de erro da API
+- Media Bridge extrai `error.message`/`error.code` do JSON de erro n8n e limita a mensagem a 240 caracteres; não inclui cabeçalhos ou credenciais.

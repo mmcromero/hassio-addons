@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.29 — 2026-11-29
+- Ajusta a experiência mobile do Tinder: os três botões existentes ficam sobre a parte superior da fotografia, sem criar controles novos.
+- Oculta o cabeçalho global somente no painel Tinder; as abas Tinder manual e Galeria permanecem no topo.
+- Move título, contador e caminho da imagem para abaixo da fotografia; ao abrir a Galeria, o cabeçalho global volta a aparecer.
+- Mantém `bridge/web/index.html` e `addon/web/index.html` sincronizados; testes estáticos correspondentes acompanham a interface.
+
 ## 0.1.28 — 2026-11-29
 - Ao abrir o app, inicia automaticamente o Tinder manual (antes o painel ficava em estado de carregamento até clicar novamente na aba Tinder).
 - Mantém a Galeria completa acessível pela aba própria; o Tinder continua restrito às fotografias sem classificação.
