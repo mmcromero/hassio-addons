@@ -8,6 +8,7 @@
 - Classificar no Tinder remove a foto da fila e atualiza os indicadores; a foto permanece na Galeria com sua categoria.
 - Adiciona teste HTTP garantindo que a Galeria contém todas as fotos enquanto o Tinder contém apenas as sem classificação.
 - Sincroniza `bridge/` (fonte canônica) com `addon/` (pacote espelhado) para serviço, testes e interface; ambos passam a carregar a mesma implementação 0.1.27.
+- Corrige teste estático legado que ainda exigia `MINIATURAS_3D`, removido do fluxo atual; passa a validar os três rótulos aprovados.
 
 
 ## 0.1.26 — 2026-11-29
