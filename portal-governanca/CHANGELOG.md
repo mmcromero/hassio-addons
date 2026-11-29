@@ -1,3 +1,10 @@
+## 0.1.0-dev.76 — 29/11/2026
+
+- Corrige regressão visual da DEV.75: cabeçalho único e universal em todas as rotas, com seletor de projeto, status de conexão e ação Atualizar GitHub na mesma posição.
+- Remove a variante `project-focused` e os overrides de altura/alinhamento exclusivos da Central do Projeto; somente o texto do título muda conforme a tela.
+- Acrescenta teste de regressão que impede variantes de cabeçalho por rota e preserva os testes das melhorias do Kanban DEV.75.
+- Mantém barra do Kanban unificada, colunas mais altas e rolagem vertical/horizontal responsiva.
+
 ## 0.1.0-dev.74 — 29/11/2026
 
 - Corrige a asserção da regressão de UI introduzida na dev.73: o render usa `state.setup.action` após a guarda de existência, sem optional chaining.

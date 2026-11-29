@@ -1488,11 +1488,9 @@ function render() {
   // A navegação nunca é ocultada; somente o conteúdo de main é substituído.
   globalNav.hidden = false;
   header.className = 'topbar';
-  const contextSelector = projectContextSelector();
-  header.classList.toggle('project-focused', projectFocused);
   header.innerHTML = '<div class="page-title"><div class="kicker">ECOSSISTEMA MMCROMERO</div><h1>' +
     (projectFocused ? 'Central do Projeto' : view === 'register' ? 'Cadastrar projeto' : nav.find(n => n.id === view)?.label) +
-    '</h1>' + (projectFocused ? contextSelector : '') + '</div><div class="top-actions">' + (projectFocused ? '' : contextSelector) +
+    '</h1></div><div class="top-actions">' + projectContextSelector() +
     '<span class="connection"><span class="connection-dot"></span>' + esc(status) + '</span>' +
     '<button class="btn primary" type="button" data-refresh ' + (loading ? 'disabled' : '') + '>' +
     uiIcon('refresh') + (loading ? 'Consultando…' : 'Atualizar GitHub') + '</button></div>';

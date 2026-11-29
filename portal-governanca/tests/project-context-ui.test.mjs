@@ -84,13 +84,14 @@ describe("central de projeto e contexto universal",()=>{
   expect(kanban).toContain("state.busy || !targetColumns.length");
  });
 
- it("posiciona o seletor universal abaixo de Central do Projeto sem label e preserva as demais rotas",()=>{
-  expect(main).toContain("header.classList.toggle('project-focused', projectFocused)");
-  expect(main).toContain("(projectFocused ? contextSelector : '')");
-  expect(main).toContain("(projectFocused ? '' : contextSelector)");
-  expect(main).toContain('<div class="project-context"><select aria-label="Contexto universal de projeto"');
-  expect(main).not.toContain('<span>Projeto</span><select aria-label="Contexto universal de projeto"');
-  expect(styles).toContain(".workspace > header.topbar.project-focused .page-title .project-context");
+ it("mantém um único cabeçalho global com seletor na mesma posição em todas as rotas",()=>{
+  expect(main).toContain("header.className = 'topbar'");
+  expect(main).toContain("</h1></div><div class=\"top-actions\">' + projectContextSelector()");
+  expect(main).not.toContain("header.classList.toggle('project-focused'");
+  expect(main).not.toContain("(projectFocused ? contextSelector : '')");
+  expect(main).not.toContain("(projectFocused ? '' : contextSelector)");
+  expect(styles).toContain(".workspace > header.topbar{");
+  expect(styles).not.toContain(".workspace > header.topbar.project-focused");
  });
  it("agrupa o título do quadro e os controles na mesma barra",()=>{
   expect(kanban).toContain('class="pk-board-toolbar"');
