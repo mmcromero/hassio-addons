@@ -21,6 +21,13 @@ import {
   cancelProjectTimeline,
   type ProjectTimelineResponse,
   getSystemStatus,
+  getCredentialCatalog,
+  saveCredential,
+  setCredentialStatus as updateCredentialStatusApi,
+  type CredentialCatalog,
+  type CredentialRecord,
+  type CredentialInput,
+  type CredentialStatus,
   type PortalLedger,
   type PortalRecord,
   type BuildEvidence,
@@ -36,6 +43,7 @@ import {
   type MissionsResponse,
   type SystemStatus
 } from './api/client';
+import { credentialCatalogPage, type CredentialFilter } from './credential-catalog';
 import { getProjectAge } from './project-age';
 import { getProjectStatus } from './project-status';
 import { buildProjectChatUrl } from './project-chat-link';
@@ -53,7 +61,8 @@ const nav: { id: View; label: string }[] = [
   { id: 'missions', label: 'Missões' },
   { id: 'agents', label: 'Centro de comando' },
   { id: 'automations', label: 'Automações' },
-  { id: 'environments', label: 'Ambientes' }
+  { id: 'environments', label: 'Ambientes' },
+  { id: 'credentials', label: 'Credenciais' }
 ];
 
 const app = document.querySelector<HTMLDivElement>('#app');
@@ -126,6 +135,16 @@ let projectStatusRecordsLoading = false;
 let statusSnapshot: SystemStatus | null = null;
 let statusLoading = false;
 
+let credentialsSnapshot: CredentialCatalog | null = null;
+let credentialsLoading = false;
+let credentialsRequestVersion = 0;
+let credentialsError: string | null = null;
+let credentialsMessage: string | null = null;
+let credentialsSaving = false;
+let credentialsDraft: CredentialRecord | null = null;
+let credentialsFormOpen = false;
+let credentialsFilter: CredentialFilter = { q: '', status: '', type: '' };
+
 const projects = () => snapshot?.projects ?? [];
 
 function syncRoute() {
@@ -158,6 +177,7 @@ function restoreRouteFromHash() {
   if (['homologation', 'evidence', 'decisions'].includes(projectSection) && selected) void loadRecords(selected.id);
   if (view === 'agents') void loadAgentEvents(contextProjectId || undefined);
   if (view === 'missions') void loadMissions(contextProjectId || undefined);
+  if (view === 'credentials') void loadCredentials();
   if (view === 'environments' || (view === 'projects' && projectSection === 'environments')) void loadSupervisor(false);
   if (view === 'automations' || (view === 'projects' && projectSection === 'resources')) void loadN8n(false);
   if (view === 'projects' && selected?.id === 'portal-governanca' && projectSection === 'homologation' && !buildEvidenceSnapshot) void loadBuildEvidence();
@@ -1019,6 +1039,103 @@ async function loadRecords(projectId?: string) {
   }
 }
 
+async function loadCredentials() {
+  const requestVersion = ++credentialsRequestVersion;
+  credentialsLoading = true;
+  credentialsError = null;
+  if (!credentialsFormOpen) render();
+  try {
+    const result = await getCredentialCatalog(contextProjectId || undefined);
+    if (requestVersion === credentialsRequestVersion) credentialsSnapshot = result;
+  } catch (error) {
+    if (requestVersion === credentialsRequestVersion) credentialsError = error instanceof Error ? error.message : 'Falha ao consultar o catálogo de credenciais';
+  } finally {
+    if (requestVersion === credentialsRequestVersion) {
+      credentialsLoading = false;
+      if (!credentialsFormOpen) render();
+    }
+  }
+}
+
+async function saveCredentialForm(form: HTMLFormElement) {
+  if (credentialsSaving) return;
+  const data = new FormData(form);
+  const consumers = String(data.get('consumers') || '').split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+  const input: CredentialInput = {
+    id: String(data.get('id') || ''),
+    name: String(data.get('name') || ''),
+    type: String(data.get('type') || 'password') as CredentialInput['type'],
+    provider: String(data.get('provider') || ''),
+    service: String(data.get('service') || ''),
+    purpose: String(data.get('purpose') || ''),
+    account: String(data.get('account') || ''),
+    scope: String(data.get('scope') || ''),
+    projectIds: data.getAll('projectIds').map(value => String(value)).filter(Boolean),
+    consumers,
+    environment: String(data.get('environment') || ''),
+    configLocation: String(data.get('configLocation') || ''),
+    vaultItemName: String(data.get('vaultItemName') || ''),
+    vaultItemId: String(data.get('vaultItemId') || ''),
+    expiresAt: String(data.get('expiresAt') || ''),
+    status: String(data.get('status') || 'active') as CredentialStatus,
+    responsible: String(data.get('responsible') || ''),
+    rotationMethod: String(data.get('rotationMethod') || ''),
+    revokeUrl: String(data.get('revokeUrl') || ''),
+    notes: String(data.get('notes') || '')
+  };
+  const timestamp = new Date().toISOString();
+  credentialsDraft = {
+    ...input,
+    id: input.id || '',
+    createdAt: credentialsDraft?.createdAt || timestamp,
+    updatedAt: timestamp
+  } as CredentialRecord;
+  credentialsSaving = true;
+  credentialsFormOpen = true;
+  credentialsError = null;
+  credentialsMessage = null;
+  render();
+  try {
+    const result = await saveCredential(input);
+    credentialsDraft = null;
+    credentialsFormOpen = false;
+    credentialsMessage = result.action === 'created'
+      ? 'Credencial cadastrada no catálogo. O valor secreto permanece no Vaultwarden.'
+      : 'Metadados da credencial atualizados.';
+    try {
+      credentialsSnapshot = await getCredentialCatalog(contextProjectId || undefined);
+    } catch {
+      credentialsError = 'Metadados salvos, mas a atualização da lista falhou. Use Atualizar catálogo.';
+    }
+  } catch (error) {
+    credentialsError = error instanceof Error ? error.message : 'Falha ao salvar metadados da credencial';
+  } finally {
+    credentialsSaving = false;
+    render();
+  }
+}
+
+async function changeCredentialStatus(id: string, status: CredentialStatus) {
+  credentialsLoading = true;
+  credentialsError = null;
+  credentialsMessage = null;
+  if (!credentialsFormOpen) render();
+  try {
+    await updateCredentialStatusApi(id, status);
+    credentialsMessage = 'Situação atualizada somente no catálogo. Nenhuma ação de rotação ou revogação foi executada no provedor.';
+    try {
+      credentialsSnapshot = await getCredentialCatalog(contextProjectId || undefined);
+    } catch {
+      credentialsError = 'Situação salva, mas a atualização da lista falhou. Use Atualizar catálogo.';
+    }
+  } catch (error) {
+    credentialsError = error instanceof Error ? error.message : 'Falha ao atualizar a situação da credencial';
+  } finally {
+    credentialsLoading = false;
+    if (!credentialsFormOpen) render();
+  }
+}
+
 async function loadBuildEvidence() {
   if (buildEvidenceLoading) return;
   buildEvidenceLoading = true;
@@ -1279,6 +1396,7 @@ function body() {
   if (view === 'overview') return overview();
   if (view === 'agents') return agentsPage();
   if (view === 'missions') return missionsPage();
+  if (view === 'credentials') return credentialCatalogPage({catalog:credentialsSnapshot,projects:projects(),contextProjectId,filter:credentialsFilter,draft:credentialsDraft,formOpen:credentialsFormOpen,loading:credentialsLoading,error:credentialsError,message:credentialsMessage,saving:credentialsSaving});
   const project = activeProject();
   if (view === 'projects' && project) return projectDetail(project);
   if (view === 'projects' && contextProjectId && !project) return '<section><ds-alert variant="warning" title="Projeto indisponível">O contexto ' + esc(contextProjectId) + ' não foi encontrado no portfólio consultado. O Portal preservou a referência e não selecionou outro projeto.</ds-alert><ds-button data-view="projects">Voltar ao portfólio</ds-button></section>';
@@ -1302,6 +1420,7 @@ function navIcon(id: View): string {
     agents:'<rect x="4" y="7" width="16" height="13" rx="3"/><path d="M12 3v4M9 12h.01M15 12h.01M8 16h8"/>',
     automations:'<path d="m13 2-9 12h7l-1 8 10-13h-7Z"/>',
     environments:'<rect x="3" y="3" width="18" height="7" rx="1.5"/><rect x="3" y="14" width="18" height="7" rx="1.5"/><path d="M7 6.5h.01M7 17.5h.01"/>',
+    credentials:'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
     register:'<path d="M12 5v14M5 12h14"/>'
   };
   return '<span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true">' + (paths[id] || paths.overview) + '</svg></span>';
@@ -1354,6 +1473,7 @@ function render() {
       if (view === 'automations' && !n8nSnapshot && !n8nLoading && !n8nError) void loadN8n(false);
       if (view === 'agents') void loadAgentEvents(contextProjectId || undefined);
       if (view === 'missions') void loadMissions(contextProjectId || undefined);
+      if (view === 'credentials') void loadCredentials();
       if (view === 'projects' && selected) void loadTimeline(selected.id);
     });
   }
@@ -1439,6 +1559,7 @@ function render() {
     if (view === 'agents') void loadAgentEvents(contextProjectId || undefined);
     if (view === 'environments') void loadSupervisor(false);
     if (view === 'automations') void loadN8n(false);
+    if (view === 'credentials') void loadCredentials();
   });
 
   main.querySelector<HTMLElement>('[data-back]')?.addEventListener('click', () => {
@@ -1483,6 +1604,51 @@ function render() {
   ledgerForm?.addEventListener('submit', event => {
     event.preventDefault();
     void saveRecord(ledgerForm);
+  });
+
+  main.querySelector<HTMLElement>('[data-credential-refresh]')?.addEventListener('click', () => void loadCredentials());
+  main.querySelector<HTMLElement>('[data-credential-new]')?.addEventListener('click', () => {
+    credentialsDraft = null;
+    credentialsFormOpen = true;
+    render();
+    main.querySelector<HTMLElement>('.credential-editor')?.scrollIntoView({behavior:'smooth',block:'start'});
+  });
+  main.querySelector<HTMLElement>('[data-credential-cancel]')?.addEventListener('click', () => {
+    credentialsDraft = null;
+    credentialsFormOpen = false;
+    render();
+  });
+  main.querySelector<HTMLDetailsElement>('.credential-editor')?.addEventListener('toggle', event => {
+    credentialsFormOpen = (event.currentTarget as HTMLDetailsElement).open;
+  });
+  const credentialForm = main.querySelector<HTMLFormElement>('[data-credential-form]');
+  credentialForm?.addEventListener('submit', event => {
+    event.preventDefault();
+    void saveCredentialForm(credentialForm);
+  });
+  main.querySelectorAll<HTMLButtonElement>('[data-credential-edit]').forEach(button => {
+    button.addEventListener('click', () => {
+      const item = credentialsSnapshot?.items.find(entry => entry.id === button.dataset.credentialEdit);
+      if (!item) return;
+      credentialsDraft = item;
+      credentialsFormOpen = true;
+      render();
+      main.querySelector<HTMLElement>('.credential-editor')?.scrollIntoView({behavior:'smooth',block:'start'});
+    });
+  });
+  main.querySelectorAll<HTMLButtonElement>('[data-credential-status]').forEach(button => {
+    button.addEventListener('click', () => {
+      const id = button.dataset.credentialId;
+      const status = button.dataset.credentialStatus as CredentialStatus | undefined;
+      if (id && status) void changeCredentialStatus(id,status);
+    });
+  });
+  const credentialFilterForm = main.querySelector<HTMLFormElement>('[data-credential-filter]');
+  credentialFilterForm?.addEventListener('submit', event => {
+    event.preventDefault();
+    const data = new FormData(credentialFilterForm);
+    credentialsFilter = {q:String(data.get('q')||''),status:String(data.get('status')||''),type:String(data.get('type')||'')};
+    if (!credentialsFormOpen) render();
   });
 
   main.querySelectorAll<HTMLButtonElement>('[data-repository-action]').forEach(button => {
@@ -1545,6 +1711,7 @@ async function refresh(force = false) {
       if (view === 'agents') void loadAgentEvents(contextProjectId || undefined);
       if (view === 'environments') void loadSupervisor(false);
       if (view === 'automations') void loadN8n(false);
+      if (view === 'credentials') void loadCredentials();
       void loadProjectTimelineCards(snapshot.projects, force);
     }
   }
@@ -1555,6 +1722,7 @@ window.addEventListener('hashchange', restoreRouteFromHash);
 window.addEventListener('popstate', restoreRouteFromHash);
 render();
 void refresh(false);
+if (view === 'credentials') void loadCredentials();
 void loadSystemStatus();
 void loadAgentEvents();
 

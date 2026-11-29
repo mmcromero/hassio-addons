@@ -27,6 +27,10 @@ describe("project-aware portal navigation",()=>{
   expect(parsePortalHash("#overview?project=avisaqui")).toEqual({view:"overview",projectId:"avisaqui",section:"overview"});
   expect(buildPortalHash({view:"overview",projectId:"avisaqui",section:"overview"})).toBe("#overview?project=avisaqui");
  });
+ it("restores the global credentials catalog and preserves project context",()=>{
+  expect(parsePortalHash("#credentials?project=portal-governanca")).toEqual({view:"credentials",projectId:"portal-governanca",section:"overview"});
+  expect(buildPortalHash({view:"credentials",projectId:"portal-governanca",section:"overview"})).toBe("#credentials?project=portal-governanca");
+ });
  it("builds stable, reloadable routes",()=>{
   expect(buildPortalHash({view:"projects",projectId:"avisaqui",section:"decisions"})).toBe("#project/avisaqui/decisions");
   expect(buildPortalHash({view:"missions",projectId:"avisaqui",section:"overview"})).toBe("#missions?project=avisaqui");

@@ -1,0 +1,200 @@
+import {createHash,randomUUID} from "node:crypto";
+import {constants} from "node:fs";
+import {chmod,mkdir,lstat,open,readFile,rename,unlink} from "node:fs/promises";
+import path from "node:path";
+
+const GENESIS="0".repeat(64);
+const MAX_FILE=2*1024*1024;
+const MAX_ITEMS=1000;
+const MAX_AUDIT=10000;
+const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PROJECT_RE=/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/;
+const TYPES=new Set(["password","api_token","api_key","ssh_key","certificate","license","database","totp","other"]);
+const STATUSES=new Set(["active","rotating","compromised","revoked","unknown"]);
+const FIELDS=new Set(["id","name","type","provider","service","purpose","account","scope","projectIds","consumers","environment","configLocation","vaultItemName","vaultItemId","expiresAt","status","responsible","rotationMethod","revokeUrl","notes"]);
+const SECRET_PATTERNS=[
+ /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/i,
+ /\bBearer\s+[A-Za-z0-9._~+/=-]{16,}/i,
+ /\bgh[pousr]_[A-Za-z0-9]{20,}\b/i,
+ /\bgithub_pat_[A-Za-z0-9_]{20,}\b/i,
+ /\bsk-[A-Za-z0-9]{20,}\b/i,
+ /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/i,
+ /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/i,
+ /\bAIza[0-9A-Za-z_-]{35}\b/,
+ /\b[A-Za-z0-9+/=_]{32,}\b/,
+ /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/
+];
+const digest=value=>createHash("sha256").update(JSON.stringify(value)).digest("hex");
+const fail=(message,status=400,code="INVALID_CREDENTIAL")=>{throw Object.assign(new Error(message),{status,code});};
+
+function safeText(value,max,field,{required=false,multiline=false}={}){
+ if(value===undefined||value===null)value="";
+ if(typeof value!=="string")fail("Campo inválido: "+field+".");
+ const result=value.trim();
+ if(required&&!result)fail("Preencha o campo "+field+".");
+ if(result.length>max)fail("O campo "+field+" excede o limite permitido.");
+ if(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(result))fail("O campo "+field+" contém caracteres inválidos.");
+ if(!multiline&&/[\r\n]/.test(result))fail("O campo "+field+" deve ocupar uma única linha.");
+ if(SECRET_PATTERNS.some(pattern=>pattern.test(result)))fail("O campo "+field+" parece conter um segredo. Guarde o valor no Vaultwarden; o Portal aceita somente metadados.",400,"SECRET_LIKE_CONTENT");
+ return result;
+}
+
+function normalize(input){
+ if(!input||typeof input!=="object"||Array.isArray(input))fail("Registro de credencial inválido.");
+ for(const key of Object.keys(input))if(!FIELDS.has(key))fail("Campo não permitido no catálogo: "+key+".");
+ const id=safeText(input.id,36,"identificador");
+ if(id&&!UUID_RE.test(id))fail("Identificador de credencial inválido.");
+ const name=safeText(input.name,160,"nome",{required:true});
+ const type=safeText(input.type,32,"tipo",{required:true});
+ if(!TYPES.has(type))fail("Tipo de credencial inválido.");
+ const status=safeText(input.status||"active",24,"status");
+ if(!STATUSES.has(status))fail("Situação de credencial inválida.");
+ if(input.projectIds!==undefined&&!Array.isArray(input.projectIds))fail("Lista de projetos inválida.");
+ const projectIds=Array.isArray(input.projectIds)?[...new Set(input.projectIds.map(value=>safeText(value,64,"projeto")))].filter(Boolean):[];
+ if(projectIds.length>30||projectIds.some(value=>!PROJECT_RE.test(value)))fail("Lista de projetos inválida.");
+ if(input.consumers!==undefined&&!Array.isArray(input.consumers))fail("Lista de consumidores inválida.");
+ const consumers=Array.isArray(input.consumers)?input.consumers.map(value=>safeText(value,180,"consumidor")).filter(Boolean):[];
+ if(consumers.length>30)fail("Informe no máximo 30 consumidores.");
+ const vaultItemId=safeText(input.vaultItemId,36,"ID do item no cofre");
+ if(vaultItemId&&!UUID_RE.test(vaultItemId))fail("O ID do item no cofre deve ser um UUID.");
+ const expiresAt=safeText(input.expiresAt,10,"validade");
+ if(expiresAt&&!/^\d{4}-\d{2}-\d{2}$/.test(expiresAt))fail("Data de validade inválida.");
+ if(expiresAt){const parsed=Date.parse(expiresAt+"T00:00:00.000Z");if(!Number.isFinite(parsed)||new Date(parsed).toISOString().slice(0,10)!==expiresAt)fail("Data de validade inexistente.");}
+ const revokeUrl=safeText(input.revokeUrl,500,"link de revogação");
+ if(revokeUrl){
+  let parsed;
+  try{parsed=new URL(revokeUrl);}catch{fail("Link de revogação inválido.");}
+  if(parsed.protocol!=="https:"||parsed.username||parsed.password||parsed.search||parsed.hash)fail("O link de revogação deve ser HTTPS e não pode conter usuário, senha, parâmetros ou fragmentos.");
+ }
+ return {
+  id:id||null,name,type,
+  provider:safeText(input.provider,120,"provedor"),
+  service:safeText(input.service,120,"serviço"),
+  purpose:safeText(input.purpose,300,"finalidade"),
+  account:safeText(input.account,160,"conta/identidade"),
+  scope:safeText(input.scope,500,"escopo"),
+  projectIds,consumers,
+  environment:safeText(input.environment,100,"ambiente"),
+  configLocation:safeText(input.configLocation,200,"local de configuração"),
+  vaultItemName:safeText(input.vaultItemName,160,"nome do item no cofre"),
+  vaultItemId,expiresAt,status,
+  responsible:safeText(input.responsible,100,"responsável"),
+  rotationMethod:safeText(input.rotationMethod,300,"procedimento de rotação"),
+  revokeUrl,
+  notes:safeText(input.notes,1000,"observações",{multiline:true})
+ };
+}
+
+function verifyAudit(events,items){
+ let previous=GENESIS;
+ const latest=new Map();
+ for(const event of events){
+  const {hash,...payload}=event;
+  if(event.previousHash!==previous||digest(payload)!==hash)fail("Integridade do histórico de credenciais inválida. Gravações bloqueadas.",503,"CREDENTIAL_AUDIT_INTEGRITY_FAILED");
+  previous=hash;
+  latest.set(event.credentialId,event);
+ }
+ for(const item of items){
+  const event=latest.get(item.id);
+  if(!event||event.itemHash!==digest(item))fail("Integridade dos metadados de credenciais inválida. Gravações bloqueadas.",503,"CREDENTIAL_AUDIT_INTEGRITY_FAILED");
+  latest.delete(item.id);
+ }
+ if(latest.size)fail("Histórico contém credenciais ausentes do catálogo. Gravações bloqueadas.",503,"CREDENTIAL_AUDIT_INTEGRITY_FAILED");
+}
+
+export function createCredentialCatalog({filePath="/data/credential-catalog.json",now=()=>new Date().toISOString(),id=randomUUID}={}){
+ let queue=Promise.resolve();
+ const directory=path.dirname(filePath);
+ async function ensureDirectory(){await mkdir(directory,{recursive:true,mode:0o700});}
+ async function readState(){
+  await ensureDirectory();
+  let info;
+  try{info=await lstat(filePath);}catch(error){if(error.code==="ENOENT")return {schemaVersion:1,items:[],audit:[]};throw error;}
+  if(!info.isFile()||info.isSymbolicLink())fail("Arquivo do catálogo não é regular. Acesso bloqueado.",503,"CREDENTIAL_FILE_INVALID");
+  if(info.size>MAX_FILE)fail("Catálogo de credenciais excede o limite de leitura.",503,"CREDENTIAL_CATALOG_TOO_LARGE");
+  if((info.mode&0o077)!==0)await chmod(filePath,0o600);
+  let state;
+  try{state=JSON.parse(await readFile(filePath,"utf8"));}catch{fail("Catálogo de credenciais inválido. Gravações bloqueadas.",503,"CREDENTIAL_CATALOG_CORRUPT");}
+  if(!state||state.schemaVersion!==1||!Array.isArray(state.items)||!Array.isArray(state.audit))fail("Estrutura do catálogo de credenciais inválida.",503,"CREDENTIAL_CATALOG_SCHEMA_INVALID");
+  verifyAudit(state.audit,state.items);
+  return state;
+ }
+ async function writeState(state){
+  await ensureDirectory();
+  const raw=JSON.stringify(state)+"\n";
+  if(Buffer.byteLength(raw)>MAX_FILE)fail("Catálogo de credenciais excede o limite de armazenamento.",507,"CREDENTIAL_CATALOG_TOO_LARGE");
+  try{const info=await lstat(filePath);if(!info.isFile()||info.isSymbolicLink())fail("Arquivo do catálogo não é regular. Gravação bloqueada.",503,"CREDENTIAL_FILE_INVALID");}catch(error){if(error.code!=="ENOENT")throw error;}
+  const temporary=filePath+".tmp-"+id();
+  const flags=constants.O_WRONLY|constants.O_CREAT|constants.O_EXCL|(constants.O_NOFOLLOW??0);
+  const handle=await open(temporary,flags,0o600);
+  let closed=false;
+  try{
+   await handle.writeFile(raw,"utf8");
+   await handle.sync();
+   await handle.close();
+   closed=true;
+   await rename(temporary,filePath);
+  }catch(error){
+   if(!closed)try{await handle.close();}catch{}
+   try{await unlink(temporary);}catch{}
+   throw error;
+  }
+  try{const dir=await open(directory,constants.O_RDONLY);try{await dir.sync();}finally{await dir.close();}}catch{}
+ }
+ function appendAudit(state,credentialId,action,item){
+  if(state.audit.length>=MAX_AUDIT)fail("Limite do histórico de auditoria atingido.",507,"CREDENTIAL_AUDIT_LIMIT");
+  const previousHash=state.audit.at(-1)?.hash||GENESIS;
+  const payload={id:id(),credentialId,action,at:now(),actor:"owner-session",previousHash,itemHash:digest(item)};
+  state.audit.push({...payload,hash:digest(payload)});
+ }
+ async function list({projectId=null,status=null,type=null,q=""}={}){
+  const state=await readState();
+  const query=String(q||"").trim().toLowerCase();
+  const items=state.items.filter(item=>
+   (!projectId||item.projectIds.includes(projectId))&&
+   (!status||item.status===status)&&
+   (!type||item.type===type)&&
+   (!query||[item.name,item.provider,item.service,item.purpose,item.account,item.scope,item.environment,item.configLocation,item.vaultItemName,...item.projectIds,...item.consumers].join(" ").toLowerCase().includes(query))
+  ).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
+  const visibleIds=new Set(items.map(item=>item.id));
+  const audit=state.audit.filter(event=>visibleIds.has(event.credentialId)).slice(-50).reverse();
+  return {items,total:items.length,audit,integrity:"valid"};
+ }
+ async function save(input){
+  const normalized=normalize(input);
+  const operation=queue.then(async()=>{
+   const state=await readState();
+   const existing=normalized.id?state.items.find(item=>item.id===normalized.id):null;
+   if(normalized.id&&!existing)fail("Credencial não encontrada.",404,"CREDENTIAL_NOT_FOUND");
+   if(!existing&&state.items.length>=MAX_ITEMS)fail("Limite de registros de credenciais atingido.",507,"CREDENTIAL_CATALOG_LIMIT");
+   const timestamp=now();
+   const item={...normalized,id:existing?.id||id(),createdAt:existing?.createdAt||timestamp,updatedAt:timestamp};
+   if(existing)state.items=state.items.map(current=>current.id===item.id?item:current);
+   else state.items.push(item);
+   appendAudit(state,item.id,existing?"updated":"created",item);
+   await writeState(state);
+   return {item,action:existing?"updated":"created"};
+  });
+  queue=operation.catch(()=>{});
+  return operation;
+ }
+ async function setStatus(credentialId,status){
+  const safeId=safeText(credentialId,36,"identificador");
+  if(!UUID_RE.test(safeId))fail("Identificador de credencial inválido.");
+  const safeStatus=safeText(status,24,"status");
+  if(!STATUSES.has(safeStatus))fail("Situação de credencial inválida.");
+  const operation=queue.then(async()=>{
+   const state=await readState();
+   const item=state.items.find(current=>current.id===safeId);
+   if(!item)fail("Credencial não encontrada.",404,"CREDENTIAL_NOT_FOUND");
+   item.status=safeStatus;
+   item.updatedAt=now();
+   appendAudit(state,item.id,"status:"+safeStatus,item);
+   await writeState(state);
+   return {item};
+  });
+  queue=operation.catch(()=>{});
+  return operation;
+ }
+ return {list,save,setStatus};
+}

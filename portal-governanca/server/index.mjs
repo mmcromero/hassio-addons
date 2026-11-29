@@ -6,6 +6,7 @@ import {timingSafeEqual} from "node:crypto";
 import {createGitHubClient} from "./github.mjs";
 import {createN8nClient} from "./n8n.mjs";
 import {createLedger} from "./ledger.mjs";
+import {createCredentialCatalog} from "./credential-catalog.mjs";
 import {createRunnerBridge} from "./runner-bridge.mjs";
 import {filterUnrecordedAgentEvents} from "./agent-events.mjs";
 import {getIngressBasePath,isIngressPeer,isLoopbackPeer,isN8nPeer,stripIngressPath} from "./ingress.mjs";
@@ -23,6 +24,7 @@ const haMappings=new Map((haConfig.mappings||[]).map(item=>[item.slug,item]));
 const github=createGitHubClient({token:process.env.GITHUB_TOKEN||"",writeToken:process.env.GITHUB_WRITE_TOKEN||""});
 const n8n=createN8nClient({baseUrl:process.env.N8N_BASE_URL||"",apiKey:process.env.N8N_API_KEY||""});
 const ledger=createLedger({filePath:process.env.PORTAL_LEDGER_PATH||"/data/portal-ledger.ndjson"});
+const credentials=createCredentialCatalog({filePath:process.env.PORTAL_CREDENTIALS_PATH||"/data/credential-catalog.json"});
 const runnerBridge=createRunnerBridge({token:process.env.FACTORY_RUNNER_DISPATCH_TOKEN||""});
 const RUNNER_PROJECTS={
  avisaqui:{repository:"mmcromero/pager-virtual"},
@@ -189,13 +191,13 @@ const server=http.createServer(async(req,res)=>{
   pathname=stripIngressPath(rawPath,basePath);
   if(pathname===null){text(res,404,"Not found");return;}
   if(rawPath===basePath){res.writeHead(308,securityHeaders({Location:basePath+"/","Cache-Control":"no-store"}));res.end();return;}
-  if(req.method!=="GET"&&req.method!=="HEAD"&&!(req.method==="POST"&&(rawPath.endsWith("/api/v1/projects/register")||rawPath.endsWith("/api/v1/projects/quick-register")||rawPath.endsWith("/api/v1/projects/unregister")||rawPath.endsWith("/api/v1/records")||rawPath.endsWith("/api/v1/agent-events")||rawPath.endsWith("/api/v1/missions")||rawPath.endsWith("/api/v1/timeline/collect")||rawPath.endsWith("/api/v1/timeline/end")||rawPath.endsWith("/api/v1/timeline/cancel")))){text(res,405,"Method not allowed",{Allow:"GET, HEAD, POST"});return;}
+  if(req.method!=="GET"&&req.method!=="HEAD"&&!(req.method==="POST"&&(rawPath.endsWith("/api/v1/projects/register")||rawPath.endsWith("/api/v1/projects/quick-register")||rawPath.endsWith("/api/v1/projects/unregister")||rawPath.endsWith("/api/v1/records")||rawPath.endsWith("/api/v1/agent-events")||rawPath.endsWith("/api/v1/missions")||rawPath.endsWith("/api/v1/timeline/collect")||rawPath.endsWith("/api/v1/timeline/end")||rawPath.endsWith("/api/v1/timeline/cancel")||rawPath.endsWith("/api/v1/credentials")||rawPath.endsWith("/api/v1/credentials/status")))){text(res,405,"Method not allowed",{Allow:"GET, HEAD, POST"});return;}
  }else if(!authorized(req)){
   text(res,401,"Autenticação necessária",{"WWW-Authenticate":'Basic realm="Portal de Governança", charset="UTF-8"'});
   return;
  }
- if(pathname.startsWith("/api/")&&req.method!=="GET"&&!((pathname==="/api/v1/projects/register"||pathname==="/api/v1/projects/quick-register"||pathname==="/api/v1/projects/unregister"||pathname==="/api/v1/records"||pathname==="/api/v1/agent-events"||pathname==="/api/v1/missions"||pathname==="/api/v1/timeline/collect"||pathname==="/api/v1/timeline/end"||pathname==="/api/v1/timeline/cancel")&&req.method==="POST")){
-  json(res,405,{error:{code:"METHOD_NOT_ALLOWED",message:"Método não permitido para este endpoint."}},{Allow:pathname==="/api/v1/projects/register"||pathname==="/api/v1/projects/quick-register"||pathname==="/api/v1/projects/unregister"||pathname==="/api/v1/records"||pathname==="/api/v1/agent-events"||pathname==="/api/v1/missions"||pathname==="/api/v1/timeline/collect"||pathname==="/api/v1/timeline/end"||pathname==="/api/v1/timeline/cancel"?"GET, POST":"GET"});return;
+ if(pathname.startsWith("/api/")&&req.method!=="GET"&&!((pathname==="/api/v1/projects/register"||pathname==="/api/v1/projects/quick-register"||pathname==="/api/v1/projects/unregister"||pathname==="/api/v1/records"||pathname==="/api/v1/agent-events"||pathname==="/api/v1/missions"||pathname==="/api/v1/timeline/collect"||pathname==="/api/v1/timeline/end"||pathname==="/api/v1/timeline/cancel"||pathname==="/api/v1/credentials"||pathname==="/api/v1/credentials/status")&&req.method==="POST")){
+  json(res,405,{error:{code:"METHOD_NOT_ALLOWED",message:"Método não permitido para este endpoint."}},{Allow:pathname==="/api/v1/projects/register"||pathname==="/api/v1/projects/quick-register"||pathname==="/api/v1/projects/unregister"||pathname==="/api/v1/records"||pathname==="/api/v1/agent-events"||pathname==="/api/v1/missions"||pathname==="/api/v1/timeline/collect"||pathname==="/api/v1/timeline/end"||pathname==="/api/v1/timeline/cancel"||pathname==="/api/v1/credentials"||pathname==="/api/v1/credentials/status"?"GET, POST":"GET"});return;
  }
  if(pathname==="/api/v1/projects/register"&&req.method==="POST"){
   if(!sameOrigin(req)){json(res,403,{error:{code:"ORIGIN_NOT_ALLOWED",message:"Origem da solicitação não autorizada."}});return;}
@@ -279,6 +281,25 @@ const server=http.createServer(async(req,res)=>{
   const projectId=requestUrl.searchParams.get("project");
   if(projectId&&!/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/.test(projectId)){json(res,400,{error:{code:"INVALID_PROJECT_FILTER",message:"Filtro de projeto inválido."}});return;}
   try{json(res,200,await ledger.list({projectId}));}catch(error){json(res,error.status||503,{error:{code:error.code||"LEDGER_UNAVAILABLE",message:error.message}});}return;
+ }
+ if(pathname==="/api/v1/credentials"&&req.method==="GET"){
+  const projectId=requestUrl.searchParams.get("project")||null;
+  if(projectId&&!/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/.test(projectId)){json(res,400,{error:{code:"INVALID_PROJECT_FILTER",message:"Filtro de projeto inválido."}});return;}
+  try{json(res,200,await credentials.list({projectId,status:requestUrl.searchParams.get("status")||null,type:requestUrl.searchParams.get("type")||null,q:requestUrl.searchParams.get("q")||""}));}
+  catch(error){json(res,error.status||503,{error:{code:error.code||"CREDENTIAL_CATALOG_UNAVAILABLE",message:error.message}});}
+  return;
+ }
+ if(pathname==="/api/v1/credentials"&&req.method==="POST"){
+  if(!sameOrigin(req)){json(res,403,{error:{code:"ORIGIN_NOT_ALLOWED",message:"Origem da solicitação não autorizada."}});return;}
+  try{const result=await credentials.save(await readJson(req,20_000));json(res,result.action==="created"?201:200,result);}
+  catch(error){json(res,error.status||400,{error:{code:error.code||"CREDENTIAL_SAVE_FAILED",message:error.message}});}
+  return;
+ }
+ if(pathname==="/api/v1/credentials/status"&&req.method==="POST"){
+  if(!sameOrigin(req)){json(res,403,{error:{code:"ORIGIN_NOT_ALLOWED",message:"Origem da solicitação não autorizada."}});return;}
+  try{const body=await readJson(req,4_000);json(res,200,await credentials.setStatus(body?.id,body?.status));}
+  catch(error){json(res,error.status||400,{error:{code:error.code||"CREDENTIAL_STATUS_UPDATE_FAILED",message:error.message}});}
+  return;
  }
  if(pathname==="/api/v1/missions"&&req.method==="GET"){
   const projectId=requestUrl.searchParams.get("project");

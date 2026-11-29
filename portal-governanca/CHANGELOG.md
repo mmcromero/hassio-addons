@@ -1,3 +1,12 @@
+## 0.1.0-dev.61 — 29/11/2026
+
+- Adiciona o catálogo global de credenciais com pesquisa, filtros, projetos associados, consumidores, validade, situação e histórico de alterações.
+- Mantém valores secretos exclusivamente no Vaultwarden; o Portal registra somente metadados e a referência do item, sem campos de senha/token/chave.
+- Adiciona persistência própria em /data com escrita atômica, permissões 0600 e auditoria encadeada por SHA-256.
+- Bloqueia campos desconhecidos, conteúdo com padrões comuns de segredos e URLs de revogação com parâmetros.
+- Expõe API de leitura e gravação protegida pelo Ingress e Origin same-origin.
+- Adiciona testes de persistência, integridade, concorrência, validação e interface mobile-first.
+
 ## 0.1.0-dev.60 — 28/11/2026
 
 - Adiciona ações rápidas Cadastrar e Descadastrar diretamente na lista de repositórios do Portfólio.

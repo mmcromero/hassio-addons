@@ -38,6 +38,19 @@ describe("build autossuficiente do add-on",()=>{
   expect(docker).toContain("COPY scripts ./scripts");
   expect(fs.existsSync(path.join(root,"server/supervisor-bridge.mjs"))).toBe(true);
   expect(fs.existsSync(path.join(root,"server/supervisor-data.mjs"))).toBe(true);
+  expect(fs.existsSync(path.join(root,"server/credential-catalog.mjs"))).toBe(true);
+  expect(docker).toContain("node --check /app/server/credential-catalog.mjs");
+ });
+ it("mantém segredos fora do catálogo e protege a API de credenciais pelo Ingress",()=>{
+  const server=fs.readFileSync(path.join(root,"server/index.mjs"),"utf8");
+  const catalog=fs.readFileSync(path.join(root,"server/credential-catalog.mjs"),"utf8");
+  const client=fs.readFileSync(path.join(root,"src/api/client.ts"),"utf8");
+  expect(server).toContain("createCredentialCatalog");
+  expect(server).toContain("/api/v1/credentials");
+  expect(server).toContain("sameOrigin(req)");
+  expect(catalog).toContain("SECRET_LIKE_CONTENT");
+  expect(catalog).not.toMatch(/\bpassword\s*:/i);
+  expect(client).not.toMatch(/\b(password|secretValue|privateKey)\s*:/i);
  });
  it("inclui conector n8n no runtime e mantém a credencial fora do frontend",()=>{
   const runPath=fs.existsSync(path.join(root,"run.sh"))?path.join(root,"run.sh"):path.join(root,"addon/run.sh");

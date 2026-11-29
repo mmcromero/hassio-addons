@@ -77,6 +77,27 @@ export function getBuildEvidence():Promise<BuildEvidence>{return apiRequest<Buil
 export function getPortalRecords(projectId?:string):Promise<PortalLedger>{return apiRequest<PortalLedger>("api/v1/records"+(projectId?"?project="+encodeURIComponent(projectId):""));}
 export function appendPortalRecord(input:Partial<PortalRecord>):Promise<{record:PortalRecord}>{return apiRequest("api/v1/records",{method:"POST",body:JSON.stringify(input)});}
 
+export type CredentialType="password"|"api_token"|"api_key"|"ssh_key"|"certificate"|"license"|"database"|"totp"|"other";
+export type CredentialStatus="active"|"rotating"|"compromised"|"revoked"|"unknown";
+export type CredentialRecord={
+ id:string;name:string;type:CredentialType;provider:string;service:string;purpose:string;account:string;scope:string;
+ projectIds:string[];consumers:string[];environment:string;configLocation:string;vaultItemName:string;vaultItemId:string;
+ expiresAt:string;status:CredentialStatus;responsible:string;rotationMethod:string;revokeUrl:string;notes:string;
+ createdAt:string;updatedAt:string;
+};
+export type CredentialInput=Omit<CredentialRecord,"createdAt"|"updatedAt">;
+export type CredentialAuditEvent={id:string;credentialId:string;action:string;at:string;actor:string;previousHash:string;itemHash:string;hash:string};
+export type CredentialCatalog={items:CredentialRecord[];total:number;audit:CredentialAuditEvent[];integrity:"valid"};
+export function getCredentialCatalog(projectId?:string):Promise<CredentialCatalog>{
+ return apiRequest<CredentialCatalog>("api/v1/credentials"+(projectId?"?project="+encodeURIComponent(projectId):""));
+}
+export function saveCredential(input:CredentialInput):Promise<{item:CredentialRecord;action:"created"|"updated"}>{
+ return apiRequest<{item:CredentialRecord;action:"created"|"updated"}>("api/v1/credentials",{method:"POST",body:JSON.stringify(input)});
+}
+export function setCredentialStatus(id:string,status:CredentialStatus):Promise<{item:CredentialRecord}>{
+ return apiRequest<{item:CredentialRecord}>("api/v1/credentials/status",{method:"POST",body:JSON.stringify({id,status})});
+}
+
 export type AgentEvent={id:string;createdAt:string;type:"agent_event";title:string;summary:string;projectId:string|null;eventId:string;eventType:"inicio"|"atualizacao"|"conclusao"|"impedimento"|"bastao";agentId:string;taskId:string;deliverables:string[];nextAction:string|null;responsible:string;origin:string;hash:string;previousHash:string};
 export type AgentEventsResponse={events:AgentEvent[];total:number;lastUpdated:string|null};
 export function getAgentEvents(params?:{project?:string;agent?:string;limit?:number}):Promise<AgentEventsResponse>{
