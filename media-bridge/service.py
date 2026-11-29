@@ -868,30 +868,27 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
                 elif route == "/v1/reviews":
                     self._send(200, reviews.list_latest())
                 elif route == "/v1/tinder":
-                    root = bridge.list("")
-                    paths = []
-                    extensions = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".dng", ".heic", ".avif")
-                    def walk(folder, listing, depth=0):
-                        if depth > 20 or not isinstance(listing, dict):
-                            raise BridgeError("Listagem do acervo inválida", 502)
-                        for name in listing.get("files", []):
-                            if isinstance(name, str) and name.lower().endswith(extensions):
-                                paths.append(safe_relative_path((folder + "/" if folder else "") + name))
-                        for name in listing.get("folders", []):
-                            if isinstance(name, str) and not name.startswith(("_", ".")):
-                                child = safe_relative_path((folder + "/" if folder else "") + name)
-                                walk(child, bridge.list(child), depth+1)
-                    walk("", root)
                     snapshot = manifest_store.load()
-                    excluded = set(reviews.list_latest())
-                    for item in snapshot.get("items", []):
-                        if any(x.get("human_decision") or x.get("review_status") == "ACEITO_AUTOMATICAMENTE" for x in item.get("suggestions", [])):
-                            excluded.add(item["asset_path"].lstrip("/"))
-                    for item in decision_queue.list_latest():
-                        if item.get("status") in ("PENDING", "CONFIRMED"):
-                            excluded.add(item["asset_path"].lstrip("/"))
-                    unique = sorted(set(paths), key=lambda p: (p.casefold(), p))
-                    self._send(200, {"paths": [p for p in unique if p not in excluded], "total": len(unique), "completed": sum(p in excluded for p in unique)})
+                    items = snapshot.get("items", [])
+                    local_reviews = set(reviews.list_latest())
+                    queued = {item.get("asset_path", "").lstrip("/") for item in decision_queue.list_latest()
+                              if item.get("status") in ("PENDING", "CONFIRMED")}
+                    pending = []
+                    for item in items:
+                        path = item.get("asset_path")
+                        row_ids = item.get("pending_row_ids", [])
+                        suggestions = item.get("suggestions", [])
+                        if not isinstance(path, str) or not path.startswith("/") or not row_ids:
+                            continue
+                        relative = safe_relative_path(path[1:])
+                        if relative in local_reviews or relative in queued:
+                            continue
+                        if any(x.get("human_decision") or x.get("review_status") == "ACEITO_AUTOMATICAMENTE" for x in suggestions):
+                            continue
+                        pending.append(relative)
+                    total = int(snapshot.get("totalAssets", len(items)))
+                    self._send(200, {"paths": pending, "total": total,
+                                     "completed": max(0, total - len(pending))})
                 elif route == "/v1/suggestions":
                     snapshot = manifest_store.load()
                     snapshot["decisions"] = decision_queue.list_latest()
