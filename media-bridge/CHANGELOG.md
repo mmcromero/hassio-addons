@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.27 — 2026-11-29
+- Restaura a navegação entre Tinder Manual e Galeria completa; remove a ocultação global que escondia galeria, modal e indicadores.
+- Galeria lista o inventário integral das quatro pastas anuais, independentemente de classificação, com filtros para sem classificação e cada uma das três categorias manuais.
+- Cabeçalho apresenta total, classificadas, sem classificação e contagem individual das três categorias.
+- Endpoint local `/v1/media` fornece inventário e decisões locais; o Tinder continua usando `/v1/tinder`, que retorna exclusivamente imagens sem classificação.
+- Classificar no Tinder remove a foto da fila e atualiza os indicadores; a foto permanece na Galeria com sua categoria.
+- Adiciona teste HTTP garantindo que a Galeria contém todas as fotos enquanto o Tinder contém apenas as sem classificação.
+- Sincroniza `bridge/` (fonte canônica) com `addon/` (pacote espelhado) para serviço, testes e interface; ambos passam a carregar a mesma implementação 0.1.27.
+
+
 ## 0.1.26 — 2026-11-29
 - Introduz catálogo local persistente em `/data/media_inventory.json`, gerado diretamente do FileBrowser e restrito às quatro pastas anuais aprovadas.
 - O endpoint do Tinder atualiza e grava esse inventário local antes de calcular pendências; não lê manifesto, sugestões ou Data Tables do n8n.
