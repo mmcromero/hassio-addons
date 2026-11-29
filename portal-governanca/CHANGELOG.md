@@ -1,3 +1,12 @@
+## 0.1.0-dev.72 — 29/11/2026
+
+- Corrige a paginação completa de `ProjectV2.repositories` e a classificação das associações por quadro.
+- Prioriza o node ID do repositório e usa nome normalizado apenas quando falta ID.
+- Preserva respostas GraphQL parciais sem contaminar vínculos confirmados de outros quadros.
+- Bloqueia conclusões de ausência e criação de duplicatas quando a leitura estiver incompleta.
+- Inclui regressões de paginação, cursores, erros por quadro e estados indeterminados.
+- Código-base: `fa6a093330ba97bd8e3933383e1778564ffda056`; validação local registrada: 205 testes aprovados, 0 reprovados; TypeScript/Vite aprovado.
+
 ## 0.1.0-dev.71 — 29/11/2026
 
 - Corrige o diagnóstico Kanban para usar a credencial Fine-grained de leitura nos metadados do repositório e o PAT `project` somente em Projects V2.

@@ -50,15 +50,16 @@ function diagnosticMarkup(state: State): string {
   if (state.diagnosticError) return '<section class="pk-diagnostic pk-error" role="alert"><strong>Falha no diagnóstico</strong><p>' + esc(state.diagnosticError) + '</p></section>';
   const d = state.diagnostic;
   if (!d) return "";
+  const associationLabels = { confirmed: "confirmada", absent: "ausência confirmada", indeterminate: "indeterminada" };
   const checks = [
     ["Identidade Projects", d.viewerLogin || "Não confirmada"],
     ["Repositório (token de leitura)", d.repository.fullName + ": " + (d.repository.accessible ? "visível" + (d.repository.isPrivate ? " (privado)" : "") : "não retornado") + (d.repository.nodeIdMatches === true ? "; ID confere" : d.repository.nodeIdMatches === false ? "; ID diverge" : "")],
     ["Projects V2", d.projects.readable ? d.projects.count + " quadro(s)" + (d.projects.complete ? "" : " (paginação incompleta)") : "não acessível"],
-    ["Associação", d.matchingBoards.some(board => board.linked) ? "confirmada" : "não confirmada"]
+    ["Associação", associationLabels[d.association]]
   ];
   const rows = checks.map(([label,value]) => '<li><strong>' + esc(label) + ':</strong> ' + esc(value) + '</li>').join("");
-  const boards = d.matchingBoards.length ? '<p>Quadros: ' + d.matchingBoards.map(board => esc(board.title) + (board.number ? ' (#' + board.number + ')' : '') + (board.linked ? ' — associado' : ' — sem vínculo')).join("; ") + '</p>' : '<p>Nenhum quadro homônimo ou associado retornado.</p>';
-  const errors = d.errors.length ? '<details><summary>Erros de consulta à API (' + d.errors.length + ')</summary><ul>' + d.errors.map(error => '<li><strong>' + esc(error.stage) + (error.code ? ' · ' + esc(error.code) : '') + ':</strong> ' + esc(error.message) + (error.path ? ' · ' + esc(error.path) : '') + '</li>').join("") + '</ul></details>' : "";
+  const boards = d.matchingBoards.length ? '<p>Quadros: ' + d.matchingBoards.map(board => esc(board.title) + (board.number ? ' (#' + board.number + ')' : '') + ' — ' + esc(associationLabels[board.association])).join("; ") + '</p>' : '<p>Nenhum quadro homônimo ou associado retornado.</p>';
+  const errors = d.errors.length ? '<details><summary>Erros de consulta à API (' + d.errors.length + ')</summary><ul>' + d.errors.map(error => '<li><strong>' + esc(error.stage) + (error.boardNumber ? ' · quadro #' + error.boardNumber : '') + (error.code ? ' · ' + esc(error.code) : '') + ':</strong> ' + esc(error.message) + (error.path ? ' · ' + esc(error.path) : '') + '</li>').join("") + '</ul></details>' : "";
   return '<section class="pk-diagnostic" role="status"><strong>Diagnóstico somente leitura · ' + esc(new Date(d.checkedAt).toLocaleString("pt-BR")) + '</strong><ul>' + rows + '</ul><p>' + esc(d.conclusion) + '</p>' + boards + errors + '</section>';
 }
 function render(root: HTMLElement, state: State): void {
@@ -69,6 +70,7 @@ function render(root: HTMLElement, state: State): void {
   const linkPanel = setupNeedsLink ? '<div class="pk-panel pk-link-panel"><strong>' + (state.setup?.action === "created_unlinked" ? "Quadro criado. Falta vinculá-lo ao repositório." : "Quadro encontrado. Falta vinculá-lo ao repositório.") + '</strong><p>O quadro <strong>' + esc(state.setup?.boardTitle || "deste projeto") + '</strong> está pronto. No GitHub, abra Projects, clique em <strong>Link a project</strong> e selecione esse quadro. O endereço abaixo já aponta para o repositório correto: ' + esc(state.setup?.repositoryFullName || "") + '.</p>' + (state.setup?.warning ? '<p>' + esc(state.setup.warning) + '</p>' : '') + '<a class="pk-primary" href="' + esc(state.setup?.repositoryProjectsUrl || "") + '" target="_blank" rel="noopener noreferrer">Abrir Projects do repositório ↗</a><button type="button" data-action="diagnostic" ' + (state.loading || state.busy || state.diagnosticLoading ? "disabled" : "") + '>Diagnosticar acesso ao GitHub</button><button type="button" data-action="refresh" ' + (state.loading || state.busy || state.diagnosticLoading ? "disabled" : "") + '>Já vinculei — verificar</button>' + diagnosticMarkup(state) + '</div>' : "";
   if (state.loading && !state.board) content = '<div class="pk-panel" role="status">Localizando ou preparando o quadro deste projeto…</div>';
   else if (state.error && !state.board) content = '<div class="pk-panel pk-error" role="alert"><strong>Não foi possível carregar o Kanban.</strong><p>' + esc(state.error) + '</p><button type="button" data-action="refresh">Tentar novamente</button></div>';
+  else if (state.setup?.action === "indeterminate" && !state.board && !state.boards.length) content = '<div class="pk-panel" role="status"><strong>Associação indeterminada</strong><p>' + esc(state.setup.warning || "") + '</p><button type="button" data-action="diagnostic" ' + (state.diagnosticLoading ? "disabled" : "") + '>Diagnosticar acesso ao GitHub</button>' + diagnosticMarkup(state) + '</div>';
   else if (setupNeedsLink && !state.board) content = linkPanel;
   else if (!state.boards.length && !state.board) content = '<div class="pk-panel"><strong>Nenhum quadro disponível.</strong><p>Não foi possível localizar ou criar o GitHub Project. Atualize para tentar novamente.</p></div>';
   else if (!state.board) content = '<div class="pk-panel"><strong>Selecione o quadro deste projeto.</strong><p>Mais de um Project V2 está vinculado aos repositórios cadastrados.</p>' + (state.boards.length > 1 ? '<select data-board><option value="">Selecione um quadro</option>' + state.boards.map(board => '<option value="' + esc(board.id) + '">' + esc(board.title) + ' · #' + board.number + '</option>').join("") + '</select>' : '') + '</div>';
@@ -84,8 +86,11 @@ async function load(root: HTMLElement, state: State, refresh = false): Promise<v
     const setup = await ensureProjectKanban(state.projectId, refresh);
     state.setup = setup;
     // ensure já atualizou a lista de Projects quando refresh=true; reaproveitar essa leitura.
-    const result = await getProjectKanban(state.projectId, state.selectedBoardId);
+    const result = await getProjectKanban(state.projectId, setup.action === "indeterminate" ? null : state.selectedBoardId);
     state.message = "";
+    if (result.association === "indeterminate" && !result.boards.length) {
+      state.setup = { ...setup, action: "indeterminate", warning: "A leitura das associações do GitHub ficou incompleta." };
+    }
     state.boards = result.boards; state.board = result.board;
     if (result.board) state.selectedBoardId = result.board.board.id;
     else if (!state.boards.some(board => board.id === state.selectedBoardId)) state.selectedBoardId = null;

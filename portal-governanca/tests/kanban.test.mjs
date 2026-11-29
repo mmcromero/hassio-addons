@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createProjectKanbanClient, ProjectKanbanError } from "../server/kanban.mjs";
 
-function fixture({ linked = true, title = "Portal de Governança", repositories = null, viewerLogin = "mmcromero", repositoryAccessible = true, projectsErrors = [] } = {}) {
+function fixture({ linked = true, title = "Portal de Governança", repositories = null, viewerLogin = "mmcromero", repositoryAccessible = true, projectsErrors = [], projectsPageInfo = { hasNextPage: false, endCursor: null }, repositoryPage } = {}) {
   let column = "todo";
   let createdId = null;
   let options = [{ id: "todo", name: "A fazer", color: "GRAY" }, { id: "doing", name: "Em execução", color: "BLUE" }];
@@ -10,6 +10,10 @@ function fixture({ linked = true, title = "Portal de Governança", repositories 
   const boards = [board];
   const items = [{ id: "ITEM_1", kind: "issue", number: 12, title: "Implementar Kanban", url: "https://github.com/mmcromero/portal-governanca/issues/12", state: "OPEN", columnId: column }];
   const calls = [];
+  const repositoriesConnection = (entry, after = null) => repositoryPage?.(entry, after) ?? {
+    nodes: entry.repositories.map(repo => typeof repo === "string" ? { id: repositoryIds[repo] || "REPO_OTHER", nameWithOwner: repo } : repo),
+    pageInfo: { hasNextPage: false, endCursor: null }
+  };
   const response = data => ({ ok: true, status: 200, headers: { get: () => null }, json: async () => data });
   const failure = (data, status) => ({ ok: false, status, headers: { get: () => null }, json: async () => data });
   const fetchImpl = async (url, init = {}) => {
@@ -19,9 +23,13 @@ function fixture({ linked = true, title = "Portal de Governança", repositories 
       if (query.includes("viewer{login}")) return response({ data: { viewer: { login: viewerLogin }, user: { id: "USER_1", login: "mmcromero" } } });
       if (query.includes("repository(owner:$owner,name:$name)")) throw new Error("O token Projects não deve consultar metadados do repositório.");
       if (query.includes("projectsV2(first:50")) {
-        const payload = { data: { user: { projectsV2: { nodes: boards.map(entry => ({ ...entry, closed: false, repositories: { nodes: entry.repositories.map(nameWithOwner => ({ id: repositoryIds[nameWithOwner] || "REPO_OTHER", nameWithOwner })) } })), pageInfo: { hasNextPage: false, endCursor: null } } } } };
+        const payload = { data: { user: { projectsV2: { nodes: boards.map(entry => ({ ...entry, closed: false, repositories: repositoriesConnection(entry) })), pageInfo: projectsPageInfo } } } };
         if (projectsErrors.length) payload.errors = projectsErrors;
         return response(payload);
+      }
+      if (query.includes("repositories(first:100,after:$after)")) {
+        const entry = boards.find(board => board.id === body.variables.id);
+        return response({ data: { node: { id: entry.id, repositories: repositoriesConnection(entry, body.variables.after) } } });
       }
       if (query.includes("user(login:")) return response({ data: { user: { id: "USER_1" } } });
       if (query.includes("createProjectV2")) {
@@ -215,11 +223,107 @@ describe("GitHub Projects V2 no detalhe do projeto", () => {
     expect(result.conclusion).toMatch(/parciais|erro/i);
   });
   it("identifica quando a credencial Fine-grained de leitura não consegue resolver o repositório privado", async () => {
-    const { client } = fixture({ repositoryAccessible: false });
+    const { client } = fixture({ repositoryAccessible: false, repositories: [] });
     const result = await client.diagnoseProjectLink({ projectId: "portal-governanca" });
     expect(result.repository.accessible).toBe(false);
     expect(result.errors.some(error => error.stage === "repository" && error.code === "GITHUB_REPOSITORY_NOT_VISIBLE")).toBe(true);
-    expect(result.conclusion).toMatch(/Fine-grained de leitura/i);
+    expect(result.association).toBe("indeterminate");
   });
 
+});
+describe("Interpretação das associações de repositórios", () => {
+  const projectId = "portal-governanca";
+  const target = { id: "REPO_PORTAL", nameWithOwner: "mmcromero/portal-governanca" };
+  const lastPage = { hasNextPage: false, endCursor: null };
+  const nextPage = { hasNextPage: true, endCursor: "repos-2" };
+  const repositoryError = index => ({ message: "Conexão indisponível", type: "FORBIDDEN", path: ["user", "projectsV2", "nodes", index, "repositories"] });
+
+  it("encontra o repositório na segunda página da conexão do quadro #15", async () => {
+    const { client, board, calls } = fixture({
+      repositoryPage: (_, after) => after
+        ? { nodes: [target], pageInfo: lastPage }
+        : { nodes: [], pageInfo: nextPage }
+    });
+    board.number = 15;
+    const result = await client.diagnoseProjectLink({ projectId });
+    expect(result.matchingBoards).toEqual([expect.objectContaining({ id: board.id, number: 15, association: "confirmed", repositoriesComplete: true })]);
+    expect(result.association).toBe("confirmed");
+    const queries = calls.filter(call => call.url.endsWith("/graphql")).map(call => JSON.parse(call.init.body));
+    expect(queries).toContainEqual(expect.objectContaining({ variables: { id: board.id, after: "repos-2" } }));
+    expect((await client.getBoard({ projectId })).board.board.number).toBe(15);
+  });
+
+  it.each([
+    ["mesmo ID com caixa diferente", "REPO_PORTAL", "MMCRomero/Portal-Governanca", "confirmed"],
+    ["IDs divergentes com o mesmo nome", "REPO_DIFFERENT", target.nameWithOwner, "absent"],
+    ["fallback com ID ausente e caixa diferente", null, " MMCRomero/Portal-Governanca ", "confirmed"]
+  ])("compara %s", async (_, id, nameWithOwner, expected) => {
+    const { client } = fixture({ repositories: [{ id, nameWithOwner }] });
+    const result = await client.diagnoseProjectLink({ projectId });
+    expect(result.association).toBe(expected);
+    expect(result.matchingBoards[0].association).toBe(expected);
+    expect(Boolean((await client.getBoard({ projectId })).board)).toBe(expected === "confirmed");
+  });
+
+  it("preserva o vínculo do #15 e os cards na leitura normal quando outro quadro falha", async () => {
+    const { client, board, boards } = fixture({ projectsErrors: [repositoryError(1)] });
+    board.number = 15;
+    boards.push({ id: "PVT_OTHER", number: 16, title: "Outro quadro", repositories: [] });
+    const result = await client.diagnoseProjectLink({ projectId });
+    expect(result.association).toBe("confirmed");
+    expect(result.matchingBoards[0]).toMatchObject({ number: 15, association: "confirmed" });
+    expect(result.errors).toEqual([expect.objectContaining({ boardId: "PVT_OTHER", boardNumber: 16, code: "FORBIDDEN" })]);
+    await expect(client.ensureBoard({ projectId })).resolves.toMatchObject({ action: "already_linked", boardNumber: 15 });
+    const reading = await client.getBoard({ projectId });
+    expect(reading.boards.map(entry => entry.number)).toEqual([15]);
+    expect(reading.board.items.map(item => item.id)).toEqual(["ITEM_1"]);
+  });
+
+  it("preserva a página parcial do #15 e classifica sua associação como indeterminada", async () => {
+    const { client, board, calls } = fixture({ projectsErrors: [repositoryError(0)] });
+    board.number = 15;
+    const result = await client.diagnoseProjectLink({ projectId });
+    expect(result.association).toBe("indeterminate");
+    expect(result.matchingBoards[0]).toMatchObject({
+      number: 15, repositories: [target.nameWithOwner], association: "indeterminate", repositoriesComplete: false
+    });
+    expect(result.errors).toEqual([expect.objectContaining({ boardNumber: 15, code: "FORBIDDEN" })]);
+    await expect(client.ensureBoard({ projectId })).resolves.toMatchObject({ action: "indeterminate" });
+    await expect(client.getBoard({ projectId, boardId: board.id })).rejects.toMatchObject({ code: "KANBAN_ASSOCIATION_INDETERMINATE" });
+    expect(calls.some(call => call.init.body?.includes("mutation"))).toBe(false);
+  });
+
+  it.each([null, "repos-2"])("trata o cursor inválido ou repetido %s como leitura incompleta", async endCursor => {
+    const { client, calls } = fixture({
+      repositoryPage: (_, after) => ({ nodes: [], pageInfo: after ? { hasNextPage: true, endCursor } : nextPage })
+    });
+    const result = await client.diagnoseProjectLink({ projectId });
+    expect(result.association).toBe("indeterminate");
+    expect(result.errors).toEqual([expect.objectContaining({ code: "KANBAN_REPOSITORIES_PAGE_LIMIT" })]);
+    expect(calls.filter(call => call.init.body?.includes("repositories(first:100,after:$after)"))).toHaveLength(1);
+  });
+
+  it("preserva a primeira página e interrompe a leitura no limite de repositórios", async () => {
+    const { client, calls } = fixture({
+      repositoryPage: (_, after) => ({
+        nodes: after ? [] : [target],
+        pageInfo: { hasNextPage: true, endCursor: String(Number(after) + 1) }
+      })
+    });
+    const result = await client.diagnoseProjectLink({ projectId });
+    expect(result.matchingBoards[0]).toMatchObject({
+      repositories: [target.nameWithOwner], association: "indeterminate"
+    });
+    expect(calls.filter(call => call.init.body?.includes("repositories(first:100,after:$after)"))).toHaveLength(19);
+  });
+
+  it("trata a lista de Projects incompleta como indeterminada e bloqueia criação de duplicata", async () => {
+    const { client, calls } = fixture({ title: "Outro quadro", repositories: [], projectsPageInfo: { hasNextPage: true, endCursor: null } });
+    const result = await client.diagnoseProjectLink({ projectId });
+    expect(result.projects).toMatchObject({ readable: true, complete: false });
+    expect(result.association).toBe("indeterminate");
+    await expect(client.ensureBoard({ projectId })).resolves.toMatchObject({ action: "indeterminate" });
+    await expect(client.getBoard({ projectId })).resolves.toMatchObject({ association: "indeterminate", boards: [] });
+    expect(calls.some(call => call.init.body?.includes("mutation"))).toBe(false);
+  });
 });

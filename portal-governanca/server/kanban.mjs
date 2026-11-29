@@ -4,7 +4,29 @@ const OWNER = "mmcromero";
 const STATUS = "Status";
 const arr = value => Array.isArray(value) ? value : [];
 const text = (value, max = 500) => typeof value === "string" ? value.slice(0, max) : "";
-const Q_PROJECTS = 'query($after:String){user(login:"' + OWNER + '"){projectsV2(first:50,after:$after){pageInfo{hasNextPage endCursor}nodes{id number title closed url repositories(first:100){nodes{id nameWithOwner}}}}}}';
+const Q_PROJECTS = 'query($after:String){user(login:"' + OWNER + '"){projectsV2(first:50,after:$after){pageInfo{hasNextPage endCursor}nodes{id number title closed url repositories(first:100){pageInfo{hasNextPage endCursor}nodes{id nameWithOwner}}}}}}';
+const Q_PROJECT_REPOSITORIES = 'query($id:ID!,$after:String!){node(id:$id){... on ProjectV2{id repositories(first:100,after:$after){pageInfo{hasNextPage endCursor}nodes{id nameWithOwner}}}}}';
+const PROJECT_PAGE_LIMIT = 20;
+const REPOSITORY_PAGE_LIMIT = 20;
+
+function nextPage(connection, cursors, limit) {
+  const { hasNextPage, endCursor } = connection?.pageInfo || {};
+  if (hasNextPage === false) return { done: true };
+  if (hasNextPage !== true || typeof endCursor !== "string" || !endCursor.trim() || cursors.has(endCursor) || cursors.size + 1 >= limit) return { invalid: true };
+  cursors.add(endCursor);
+  return { cursor: endCursor };
+}
+
+function repositoryMatches(target, linked) {
+  if (target.nodeId && linked.nodeId) return target.nodeId === linked.nodeId;
+  return Boolean(target.fullName && linked.fullName && target.fullName.trim().toLowerCase() === linked.fullName.trim().toLowerCase());
+}
+
+function associationFor(board, target) {
+  if (!board.repositoriesComplete) return "indeterminate";
+  return board.repositories.some(repo => repositoryMatches(target, repo)) ? "confirmed" : "absent";
+}
+
 const Q_DIAG_IDENTITY = 'query{viewer{login} user(login:"' + OWNER + '"){id login}}';
 const Q_FIELDS = 'query($id:ID!){node(id:$id){... on ProjectV2{id fields(first:50){nodes{... on ProjectV2SingleSelectField{id name options{id name color}}}}}}}';
 const Q_ITEMS = 'query($id:ID!,$after:String,$field:String!){node(id:$id){... on ProjectV2{items(first:100,after:$after){pageInfo{hasNextPage endCursor}nodes{id updatedAt content{__typename ... on Issue{number title url state} ... on PullRequest{number title url state} ... on DraftIssue{title body}} fieldValueByName(name:$field){... on ProjectV2ItemFieldSingleSelectValue{optionId name}}}}}}}';
@@ -42,16 +64,16 @@ export function createProjectKanbanClient({ projectsToken = "", issuesToken = ""
     return data.data;
   }
 
-  async function diagnosticGraphql(query, variables = {}) {
+  async function readGraphql(query, variables = {}) {
     if (!projectsToken) return { data: null, errors: [{ message: "Credencial GitHub Projects não configurada.", code: "GITHUB_PROJECTS_NOT_CONFIGURED", path: null }], requestId: null };
     try {
       const response = await fetchImpl(GRAPHQL, { method: "POST", headers: { Authorization: "Bearer " + projectsToken, "Content-Type": "application/json", Accept: "application/json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "portal-governanca-kanban" }, body: JSON.stringify({ query, variables }), signal: AbortSignal.timeout(20000) });
       const payload = await response.json().catch(() => null);
       const safe = value => text(value, 240).replace(/(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})/g, "[redigido]");
-      const errors = arr(payload?.errors).map(error => ({ message: safe(error?.message), code: text(error?.extensions?.type || error?.extensions?.code, 80) || null, path: arr(error?.path).map(String).join(".") || null }));
-      if (!response.ok && !errors.length) errors.push({ message: "GitHub respondeu HTTP " + response.status + ".", code: "HTTP_" + response.status, path: null });
+      const errors = arr(payload?.errors).map(error => ({ message: safe(error?.message), code: text(error?.extensions?.type || error?.extensions?.code || error?.type, 80) || null, path: arr(error?.path).map(String).join(".") || null }));
+      if (!response.ok) errors.push({ message: "GitHub respondeu HTTP " + response.status + ".", code: "HTTP_" + response.status, path: null });
       if (!payload?.data && !errors.length) errors.push({ message: "Resposta GraphQL sem dados.", code: "GRAPHQL_RESPONSE_INVALID", path: null });
-      return { data: payload?.data || null, errors, requestId: text(response.headers?.get?.("x-github-request-id"), 100) || null };
+      return { data: response.ok ? payload?.data || null : null, errors, requestId: text(response.headers?.get?.("x-github-request-id"), 100) || null };
     } catch {
       return { data: null, errors: [{ message: "Falha de rede ao consultar GitHub GraphQL.", code: "GITHUB_PROJECTS_NETWORK_ERROR", path: null }], requestId: null };
     }
@@ -130,38 +152,111 @@ export function createProjectKanbanClient({ projectsToken = "", issuesToken = ""
     return { id: project.id, name, repositories };
   }
 
-  async function listProjects({ forceRefresh = false } = {}) {
-    if (forceRefresh && inFlight) {
-      const pending = inFlight;
-      try { await pending; } catch {}
-      if (inFlight === pending) inFlight = null;
+  const pagingError = (code, path, message) => ({ code, path, message, requestId: null });
+
+  async function readRepositories(board, initialErrors, path) {
+    let connection = board.repositories;
+    const errors = [...initialErrors], repositories = [], cursors = new Set();
+    while (true) {
+      const nodes = arr(connection?.nodes);
+      for (const node of nodes) {
+        if (node?.id || node?.nameWithOwner) {
+          repositories.push({ nodeId: text(node.id, 200), fullName: text(node.nameWithOwner, 200) });
+        }
+      }
+      if (!Array.isArray(connection?.nodes) || nodes.some(node => !node?.id && !node?.nameWithOwner)) {
+        if (!errors.length) errors.push(pagingError("KANBAN_REPOSITORIES_INVALID", path, "Conexão de repositórios incompleta."));
+      }
+      const next = nextPage(connection, cursors, REPOSITORY_PAGE_LIMIT);
+      if (next.invalid && !errors.length) errors.push(pagingError("KANBAN_REPOSITORIES_PAGE_LIMIT", path, "Paginação de repositórios incompleta ou cursor inválido."));
+      if (next.done || next.invalid || !connection) break;
+      const result = await readGraphql(Q_PROJECT_REPOSITORIES, { id: board.id, after: next.cursor });
+      errors.push(...result.errors.map(error => ({ ...error, requestId: result.requestId })));
+      connection = result.data?.node?.id === board.id ? result.data.node.repositories : null;
     }
+    return { repositories, repositoriesComplete: errors.length === 0, errors };
+  }
+
+  async function readProjects() {
+    const boards = [], errors = [], cursors = new Set();
+    let after = null, complete = true, readable = false;
+    while (true) {
+      const result = await readGraphql(Q_PROJECTS, { after });
+      const connection = result.data?.user?.projectsV2;
+      const nodes = arr(connection?.nodes);
+      const pageErrors = result.errors.map(error => ({ ...error, requestId: result.requestId }));
+      const boardErrors = new Map();
+      const hasUnscopedErrors = pageErrors.some(error => !error.path);
+      for (const error of pageErrors) {
+        const match = /^user\.projectsV2\.nodes\.(\d+)\.(.*)$/.exec(error.path || "");
+        const board = match && nodes[Number(match[1])];
+        if (board?.id && !board.closed) {
+          if (!boardErrors.has(board.id)) boardErrors.set(board.id, []);
+          boardErrors.get(board.id).push(error);
+        } else {
+          errors.push(board?.id ? { ...error, boardId: board.id, boardNumber: board.number } : error);
+          if (!board?.id) complete = false;
+        }
+      }
+      if (!Array.isArray(connection?.nodes)) {
+        if (!pageErrors.length) errors.push(pagingError("KANBAN_PROJECT_LIST_INVALID", "user.projectsV2", "Lista de Projects V2 indisponível."));
+        complete = false;
+        break;
+      }
+      readable = true;
+      for (const [index, board] of nodes.entries()) {
+        if (!board?.id) {
+          complete = false;
+          continue;
+        }
+        if (board.closed) continue;
+        const path = "user.projectsV2.nodes." + index + ".repositories";
+        const relations = await readRepositories(board, boardErrors.get(board.id) || [], path);
+        if (hasUnscopedErrors) relations.repositoriesComplete = false;
+        boards.push({ id: board.id, number: board.number, title: text(board.title), url: text(board.url), ...relations });
+      }
+      const next = nextPage(connection, cursors, PROJECT_PAGE_LIMIT);
+      if (next.done) break;
+      if (next.invalid) {
+        errors.push(pagingError("KANBAN_PROJECT_PAGE_LIMIT", "user.projectsV2", "Paginação de Projects V2 incompleta ou cursor inválido."));
+        complete = false;
+        break;
+      }
+      after = next.cursor;
+    }
+    return { boards, errors, readable, complete };
+  }
+
+  async function listProjects({ forceRefresh = false } = {}) {
+    if (forceRefresh && inFlight) await inFlight;
     if (forceRefresh) { cache = null; cachedAt = 0; }
     if (cache && now() - cachedAt < cacheMs) return cache;
     if (inFlight) return inFlight;
-    inFlight = (async () => {
-      const result = []; let after = null, pages = 0;
-      do {
-        const connection = (await graphql(Q_PROJECTS, { after })).user?.projectsV2;
-        if (!connection) throw new ProjectKanbanError("Não foi possível listar Projects V2.", 502, "KANBAN_PROJECT_LIST_INVALID");
-        for (const p of arr(connection.nodes)) if (p && !p.closed) result.push({ id: p.id, number: p.number, title: text(p.title), url: text(p.url), repositories: arr(p.repositories?.nodes).map(repo => text(repo?.nameWithOwner, 200)).filter(Boolean) });
-        if (!connection.pageInfo?.hasNextPage) break;
-        after = connection.pageInfo.endCursor; pages++;
-        if (!after || pages >= 20) throw new ProjectKanbanError("Limite de paginação de Projects V2 atingido.", 502, "KANBAN_PROJECT_PAGE_LIMIT");
-      } while (true);
-      cache = result; cachedAt = now(); return result;
-    })();
-    try { return await inFlight; } finally { inFlight = null; }
+    const pending = readProjects();
+    inFlight = pending;
+    try {
+      const result = await pending;
+      if (result.complete && result.boards.every(board => board.repositoriesComplete)) {
+        cache = result;
+        cachedAt = now();
+      }
+      return result;
+    } finally {
+      if (inFlight === pending) inFlight = null;
+    }
   }
 
   async function boardsFor(projectId) {
     const project = await resolveProject(projectId);
-    const repos = new Set(project.repositories.map(repo => repo.fullName));
-    return (await listProjects()).filter(board => board.repositories.some(repo => repos.has(repo)));
+    const { boards, complete } = await listProjects();
+    const linked = boards.filter(board => project.repositories.some(repo => associationFor(board, repo) === "confirmed"));
+    return { linked, indeterminate: !complete || boards.some(board => !board.repositoriesComplete) };
   }
 
-  async function boardData(projectId, boardId) {
-    const board = (await boardsFor(projectId)).find(item => item.id === boardId);
+  async function boardData(projectId, boardId, associations = null) {
+    const { linked, indeterminate } = associations ?? await boardsFor(projectId);
+    const board = linked.find(item => item.id === boardId);
+    if (!board && indeterminate) throw new ProjectKanbanError("A associação do Project V2 está indeterminada.", 502, "KANBAN_ASSOCIATION_INDETERMINATE");
     if (!board) throw new ProjectKanbanError("O Project V2 não está vinculado aos repositórios deste projeto.", 404, "KANBAN_BOARD_NOT_LINKED");
     const fields = arr((await graphql(Q_FIELDS, { id: boardId })).node?.fields?.nodes);
     const field = fields.find(item => item?.name === STATUS && Array.isArray(item.options));
@@ -185,9 +280,10 @@ export function createProjectKanbanClient({ projectsToken = "", issuesToken = ""
   }
 
   async function getBoard({ projectId, boardId = null } = {}) {
-    const boards = await boardsFor(projectId);
-    if (!boardId && boards.length !== 1) return { projectId, boards, board: null };
-    const data = await boardData(projectId, boardId || boards[0].id);
+    const { linked, indeterminate } = await boardsFor(projectId);
+    const boards = linked.map(({ id, number, title, url, repositories }) => ({ id, number, title, url, repositories: repositories.map(repo => repo.fullName).filter(Boolean) }));
+    if (!boardId && boards.length !== 1) return { projectId, boards, board: null, ...(indeterminate && { association: "indeterminate" }) };
+    const data = await boardData(projectId, boardId || boards[0].id, { linked, indeterminate });
     const safeBoard = { projectId: data.projectId, board: data.board, columns: data.columns, items: data.items.map(({ draftBody, ...item }) => item) };
     return { projectId, boards, board: safeBoard };
   }
@@ -218,11 +314,10 @@ export function createProjectKanbanClient({ projectsToken = "", issuesToken = ""
   async function ensureBoard({ projectId, refresh = false } = {}) {
     return withLock("ensure:" + String(projectId || ""), async () => {
       const project = await resolveProject(projectId);
-      const projectRepositories = new Set(project.repositories.map(repo => repo.fullName));
       // A verificação manual acontece depois de uma mudança externa no GitHub.
       // Não reutilizar a lista em cache: ela pode anteceder o vínculo feito na UI.
-      const all = await listProjects({ forceRefresh: refresh });
-      const linked = all.filter(board => board.repositories.some(repo => projectRepositories.has(repo)));
+      const { boards: all, complete } = await listProjects({ forceRefresh: refresh });
+      const linked = all.filter(board => project.repositories.some(repo => associationFor(board, repo) === "confirmed"));
 
       const response = (action, target, repository, warning = "") => ({
         action, projectId, boardId: target?.id || null,
@@ -234,13 +329,16 @@ export function createProjectKanbanClient({ projectsToken = "", issuesToken = ""
         warning
       });
 
+      const uncertain = () => response("indeterminate", null, null, "A associação está indeterminada porque a leitura do GitHub ficou incompleta.");
       if (linked.length > 1) return { action: "multiple", projectId, boardId: null };
       if (linked.length === 1) {
         const target = linked[0];
-        const missing = project.repositories.find(repository => !target.repositories.includes(repository.fullName));
+        const missing = project.repositories.find(repository => associationFor(target, repository) !== "confirmed");
         if (missing) return response("needs_link", target, missing);
         return response("already_linked", target, null);
       }
+
+      if (!complete || all.some(board => !board.repositoriesComplete)) return uncertain();
 
       const aliases = new Set([
         project.name, project.id, "Kanban " + project.name, project.name + " Kanban",
@@ -255,9 +353,9 @@ export function createProjectKanbanClient({ projectsToken = "", issuesToken = ""
 
       if (matches.length === 1) {
         const target = matches[0];
-        const foreignRepositories = target.repositories.filter(repository => !projectRepositories.has(repository));
-        if (foreignRepositories.length) throw new ProjectKanbanError("Existe um GitHub Project com o mesmo nome, mas ele já está associado a outro repositório (" + foreignRepositories.join(", ") + "). Nenhuma associação foi alterada.", 409, "KANBAN_PROJECT_NAME_OWNED_BY_OTHER_REPOSITORY");
-        const repository = project.repositories.find(entry => !target.repositories.includes(entry.fullName)) || project.repositories[0];
+        const foreignRepositories = target.repositories.filter(repository => !project.repositories.some(repo => repositoryMatches(repo, repository)));
+        if (foreignRepositories.length) throw new ProjectKanbanError("Existe um GitHub Project com o mesmo nome, mas ele já está associado a outro repositório (" + foreignRepositories.map(repo => repo.fullName || repo.nodeId).join(", ") + "). Nenhuma associação foi alterada.", 409, "KANBAN_PROJECT_NAME_OWNED_BY_OTHER_REPOSITORY");
+        const repository = project.repositories.find(entry => associationFor(target, entry) !== "confirmed") || project.repositories[0];
         return response("needs_link", target, repository);
       }
 
@@ -289,8 +387,9 @@ export function createProjectKanbanClient({ projectsToken = "", issuesToken = ""
       }
 
       cache = null; cachedAt = 0;
-      const verified = (await listProjects()).find(board => board.id === created.id);
+      const verified = (await listProjects()).boards.find(board => board.id === created.id);
       if (!verified) throw new ProjectKanbanError("O GitHub recebeu a criação, mas o quadro não apareceu na releitura.", 502, "KANBAN_SETUP_NOT_VERIFIED");
+      if (!verified.repositoriesComplete) return uncertain();
       return response("created_unlinked", verified, project.repositories[0], warning);
     });
   }
@@ -298,70 +397,46 @@ export function createProjectKanbanClient({ projectsToken = "", issuesToken = ""
   async function diagnoseProjectLink({ projectId } = {}) {
     const project = await resolveProject(projectId);
     const target = project.repositories[0];
-    const [owner, name] = target.fullName.split("/");
-    const [identity, repository] = await Promise.all([
-      diagnosticGraphql(Q_DIAG_IDENTITY, {}),
-      diagnosticRepository(target.fullName)
+    const [identity, repository, projects] = await Promise.all([
+      readGraphql(Q_DIAG_IDENTITY, {}),
+      diagnosticRepository(target.fullName),
+      readProjects()
     ]);
-    const boards = [], errors = [];
-    const addErrors = (stage, result) => result.errors.forEach(error => errors.push({
-      stage, code: error.code || null, message: text(error.message, 240),
-      path: error.path || null, requestId: result.requestId || null
-    }));
-    addErrors("identity", identity);
-    addErrors("repository", repository);
-    let after = null, complete = true, readable = true, page = 0;
-    do {
-      const result = await diagnosticGraphql(Q_PROJECTS, { after });
-      addErrors("projects", result);
-      const connection = result.data?.user?.projectsV2;
-      if (!connection) { readable = false; break; }
-      for (const board of arr(connection.nodes)) if (board && !board.closed) {
-        boards.push({
-          number: Number.isInteger(board.number) ? board.number : null,
-          title: text(board.title, 120), url: text(board.url, 500),
-          repositories: arr(board.repositories?.nodes).map(item => text(item?.nameWithOwner, 200)).filter(Boolean),
-          repositoriesAvailable: Boolean(board.repositories && Array.isArray(board.repositories.nodes))
-        });
-      }
-      if (!connection.pageInfo?.hasNextPage) break;
-      after = connection.pageInfo.endCursor || null;
-      page++;
-      if (!after || page >= 20) { complete = false; break; }
-    } while (true);
+    const { boards, complete, readable } = projects;
+    const errors = [
+      ...identity.errors.map(error => ({ ...error, stage: "identity", requestId: identity.requestId })),
+      ...repository.errors.map(error => ({ ...error, stage: "repository", requestId: repository.requestId })),
+      ...projects.errors.map(error => ({ ...error, stage: "projects" })),
+      ...boards.flatMap(board => board.errors.map(error => ({ ...error, stage: "projects", boardId: board.id, boardNumber: board.number })))
+    ];
     const aliases = new Set([project.name, project.id, "Kanban " + project.name, project.name + " Kanban",
       ...project.repositories.flatMap(item => { const repoName = item.fullName.split("/").pop(); return [repoName, "Kanban " + repoName, repoName + " Kanban"]; })
     ].map(normalizeTitle));
-    const matchingBoards = boards.filter(board => aliases.has(normalizeTitle(board.title)) || board.repositories.includes(target.fullName))
-      .map(board => ({ number: board.number, title: board.title, url: board.url, repositories: board.repositories, linked: board.repositories.includes(target.fullName) }));
-    const repoNode = repository.data || null;
-    const viewerLogin = text(identity.data?.viewer?.login, 80) || null;
-    const repoAccessible = Boolean(repoNode);
+    const repoNode = repository.data;
+    const reference = { ...target, nodeId: repoNode?.nodeId || target.nodeId };
     const nodeIdMatches = target.nodeId && repoNode?.nodeId ? target.nodeId === repoNode.nodeId : null;
-    const projectErrors = errors.filter(error => error.stage === "projects");
-    const relationErrors = projectErrors.filter(error => (error.path || "").includes("repositories"));
-    const linked = matchingBoards.some(board => board.linked);
-    const missingConnections = boards.some(board => !board.repositoriesAvailable);
-    const conclusion = !viewerLogin
-      ? "O GitHub não confirmou a identidade da credencial. Consulte os erros GraphQL."
-      : viewerLogin !== OWNER
-        ? "A credencial autentica como " + viewerLogin + ", mas o proprietário dos Projects é " + OWNER + "."
-        : !repoAccessible
-          ? "A identidade está correta, mas a credencial Fine-grained de leitura do Portal não conseguiu resolver o repositório. Confira o acesso All repositories e Metadata: read-only; não amplie o token Projects."
-          : !readable
-            ? "O repositório foi resolvido, mas a lista de User Projects V2 não pôde ser lida."
-            : relationErrors.length || missingConnections
-              ? "O GitHub retornou erro ou dados parciais ao ler ProjectV2.repositories; a associação não pode ser confirmada."
-              : linked
-                ? "O GitHub retorna o repositório associado a um Project V2. Se o Portal ainda bloquear, a falha está em outra etapa."
-                : matchingBoards.length
-                  ? "O quadro homônimo existe, mas o repositório não aparece na associação retornada pelo GitHub."
-                  : "Conta, repositório e lista de Projects consultados; nenhum quadro associado ou homônimo foi encontrado.";
+    const matchingBoards = boards
+      .filter(board => aliases.has(normalizeTitle(board.title)) || board.repositories.some(repo => repositoryMatches(reference, repo)))
+      .map(board => {
+        const association = associationFor(board, reference);
+        return { id: board.id, number: board.number, title: board.title, url: board.url, repositories: board.repositories.map(repo => repo.fullName).filter(Boolean), repositoriesComplete: board.repositoriesComplete, association, linked: association === "confirmed" };
+      });
+    const viewerLogin = text(identity.data?.viewer?.login, 80) || null;
+    const confirmed = matchingBoards.some(board => board.linked);
+    const association = confirmed ? "confirmed"
+      : complete && boards.every(board => board.repositoriesComplete) && viewerLogin === OWNER && repoNode
+        ? "absent" : "indeterminate";
+    const conclusions = {
+      confirmed: "Associação confirmada na conexão ProjectV2.repositories do quadro.",
+      absent: "Associação ausente nas conexões ProjectV2.repositories lidas integralmente com a credencial Projects.",
+      indeterminate: "Associação indeterminada. A consulta ao GitHub falhou, retornou dados parciais ou ficou incompleta."
+    };
     return {
       projectId: project.id, checkedAt: new Date(now()).toISOString(), viewerLogin,
-      repository: { fullName: repoNode?.fullName || target.fullName, accessible: repoAccessible, isPrivate: typeof repoNode?.isPrivate === "boolean" ? repoNode.isPrivate : null, nodeIdMatches },
+      repository: { fullName: repoNode?.fullName || target.fullName, accessible: Boolean(repoNode), isPrivate: typeof repoNode?.isPrivate === "boolean" ? repoNode.isPrivate : null, nodeIdMatches },
       projects: { readable, count: boards.length, complete },
-      matchingBoards, errors, conclusion
+      association, matchingBoards, errors,
+      conclusion: conclusions[association]
     };
   }
 
