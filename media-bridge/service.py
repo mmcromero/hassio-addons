@@ -404,7 +404,7 @@ class MediaBridge:
         self.audit.write({**plan, "result": "started"})
         try:
             metadata = self.client.metadata(path)
-            if not isinstance(metadata, dict) or metadata.get("type") != "file":
+            if not isinstance(metadata, dict) or metadata.get("type") == "directory":
                 raise BridgeError("A purga aceita somente arquivos individuais em quarentena")
             file_hash = self.client.sha256(path)
             self.client.delete_resource(path)

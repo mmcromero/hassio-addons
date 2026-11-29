@@ -2,8 +2,8 @@
 
 - Repositório-fonte: https://github.com/mmcromero/gerenciador-de-midias
 - Branch-fonte: `desenvolvimento`
-- HEAD de origem no corte da candidata: `df1a03c502ffd6e8f9555b2a2bb507a60762fa2f`
-- Código canônico: `bridge/service.py` blob `cb3e8d80a70b0135595d3b2589ec0f6b8e56677f`; `bridge/test_service.py` blob `878ede0930d3a5d4bcd0b0248f609cf2220ec0b4`; `bridge/entrypoint.py` permanece inalterado.
+- HEAD de origem no corte da candidata: `825800a5073311c882a42d41dc2aac907bbc7b99`
+- Código canônico: `bridge/service.py` blob `0bc2571a4096b3cc5aca8e33e5be748d5598b565`; `bridge/test_service.py` blob `878ede0930d3a5d4bcd0b0248f609cf2220ec0b4`; `bridge/entrypoint.py` permanece inalterado.
 - Pacote espelhado: `addon/service.py` e `addon/test_service.py` sincronizados byte a byte com os arquivos canônicos acima.
 - Manifesto: versão `0.1.2`; slug `umdoislab_media_bridge`; nome `Fábrica de Ideias - Gerenciador de Mídias`; arquiteturas `aarch64`, `amd64`.
 - Fonte FileBrowser: `Default`.
