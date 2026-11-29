@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 from http.server import ThreadingHTTPServer
 
-from service import AuditLog, BridgeError, FileBrowserClient, MediaBridge, N8nManifestClient, ReviewStore, build_handler, safe_relative_path
+from service import AuditLog, BridgeError, DecisionQueue, FileBrowserClient, ManifestSnapshotStore, MediaBridge, N8nManifestClient, ReviewStore, build_handler, safe_relative_path
 
 
 class FakeClient:
@@ -512,6 +512,112 @@ class N8nManifestClientTests(unittest.TestCase):
             self.assertNotIn("secret", str(raised.exception))
         finally:
             server.shutdown(); server.server_close(); thread.join(timeout=3)
+
+
+class ManifestSnapshotStoreTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.store = ManifestSnapshotStore(os.path.join(self.tmp.name, "manifest.json"))
+    def tearDown(self):
+        self.tmp.cleanup()
+    def test_atomic_persistent_snapshot_roundtrip(self):
+        payload = {"totalRows": 2, "totalAssets": 1, "items": [
+            {"asset_path": "/Fotos/foto.jpg", "row_ids": [1, 2], "pending_row_ids": [1, 2]}
+        ]}
+        result = self.store.save(payload)
+        loaded = self.store.load()
+        self.assertTrue(result["ok"])
+        self.assertEqual(loaded["items"][0]["asset_path"], "/Fotos/foto.jpg")
+        self.assertEqual(loaded["totalRows"], 2)
+        self.assertEqual(loaded["sync_status"], "SYNCED")
+        self.assertEqual(os.stat(self.store.path).st_mode & 0o777, 0o600)
+    def test_duplicate_asset_paths_are_rejected(self):
+        payload = {"items": [{"asset_path": "/Fotos/a.jpg"}, {"asset_path": "/Fotos/a.jpg"}]}
+        with self.assertRaises(BridgeError):
+            self.store.save(payload)
+    def test_path_traversal_in_snapshot_is_rejected(self):
+        with self.assertRaises(BridgeError):
+            self.store.save({"items": [{"asset_path": "/Fotos/../secret.jpg"}]})
+
+
+class DecisionQueueTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.queue = DecisionQueue(os.path.join(self.tmp.name, "decisions.jsonl"))
+    def tearDown(self):
+        self.tmp.cleanup()
+    def test_enqueue_is_durable_idempotent_and_acknowledged(self):
+        first = self.queue.enqueue("/Fotos/a.jpg", [1, 2], "1-2_LAB")
+        same = self.queue.enqueue("/Fotos/a.jpg", [1, 2], "1-2_LAB")
+        self.assertEqual(first["decision_id"], same["decision_id"])
+        self.assertEqual(len(self.queue.pending()["items"]), 1)
+        result = self.queue.acknowledge([{"decision_id": first["decision_id"], "updated": 2, "verified": True}])
+        self.assertEqual(result["confirmed"], 1)
+        self.assertEqual(self.queue.status(first["decision_id"])["status"], "CONFIRMED")
+        self.assertEqual(len(self.queue.pending()["items"]), 0)
+        self.assertEqual(os.stat(self.queue.path).st_mode & 0o777, 0o600)
+    def test_wrong_update_count_cannot_be_acknowledged(self):
+        item = self.queue.enqueue("/Fotos/a.jpg", [1, 2], "NAO_INTERESSA")
+        with self.assertRaises(BridgeError):
+            self.queue.acknowledge([{"decision_id": item["decision_id"], "updated": 1, "verified": True}])
+    def test_second_conflicting_pending_decision_is_rejected(self):
+        self.queue.enqueue("/Fotos/a.jpg", [1], "NAO_INTERESSA")
+        with self.assertRaises(BridgeError):
+            self.queue.enqueue("/Fotos/a.jpg", [1], "1-2_LAB")
+
+
+class GallerySyncEndpointTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.key = "k" * 40
+        self.bridge = MediaBridge(FakeClient(), AuditLog(os.path.join(self.tmp.name, "audit.jsonl")),
+                                  "/MIDIAS2/UMDOISLAB-ACERVO", "catalogo-bridge")
+        self.snapshot = ManifestSnapshotStore(os.path.join(self.tmp.name, "manifest.json"))
+        self.queue = DecisionQueue(os.path.join(self.tmp.name, "decisions.jsonl"))
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0),
+            build_handler(self.bridge, self.key, ReviewStore(os.path.join(self.tmp.name, "reviews.jsonl")),
+                          None, self.snapshot, self.queue))
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.base = "http://127.0.0.1:%d" % self.server.server_address[1]
+    def tearDown(self):
+        self.server.shutdown(); self.server.server_close(); self.thread.join(timeout=3); self.tmp.cleanup()
+    def test_manifest_sync_requires_key_and_serves_persisted_snapshot(self):
+        payload = {"totalRows": 1, "totalAssets": 1, "items":[
+            {"asset_path":"/Fotos/a.jpg","row_ids":[1],"pending_row_ids":[1]}
+        ]}
+        body = json.dumps(payload).encode()
+        with self.assertRaises(HTTPError) as denied:
+            urlopen(Request(self.base+"/v1/manifest/sync",data=body,headers={"Content-Type":"application/json"},method="POST"),timeout=3)
+        self.assertEqual(denied.exception.code,403)
+        request = Request(self.base+"/v1/manifest/sync",data=body,
+                          headers={"Content-Type":"application/json","X-Bridge-Key":self.key},method="POST")
+        with urlopen(request,timeout=3) as response:
+            self.assertEqual(response.status,200)
+        with urlopen(Request(self.base+"/v1/suggestions",headers={"X-Bridge-Key":self.key}),timeout=3) as response:
+            saved=json.loads(response.read().decode())
+        self.assertEqual(saved["totalAssets"],1)
+        self.assertEqual(saved["items"][0]["asset_path"],"/Fotos/a.jpg")
+    def test_decision_queue_and_ack_endpoint(self):
+        body=json.dumps({"asset_path":"/Fotos/test.jpg","row_ids":[42],"decision":"NAO_INTERESSA"}).encode()
+        request=Request(self.base+"/v1/decision",data=body,
+                        headers={"Content-Type":"application/json","X-Bridge-Key":self.key},method="POST")
+        with urlopen(request,timeout=3) as response:
+            queued=json.loads(response.read().decode())
+        self.assertTrue(queued["queued"])
+        decision_id=queued["decision_id"]
+        with urlopen(Request(self.base+"/v1/decisions/pending",headers={"X-Bridge-Key":self.key}),timeout=3) as response:
+            pending=json.loads(response.read().decode())
+        self.assertEqual(pending["items"][0]["decision_id"],decision_id)
+        ack=json.dumps({"decisions":[{"decision_id":decision_id,"updated":1,"verified":True}]}).encode()
+        request=Request(self.base+"/v1/decisions/ack",data=ack,
+                        headers={"Content-Type":"application/json","X-Bridge-Key":self.key},method="POST")
+        with urlopen(request,timeout=3) as response:
+            self.assertEqual(json.loads(response.read().decode())["confirmed"],1)
+        with urlopen(Request(self.base+"/v1/decision-status?decision_id="+decision_id,
+                             headers={"X-Bridge-Key":self.key}),timeout=3) as response:
+            status=json.loads(response.read().decode())
+        self.assertEqual(status["status"],"CONFIRMED")
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
