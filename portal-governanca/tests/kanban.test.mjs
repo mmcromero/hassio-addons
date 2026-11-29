@@ -10,16 +10,14 @@ function fixture({ linked = true, title = "Portal de Governança", repositories 
   const boards = [board];
   const items = [{ id: "ITEM_1", kind: "issue", number: 12, title: "Implementar Kanban", url: "https://github.com/mmcromero/portal-governanca/issues/12", state: "OPEN", columnId: column }];
   const calls = [];
-  const response = data => ({ ok: true, status: 200, json: async () => data });
+  const response = data => ({ ok: true, status: 200, headers: { get: () => null }, json: async () => data });
+  const failure = (data, status) => ({ ok: false, status, headers: { get: () => null }, json: async () => data });
   const fetchImpl = async (url, init = {}) => {
     calls.push({ url: String(url), init });
     if (String(url).includes("graphql")) {
       const body = JSON.parse(init.body || "{}"), query = body.query || "";
       if (query.includes("viewer{login}")) return response({ data: { viewer: { login: viewerLogin }, user: { id: "USER_1", login: "mmcromero" } } });
-      if (query.includes("repository(owner:$owner,name:$name)")) {
-        const fullName = body.variables.owner + "/" + body.variables.name;
-        return response({ data: { repository: repositoryAccessible ? { id: repositoryIds[fullName] || "REPO_OTHER", nameWithOwner: fullName, isPrivate: true } : null } });
-      }
+      if (query.includes("repository(owner:$owner,name:$name)")) throw new Error("O token Projects não deve consultar metadados do repositório.");
       if (query.includes("projectsV2(first:50")) {
         const payload = { data: { user: { projectsV2: { nodes: boards.map(entry => ({ ...entry, closed: false, repositories: { nodes: entry.repositories.map(nameWithOwner => ({ id: repositoryIds[nameWithOwner] || "REPO_OTHER", nameWithOwner })) } })), pageInfo: { hasNextPage: false, endCursor: null } } } } };
         if (projectsErrors.length) payload.errors = projectsErrors;
@@ -52,6 +50,12 @@ function fixture({ linked = true, title = "Portal de Governança", repositories 
       }
       if (query.includes("addProjectV2DraftIssue")) { createdId = "DRAFT_1"; return response({ data: { addProjectV2DraftIssue: { projectItem: { id: createdId } } } }); }
       throw new Error("GraphQL inesperado: " + query.slice(0, 80));
+    }
+    const parsedUrl = new URL(String(url));
+    if (/^\/repos\/[^/]+\/[^/]+$/.test(parsedUrl.pathname)) {
+      const fullName = parsedUrl.pathname.replace(/^\/repos\//, "");
+      if (!repositoryAccessible) return failure({ message: "Not Found" }, 404);
+      return response({ id: 123, node_id: repositoryIds[fullName] || "REPO_OTHER", full_name: fullName, private: true });
     }
     if (String(url).includes("/issues/12")) return response({ title: "Implementar Kanban", state: "open", body: "Descrição interna da Issue", labels: [{ name: "P1" }], assignees: [{ login: "mmcromero" }] });
     throw new Error("URL inesperada: " + url);
@@ -197,7 +201,11 @@ describe("GitHub Projects V2 no detalhe do projeto", () => {
     expect(result.repository).toMatchObject({ accessible: true, isPrivate: true, nodeIdMatches: true });
     expect(result.matchingBoards[0]?.linked).toBe(true);
     expect(JSON.stringify(result)).not.toContain("projects-token");
-    const queries = calls.filter(call => call.url.includes("graphql")).map(call => JSON.parse(call.init.body).query);
+    const repositoryCall = calls.find(call => new URL(call.url).pathname === "/repos/mmcromero/portal-governanca");
+    expect(repositoryCall?.init.headers.Authorization).toBe("Bearer issues-token");
+    const projectCalls = calls.filter(call => call.url.includes("graphql"));
+    expect(projectCalls.every(call => call.init.headers.Authorization === "Bearer projects-token")).toBe(true);
+    const queries = projectCalls.map(call => JSON.parse(call.init.body).query);
     expect(queries.every(query => query.trim().startsWith("query"))).toBe(true);
   });
   it("preserva erros GraphQL parciais da conexão de repositórios", async () => {
@@ -206,10 +214,12 @@ describe("GitHub Projects V2 no detalhe do projeto", () => {
     expect(result.errors.some(error => error.stage === "projects" && error.path?.includes("repositories"))).toBe(true);
     expect(result.conclusion).toMatch(/parciais|erro/i);
   });
-  it("identifica quando o token Projects não consegue resolver o repositório privado", async () => {
+  it("identifica quando a credencial Fine-grained de leitura não consegue resolver o repositório privado", async () => {
     const { client } = fixture({ repositoryAccessible: false });
     const result = await client.diagnoseProjectLink({ projectId: "portal-governanca" });
     expect(result.repository.accessible).toBe(false);
+    expect(result.errors.some(error => error.stage === "repository" && error.code === "GITHUB_REPOSITORY_NOT_VISIBLE")).toBe(true);
+    expect(result.conclusion).toMatch(/Fine-grained de leitura/i);
   });
 
 });

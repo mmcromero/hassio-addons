@@ -1,3 +1,9 @@
+## 0.1.0-dev.71 — 29/11/2026
+
+- Corrige o diagnóstico Kanban para usar a credencial Fine-grained de leitura nos metadados do repositório e o PAT `project` somente em Projects V2.
+- Exibe separadamente o estado do repositório e da associação; não exige nem amplia escopo `repo`.
+- Distingue erros REST e GraphQL e adiciona testes de separação de credenciais.
+
 ## 0.1.0-dev.70 — 29/11/2026
 
 - Adiciona diagnóstico somente leitura do vínculo GitHub Projects V2.

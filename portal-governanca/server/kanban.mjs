@@ -6,7 +6,6 @@ const arr = value => Array.isArray(value) ? value : [];
 const text = (value, max = 500) => typeof value === "string" ? value.slice(0, max) : "";
 const Q_PROJECTS = 'query($after:String){user(login:"' + OWNER + '"){projectsV2(first:50,after:$after){pageInfo{hasNextPage endCursor}nodes{id number title closed url repositories(first:100){nodes{id nameWithOwner}}}}}}';
 const Q_DIAG_IDENTITY = 'query{viewer{login} user(login:"' + OWNER + '"){id login}}';
-const Q_DIAG_REPOSITORY = 'query($owner:String!,$name:String!){repository(owner:$owner,name:$name){id nameWithOwner isPrivate}}';
 const Q_FIELDS = 'query($id:ID!){node(id:$id){... on ProjectV2{id fields(first:50){nodes{... on ProjectV2SingleSelectField{id name options{id name color}}}}}}}';
 const Q_ITEMS = 'query($id:ID!,$after:String,$field:String!){node(id:$id){... on ProjectV2{items(first:100,after:$after){pageInfo{hasNextPage endCursor}nodes{id updatedAt content{__typename ... on Issue{number title url state} ... on PullRequest{number title url state} ... on DraftIssue{title body}} fieldValueByName(name:$field){... on ProjectV2ItemFieldSingleSelectValue{optionId name}}}}}}}';
 const M_MOVE = 'mutation($project:ID!,$item:ID!,$field:ID!,$option:String!){updateProjectV2ItemFieldValue(input:{projectId:$project,itemId:$item,fieldId:$field,value:{singleSelectOptionId:$option}}){projectV2Item{id}}}';
@@ -55,6 +54,38 @@ export function createProjectKanbanClient({ projectsToken = "", issuesToken = ""
       return { data: payload?.data || null, errors, requestId: text(response.headers?.get?.("x-github-request-id"), 100) || null };
     } catch {
       return { data: null, errors: [{ message: "Falha de rede ao consultar GitHub GraphQL.", code: "GITHUB_PROJECTS_NETWORK_ERROR", path: null }], requestId: null };
+    }
+  }
+
+  async function diagnosticRepository(fullName) {
+    if (!issuesToken) return { data: null, errors: [{ message: "Credencial Fine-grained de leitura do GitHub não configurada.", code: "GITHUB_REPOSITORY_READ_NOT_CONFIGURED", path: null }], requestId: null };
+    const [owner, name, extra] = String(fullName || "").split("/");
+    if (owner !== OWNER || !name || extra !== undefined) return { data: null, errors: [{ message: "Referência do repositório inválida.", code: "GITHUB_REPOSITORY_REFERENCE_INVALID", path: null }], requestId: null };
+    try {
+      const response = await fetchImpl(REST + "/repos/" + encodeURIComponent(owner) + "/" + encodeURIComponent(name), {
+        headers: { Authorization: "Bearer " + issuesToken, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "portal-governanca-kanban" },
+        signal: AbortSignal.timeout(12000)
+      });
+      const payload = await response.json().catch(() => null);
+      const safe = value => text(value, 240).replace(/(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})/g, "[redigido]");
+      const errors = [];
+      if (!response.ok) {
+        const message = response.status === 404
+          ? "A credencial Fine-grained de leitura não encontrou o repositório privado; confira o acesso All repositories e Metadata: read-only."
+          : response.status === 403
+            ? "O GitHub recusou a consulta de metadados do repositório pela credencial Fine-grained de leitura."
+            : safe(payload?.message) || "GitHub respondeu HTTP " + response.status + ".";
+        errors.push({ message, code: response.status === 404 ? "GITHUB_REPOSITORY_NOT_VISIBLE" : response.status === 403 ? "GITHUB_REPOSITORY_PERMISSION_DENIED" : "HTTP_" + response.status, path: null });
+      }
+      return {
+        data: response.ok && payload ? {
+          id: payload.id ?? null, nodeId: text(payload.node_id, 200),
+          fullName: text(payload.full_name, 200), isPrivate: typeof payload.private === "boolean" ? payload.private : null
+        } : null,
+        errors, requestId: text(response.headers?.get?.("x-github-request-id"), 100) || null
+      };
+    } catch {
+      return { data: null, errors: [{ message: "Falha de rede ao consultar metadados do repositório com a credencial de leitura.", code: "GITHUB_REPOSITORY_NETWORK_ERROR", path: null }], requestId: null };
     }
   }
 
@@ -270,7 +301,7 @@ export function createProjectKanbanClient({ projectsToken = "", issuesToken = ""
     const [owner, name] = target.fullName.split("/");
     const [identity, repository] = await Promise.all([
       diagnosticGraphql(Q_DIAG_IDENTITY, {}),
-      diagnosticGraphql(Q_DIAG_REPOSITORY, { owner, name })
+      diagnosticRepository(target.fullName)
     ]);
     const boards = [], errors = [];
     const addErrors = (stage, result) => result.errors.forEach(error => errors.push({
@@ -303,10 +334,10 @@ export function createProjectKanbanClient({ projectsToken = "", issuesToken = ""
     ].map(normalizeTitle));
     const matchingBoards = boards.filter(board => aliases.has(normalizeTitle(board.title)) || board.repositories.includes(target.fullName))
       .map(board => ({ number: board.number, title: board.title, url: board.url, repositories: board.repositories, linked: board.repositories.includes(target.fullName) }));
-    const repoNode = repository.data?.repository || null;
+    const repoNode = repository.data || null;
     const viewerLogin = text(identity.data?.viewer?.login, 80) || null;
     const repoAccessible = Boolean(repoNode);
-    const nodeIdMatches = target.nodeId && repoNode?.id ? target.nodeId === repoNode.id : null;
+    const nodeIdMatches = target.nodeId && repoNode?.nodeId ? target.nodeId === repoNode.nodeId : null;
     const projectErrors = errors.filter(error => error.stage === "projects");
     const relationErrors = projectErrors.filter(error => (error.path || "").includes("repositories"));
     const linked = matchingBoards.some(board => board.linked);
@@ -316,7 +347,7 @@ export function createProjectKanbanClient({ projectsToken = "", issuesToken = ""
       : viewerLogin !== OWNER
         ? "A credencial autentica como " + viewerLogin + ", mas o proprietário dos Projects é " + OWNER + "."
         : !repoAccessible
-          ? "A identidade está correta, mas o token Projects não conseguiu resolver o repositório. O acesso ao repositório privado não está comprovado."
+          ? "A identidade está correta, mas a credencial Fine-grained de leitura do Portal não conseguiu resolver o repositório. Confira o acesso All repositories e Metadata: read-only; não amplie o token Projects."
           : !readable
             ? "O repositório foi resolvido, mas a lista de User Projects V2 não pôde ser lida."
             : relationErrors.length || missingConnections
@@ -328,7 +359,7 @@ export function createProjectKanbanClient({ projectsToken = "", issuesToken = ""
                   : "Conta, repositório e lista de Projects consultados; nenhum quadro associado ou homônimo foi encontrado.";
     return {
       projectId: project.id, checkedAt: new Date(now()).toISOString(), viewerLogin,
-      repository: { fullName: target.fullName, accessible: repoAccessible, isPrivate: typeof repoNode?.isPrivate === "boolean" ? repoNode.isPrivate : null, nodeIdMatches },
+      repository: { fullName: repoNode?.fullName || target.fullName, accessible: repoAccessible, isPrivate: typeof repoNode?.isPrivate === "boolean" ? repoNode.isPrivate : null, nodeIdMatches },
       projects: { readable, count: boards.length, complete },
       matchingBoards, errors, conclusion
     };

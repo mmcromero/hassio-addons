@@ -51,14 +51,14 @@ function diagnosticMarkup(state: State): string {
   const d = state.diagnostic;
   if (!d) return "";
   const checks = [
-    ["Identidade", d.viewerLogin || "Não confirmada"],
-    ["Repositório", d.repository.fullName + ": " + (d.repository.accessible ? "visível" + (d.repository.isPrivate ? " (privado)" : "") : "não retornado") + (d.repository.nodeIdMatches === true ? "; ID confere" : d.repository.nodeIdMatches === false ? "; ID diverge" : "")],
+    ["Identidade Projects", d.viewerLogin || "Não confirmada"],
+    ["Repositório (token de leitura)", d.repository.fullName + ": " + (d.repository.accessible ? "visível" + (d.repository.isPrivate ? " (privado)" : "") : "não retornado") + (d.repository.nodeIdMatches === true ? "; ID confere" : d.repository.nodeIdMatches === false ? "; ID diverge" : "")],
     ["Projects V2", d.projects.readable ? d.projects.count + " quadro(s)" + (d.projects.complete ? "" : " (paginação incompleta)") : "não acessível"],
     ["Associação", d.matchingBoards.some(board => board.linked) ? "confirmada" : "não confirmada"]
   ];
   const rows = checks.map(([label,value]) => '<li><strong>' + esc(label) + ':</strong> ' + esc(value) + '</li>').join("");
   const boards = d.matchingBoards.length ? '<p>Quadros: ' + d.matchingBoards.map(board => esc(board.title) + (board.number ? ' (#' + board.number + ')' : '') + (board.linked ? ' — associado' : ' — sem vínculo')).join("; ") + '</p>' : '<p>Nenhum quadro homônimo ou associado retornado.</p>';
-  const errors = d.errors.length ? '<details><summary>Erros GraphQL (' + d.errors.length + ')</summary><ul>' + d.errors.map(error => '<li><strong>' + esc(error.stage) + (error.code ? ' · ' + esc(error.code) : '') + ':</strong> ' + esc(error.message) + (error.path ? ' · ' + esc(error.path) : '') + '</li>').join("") + '</ul></details>' : "";
+  const errors = d.errors.length ? '<details><summary>Erros de consulta à API (' + d.errors.length + ')</summary><ul>' + d.errors.map(error => '<li><strong>' + esc(error.stage) + (error.code ? ' · ' + esc(error.code) : '') + ':</strong> ' + esc(error.message) + (error.path ? ' · ' + esc(error.path) : '') + '</li>').join("") + '</ul></details>' : "";
   return '<section class="pk-diagnostic" role="status"><strong>Diagnóstico somente leitura · ' + esc(new Date(d.checkedAt).toLocaleString("pt-BR")) + '</strong><ul>' + rows + '</ul><p>' + esc(d.conclusion) + '</p>' + boards + errors + '</section>';
 }
 function render(root: HTMLElement, state: State): void {
