@@ -633,11 +633,14 @@ class TinderTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             class Client(FakeClient):
                 def list_items(self, path):
-                    return {"files": ["a.jpg", "b.jpg", "c.mp4"] if path else [], "folders": [] if path else ["Fotos"]}
+                    return {"files": ["outside-manifest.jpg"], "folders": []}
             bridge = MediaBridge(Client(), AuditLog(os.path.join(tmp,"audit")), "/MIDIAS2/UMDOISLAB-ACERVO", "catalogo-bridge")
             reviews = ReviewStore(os.path.join(tmp,"reviews"))
             snapshot = ManifestSnapshotStore(os.path.join(tmp,"manifest"))
-            snapshot.save({"items":[{"asset_path":"/Fotos/a.jpg","suggestions":[{"review_status":"ACEITO_AUTOMATICAMENTE"}]}]})
+            snapshot.save({"totalAssets":2,"items":[
+                {"asset_path":"/Fotos/a.jpg","pending_row_ids":[],"suggestions":[{"review_status":"ACEITO_AUTOMATICAMENTE"}]},
+                {"asset_path":"/Fotos/b.jpg","pending_row_ids":[7],"suggestions":[{"review_status":"PENDENTE_REVISAO_HUMANA"}]}
+            ]})
             queue = DecisionQueue(os.path.join(tmp,"queue"))
             server = ThreadingHTTPServer(("127.0.0.1",0),build_handler(bridge,"k"*40,reviews,None,snapshot,queue))
             thread=threading.Thread(target=server.serve_forever,daemon=True); thread.start()
@@ -647,7 +650,7 @@ class TinderTests(unittest.TestCase):
                 def call(body=None):
                     with urlopen(Request(url,data=json.dumps(body).encode() if body else None,headers=headers),timeout=3) as response:
                         return json.loads(response.read())
-                self.assertEqual(call()["paths"],["Fotos/b.jpg"])
+                self.assertEqual(call()["paths"],["Fotos/b.jpg"])\n                self.assertEqual(call()["total"],2)
                 self.assertEqual(call({"path":"Fotos/b.jpg","decision":"1-2_LAB"})["relevance_class"],"1-2_LAB")
                 self.assertEqual(call()["paths"],[])
                 self.assertEqual(call()["completed"],2)
