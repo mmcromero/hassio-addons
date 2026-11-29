@@ -22,3 +22,10 @@
 - Mantém o identificador da fonte FileBrowser como `Default`.
 - Sem mudanças no contrato de API, escopo, permissões ou política de quarentena/purga.
 - Build ARM64 e suíte unitária pelo Supervisor: pendentes nesta candidata.
+
+
+## 0.1.2 — 2026-11-29
+- Corrige validação dos MIME types FileBrowser em movimentação e purga: arquivos usam MIME type; somente `directory` é rejeitado.
+- Corrige valor padrão da fonte FileBrowser para `Default`.
+- Build ARM64 e 25 testes executados com sucesso no Supervisor.
+- Teste real de movimentação e restauração aprovado com SHA-256 idêntico; nenhuma mídia excluída.
