@@ -77,3 +77,7 @@ O campo `type` retornado por `/api/resources` contém MIME type para arquivos (p
 
 ## Correções após build 0.1.4
 A primeira tentativa de build da galeria falhou: 5 testes falharam e 1 apresentou erro. Foram corrigidos a validação da busca na camada de serviço, o separador de linha do JSONL e a resposta de modo seguro. A nova versão é 0.1.5; não considerar homologada até o build ARM64 concluir.
+
+
+## Correção de listagem — candidata 0.1.7
+O FileBrowser Quantum 2.1.0 retorna a listagem de /api/resources/items como objeto com a propriedade files, contendo nomes de arquivos (strings), não objetos com name/type. A galeria normaliza esses nomes e filtra imagens pela extensão antes de solicitar miniaturas. O endpoint de preview continua fornecendo MIME e bytes reais pela ponte. A validação da galeria deve confirmar contagem de imagens e miniaturas visíveis numa pasta conhecida.

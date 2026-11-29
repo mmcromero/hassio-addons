@@ -13,7 +13,7 @@ Galeria visual e painel de revisão humana do acervo UmDoisLab no MIDIAS2, integ
 - Movimentações aceitam apenas arquivos individuais e verificam SHA-256 antes/depois.
 - A pasta dos originais no Windows permanece fora do escopo.
 
-## Galeria 0.1.5\n\n- Navegação pelas pastas do acervo, miniaturas sob demanda, busca local e visualização ampliada.\n- Revisão humana: 1-2_LAB, NAO_INTERESSA e REVISAR.\n- Para 1-2_LAB, exige grupo MINIATURAS_3D, BRINCOS ou INSTITUCIONAL.\n- Decisões append-only em /data/reviews.jsonl, com permissão 0600.\n- A galeria não move, renomeia, coloca em quarentena ou exclui arquivos.\n\n## Estado inicial
+## Galeria 0.1.7\n\n- Navegação pelas pastas do acervo, miniaturas sob demanda, busca local e visualização ampliada.\n- Revisão humana: 1-2_LAB, NAO_INTERESSA e REVISAR.\n- Para 1-2_LAB, exige grupo MINIATURAS_3D, BRINCOS ou INSTITUCIONAL.\n- Decisões append-only em /data/reviews.jsonl, com permissão 0600.\n- A galeria não move, renomeia, coloca em quarentena ou exclui arquivos.\n\n## Estado inicial
 
 O add-on pode ser instalado antes da conclusão da cópia. Deixe token, escopo e chave da ponte vazios. Nesse estado, o serviço não chama o FileBrowser e não altera nenhum arquivo.
 

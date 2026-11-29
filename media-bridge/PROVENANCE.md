@@ -44,3 +44,10 @@
 - Corrigida gravação de newline no reviews.jsonl para permitir leitura de eventos consecutivos.
 - Modo seguro retorna HTTP 503 nas rotas operacionais sem configuração, preservando o contrato anterior.
 - Build 0.1.4 falhou: 5 testes e 1 erro. Build 0.1.5 pendente.
+
+
+## Candidata 0.1.7 — normalização da listagem (29/11/2026)
+- Evidência runtime 0.1.6: GET /v1/items?path=Fotos de 2025 retornou HTTP 200 e objeto com files: array de 2.950 nomes (strings).
+- Evidência runtime: GET /v1/preview para JPEG real retornou HTTP 200, MIME image/jpeg e 12.537 bytes.
+- Interface corrigida para normalizar files[] em objetos de galeria antes do filtro por extensão.
+- Build 0.1.7 e homologação visual pendentes.

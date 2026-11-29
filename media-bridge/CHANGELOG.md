@@ -53,3 +53,14 @@
 - Corrige persistência JSONL das decisões da galeria, gravando separadores de linha reais para permitir leitura do histórico.
 - Corrige resposta de modo seguro: rotas operacionais retornam 503 quando não há configuração, sem exigir chave antes de informar o estado.
 - Build 0.1.4 falhou em 5 testes e 1 erro; correções registradas antes de nova tentativa. Build 0.1.5 pendente.
+
+
+## 0.1.6 — candidata de integração HA-MCP (29/11/2026)
+- Confia no proxy interno HA-MCP somente quando o peer é 172.30.32.1 e X-Hass-Source é core.ingress; mantém a validação do X-Ingress-Path.
+- Build ARM64 concluído; app instalado e iniciado. A página HTML respondeu HTTP 200 pelo proxy Ingress.
+- A leitura da pasta retornou 2.950 nomes em files[]; a interface esperava objetos e não renderizava fotos. Correção preparada em 0.1.7.
+
+## 0.1.7 — candidata de compatibilidade da listagem (29/11/2026)
+- Normaliza FileBrowser /api/resources/items: o Quantum retorna {files: [nomes]} e a galeria agora converte cada nome em item de interface antes de filtrar imagens.
+- Mantém preview real pela ponte, classificação humana e persistência append-only.
+- Build ARM64 e homologação visual pendentes.
