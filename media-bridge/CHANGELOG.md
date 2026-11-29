@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.12 — 2026-11-29
+- Corrige a integração com o manifesto n8n: o Media Bridge envia X-Bridge-Key exclusivamente no tráfego servidor-servidor.
+- Webhooks da galeria passam a exigir Header Auth com a credencial X-Bridge-Key; removida a dependência de whitelist de IP de containers.
+- A chave permanece no ambiente do add-on e nunca é enviada ao navegador ou registrada em URLs.
+- Teste unitário verifica o envio do cabeçalho privado em GET e POST.
+
 ## 0.1.0 — 2026-11-28
 - Primeira versão do add-on interno Media Bridge.
 - Modo seguro de inicialização sem credenciais.
