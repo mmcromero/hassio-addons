@@ -490,7 +490,10 @@ class GalleryStaticTests(unittest.TestCase):
                     body = response.read().decode('utf-8')
                     self.assertEqual(response.status, 200)
                     self.assertIn('Galeria', body)
-                    self.assertIn('MINIATURAS_3D', body)
+                    self.assertIn('Um Dois Lab Produtos', body)
+                    self.assertIn('Um Dois Lab Institucional', body)
+                    self.assertIn('Não interessa', body)
+                    self.assertNotIn('MINIATURAS_3D', body)
             finally:
                 server.shutdown(); server.server_close(); thread.join(timeout=3)
 
