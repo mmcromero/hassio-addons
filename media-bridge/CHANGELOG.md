@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.24 — 2026-11-29
+- Move o inventário Tinder para a classe MediaBridge, usando seu cliente FileBrowser; corrige a referência que causava falha de build/teste nas versões 0.1.21–0.1.23.
+- Mantém teste de integração com cliente simulado compatível com o contrato da ponte.
+
+
 ## 0.1.23 — 2026-11-29
 - Corrige o endpoint do Tinder para chamar a enumeração de imagens no cliente FileBrowser, onde o método está implementado.
 - Corrige o teste de inventário para invocar o método no objeto correto.
