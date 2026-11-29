@@ -18,7 +18,7 @@ function fixture({ linked = true } = {}) {
       if (query.includes("items(first:100")) {
         const rows = [...items];
         if (createdId) rows.push({ id: createdId, kind: "draft", title: "Novo rascunho", url: null, state: null, columnId: column, draftBody: "Descrição" });
-        return response({ data: { node: { items: { nodes: rows.map(item => ({ id: item.id, updatedAt: "2026-11-28T12:00:00Z", content: item.kind === "draft" ? { __typename: "DraftIssue", title: item.title, body: item.draftBody } : { __typename: "Issue", number: item.number, title: item.title, url: item.url, state: item.state }, fieldValueByName: { optionId: item.columnId, name: options.find(option => option.id === item.columnId)?.name } })), pageInfo: { hasNextPage: false, endCursor: null } } } } });
+        return response({ data: { node: { items: { nodes: rows.map(item => ({ id: item.id, updatedAt: "2026-11-28T12:00:00Z", content: item.kind === "draft" ? { __typename: "DraftIssue", title: item.title, body: item.draftBody } : item.kind === "pull_request" ? { __typename: "PullRequest", number: item.number, title: item.title, url: item.url, state: item.state } : { __typename: "Issue", number: item.number, title: item.title, url: item.url, state: item.state }, fieldValueByName: { optionId: item.columnId, name: options.find(option => option.id === item.columnId)?.name } })), pageInfo: { hasNextPage: false, endCursor: null } } } } });
       }
       if (query.includes("updateProjectV2ItemFieldValue")) { column = body.variables.option; const target = items.find(item => item.id === body.variables.item); if (target) target.columnId = column; return response({ data: { updateProjectV2ItemFieldValue: { projectV2Item: { id: body.variables.item } } } }); }
       if (query.includes("updateProjectV2Field")) {
@@ -63,6 +63,12 @@ describe("GitHub Projects V2 no detalhe do projeto", () => {
     expect(detail.body).toBe("Descrição interna da Issue");
     expect(detail.labels).toEqual(["P1"]);
     expect(calls.some(call => call.url.includes("/issues/12"))).toBe(true);
+  });
+  it("identifica Pull Requests sem classificá-los como Issues ou DraftIssues", async () => {
+    const { client, items } = fixture();
+    items.push({ id: "PR_1", kind: "pull_request", number: 14, title: "Ajustar integração", url: "https://github.com/mmcromero/portal-governanca/pull/14", state: "OPEN", columnId: "todo" });
+    const result = await client.getBoard({ projectId: "portal-governanca" });
+    expect(result.board.items.find(item => item.id === "PR_1")?.kind).toBe("pull_request");
   });
   it("bloqueia uma movimentação baseada em status desatualizado", async () => {
     const { client, calls } = fixture();
