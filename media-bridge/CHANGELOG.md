@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.16 — 2026-11-29
+- A galeria exibe o estado real do snapshot (SYNCED/aguardando) e o horário da última sincronização.
+- Contador e filtro de pendentes excluem decisões já enfileiradas ou confirmadas, evitando contagem incorreta durante o ciclo de sincronização.
+
 ## 0.1.15 — 2026-11-29
 - Inverte a sincronização: n8n envia o snapshot do manifesto para cache persistente do Media Bridge; o navegador não chama webhooks do n8n.
 - Decisões humanas entram em fila JSONL persistente com permissão 0600; n8n busca a fila, atualiza a Data Table e só confirma após releitura positiva.
