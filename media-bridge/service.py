@@ -41,6 +41,19 @@ def safe_relative_path(value: object) -> str:
 def api_path(relative: str) -> str:
     return "/" + safe_relative_path(relative)
 
+IMAGE_EXTENSIONS = {
+    ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tif", ".tiff",
+    ".heic", ".heif", ".avif", ".dng", ".raw", ".cr2", ".cr3", ".nef",
+    ".arw", ".orf", ".rw2", ".raf", ".pef", ".srw", ".3fr", ".fff",
+    ".iiq", ".k25", ".kdc", ".dcr", ".erf", ".mef", ".mos", ".mrw",
+    ".nrw", ".rwl", ".x3f",
+}
+
+
+def is_image_path(path: str) -> bool:
+    """Keep video, audio, documents and other non-photo assets out of Tinder."""
+    return os.path.splitext(path)[1].lower() in IMAGE_EXTENSIONS
+
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -874,21 +887,24 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
                     queued = {item.get("asset_path", "").lstrip("/") for item in decision_queue.list_latest()
                               if item.get("status") in ("PENDING", "CONFIRMED")}
                     pending = []
+                    image_total = 0
                     for item in items:
                         path = item.get("asset_path")
-                        row_ids = item.get("pending_row_ids", [])
-                        suggestions = item.get("suggestions", [])
-                        if not isinstance(path, str) or not path.startswith("/") or not row_ids:
+                        if not isinstance(path, str) or not path.startswith("/"):
                             continue
                         relative = safe_relative_path(path[1:])
-                        if relative in local_reviews or relative in queued:
+                        if not is_image_path(relative):
+                            continue
+                        image_total += 1
+                        row_ids = item.get("pending_row_ids", [])
+                        suggestions = item.get("suggestions", [])
+                        if not row_ids or relative in local_reviews or relative in queued:
                             continue
                         if any(x.get("human_decision") or x.get("review_status") == "ACEITO_AUTOMATICAMENTE" for x in suggestions):
                             continue
                         pending.append(relative)
-                    total = int(snapshot.get("totalAssets", len(items)))
-                    self._send(200, {"paths": pending, "total": total,
-                                     "completed": max(0, total - len(pending))})
+                    self._send(200, {"paths": pending, "total": image_total,
+                                     "completed": max(0, image_total - len(pending))})
                 elif route == "/v1/suggestions":
                     snapshot = manifest_store.load()
                     snapshot["decisions"] = decision_queue.list_latest()
