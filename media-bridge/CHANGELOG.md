@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.15 — 2026-11-29
+- Inverte a sincronização: n8n envia o snapshot do manifesto para cache persistente do Media Bridge; o navegador não chama webhooks do n8n.
+- Decisões humanas entram em fila JSONL persistente com permissão 0600; n8n busca a fila, atualiza a Data Table e só confirma após releitura positiva.
+- Adiciona endpoints autenticados para sincronização do manifesto, consulta de decisões pendentes e ACK; a galeria consulta o cache local e mostra decisões aguardando/confirmadas.
+- Remove dependência de comunicação Media Bridge → n8n e elimina os webhooks experimentais.
+- Testes dirigidos cobrem persistência, idempotência, autenticação, fila e confirmação.
+
 ## 0.1.14 — 2026-11-29
 - Preserva no log/resposta sanitizada o status HTTP e o detalhe retornado pelo n8n quando o manifesto recusa a chamada, facilitando diagnóstico sem expor credenciais.
 - Adiciona teste unitário para resposta HTTP 403 e garante que a chave não apareça na mensagem de erro.
