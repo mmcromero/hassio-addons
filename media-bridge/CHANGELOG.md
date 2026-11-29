@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.13 — 2026-11-29
+- Mantém X-Bridge-Key no tráfego servidor-servidor e remove o encaminhamento de X-Hass-Source para o n8n; esse marcador identifica a origem no proxy HA e não deve ser retransmitido entre serviços.
+- Teste unitário garante que GET/POST usem X-Bridge-Key sem encaminhar X-Hass-Source.
+
 ## 0.1.12 — 2026-11-29
 - Corrige a integração com o manifesto n8n: o Media Bridge envia X-Bridge-Key exclusivamente no tráfego servidor-servidor.
 - Webhooks da galeria passam a exigir Header Auth com a credencial X-Bridge-Key; removida a dependência de whitelist de IP de containers.
