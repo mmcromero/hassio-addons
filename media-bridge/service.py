@@ -178,40 +178,6 @@ class FileBrowserClient:
         return self.request("GET", "/api/resources/items",
                             query={"path": api_path(path) if path else "/", "source": self.source})
 
-    def tinder_images(self):
-        """Enumerate still images only inside the four agreed annual folders."""
-        roots = ("Fotos de 2023", "Fotos de 2024", "Fotos de 2025", "Fotos de 2026")
-        images = []
-        visited = set()
-        counts = {}
-        def walk(folder, depth=0):
-            if folder in visited:
-                return
-            if depth > 5:
-                raise BridgeError("Estrutura de pastas excede profundidade segura")
-            visited.add(folder)
-            listing = self.list_items(folder)
-            files = listing.get("files", []) if isinstance(listing, dict) else []
-            subfolders = listing.get("folders", []) if isinstance(listing, dict) else []
-            found = []
-            for item in files:
-                name = item if isinstance(item, str) else item.get("name", item.get("file", ""))
-                if not isinstance(name, str) or not name:
-                    continue
-                relative = safe_relative_path(folder + "/" + name)
-                if is_image_path(relative):
-                    found.append(relative)
-            images.extend(found)
-            for item in subfolders:
-                name = item if isinstance(item, str) else item.get("name", item.get("path", ""))
-                if isinstance(name, str) and name:
-                    child = name.lstrip("/") if name.startswith(folder + "/") else folder + "/" + name.lstrip("/")
-                    walk(safe_relative_path(child), depth + 1)
-            counts[folder] = counts.get(folder, 0) + len(found)
-        for root in roots:
-            walk(root)
-        return {"paths": sorted(set(images)),
-                "counts": {root: sum(v for k, v in counts.items() if k == root or k.startswith(root + "/")) for root in roots}}
 
     def search(self, path: str, query: str, limit: int = 1000, newer_than=None, older_than=None):
         if not isinstance(query, str) or len(query.strip()) < 3 or len(query) > 256:
@@ -361,6 +327,42 @@ class MediaBridge:
         if path:
             path = safe_relative_path(path)
         return self.client.list_items(path)
+
+    def tinder_images(self):
+        """Enumerate still images only inside the four agreed annual folders."""
+        roots = ("Fotos de 2023", "Fotos de 2024", "Fotos de 2025", "Fotos de 2026")
+        images = []
+        visited = set()
+        counts = {}
+        def walk(folder, depth=0):
+            if folder in visited:
+                return
+            if depth > 5:
+                raise BridgeError("Estrutura de pastas excede profundidade segura")
+            visited.add(folder)
+            listing = self.client.list_items(folder)
+            files = listing.get("files", []) if isinstance(listing, dict) else []
+            subfolders = listing.get("folders", []) if isinstance(listing, dict) else []
+            found = []
+            for item in files:
+                name = item if isinstance(item, str) else item.get("name", item.get("file", ""))
+                if not isinstance(name, str) or not name:
+                    continue
+                relative = safe_relative_path(folder + "/" + name)
+                if is_image_path(relative):
+                    found.append(relative)
+            images.extend(found)
+            for item in subfolders:
+                name = item if isinstance(item, str) else item.get("name", item.get("path", ""))
+                if isinstance(name, str) and name:
+                    child = name.lstrip("/") if name.startswith(folder + "/") else folder + "/" + name.lstrip("/")
+                    walk(safe_relative_path(child), depth + 1)
+            counts[folder] = counts.get(folder, 0) + len(found)
+        for root in roots:
+            walk(root)
+        return {"paths": sorted(set(images)),
+                "counts": {root: sum(v for k, v in counts.items() if k == root or k.startswith(root + "/")) for root in roots}}
+
 
     def search(self, path: str = "", query: str = "type:image", limit: int = 1000,
                newer_than=None, older_than=None):
@@ -935,7 +937,7 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
                 elif route == "/v1/reviews":
                     self._send(200, reviews.list_latest())
                 elif route == "/v1/tinder":
-                    inventory = bridge.client.tinder_images() if bridge is not None else {"paths": [], "counts": {}}
+                    inventory = bridge.tinder_images() if bridge is not None else {"paths": [], "counts": {}}
                     all_images = inventory["paths"]
                     local_reviews = reviews.list_latest()
                     pending = [path for path in all_images if path not in local_reviews]
