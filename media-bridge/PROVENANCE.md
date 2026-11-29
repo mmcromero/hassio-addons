@@ -25,3 +25,10 @@
 - Pacote exportado para `mmcromero/hassio-addons:main/media-bridge/` em commits restritos à pasta do add-on.
 - Build ARM64 no Supervisor, instalação e homologação visual/HTTP da 0.1.27: ainda não executados nesta proveniência.
 - Não foram incluídos tokens, chaves, opções de runtime, banco de dados ou mídias privadas.
+
+## Correção pós-primeiro build — 0.1.27 (29/11/2026)
+- Primeiro build Supervisor: falhou com 50/51 testes aprovados; o único teste restante exigia indevidamente o grupo legado `MINIATURAS_3D` no HTML. A implementação atual usa as três categorias de classificação aprovadas.
+- Corrigida a asserção em `bridge/test_service.py` e `addon/test_service.py`; ambos sincronizados byte a byte. Blob do teste: `8d3c4383a7810f62e88b829944fcf6a1f57a0bf8`.
+- Changelog atualizado; blob `53193375e5a9dc7d673b049befbbe7572f11e768`.
+- Commit da fonte corrigida na main: `60b6c1083762b963e5c43a573bfe38143b291e08`.
+- Novo build Supervisor pendente; a versão 0.1.26 permanece instalada até a conclusão do build da 0.1.27.
