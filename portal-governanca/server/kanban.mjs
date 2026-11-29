@@ -81,7 +81,13 @@ export function createProjectKanbanClient({ projectsToken = "", issuesToken = ""
     return { id: project.id, name, repositories };
   }
 
-  async function listProjects() {
+  async function listProjects({ forceRefresh = false } = {}) {
+    if (forceRefresh && inFlight) {
+      const pending = inFlight;
+      try { await pending; } catch {}
+      if (inFlight === pending) inFlight = null;
+    }
+    if (forceRefresh) { cache = null; cachedAt = 0; }
     if (cache && now() - cachedAt < cacheMs) return cache;
     if (inFlight) return inFlight;
     inFlight = (async () => {
@@ -160,11 +166,13 @@ export function createProjectKanbanClient({ projectsToken = "", issuesToken = ""
     try { return await task(); } finally { release(); if (locks.get(boardId) === chain) locks.delete(boardId); }
   }
 
-  async function ensureBoard({ projectId } = {}) {
+  async function ensureBoard({ projectId, refresh = false } = {}) {
     return withLock("ensure:" + String(projectId || ""), async () => {
       const project = await resolveProject(projectId);
       const projectRepositories = new Set(project.repositories.map(repo => repo.fullName));
-      const all = await listProjects();
+      // A verificação manual acontece depois de uma mudança externa no GitHub.
+      // Não reutilizar a lista em cache: ela pode anteceder o vínculo feito na UI.
+      const all = await listProjects({ forceRefresh: refresh });
       const linked = all.filter(board => board.repositories.some(repo => projectRepositories.has(repo)));
 
       const response = (action, target, repository, warning = "") => ({

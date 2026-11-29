@@ -222,7 +222,7 @@ const server=http.createServer(async(req,res)=>{
  }
  if(pathname==="/api/v1/kanban/ensure"&&req.method==="POST"){
   if(!sameOrigin(req)){json(res,403,{error:{code:"ORIGIN_NOT_ALLOWED",message:"Origem da solicitação não autorizada."}});return;}
-  try{const input=await readJson(req,10000);json(res,200,await projectKanban.ensureBoard({projectId:input?.projectId||""}));}
+  try{const input=await readJson(req,10000);json(res,200,await projectKanban.ensureBoard({projectId:input?.projectId||"",refresh:input?.refresh===true}));}
   catch(error){json(res,error.status||502,{error:{code:error.code||"KANBAN_SETUP_FAILED",message:error.message}});}return;
  }
  if(pathname==="/api/v1/kanban"&&req.method==="GET"){

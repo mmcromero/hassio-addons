@@ -22,8 +22,8 @@ export function getProjectKanban(projectId: string, boardId?: string | null, ref
   return request("api/v1/kanban?" + query.toString());
 }
 
-export function ensureProjectKanban(projectId: string): Promise<KanbanSetupResponse> {
-  return request("api/v1/kanban/ensure", { method: "POST", body: JSON.stringify({ projectId }) });
+export function ensureProjectKanban(projectId: string, refresh = false): Promise<KanbanSetupResponse> {
+  return request("api/v1/kanban/ensure", { method: "POST", body: JSON.stringify({ projectId, refresh }) });
 }
 
 export function getProjectKanbanCard(projectId: string, boardId: string, itemId: string): Promise<KanbanCardDetail> {

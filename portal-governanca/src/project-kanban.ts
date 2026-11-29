@@ -65,9 +65,10 @@ async function load(root: HTMLElement, state: State, refresh = false): Promise<v
   if (state.loading) return;
   state.loading = true; state.error = ""; render(state.root || root, state);
   try {
-    const setup = await ensureProjectKanban(state.projectId);
+    const setup = await ensureProjectKanban(state.projectId, refresh);
     state.setup = setup;
-    const result = await getProjectKanban(state.projectId, state.selectedBoardId, refresh);
+    // ensure já atualizou a lista de Projects quando refresh=true; reaproveitar essa leitura.
+    const result = await getProjectKanban(state.projectId, state.selectedBoardId);
     state.message = "";
     state.boards = result.boards; state.board = result.board;
     if (result.board) state.selectedBoardId = result.board.board.id;

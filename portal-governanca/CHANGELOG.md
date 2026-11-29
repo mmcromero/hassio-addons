@@ -1,3 +1,9 @@
+## 0.1.0-dev.69 — 29/11/2026
+
+- Corrige a verificação manual do vínculo GitHub Projects: o botão "Já vinculei — verificar" força uma nova leitura GraphQL e não reutiliza a lista de Projects em cache anterior à associação.
+- A chamada de verificação aguarda uma consulta em andamento, descarta o cache de 60 segundos e reaproveita a leitura atualizada para carregar o quadro.
+- Adiciona regressão que simula o vínculo feito fora do Portal sem limpar o cache manualmente.
+
 ## 0.1.0-dev.68 — 29/11/2026
 
 - Corrige a inicialização do Kanban para criar User Projects sem `repositoryId`, seguindo o add-on funcional do Home Assistant.

@@ -104,8 +104,7 @@ describe("GitHub Projects V2 no detalhe do projeto", () => {
     const setup = await client.ensureBoard({ projectId: "portal-governanca" });
     const created = boards.find(entry => entry.id === setup.boardId);
     created.repositories.push("mmcromero/portal-governanca");
-    client.invalidateCache();
-    const verified = await client.ensureBoard({ projectId: "portal-governanca" });
+    const verified = await client.ensureBoard({ projectId: "portal-governanca", refresh: true });
     expect(verified.action).toBe("already_linked");
     expect(verified.boardId).toBe(created.id);
     const result = await client.getBoard({ projectId: "portal-governanca" });
