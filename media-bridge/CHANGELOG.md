@@ -8,9 +8,9 @@
 - SHA-256 antes/depois de movimentações.
 - API interna protegida por chave dedicada; sem publicação de porta no host.
 
-## 0.1.1 — candidata em desenvolvimento
-- Exige identidade técnica não-administradora com `delete=true` somente no escopo da cópia de trabalho.
-- Adiciona purga definitiva restrita a arquivos individuais previamente isolados em quarentena.
-- Registra SHA-256 antes da exclusão e confirma ausência do item após o DELETE.
+## 0.1.1 — 2026-11-28
+- Exige identidade técnica não-administradora `catalogo-bridge` com permissões view/download/modify/create/delete no escopo exclusivo da cópia de trabalho.
+- Adiciona `POST /v1/purge-quarantine`, restrita a arquivos individuais diretamente dentro de quarentena identificada.
+- Registra intenção antes da exclusão, calcula SHA-256 e confirma ausência do arquivo após DELETE.
 - Mantém sem endpoint de exclusão genérica, sem overwrite e sem acesso direto ao filesystem do host.
-- Testes da candidata ainda pendentes; não publicada nem instalada.
+- Build do Supervisor executará `py_compile` e a suíte unitária; resultado pendente.

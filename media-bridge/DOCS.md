@@ -1,44 +1,25 @@
 # Configuração e operação
 
-## Pré-condições
+## Escopo de trabalho
 
-A transferência foi confirmada como concluída pelo proprietário. A pasta final é `MIDIAS2/UMDOISLAB-ACERVO`; o escopo lógico na fonte Default é `/MIDIAS2/UMDOISLAB-ACERVO`.
+A cópia de trabalho está em `MIDIAS2/UMDOISLAB-ACERVO`; na fonte FileBrowser `default`, o escopo esperado é `/MIDIAS2/UMDOISLAB-ACERVO`. O HD original do Windows permanece fora do escopo.
 
-## Conta técnica FileBrowser
+## Identidade técnica FileBrowser
 
-Criar uma identidade técnica separada `catalogo-bridge` no FileBrowser Quantum, não administradora, com um único escopo na fonte `Default` apontando para a pasta final:
+A identidade operacional única é `catalogo-bridge`, não administradora:
+- admin=false; api=true; share=false; realtime=false.
+- Escopo único: `/MIDIAS2/UMDOISLAB-ACERVO`.
+- Permissões do escopo: view/download/modify/create/delete=true.
 
-```
-/MIDIAS2/UMDOISLAB-ACERVO
-```
+A automação executa as operações, inclusive a purga dos itens já classificados e decididos como descartáveis. Não depende de conta humana `catalogo-operador` nem de exclusão manual item a item. Casos ambíguos permanecem em REVISAR.
 
-Permissões globais:
-- admin: false
-- api: true
-- share: false
-- realtime: false
+## Segredos
 
-Permissões do único escopo:
-- view: true
-- download: true
-- modify: true
-- create: true
-- delete: true
+Criar token API para `catalogo-bridge` e armazená-lo somente no campo protegido `filebrowser_api_token`. Definir `bridge_api_key` como segredo aleatório com pelo menos 32 caracteres. Nunca inserir valores reais no Git, Issues ou documentação.
 
-O campo `scope` da API é o caminho indexado dentro da fonte, não o caminho físico absoluto do host.
+## Opções
 
-Não criar uma conta humana operacional `catalogo-operador` como dependência do fluxo. A identidade técnica `catalogo-bridge` executa todas as operações, inclusive exclusões automatizadas já decididas segundo a política do catálogo.
-
-## Token e chave
-
-1. Na conta técnica `catalogo-bridge`, abrir Settings → API Management.
-2. Criar token de API para essa conta, limitada à permissão global `api`.
-3. Guardar o token apenas no campo protegido `filebrowser_api_token` do add-on.
-4. Definir `bridge_api_key` como segredo aleatório com pelo menos 32 caracteres. Não inserir valores reais no Git, Issues ou documentação.
-
-## Opções do add-on
-
-- `filebrowser_url`: manter `http://db21ed7f-filebrowser-quantum:8072`. A ponte descobre o prefixo Ingress dinâmico a partir do redirect da raiz; não fixar token nem chamar Supervisor API.
+- `filebrowser_url`: `http://db21ed7f-filebrowser-quantum:8072`.
 - `filebrowser_api_token`: token API da conta técnica.
 - `filebrowser_expected_username`: `catalogo-bridge`.
 - `filebrowser_expected_scope`: `/MIDIAS2/UMDOISLAB-ACERVO`.
@@ -47,16 +28,13 @@ Não criar uma conta humana operacional `catalogo-operador` como dependência do
 - `audit_log`: `/data/audit.jsonl`.
 - `port`: `8090`.
 
-## Modo seguro antes da configuração
+## Modo seguro
 
-Com token, escopo ou chave vazios:
-- `GET /health` retorna `configured=false`.
-- Todas as rotas operacionais retornam HTTP 503.
-- O serviço não consulta nem altera o FileBrowser.
+Com token, escopo ou chave vazios, `GET /health` retorna `configured=false` e as rotas operacionais retornam HTTP 503. O serviço não consulta nem altera o FileBrowser.
 
-## Acesso interno
+## Acesso
 
-A porta 8090/tcp não é publicada no host. O agente chama o add-on pelo proxy interno Home Assistant MCP, especificando a porta 8090. As rotas operacionais exigem o cabeçalho `X-Bridge-Key`.
+A porta 8090/tcp não é publicada no host. O agente acessa a ponte pela rede interna do Home Assistant MCP. Todas as rotas operacionais exigem `X-Bridge-Key`.
 
 ## Rotas
 
@@ -67,20 +45,18 @@ A porta 8090/tcp não é publicada no host. O agente chama o add-on pelo proxy i
 - `POST /v1/folders`: criar pasta; dry-run por padrão; aplicar com `apply=true` e `confirmation=CRIAR_PASTA`.
 - `POST /v1/move`: mover arquivo; dry-run por padrão; aplicar com `apply=true` e `confirmation=MOVER`.
 - `POST /v1/quarantine`: mover arquivo para `_QUARENTENA/<operation-id>/`; dry-run por padrão; aplicar com `apply=true` e `confirmation=QUARENTENA`.
-- **A IMPLEMENTAR:** operação de descarte/purga automatizada para itens já classificados e decididos como descartáveis, com retenção, verificação de hash, write-ahead audit e sem confirmação manual item a item.
+- `POST /v1/purge-quarantine`: excluir definitivamente um único arquivo diretamente dentro de `_QUARENTENA/<operation-id>/`; dry-run por padrão; aplicar com `apply=true` e `confirmation=PURGAR_QUARENTENA`.
 
-Todas as rotas operacionais exigem `X-Bridge-Key`.
+## Garantias e limites da purga
 
-## Limites e garantias
-
-- Esta versão move apenas arquivos individuais; não move diretórios.
-- A versão instalada 0.1.0 não possui purga. O código-fonte em desenvolvimento já inclui a rota restrita `/v1/purge-quarantine`, mas ela ainda não foi executada em testes nem instalada/homologada. Não considerar a capacidade disponível no Home Assistant até a publicação e validação da versão 0.1.1.
-- Antes e depois de cada movimentação, calcula SHA-256 por streaming (1 MiB por bloco). Se divergir, registra falha e mantém o item no destino para inspeção; não faz rollback automático.
-- A exclusão automatizada deverá usar quarentena/retention e purga pela própria ponte; não transferir ao proprietário a execução manual de exclusões já decididas.
-- Toda escrita registra intenção (`started`) antes de executar e resultado (`success`/`failed`) depois, em JSONL com permissão 0600.
-- O container não monta `/media` nem qualquer pasta do host.
+- A purga rejeita diretórios, caminhos fora da quarentena e arquivos que não estejam diretamente dentro de uma quarentena identificada por UUID.
+- Antes do DELETE, registra `started`, verifica que o recurso é arquivo e calcula SHA-256; após o DELETE, confirma ausência via metadados e registra `success` ou `failed`.
+- Não há endpoint de exclusão genérica, overwrite ou acesso direto ao filesystem do host.
+- A rota permite que o orquestrador automatize a purga após a classificação e decisão de descarte. **Não existe ainda agendador/temporizador de retenção**: a política e o momento de disparo são responsabilidade da etapa de orquestração.
+- Movimentações calculam SHA-256 antes/depois por streaming (1 MiB por bloco). Divergência gera falha auditada e mantém o item no destino para inspeção; não há rollback automático.
+- Toda escrita registra intenção e resultado em JSONL com permissão 0600.
 - O HD original do Windows nunca é acessado.
 
+## Estado da versão 0.1.1
 
-## Correção de requisito — autonomia da automação
-A identidade técnica `catalogo-bridge` precisa ter `delete=true` no escopo. A organização do acervo é automatizada e não depende de conta humana para mover, renomear ou excluir itens já decididos. A conta admin do FileBrowser fica reservada à manutenção. A versão instalada 0.1.0 ainda não implementa purga. O código em desenvolvimento inclui a operação restrita, mas falta executar testes, publicar 0.1.1 e homologar no Home Assistant.
+A candidata contém a rota de purga restrita. A suíte e o `py_compile` são executados no Dockerfile durante o build do Supervisor no Raspberry Pi. Até a conclusão desse build, não declarar os testes como PASS. A purga ainda não deve ser usada no acervo real antes da homologação da versão instalada.
