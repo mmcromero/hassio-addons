@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.18 — 2026-11-29
+- Restringe o Tinder às fotografias pendentes do manifesto (600 ativos), sem varrer outras 5 mil mídias do diretório.
+- Exclui as classificações automáticas aceitas, decisões humanas e itens já enfileirados.
+- Teste dirigido garante que imagens fora do manifesto não entrem na fila.
+
+
 ## 0.1.17 — 2026-11-29
 - Adiciona Tinder manual independente do n8n, com decisões locais append-only e retomada após gravação.
 - Exclui da fila decisões humanas já registradas e sugestões automáticas aceitas no manifesto.
