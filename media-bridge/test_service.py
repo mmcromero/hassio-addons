@@ -6,10 +6,10 @@ import threading
 import unittest
 from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 from http.server import ThreadingHTTPServer
 
-from service import AuditLog, BridgeError, FileBrowserClient, MediaBridge, build_handler, safe_relative_path
+from service import AuditLog, BridgeError, FileBrowserClient, MediaBridge, ReviewStore, build_handler, safe_relative_path
 
 
 class FakeClient:
@@ -26,6 +26,10 @@ class FakeClient:
     def list_items(self, path):
         self.calls.append(("list", path))
         return {"items": []}
+
+    def search(self, path, query, limit=1000, newer_than=None, older_than=None):
+        self.calls.append(("search", path, query, limit, newer_than, older_than))
+        return [{"path": "/" + path + "/sample.jpg", "size": 123, "type": "image/jpeg"}]
 
     def metadata(self, path):
         self.calls.append(("metadata", path))
@@ -75,6 +79,20 @@ class OperationTests(unittest.TestCase):
 
     def tearDown(self):
         self.tmp.cleanup()
+
+    def test_search_is_read_only_and_scoped_to_requested_folder(self):
+        result = self.bridge.search("Fotos de 2025", "type:image", limit=500,
+                                    newer_than=1767225600, older_than=1798761600)
+        self.assertEqual(result[0]["type"], "image/jpeg")
+        self.assertEqual(self.client.calls, [(
+            "search", "Fotos de 2025", "type:image", 500, 1767225600, 1798761600)])
+
+    def test_search_rejects_invalid_path_query_and_limit(self):
+        for args in (("../fora", "type:image", 100), ("Fotos", "x", 100),
+                     ("Fotos", "type:image", 1001)):
+            with self.subTest(args=args), self.assertRaises(BridgeError):
+                self.bridge.search(args[0], args[1], limit=args[2])
+        self.assertEqual(self.client.calls, [])
 
     def test_move_is_dry_run_by_default(self):
         result = self.bridge.move("Fotos/a.jpg", "Produtos/Pracinha/a.jpg")
@@ -260,6 +278,38 @@ class FileBrowserClientTests(unittest.TestCase):
         self.assertEqual(base_path, "/api/hassio_ingress/" + "a" * 32)
         self.assertTrue(opener.request.full_url.endswith(":8072/"))
 
+    def test_search_uses_scoped_quantum_search_endpoint(self):
+        payload = b'[{"path":"/Fotos de 2025/a.jpg","size":123,"type":"image/jpeg"}]'
+
+        class Response:
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def read(self, size):
+                return payload
+
+        class Opener:
+            def open(self, request, timeout):
+                self.request = request
+                return Response()
+
+        client = FileBrowserClient(
+            "http://db21ed7f-filebrowser-quantum:8072", "x" * 40, source="Default"
+        )
+        client.base_path = "/api/hassio_ingress/" + "t" * 32
+        opener = Opener()
+        client.opener = opener
+        result = client.search("Fotos de 2025", "type:image", limit=500)
+        self.assertEqual(result[0]["size"], 123)
+        self.assertEqual(opener.request.get_method(), "GET")
+        parsed = urlsplit(opener.request.full_url)
+        self.assertEqual(parsed.path, client.base_path + "/api/tools/search")
+        query = parse_qs(parsed.query)
+        self.assertEqual(query["query"], ["type:image"])
+        self.assertEqual(query["scope"], ["Default:/Fotos de 2025"])
+        self.assertEqual(query["limit"], ["500"])
+
     def test_delete_resource_uses_quantum_delete_endpoint(self):
         class Response:
             def __enter__(self):
@@ -330,6 +380,31 @@ class FileBrowserClientTests(unittest.TestCase):
         self.assertEqual(query["file"], ["/Fotos/Produto A.jpg"])
 
 
+class SearchHandlerTests(unittest.TestCase):
+    def test_search_route_returns_scoped_read_only_results(self):
+        client = FakeClient()
+        tmp = tempfile.TemporaryDirectory()
+        bridge = MediaBridge(client, AuditLog(os.path.join(tmp.name, "audit.jsonl")),
+                             "/MIDIAS2/UMDOISLAB-ACERVO", "catalogo-bridge")
+        api_key = "k" * 40
+        server = ThreadingHTTPServer(("127.0.0.1", 0), build_handler(bridge, api_key))
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        base = "http://127.0.0.1:%d" % server.server_address[1]
+        try:
+            request = Request(base + "/v1/search?path=Fotos%20de%202025&query=type%3Aimage&limit=50",
+                              headers={"X-Bridge-Key": api_key})
+            with urlopen(request, timeout=3) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            self.assertEqual(payload[0]["type"], "image/jpeg")
+            self.assertEqual(client.calls, [("search", "Fotos de 2025", "type:image", 50, None, None)])
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=3)
+            tmp.cleanup()
+
+
 class SafeModeHandlerTests(unittest.TestCase):
     def test_health_only_when_bridge_is_not_configured(self):
         server = ThreadingHTTPServer(("127.0.0.1", 0), build_handler(None, ""))
@@ -350,5 +425,40 @@ class SafeModeHandlerTests(unittest.TestCase):
             thread.join(timeout=3)
 
 
+class ReviewStoreTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.store = ReviewStore(os.path.join(self.tmp.name, 'reviews.jsonl'))
+    def tearDown(self): self.tmp.cleanup()
+    def test_save_and_latest_review(self):
+        self.store.save('Fotos de 2025/foto.jpg', 'REVISAR')
+        self.store.save('Fotos de 2025/foto.jpg', '1-2_LAB', 'BRINCOS')
+        self.assertEqual(self.store.list_latest()['Fotos de 2025/foto.jpg']['top_group'], 'BRINCOS')
+    def test_non_relevant_review_does_not_accept_group(self):
+        with self.assertRaises(BridgeError): self.store.save('Fotos de 2025/foto.jpg', 'NAO_INTERESSA', 'BRINCOS')
+    def test_relevant_review_requires_allowed_group(self):
+        with self.assertRaises(BridgeError): self.store.save('Fotos de 2025/foto.jpg', '1-2_LAB')
+        with self.assertRaises(BridgeError): self.store.save('Fotos de 2025/foto.jpg', '1-2_LAB', 'OUTRO')
+    def test_invalid_classification_is_rejected(self):
+        with self.assertRaises(BridgeError): self.store.save('Fotos de 2025/foto.jpg', 'APAGAR')
+    def test_path_traversal_is_rejected(self):
+        with self.assertRaises(BridgeError): self.store.save('../foto.jpg', 'REVISAR')
+
+class GalleryStaticTests(unittest.TestCase):
+    def test_gallery_html_is_served(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            reviews = ReviewStore(os.path.join(tmp, 'reviews.jsonl'))
+            server = ThreadingHTTPServer(('127.0.0.1', 0), build_handler(None, 'k' * 40, reviews))
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                request = Request('http://127.0.0.1:%d/' % server.server_address[1], headers={'X-Bridge-Key': 'k' * 40})
+                with urlopen(request, timeout=3) as response:
+                    body = response.read().decode('utf-8')
+                    self.assertEqual(response.status, 200)
+                    self.assertIn('Galeria', body)
+                    self.assertIn('MINIATURAS_3D', body)
+            finally:
+                server.shutdown(); server.server_close(); thread.join(timeout=3)
 if __name__ == "__main__":
     unittest.main(verbosity=2)

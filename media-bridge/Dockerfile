@@ -6,6 +6,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 COPY service.py entrypoint.py test_service.py /app/
+COPY web/ /app/web/
 
 RUN python3 -m py_compile service.py entrypoint.py test_service.py \
     && python3 -m unittest -v

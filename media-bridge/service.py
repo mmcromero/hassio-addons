@@ -165,6 +165,25 @@ class FileBrowserClient:
         return self.request("GET", "/api/resources/items",
                             query={"path": api_path(path) if path else "/", "source": self.source})
 
+    def search(self, path: str, query: str, limit: int = 1000, newer_than=None, older_than=None):
+        if not isinstance(query, str) or len(query.strip()) < 3 or len(query) > 256:
+            raise BridgeError("Consulta de busca inválida")
+        if type(limit) is not int or limit < 1 or limit > 1000:
+            raise BridgeError("Limite de busca deve estar entre 1 e 1000")
+        path = safe_relative_path(path) if path else ""
+        scope_path = "/" + path if path else "/"
+        query_params = {
+            "query": query.strip(),
+            "scope": self.source + ":" + scope_path,
+            "limit": limit,
+        }
+        for name, value in (("newerThan", newer_than), ("olderThan", older_than)):
+            if value is not None:
+                if type(value) is not int or value < 0:
+                    raise BridgeError("Filtro de data inválido")
+                query_params[name] = value
+        return self.request("GET", "/api/tools/search", query=query_params)
+
     def metadata(self, path: str):
         return self.request("GET", "/api/resources",
                             query={"path": api_path(path) if path else "/", "source": self.source})
@@ -295,6 +314,10 @@ class MediaBridge:
             path = safe_relative_path(path)
         return self.client.list_items(path)
 
+    def search(self, path: str = "", query: str = "type:image", limit: int = 1000,
+               newer_than=None, older_than=None):
+        return self.client.search(path, query, limit, newer_than, older_than)
+
     def inspect(self, path: str):
         path = safe_relative_path(path)
         return self.client.metadata(path)
@@ -422,13 +445,101 @@ class MediaBridge:
         return {"dry_run": False, "sha256": file_hash, **plan}
 
 
-def build_handler(bridge: MediaBridge, api_key: str):
+
+
+class ReviewStore:
+    """Append-only human decisions; source photos are never changed."""
+    ALLOWED = {"1-2_LAB", "NAO_INTERESSA", "REVISAR"}
+    GROUPS = {"MINIATURAS_3D", "BRINCOS", "INSTITUCIONAL"}
+
+    def __init__(self, path: str = "/data/reviews.jsonl"):
+        self.path = path
+        self.lock = threading.Lock()
+
+    def list_latest(self):
+        latest = {}
+        try:
+            with open(self.path, "r", encoding="utf-8") as handle:
+                for line in handle:
+                    try:
+                        item = json.loads(line)
+                        if isinstance(item, dict) and isinstance(item.get("path"), str):
+                            latest[item["path"]] = item
+                    except json.JSONDecodeError:
+                        continue
+        except FileNotFoundError:
+            pass
+        return latest
+
+    def save(self, path: str, relevance_class: str, top_group=None):
+        path = safe_relative_path(path)
+        if relevance_class not in self.ALLOWED:
+            raise BridgeError("Classificação de relevância inválida")
+        if relevance_class == "1-2_LAB":
+            if top_group not in self.GROUPS:
+                raise BridgeError("Selecione o grupo principal para conteúdo da 1-2 Lab")
+        elif top_group is not None:
+            raise BridgeError("Grupo só pode ser informado para itens 1-2_LAB")
+        event = {"path": path, "relevance_class": relevance_class,
+                 "top_group": top_group, "updated_at": datetime.now(timezone.utc).isoformat()}
+        os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
+        with self.lock:
+            fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+            try:
+                os.fchmod(fd, 0o600)
+                payload = (json.dumps(event, ensure_ascii=False, sort_keys=True) + "\\n").encode("utf-8")
+                offset = 0
+                while offset < len(payload):
+                    offset += os.write(fd, payload[offset:])
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+        return event
+
+
+def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None = None):
+    reviews = reviews or ReviewStore("/tmp/media-bridge-reviews-test.jsonl")
     class Handler(BaseHTTPRequestHandler):
         server_version = "UmdoislabMediaBridge/0.1"
 
         def _authorized(self):
             supplied = self.headers.get("X-Bridge-Key", "")
             return bool(supplied) and hmac.compare_digest(supplied, api_key)
+
+        def _route(self):
+            from urllib.parse import urlsplit
+            raw_path = urlsplit(self.path).path
+            peer = (self.client_address[0] or "").lower().split("%", 1)[0]
+            if peer.startswith("::ffff:"):
+                peer = peer[7:]
+            if peer == "172.30.32.2":
+                header = self.headers.get("X-Ingress-Path", "").strip().rstrip("/")
+                prefix = "/api/hassio_ingress/"
+                if not header.startswith(prefix):
+                    return None, False
+                token = header[len(prefix):]
+                if not token or "/" in token or "\\\\" in token or not all(c.isalnum() or c in "-_." for c in token):
+                    return None, False
+                base = prefix + token
+                if raw_path == base or raw_path == base + "/":
+                    route = "/"
+                elif raw_path.startswith(base + "/"):
+                    route = raw_path[len(base):]
+                elif raw_path.startswith(prefix):
+                    return None, False
+                else:
+                    route = raw_path if raw_path.startswith("/") and not raw_path.startswith("//") else None
+                return route, route is not None
+            return raw_path, self._authorized()
+
+        def _same_origin(self):
+            origin, host = self.headers.get("Origin"), self.headers.get("Host")
+            if not origin or not host:
+                return False
+            try:
+                return urlsplit(origin).netloc.lower() == host.lower()
+            except ValueError:
+                return False
 
         def _send(self, status, payload):
             raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -440,41 +551,99 @@ def build_handler(bridge: MediaBridge, api_key: str):
             self.wfile.write(raw)
 
         def do_GET(self):
-            if self.path == "/health":
-                self._send(200, {"ok": True, "service": "media-bridge",
-                                 "configured": bridge is not None})
+            route, allowed = self._route()
+            if route == "/health":
+                self._send(200, {"ok": True, "service": "media-bridge", "configured": bridge is not None})
+                return
+            if not allowed or route is None:
+                self._send(403, {"error": "forbidden"})
+                return
+            if route == "/" or route == "/index.html":
+                try:
+                    with open(os.path.join(os.path.dirname(__file__), "web", "index.html"), "rb") as handle:
+                        raw = handle.read(512 * 1024)
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/html; charset=utf-8")
+                    self.send_header("Content-Length", str(len(raw)))
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    self.wfile.write(raw)
+                except OSError:
+                    self._send(503, {"error": "gallery_not_built"})
                 return
             if bridge is None:
                 self._send(503, {"error": "not_configured"})
-                return
-            if not self._authorized():
-                self._send(401, {"error": "unauthorized"})
                 return
             from urllib.parse import parse_qs, urlsplit
             parsed = urlsplit(self.path)
             params = parse_qs(parsed.query)
             try:
-                if parsed.path == "/v1/items":
+                if route == "/v1/items":
                     self._send(200, bridge.list(params.get("path", [""])[0]))
-                elif parsed.path == "/v1/metadata":
+                elif route == "/v1/search":
+                    try:
+                        limit = int(params.get("limit", ["1000"])[0])
+                        newer = params.get("newerThan", [None])[0]
+                        older = params.get("olderThan", [None])[0]
+                        newer = int(newer) if newer is not None else None
+                        older = int(older) if older is not None else None
+                    except (TypeError, ValueError):
+                        raise BridgeError("Parâmetros numéricos de busca inválidos")
+                    self._send(200, bridge.search(params.get("path", [""])[0],
+                        params.get("query", ["type:image"])[0], limit=limit,
+                        newer_than=newer, older_than=older))
+                elif route == "/v1/metadata":
                     self._send(200, bridge.inspect(params.get("path", [""])[0]))
-                elif parsed.path == "/v1/preview":
+                elif route == "/v1/preview":
                     import base64
                     path = safe_relative_path(params.get("path", [""])[0])
                     mime, raw = bridge.client.preview(path, params.get("size", ["small"])[0])
                     self._send(200, {"mime": mime, "bytes": len(raw),
                                      "base64": base64.b64encode(raw).decode("ascii")})
+                elif route == "/v1/reviews":
+                    self._send(200, reviews.list_latest())
                 else:
                     self._send(404, {"error": "not_found"})
             except BridgeError as exc:
                 self._send(exc.status, {"error": str(exc)})
 
         def do_POST(self):
+            route, allowed = self._route()
+            if not allowed or route is None:
+                self._send(403, {"error": "forbidden"})
+                return
+            # The browser gallery can save review decisions only. File operations
+            # remain available exclusively to callers holding the private bridge key.
+            if route == "/v1/reviews":
+                if not self._authorized() and not self._same_origin():
+                    self._send(403, {"error": "same_origin_required"})
+                    return
+                try:
+                    length = int(self.headers.get("Content-Length", "0"))
+                    if length <= 0 or length > 16384:
+                        raise BridgeError("Corpo ausente ou excede 16 KiB")
+                    body = json.loads(self.rfile.read(length).decode("utf-8"))
+                    if not isinstance(body, dict):
+                        raise BridgeError("JSON deve ser um objeto")
+                    path = safe_relative_path(body.get("path"))
+                    if bridge is None:
+                        raise BridgeError("Ponte não configurada", 503)
+                    metadata = bridge.inspect(path)
+                    if not isinstance(metadata, dict) or not str(metadata.get("type", "")).lower().startswith("image/"):
+                        raise BridgeError("A revisão aceita somente imagens", 415)
+                    event = reviews.save(path, body.get("relevance_class"), body.get("top_group"))
+                    self._send(200, event)
+                except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
+                    self._send(400, {"error": "JSON inválido"})
+                except BridgeError as exc:
+                    self._send(exc.status, {"error": str(exc)})
+                return
+            # Destructive/mutating FileBrowser operations are not exposed through the gallery.
+            if not self._authorized():
+                self._send(403, {"error": "bridge_key_required"})
+                return
             if bridge is None:
                 self._send(503, {"error": "not_configured"})
-                return
-            if not self._authorized():
-                self._send(401, {"error": "unauthorized"})
                 return
             try:
                 length = int(self.headers.get("Content-Length", "0"))
@@ -483,20 +652,14 @@ def build_handler(bridge: MediaBridge, api_key: str):
                 body = json.loads(self.rfile.read(length).decode("utf-8"))
                 if not isinstance(body, dict):
                     raise BridgeError("JSON deve ser um objeto")
-                if self.path == "/v1/folders":
-                    result = bridge.create_folder(body.get("path"), apply=body.get("apply", False),
-                                                  confirmation=body.get("confirmation"))
-                elif self.path == "/v1/move":
-                    result = bridge.move(body.get("source"), body.get("destination"),
-                                         apply=body.get("apply", False),
-                                         confirmation=body.get("confirmation"))
-                elif self.path == "/v1/quarantine":
-                    result = bridge.quarantine(body.get("path"), apply=body.get("apply", False),
-                                               confirmation=body.get("confirmation"))
-                elif self.path == "/v1/purge-quarantine":
-                    result = bridge.purge_quarantined_file(
-                        body.get("path"), apply=body.get("apply", False),
-                        confirmation=body.get("confirmation"))
+                if route == "/v1/folders":
+                    result = bridge.create_folder(body.get("path"), apply=body.get("apply", False), confirmation=body.get("confirmation"))
+                elif route == "/v1/move":
+                    result = bridge.move(body.get("source"), body.get("destination"), apply=body.get("apply", False), confirmation=body.get("confirmation"))
+                elif route == "/v1/quarantine":
+                    result = bridge.quarantine(body.get("path"), apply=body.get("apply", False), confirmation=body.get("confirmation"))
+                elif route == "/v1/purge-quarantine":
+                    result = bridge.purge_quarantined_file(body.get("path"), apply=body.get("apply", False), confirmation=body.get("confirmation"))
                 else:
                     self._send(404, {"error": "not_found"})
                     return
@@ -542,7 +705,8 @@ def main():
         audit = AuditLog(os.environ.get("AUDIT_LOG", "/data/audit.jsonl"))
         bridge = MediaBridge(client, audit, scope, username)
     port = int(os.environ.get("PORT", "8090"))
-    server = ThreadingHTTPServer(("0.0.0.0", port), build_handler(bridge, api_key))
+    reviews = ReviewStore(os.environ.get("REVIEWS_LOG", "/data/reviews.jsonl"))
+    server = ThreadingHTTPServer(("0.0.0.0", port), build_handler(bridge, api_key, reviews))
     server.serve_forever()
 
 
