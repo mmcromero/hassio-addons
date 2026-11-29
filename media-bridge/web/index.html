@@ -87,7 +87,7 @@ main{max-width:1600px;margin:auto;padding:22px clamp(12px,2vw,28px) 60px}
  $("galleryTab").onclick=()=>{$("tinderPanel").hidden=true;$("galleryMain").hidden=false;load()};
  $("folder").onchange=()=>{shown=60;render()};$("reload").onclick=load;$("search").oninput=()=>{shown=60;render()};$("filter").onchange=()=>{shown=60;render()};$("more").onclick=()=>{shown+=60;render()};
  $("close").onclick=()=>$("modal").classList.remove("open");$("modal").onclick=e=>{if(e.target===$("modal"))$("modal").classList.remove("open")};document.onkeydown=e=>{if(e.key==="Escape")$("modal").classList.remove("open")};
- load();
+ tinderLoad();
 })();
 </script>
 </body></html>
