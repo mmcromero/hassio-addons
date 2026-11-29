@@ -1,5 +1,16 @@
 # Proveniência — Media Bridge (histórico de releases)
 
+## Candidata 0.1.31 — Pular foto (29/11/2026)
+
+- Fonte: mmcromero/gerenciador-de-midias, release-candidate, SHA `65f59aa42b64a3f1391bb3f8b303d57bc2a08d7e` (PR #29).
+- `addon/web/index.html` blob `4cf4f1744a26cb2f6e194a00af9d1b618aeacab9`; `addon/test_service.py` blob `2c08bfc38fefa68399af904a0385823d69d759a3`; `addon/config.yaml` blob `c265ba85b39be891b12e73777dba9d574661ea68`; `addon/CHANGELOG.md` blob `39042deb2a6a06206051dd3897a8bd3914675f4f`.
+- Espelhos bridge conferidos; service.py, Dockerfile, entrypoint.py e assets oficiais preservados.
+- Pulo temporário sem POST/decisão; contador separado; ações ocultas em falha de prévia; buffer mantém as próximas imagens. Sem migração de dados ou conversão DNG.
+- Build/testes ARM64 na atualização autorizada. Jornada visual a verificar.
+
+---
+
+
 ## Candidata 0.1.30 — Tinder rápido (29/11/2026)
 
 - Fonte: mmcromero/gerenciador-de-midias, release-candidate, SHA `06b4d403597b3c8111c6a5c44896d21df3be43e3` (PR #28).

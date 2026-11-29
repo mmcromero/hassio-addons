@@ -509,6 +509,16 @@ class GalleryStaticTests(unittest.TestCase):
                     save = body.split('async function tinderSave(decision){', 1)[1].split('$("tinderNo").onclick=', 1)[0]
                     self.assertNotIn('v1/media', save)
                     self.assertLess(save.index('Gravação não confirmada'), save.index('tinderPaths.shift()'))
+                    self.assertIn('id="tinderSkip"', body)
+                    self.assertIn('id="tinderActions" hidden', body)
+                    self.assertIn('tinderSkipped.add(tinderPaths.shift())', body)
+                    self.assertIn('&&!tinderSkipped.has(path)', body)
+                    self.assertIn('puladas nesta sessão', body)
+                    self.assertIn('catch{/* Continuar antecipando as outras fotos. */}', body)
+                    skip = body.split('async function tinderSkip(){', 1)[1].split('$("tinderNo").onclick=', 1)[0]
+                    self.assertNotIn('request(', skip)
+                    self.assertNotIn('reviews[', skip)
+                    self.assertIn('await tinderShow()', skip)
             finally:
                 server.shutdown(); server.server_close(); thread.join(timeout=3)
 

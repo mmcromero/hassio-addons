@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.31 — 2026-11-29
+- Adiciona Pular foto: não grava decisão, mantém a imagem sem classificação e avança; itens pulados podem ser revistos após finalizar a fila ou reabrir o painel.
+- Corrige sobreposição de ações quando a prévia falha (ex.: DNG com HTTP 415).
+- Buffer mantém três próximas fotos e não interrompe antecipação por uma prévia indisponível. Contador separa fotos puladas de classificadas.
+
 ## 0.1.30 — 2026-11-29
 - Tinder usa prévia pequena, decodificada antes da exibição, com buffer temporário de três próximas fotos e uma requisição antecipada por vez.
 - Atualiza contadores e fila localmente após confirmação de gravação; elimina nova varredura do acervo a cada decisão.

@@ -33,7 +33,7 @@ main{max-width:1600px;margin:auto;padding:22px clamp(12px,2vw,28px) 60px}
 @media(max-width:1100px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:760px){.toolbar{grid-template-columns:1fr 1fr}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.top{padding:14px}.stats{width:100%;justify-content:space-between}.viewer{grid-template-columns:1fr}.viewerimg{min-height:260px}.viewerimg img{max-height:55vh}main{padding:14px 10px 45px}}
 @media(max-width:390px){.actions{grid-template-columns:1fr}.groups{grid-template-columns:1fr}.toolbar{grid-template-columns:1fr}}
-body.tinder-view .top{display:none}#tinderPanel{max-width:900px;margin:auto;text-align:center;padding:8px 12px 20px!important}#tinderStage{position:relative;width:100%;}#tinderPhoto{height:min(68vh,720px);width:100%;object-fit:contain;background:#17191d;border-radius:12px;display:block}#tinderActions{position:absolute;top:12px;left:12px;right:12px;display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0;align-items:stretch}#tinderActions button{min-height:68px;font-weight:800;font-size:16px;border:0;color:#fff;box-shadow:0 2px 10px #0006}#tinderActions .tinderNo{background:#a93226;height:100%}.tinderRight{display:grid;grid-template-rows:1fr 1fr;gap:10px}.tinderProducts{background:#176b42}.tinderInstitutional{background:#245b91}#tinderActions button:disabled{opacity:.55}#tinderHeading{margin:12px 0 4px;font-size:20px}#tinderProgress{margin:0 0 8px;color:#626b77;font-size:14px;font-weight:650;font-variant-numeric:tabular-nums}#tinderName{margin:0 0 8px;color:#626b77;font-size:12px;overflow-wrap:anywhere}#tinderRetry{margin-top:8px}[hidden]{display:none!important}@media(max-width:520px){#tinderPhoto{height:min(66vh,680px)}#tinderActions{top:8px;left:8px;right:8px;gap:8px}#tinderActions button{min-height:58px;font-size:13px}.tinderRight{gap:8px}}
+body.tinder-view .top{display:none}#tinderPanel{max-width:900px;margin:auto;text-align:center;padding:8px 12px 20px!important}#tinderStage{position:relative;width:100%;}#tinderPhoto{height:min(68vh,720px);width:100%;object-fit:contain;background:#17191d;border-radius:12px;display:block}#tinderActions{position:absolute;top:12px;left:12px;right:12px;display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0;align-items:stretch}#tinderActions button{min-height:68px;font-weight:800;font-size:16px;border:0;color:#fff;box-shadow:0 2px 10px #0006}#tinderActions .tinderNo{background:#a93226;height:100%}.tinderRight{display:grid;grid-template-rows:1fr 1fr;gap:10px}.tinderProducts{background:#176b42}.tinderInstitutional{background:#245b91}#tinderActions button:disabled{opacity:.55}#tinderHeading{margin:12px 0 4px;font-size:20px}#tinderProgress{margin:0 0 8px;color:#626b77;font-size:14px;font-weight:650;font-variant-numeric:tabular-nums}#tinderName{margin:0 0 8px;color:#626b77;font-size:12px;overflow-wrap:anywhere}#tinderRetry,#tinderSkip{margin-top:8px}#tinderControls{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}[hidden]{display:none!important}@media(max-width:520px){#tinderPhoto{height:min(66vh,680px)}#tinderActions{top:8px;left:8px;right:8px;gap:8px}#tinderActions button{min-height:58px;font-size:13px}.tinderRight{gap:8px}}
 </style>
 </head>
 <body>
@@ -41,7 +41,7 @@ body.tinder-view .top{display:none}#tinderPanel{max-width:900px;margin:auto;text
  <div class="brand"><div class="mark">M</div><div><h1>Gerenciador de Mídias · Acervo de Fotografias</h1><div class="sub">Galeria completa e classificação manual · Fotos de 2023 a 2026</div></div></div>
  <div class="stats"><div class="stat">Total de fotos<b id="total">—</b></div><div class="stat">Classificadas<b id="classified">—</b></div><div class="stat">Sem classificação<b id="pending">—</b></div><div class="stat">Não interessa<b id="no">—</b></div><div class="stat">Um Dois Lab Produtos<b id="products">—</b></div><div class="stat">Um Dois Lab Institucional<b id="institutional">—</b></div></div>
 </header>
-<nav style="padding:12px;display:flex;gap:10px"><button class="control" id="tinderTab">Tinder manual</button><button class="control" id="galleryTab">Galeria</button></nav><section id="tinderPanel"><div id="tinderStage"><img id="tinderPhoto" alt="Fotografia atual" hidden><div id="tinderActions"><button class="control tinderNo" id="tinderNo" disabled>Não interessa</button><div class="tinderRight"><button class="control tinderProducts" id="tinderProducts" disabled>Um Dois Lab Produtos</button><button class="control tinderInstitutional" id="tinderInstitutional" disabled>Um Dois Lab Institucional</button></div></div></div><h2 id="tinderHeading">Tinder de Fotos</h2><p id="tinderProgress" role="status">Carregando acervo…</p><p id="tinderName"></p><button class="control" id="tinderRetry">Atualizar / tentar novamente</button><p id="tinderMessage" role="status"></p></section><main id="galleryMain" hidden>
+<nav style="padding:12px;display:flex;gap:10px"><button class="control" id="tinderTab">Tinder manual</button><button class="control" id="galleryTab">Galeria</button></nav><section id="tinderPanel"><div id="tinderStage"><img id="tinderPhoto" alt="Fotografia atual" hidden><div id="tinderActions" hidden><button class="control tinderNo" id="tinderNo" disabled>Não interessa</button><div class="tinderRight"><button class="control tinderProducts" id="tinderProducts" disabled>Um Dois Lab Produtos</button><button class="control tinderInstitutional" id="tinderInstitutional" disabled>Um Dois Lab Institucional</button></div></div></div><h2 id="tinderHeading">Tinder de Fotos</h2><p id="tinderProgress" role="status">Carregando acervo…</p><p id="tinderName"></p><div id="tinderControls"><button class="control" id="tinderSkip" disabled>Pular foto</button><button class="control" id="tinderRetry">Atualizar / tentar novamente</button></div><p id="tinderMessage" role="status"></p></section><main id="galleryMain" hidden>
  <section class="toolbar">
   <select class="control" id="folder">
    <option value="">Todos os anos</option><option>Fotos de 2023</option><option>Fotos de 2024</option><option>Fotos de 2025</option><option>Fotos de 2026</option>
@@ -81,6 +81,7 @@ body.tinder-view .top{display:none}#tinderPanel{max-width:900px;margin:auto;text
  // Cache privado, temporário e limitado à foto atual + três próximas.
  const TINDER_LOOKAHEAD=3;
  const tinderBuffer=new Map();
+ const tinderSkipped=new Set(); // Apenas nesta sessão; não grava classificação.
  let tinderWarmEpoch=0,tinderWarming=false;
  function tinderClearBuffer(){
    ++tinderWarmEpoch;tinderWarming=false;
@@ -91,15 +92,16 @@ body.tinder-view .top{display:none}#tinderPanel{max-width:900px;margin:auto;text
    const cached=tinderBuffer.get(path);
    if(cached)return cached.promise;
    const controller=new AbortController();
-   const entry={controller,promise:null};
+   const entry={controller,promise:null,ready:false};
    entry.promise=(async()=>{
      const d=await request("v1/preview?size=small&path="+encodeURIComponent(path),{signal:controller.signal});
      const img=new Image();
      img.alt="Fotografia atual";
      img.src="data:"+d.mime+";base64,"+d.base64;
      await img.decode();
+     entry.ready=true;
      return img;
-   })().catch(e=>{if(tinderBuffer.get(path)===entry)tinderBuffer.delete(path);throw e});
+   })(); // Conservar falhas no buffer até avançar ou tentar novamente.
    tinderBuffer.set(path,entry);
    return entry.promise;
  }
@@ -116,58 +118,79 @@ body.tinder-view .top{display:none}#tinderPanel{max-width:900px;margin:auto;text
      while(epoch===tinderWarmEpoch&&!$("tinderPanel").hidden){
        const next=tinderPaths.slice(1,TINDER_LOOKAHEAD+1).find(path=>!tinderBuffer.has(path));
        if(!next)break;
-       try{await tinderPreview(next)}catch{break}
+       try{await tinderPreview(next)}catch{/* Continuar antecipando as outras fotos. */}
      }
    }finally{if(epoch===tinderWarmEpoch)tinderWarming=false}
  }
+ function tinderProgress(){
+   const classified=items.filter(x=>Object.prototype.hasOwnProperty.call(reviews,relPath(x))).length;
+   $("tinderProgress").textContent=classified+" de "+items.length+" classificadas"+(tinderSkipped.size?" · "+tinderSkipped.size+" puladas nesta sessão":"");
+ }
+ function tinderFinishBusy(){
+   tinderBusy=false;$("tinderRetry").disabled=false;$("tinderSkip").disabled=!tinderPaths.length;
+ }
  async function tinderShow(){
    const generation=++tinderGeneration,path=tinderPaths[0];
-   tinderEnable(false);tinderTrim();
-   $("tinderProgress").textContent=(items.length-tinderPaths.length)+" de "+items.length+" classificadas";
+   tinderEnable(false);tinderTrim();tinderProgress();
    $("tinderName").textContent=path||"";
-   $("tinderMessage").textContent=path?"":"Todas as fotografias já têm classificação.";
-   if(!path){$("tinderPhoto").hidden=true;$("tinderPhoto").removeAttribute("src");return}
+   $("tinderMessage").textContent=path?"":(tinderSkipped.size?"Fotos puladas continuam sem classificação. Atualize para revê-las.":"Todas as fotografias já têm classificação.");
+   if(!path){$("tinderActions").hidden=true;$("tinderPhoto").hidden=true;$("tinderPhoto").removeAttribute("src");return}
    if($("tinderPanel").hidden)return;
-   if(!tinderBuffer.has(path)){$("tinderPhoto").hidden=true;$("tinderMessage").textContent="Carregando foto…"}
+   if(!tinderBuffer.get(path)?.ready){
+     $("tinderPhoto").hidden=true;$("tinderActions").hidden=true;$("tinderMessage").textContent="Carregando foto…";
+   }
    try{
      const img=await tinderPreview(path);
      if(generation!==tinderGeneration||$("tinderPanel").hidden)return;
      img.id="tinderPhoto";img.hidden=false;
      const previous=$("tinderPhoto");if(previous!==img)previous.replaceWith(img);
-     $("tinderMessage").textContent="";tinderEnable(true);
-     void tinderWarm();
+     $("tinderActions").hidden=false;$("tinderMessage").textContent="";tinderEnable(true);
    }catch(e){
-     if(generation===tinderGeneration){$("tinderPhoto").hidden=true;$("tinderMessage").textContent="Falha na prévia: "+e.message}
+     if(generation===tinderGeneration){
+       $("tinderPhoto").hidden=true;$("tinderActions").hidden=true;
+       $("tinderMessage").textContent="Prévia indisponível: "+e.message+". Você pode pular esta foto sem classificá-la.";
+     }
    }
+   if(generation===tinderGeneration)void tinderWarm();
  }
- async function tinderLoad(){
+ async function tinderLoad(revisit=false){
    if(tinderBusy)return;
    tinderBusy=true;++tinderGeneration;tinderClearBuffer();tinderEnable(false);
-   $("tinderRetry").disabled=true;$("tinderMessage").textContent="Lendo fotografias sem classificação…";
+   $("tinderRetry").disabled=true;$("tinderSkip").disabled=true;
+   $("tinderPhoto").hidden=true;$("tinderActions").hidden=true;
+   $("tinderMessage").textContent="Lendo fotografias sem classificação…";
    try{
-     // Uma única leitura do inventário e das decisões na entrada/atualização.
      const d=await request("v1/media");
      items=d.paths.map(path=>({path}));reviews=d.reviews||{};
-     tinderPaths=d.paths.filter(path=>!Object.prototype.hasOwnProperty.call(reviews,path));
+     if(revisit)tinderSkipped.clear();
+     for(const path of tinderSkipped)if(!d.paths.includes(path)||Object.prototype.hasOwnProperty.call(reviews,path))tinderSkipped.delete(path);
+     tinderPaths=d.paths.filter(path=>!Object.prototype.hasOwnProperty.call(reviews,path)&&!tinderSkipped.has(path));
      counters();await tinderShow();
-   }catch(e){$("tinderMessage").textContent="Falha ao carregar: "+e.message}
-   finally{tinderBusy=false;$("tinderRetry").disabled=false}
+   }catch(e){tinderPaths=[];$("tinderMessage").textContent="Falha ao carregar: "+e.message}
+   finally{tinderFinishBusy()}
  }
  async function tinderSave(decision){
    if(tinderBusy||!tinderPaths.length||$("tinderNo").disabled)return;
-   const path=tinderPaths[0];tinderBusy=true;tinderEnable(false);$("tinderRetry").disabled=true;
+   const path=tinderPaths[0];tinderBusy=true;tinderEnable(false);$("tinderRetry").disabled=true;$("tinderSkip").disabled=true;
    try{
      const d=await request("v1/tinder",{method:"POST",body:JSON.stringify({path,decision})});
      if(d.path!==path||d.relevance_class!==decision)throw new Error("Gravação não confirmada");
-     // O servidor confirmou persistência. Atualizar somente o estado em memória.
      reviews[path]=d;tinderPaths.shift();counters();
      await tinderShow();
    }catch(e){$("tinderMessage").textContent="Não foi possível confirmar a classificação: "+e.message;tinderEnable(true)}
-   finally{tinderBusy=false;$("tinderRetry").disabled=false}
+   finally{tinderFinishBusy()}
  }
- $("tinderNo").onclick=()=>tinderSave("NAO_INTERESSA");$("tinderProducts").onclick=()=>tinderSave("UM_DOIS_LAB_PRODUTOS");$("tinderInstitutional").onclick=()=>tinderSave("UM_DOIS_LAB_INSTITUCIONAL");$("tinderRetry").onclick=tinderLoad;
- $("tinderTab").onclick=()=>{document.body.classList.add("tinder-view");$("galleryMain").hidden=true;$("tinderPanel").hidden=false;tinderLoad()};
- $("galleryTab").onclick=()=>{++tinderGeneration;tinderClearBuffer();document.body.classList.remove("tinder-view");$("tinderPanel").hidden=true;$("galleryMain").hidden=false;load()};
+ async function tinderSkip(){
+   if(tinderBusy||!tinderPaths.length)return;
+   tinderBusy=true;tinderEnable(false);$("tinderRetry").disabled=true;$("tinderSkip").disabled=true;
+   try{
+     tinderSkipped.add(tinderPaths.shift());
+     await tinderShow();
+   }finally{tinderFinishBusy()}
+ }
+ $("tinderNo").onclick=()=>tinderSave("NAO_INTERESSA");$("tinderProducts").onclick=()=>tinderSave("UM_DOIS_LAB_PRODUTOS");$("tinderInstitutional").onclick=()=>tinderSave("UM_DOIS_LAB_INSTITUCIONAL");$("tinderRetry").onclick=()=>tinderLoad(!tinderPaths.length);$("tinderSkip").onclick=tinderSkip;
+ $("tinderTab").onclick=()=>{if(tinderBusy)return;document.body.classList.add("tinder-view");$("galleryMain").hidden=true;$("tinderPanel").hidden=false;tinderLoad()};
+ $("galleryTab").onclick=()=>{if(tinderBusy)return;++tinderGeneration;tinderClearBuffer();document.body.classList.remove("tinder-view");$("tinderPanel").hidden=true;$("galleryMain").hidden=false;load()};
  $("folder").onchange=()=>{shown=60;render()};$("reload").onclick=load;$("search").oninput=()=>{shown=60;render()};$("filter").onchange=()=>{shown=60;render()};$("more").onclick=()=>{shown+=60;render()};
  $("close").onclick=()=>$("modal").classList.remove("open");$("modal").onclick=e=>{if(e.target===$("modal"))$("modal").classList.remove("open")};document.onkeydown=e=>{if(e.key==="Escape")$("modal").classList.remove("open")};
  document.body.classList.add("tinder-view");
