@@ -1,3 +1,10 @@
+## 0.1.0-dev.79 — 29/11/2026
+
+- Reposiciona **Iniciar conversa** para dentro da linha do título do projeto, imediatamente ao lado do nome, eliminando o espaço flexível que o empurrava para a extremidade direita.
+- Mantém o mesmo link/contexto e o destaque visual do botão; em telas estreitas, o botão pode quebrar para a linha seguinte sem ocupar artificialmente toda a largura.
+- Preserva App Shell, seletor universal, sidebar, footer, abas e demais operações.
+- Acrescenta teste de regressão para a proximidade entre título e botão.
+
 ## 0.1.0-dev.78 — 29/11/2026
 
 - Adiciona o botão destacado **Iniciar conversa** no cabeçalho interno da Central do Projeto, ao lado da identificação do projeto.
