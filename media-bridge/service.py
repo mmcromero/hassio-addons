@@ -520,7 +520,14 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
             peer = (self.client_address[0] or "").lower().split("%", 1)[0]
             if peer.startswith("::ffff:"):
                 peer = peer[7:]
-            if peer == "172.30.32.2":
+            # The Supervisor Ingress proxy is 172.30.32.2. The HA-MCP
+            # internal proxy is 172.30.32.1 and forwards only requests marked
+            # by Supervisor as core.ingress; it is trusted for the same
+            # read/review-only browser surface, never for file mutations.
+            trusted_ingress = peer == "172.30.32.2" or (
+                peer == "172.30.32.1" and self.headers.get("X-Hass-Source") == "core.ingress"
+            )
+            if trusted_ingress:
                 header = self.headers.get("X-Ingress-Path", "").strip().rstrip("/")
                 prefix = "/api/hassio_ingress/"
                 if not header.startswith(prefix):
