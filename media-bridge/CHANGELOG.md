@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.20 — 2026-11-29
+- Exclui vídeos, áudio e documentos da fila manual do Tinder; somente extensões de imagem/fotografia entram na revisão.
+- O contador passa a considerar somente imagens do manifesto, não todos os ativos mistos.
+- Teste de regressão inclui MP4 pendente e garante que não apareça na fila.
+
+
 ## 0.1.19 — 2026-11-29
 - Corrige a quebra de linha do teste dirigido que impedia a compilação ARM64 da candidata 0.1.18.
 
