@@ -650,7 +650,8 @@ class TinderTests(unittest.TestCase):
                 def call(body=None):
                     with urlopen(Request(url,data=json.dumps(body).encode() if body else None,headers=headers),timeout=3) as response:
                         return json.loads(response.read())
-                self.assertEqual(call()["paths"],["Fotos/b.jpg"])\n                self.assertEqual(call()["total"],2)
+                self.assertEqual(call()["paths"],["Fotos/b.jpg"])
+                self.assertEqual(call()["total"],2)
                 self.assertEqual(call({"path":"Fotos/b.jpg","decision":"1-2_LAB"})["relevance_class"],"1-2_LAB")
                 self.assertEqual(call()["paths"],[])
                 self.assertEqual(call()["completed"],2)
