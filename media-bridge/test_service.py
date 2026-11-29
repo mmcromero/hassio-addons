@@ -699,6 +699,24 @@ class TinderTests(unittest.TestCase):
             finally:
                 server.shutdown(); server.server_close(); thread.join(timeout=3)
 
+    def test_local_inventory_store_persists_four_year_roots_without_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            class Client(FakeClient):
+                def list_items(self, path):
+                    return {"files": {"Fotos de 2023": ["a.jpg"], "Fotos de 2024": ["b.jpg"],
+                                     "Fotos de 2025": ["c.jpg"], "Fotos de 2026": ["d.jpg"]}.get(path, []),
+                            "folders": []}
+            bridge = MediaBridge(Client(), AuditLog(os.path.join(tmp, "audit")),
+                                 "/MIDIAS2/UMDOISLAB-ACERVO", "catalogo-bridge")
+            store = LocalInventoryStore(os.path.join(tmp, "media_inventory.json"))
+            saved = store.refresh(bridge)
+            loaded = LocalInventoryStore(store.path).load()
+            self.assertEqual(saved["total"], 4)
+            self.assertEqual(loaded["source"], "filebrowser_annual_folders")
+            self.assertEqual(loaded["paths"], saved["paths"])
+            self.assertEqual(set(loaded["roots"]), {"Fotos de 2023", "Fotos de 2024", "Fotos de 2025", "Fotos de 2026"})
+            self.assertEqual(os.stat(store.path).st_mode & 0o777, 0o600)
+
     def test_reset_clears_reviews_queue_and_legacy_manifest(self):
         with tempfile.TemporaryDirectory() as tmp:
             reviews = ReviewStore(os.path.join(tmp, "reviews"))
