@@ -178,6 +178,41 @@ class FileBrowserClient:
         return self.request("GET", "/api/resources/items",
                             query={"path": api_path(path) if path else "/", "source": self.source})
 
+    def tinder_images(self):
+        """Enumerate still images only inside the four agreed annual folders."""
+        roots = ("Fotos de 2023", "Fotos de 2024", "Fotos de 2025", "Fotos de 2026")
+        images = []
+        visited = set()
+        counts = {}
+        def walk(folder, depth=0):
+            if folder in visited:
+                return
+            if depth > 5:
+                raise BridgeError("Estrutura de pastas excede profundidade segura")
+            visited.add(folder)
+            listing = self.list_items(folder)
+            files = listing.get("files", []) if isinstance(listing, dict) else []
+            subfolders = listing.get("folders", []) if isinstance(listing, dict) else []
+            found = []
+            for item in files:
+                name = item if isinstance(item, str) else item.get("name", item.get("file", ""))
+                if not isinstance(name, str) or not name:
+                    continue
+                relative = safe_relative_path(folder + "/" + name)
+                if is_image_path(relative):
+                    found.append(relative)
+            images.extend(found)
+            for item in subfolders:
+                name = item if isinstance(item, str) else item.get("name", item.get("path", ""))
+                if isinstance(name, str) and name:
+                    child = name.lstrip("/") if name.startswith(folder + "/") else folder + "/" + name.lstrip("/")
+                    walk(safe_relative_path(child), depth + 1)
+            counts[folder] = counts.get(folder, 0) + len(found)
+        for root in roots:
+            walk(root)
+        return {"paths": sorted(set(images)),
+                "counts": {root: sum(v for k, v in counts.items() if k == root or k.startswith(root + "/")) for root in roots}}
+
     def search(self, path: str, query: str, limit: int = 1000, newer_than=None, older_than=None):
         if not isinstance(query, str) or len(query.strip()) < 3 or len(query) > 256:
             raise BridgeError("Consulta de busca inválida")
@@ -528,8 +563,8 @@ class N8nManifestClient:
 
 class ReviewStore:
     """Append-only human decisions; source photos are never changed."""
-    ALLOWED = {"1-2_LAB", "NAO_INTERESSA", "REVISAR"}
-    GROUPS = {"MINIATURAS_3D", "BRINCOS", "INSTITUCIONAL"}
+    ALLOWED = {"NAO_INTERESSA", "UM_DOIS_LAB_PRODUTOS", "UM_DOIS_LAB_INSTITUCIONAL"}
+    GROUPS = set()
 
     def __init__(self, path: str = "/data/reviews.jsonl"):
         self.path = path
@@ -554,11 +589,8 @@ class ReviewStore:
         path = safe_relative_path(path)
         if relevance_class not in self.ALLOWED:
             raise BridgeError("Classificação de relevância inválida")
-        if relevance_class == "1-2_LAB":
-            if top_group not in self.GROUPS and not (phase_one and top_group is None):
-                raise BridgeError("Selecione o grupo principal para conteúdo da 1-2 Lab")
-        elif top_group is not None:
-            raise BridgeError("Grupo só pode ser informado para itens 1-2_LAB")
+        if top_group is not None:
+            raise BridgeError("A classificação manual não utiliza grupos adicionais")
         event = {"path": path, "relevance_class": relevance_class,
                  "top_group": top_group, "updated_at": datetime.now(timezone.utc).isoformat()}
         os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
@@ -574,6 +606,17 @@ class ReviewStore:
             finally:
                 os.close(fd)
         return event
+
+    def reset(self):
+        os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
+        with self.lock:
+            fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            try:
+                os.fchmod(fd, 0o600)
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+        return {"ok": True, "cleared": True}
 
 
 class ManifestSnapshotStore:
@@ -739,6 +782,17 @@ class DecisionQueue:
     def list_latest(self):
         return list(self._latest().values())
 
+    def reset(self):
+        os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
+        with self.lock:
+            fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            try:
+                os.fchmod(fd, 0o600)
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+        return {"ok": True, "cleared": True}
+
     def acknowledge(self, decisions):
         if not isinstance(decisions, list) or not 1 <= len(decisions) <= 100:
             raise BridgeError("Confirmações ausentes ou fora do limite", 400)
@@ -881,30 +935,13 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
                 elif route == "/v1/reviews":
                     self._send(200, reviews.list_latest())
                 elif route == "/v1/tinder":
-                    snapshot = manifest_store.load()
-                    items = snapshot.get("items", [])
-                    local_reviews = set(reviews.list_latest())
-                    queued = {item.get("asset_path", "").lstrip("/") for item in decision_queue.list_latest()
-                              if item.get("status") in ("PENDING", "CONFIRMED")}
-                    pending = []
-                    image_total = 0
-                    for item in items:
-                        path = item.get("asset_path")
-                        if not isinstance(path, str) or not path.startswith("/"):
-                            continue
-                        relative = safe_relative_path(path[1:])
-                        if not is_image_path(relative):
-                            continue
-                        image_total += 1
-                        row_ids = item.get("pending_row_ids", [])
-                        suggestions = item.get("suggestions", [])
-                        if not row_ids or relative in local_reviews or relative in queued:
-                            continue
-                        if any(x.get("human_decision") or x.get("review_status") == "ACEITO_AUTOMATICAMENTE" for x in suggestions):
-                            continue
-                        pending.append(relative)
-                    self._send(200, {"paths": pending, "total": image_total,
-                                     "completed": max(0, image_total - len(pending))})
+                    inventory = bridge.tinder_images() if bridge is not None else {"paths": [], "counts": {}}
+                    all_images = inventory["paths"]
+                    local_reviews = reviews.list_latest()
+                    pending = [path for path in all_images if path not in local_reviews]
+                    self._send(200, {"paths": pending, "total": len(all_images),
+                                     "completed": len(all_images) - len(pending),
+                                     "counts": inventory["counts"]})
                 elif route == "/v1/suggestions":
                     snapshot = manifest_store.load()
                     snapshot["decisions"] = decision_queue.list_latest()
@@ -932,6 +969,28 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
             route, allowed = self._route()
             if not allowed or route is None:
                 self._send(403, {"error": "forbidden"})
+                return
+            if route == "/v1/tinder/reset":
+                if not self._authorized() and not self._same_origin():
+                    self._send(403, {"error": "same_origin_required"})
+                    return
+                try:
+                    length = int(self.headers.get("Content-Length", "0"))
+                    if length > 1024:
+                        raise BridgeError("Corpo excede 1 KiB")
+                    if length:
+                        body = json.loads(self.rfile.read(length).decode("utf-8"))
+                        if not isinstance(body, dict) or body.get("confirm") != "ZERAR_CLASSIFICACOES":
+                            raise BridgeError("Confirmação de reinício inválida")
+                    reviews.reset()
+                    decision_queue.reset()
+                    manifest_store.save({"items": [], "totalRows": 0, "totalAssets": 0})
+                    self._send(200, {"ok": True, "reviews_cleared": True,
+                                     "decisions_cleared": True, "legacy_manifest_cleared": True})
+                except (UnicodeDecodeError, json.JSONDecodeError):
+                    self._send(400, {"error": "JSON inválido"})
+                except BridgeError as exc:
+                    self._send(exc.status, {"error": str(exc)})
                 return
             if route == "/v1/manifest/sync":
                 if not self._authorized():
@@ -1010,15 +1069,18 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
                     if not 0 < length <= 16384:
                         raise BridgeError("Corpo inválido")
                     body = json.loads(self.rfile.read(length).decode("utf-8"))
-                    if not isinstance(body, dict) or body.get("decision") not in ("1-2_LAB", "NAO_INTERESSA"):
+                    allowed_decisions = ("NAO_INTERESSA", "UM_DOIS_LAB_PRODUTOS", "UM_DOIS_LAB_INSTITUCIONAL")
+                    if not isinstance(body, dict) or body.get("decision") not in allowed_decisions:
                         raise BridgeError("Decisão inválida")
                     path = safe_relative_path(body.get("path"))
+                    if path.split("/", 1)[0] not in ("Fotos de 2023", "Fotos de 2024", "Fotos de 2025", "Fotos de 2026") or not is_image_path(path):
+                        raise BridgeError("Fotografia fora do escopo anual")
                     if bridge is None:
                         raise BridgeError("Ponte não configurada", 503)
                     metadata = bridge.inspect(path)
                     if not isinstance(metadata, dict) or not str(metadata.get("type", "")).lower().startswith("image/"):
                         raise BridgeError("Somente imagens", 415)
-                    self._send(200, reviews.save(path, body["decision"], phase_one=True))
+                    self._send(200, reviews.save(path, body["decision"]))
                 except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
                     self._send(400, {"error": "JSON inválido"})
                 except BridgeError as exc:
