@@ -468,8 +468,8 @@ class N8nManifestClient:
         # The bridge key stays server-side. The n8n webhook validates this
         # header; it is never exposed to the browser or included in URLs.
         headers = {"Accept": "application/json", "X-Bridge-Key": self.api_key}
-        if source == "core.ingress":
-            headers["X-Hass-Source"] = "core.ingress"
+        # X-Hass-Source is an HA proxy assertion, not an identity header for
+        # n8n. Never forward the browser/Ingress source marker across services.
         if data is not None:
             headers["Content-Type"] = "application/json"
         req = Request(self.base_url + "/" + endpoint, data=data, headers=headers, method=method)
