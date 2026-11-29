@@ -1,12 +1,12 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.72",
+  "addon_version": "0.1.0-dev.73",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "b1801fbeeb010daa93da71076821c8eee621ec74",
+  "source_commit": "c1b25a16e58e0f51df45685c9f38bb05479a16da",
   "source_worktree": {
     "state": "clean",
     "status_entries": [],
-    "fingerprint_sha256": "9a9c9ddbbcf72a5e4921c8d98bda389ca7696f3f3c5505fc9ff77cdc2e2318dc"
+    "fingerprint_sha256": "4ecae3f64ab6a550f478077d57ba40f327ec145e7f1273d23b0e1f8f1170c548"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -16,17 +16,17 @@
   },
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
-  "npm_lockfile_sha256": "c65c9a6455d65721611851973e73dea118741f8e5918eed246e740df1149b02e",
-  "package_manifest_sha256": "45864090bdb2ac0ad4b1984884a8125e6bc6876d432656f1e8d1f7638c1d103e",
+  "npm_lockfile_sha256": "16a389f362fc2f3673800dba1e11318b0ea44199b815a98935b163c152b3a957",
+  "package_manifest_sha256": "d76900e4a4c635db7a2e1289edac8afe6724105717210d1233a7e7f9d9b17f10",
   "build_strategy": "Supervisor Docker multi-stage build; npm ci + npm test + npm run build on target architecture",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "93e26225ba72aa63518226ec224789953ec73b393cd22cbdccb990363a750e08"
+      "sha256": "a270fb8baad26c278343fa60a7ea71d3a374bea5e232ce81a9c81d9c00ca27da"
     },
     {
       "path": "config.yaml",
-      "sha256": "ae19a131a363ef4d6b38c660af9abd0bb7cb94a451b69bd059006baa16ae3f4b"
+      "sha256": "5a18a8c3fdd47ad29fbca08a0ba8a2584c9616c03961dcb0590422d2ff534a4a"
     },
     {
       "path": "config/design-system.lock.json",
@@ -58,11 +58,11 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "c65c9a6455d65721611851973e73dea118741f8e5918eed246e740df1149b02e"
+      "sha256": "16a389f362fc2f3673800dba1e11318b0ea44199b815a98935b163c152b3a957"
     },
     {
       "path": "package.json",
-      "sha256": "4b8e9b86626f53cd6283f7af7b84c7992b83a8df1e7cfe5652663561c0c0d101"
+      "sha256": "1ca6c8583dd00e13c29ab0aa57a975c3a7357684d9fc8265d671c02e767311a2"
     },
     {
       "path": "public/brand-icon.png",
@@ -110,7 +110,7 @@
     },
     {
       "path": "server/kanban.mjs",
-      "sha256": "8829d8fb5604c66058e9c29c527b8d9f98a71fe29f68a387c01d400cd61d3b59"
+      "sha256": "74b40ee80b9eced17abc5c32b6c3e3a26911af9db2fdb25ecff92faca2b311d3"
     },
     {
       "path": "server/ledger.mjs",
@@ -150,7 +150,11 @@
     },
     {
       "path": "src/kanban-api.ts",
-      "sha256": "5ca2667ff6d8b546ed0799a273efa3ef0088eeac6914e3773279e8f4b7175720"
+      "sha256": "476f2879899672d2c488ecd7517068e2c0a4a60ae20a2c3f5a2094fa47c0f9ca"
+    },
+    {
+      "path": "src/kanban-order.ts",
+      "sha256": "5deeee49aa147c0e364b0f48c65bf7dc64553d646a4d81c4072d45aa2d38c7f8"
     },
     {
       "path": "src/main.ts",
@@ -166,11 +170,11 @@
     },
     {
       "path": "src/project-kanban.css",
-      "sha256": "d0d57792613954c8dec84edb3e5041eabdff2ee2f89b6401cb339ec088f48ad4"
+      "sha256": "573513f7560ddc2c47b0c061d279c6f2dc4e2bc86d1e056f7cfca4c18e97cc0c"
     },
     {
       "path": "src/project-kanban.ts",
-      "sha256": "5efedcc8379d0090905373fae88dff2948551518ab9cf42237fbcb8b9fe279eb"
+      "sha256": "013ab06815ee610c3df6e71078a46a88d31360c324892281819fe316dbe42397"
     },
     {
       "path": "src/project-navigation.ts",
@@ -229,8 +233,12 @@
       "sha256": "d371df621339bb2020ad5a9577dfc01d1951d780b73115129555c33f5dcd78ba"
     },
     {
+      "path": "tests/kanban-order.test.mjs",
+      "sha256": "81d412c3a3283024c0b36987f150bfbc68be8c22f06877ca0b0dabfd3011e256"
+    },
+    {
       "path": "tests/kanban.test.mjs",
-      "sha256": "47203af0842103711bc8422d42c14f026ad6e5ed0533779bb1a1830bd65010f3"
+      "sha256": "7964477e909018c8e5aa835488f8d46318e8455241f66c861203bab643298d91"
     },
     {
       "path": "tests/layout.test.mjs",
@@ -258,7 +266,7 @@
     },
     {
       "path": "tests/project-context-ui.test.mjs",
-      "sha256": "6d8dc8f7e7fec82c62784c562fcedde2208270327d7a2db0e43e1bdec77403bc"
+      "sha256": "c7e4417b19920269758f6367922c963d7499fdbdba1a1474e095800062834576"
     },
     {
       "path": "tests/project-navigation.test.mjs",

@@ -1,3 +1,12 @@
+## 0.1.0-dev.73 — 29/11/2026
+
+- Restaura a movimentação e reordenação otimistas do Kanban: o card aparece imediatamente no destino com indicação de confirmação pendente.
+- Bloqueia movimentos concorrentes enquanto o GitHub grava; em falha, restaura o snapshot e preserva a mensagem de erro após a releitura.
+- Corrige a semântica de arrastar sobre um card (inserção antes do alvo) e soltar no fim de uma coluna, inclusive vazia.
+- Adiciona testes de ordenação de drop e regressões da interface para estado pendente, bloqueio global, rollback e feedback.
+- Reforça a decisão de reutilizar Projects V2 existentes: o Portal não cria novos quadros automaticamente e oferece o link de Projects do repositório quando não encontra um.
+- Suíte completa Vitest e build TypeScript/Vite serão executados pelo Supervisor durante a atualização ARM64; não declarar homologação visual/funcional sem ensaio pelo Ingress.
+
 ## 0.1.0-dev.72 — 29/11/2026
 
 - Corrige a paginação completa de `ProjectV2.repositories` e a classificação das associações por quadro.

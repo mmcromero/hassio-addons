@@ -105,31 +105,25 @@ describe("GitHub Projects V2 no detalhe do projeto", () => {
     expect(board.repositories).toEqual([]);
     expect(calls.some(call => JSON.parse(call.init.body || "{}").query?.includes("linkProjectV2ToRepository"))).toBe(false);
   });
-  it("cria um Project V2 sem repositoryId e oferece o vínculo manual", async () => {
+  it("não cria Projects V2 quando o repositório não possui quadro existente", async () => {
     const { client, calls, boards } = fixture({ linked: false, title: "Quadro de outro projeto", repositories: ["mmcromero/outro"] });
     const setup = await client.ensureBoard({ projectId: "portal-governanca" });
-    expect(setup.action).toBe("created_unlinked");
-    expect(boards).toHaveLength(2);
-    const created = boards.find(entry => entry.id === setup.boardId);
-    expect(created?.title).toBe("Portal de Governança");
-    expect(created?.repositories).toEqual([]);
-    const createCall = calls.find(call => JSON.parse(call.init.body || "{}").query?.includes("createProjectV2"));
-    expect(createCall).toBeDefined();
-    expect(JSON.parse(createCall.init.body).variables).toEqual({ owner: "USER_1", title: "Portal de Governança" });
-    expect(setup.repositoryProjectsUrl).toBe("https://github.com/mmcromero/portal-governanca/projects");
+    expect(setup.action).toBe("not_found");
+    expect(setup.boardId).toBeNull();
+    expect(boards).toHaveLength(1);
+    expect(calls.some(call => JSON.parse(call.init.body || "{}").query?.includes("createProjectV2"))).toBe(false);
     expect(calls.some(call => JSON.parse(call.init.body || "{}").query?.includes("linkProjectV2ToRepository"))).toBe(false);
-    expect(calls.some(call => JSON.parse(call.init.body || "{}").query?.includes("updateProjectV2Field"))).toBe(true);
   });
-  it("reconhece o quadro depois que o proprietário conclui o vínculo pela interface do GitHub", async () => {
-    const { client, boards } = fixture({ linked: false, title: "Quadro de outro projeto", repositories: ["mmcromero/outro"] });
+  it("reconhece o quadro existente depois que o proprietário conclui o vínculo no GitHub", async () => {
+    const { client, board } = fixture({ linked: false, title: "Portal de Governança", repositories: [] });
     const setup = await client.ensureBoard({ projectId: "portal-governanca" });
-    const created = boards.find(entry => entry.id === setup.boardId);
-    created.repositories.push("mmcromero/portal-governanca");
+    expect(setup.action).toBe("needs_link");
+    board.repositories.push("mmcromero/portal-governanca");
     const verified = await client.ensureBoard({ projectId: "portal-governanca", refresh: true });
     expect(verified.action).toBe("already_linked");
-    expect(verified.boardId).toBe(created.id);
+    expect(verified.boardId).toBe(board.id);
     const result = await client.getBoard({ projectId: "portal-governanca" });
-    expect(result.board?.board.id).toBe(created.id);
+    expect(result.board?.board.id).toBe(board.id);
   });
   it("não reutiliza um quadro homônimo já associado a outro projeto", async () => {
     const { client, calls } = fixture({ linked: false, title: "Portal de Governança", repositories: ["mmcromero/outro"] });

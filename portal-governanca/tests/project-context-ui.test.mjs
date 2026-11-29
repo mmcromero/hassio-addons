@@ -85,3 +85,46 @@ describe("central de projeto e contexto universal",()=>{
   expect(main).toContain("projectId === 'portal-governanca' ? buildEvidencePanel()");
  });
 });
+
+
+describe("Kanban — interação otimista e confirmação remota", () => {
+  it("mostra o card na posição de destino antes da confirmação", () => {
+    expect(kanban).toContain("const snapshot = board.items.map(entry => ({ ...entry }))");
+    expect(kanban).toContain("board.items = remaining");
+    expect(kanban).toContain("state.pendingItemId = item.id");
+    expect(kanban).toContain("Aguardando confirmação do GitHub");
+    expect(kanban).toContain("Aguardando confirmação");
+    expect(kanban).toContain('class="pk-card ' + "' + (state.pendingItemId === item.id ? \"is-pending\" : \"\")");
+  });
+  it("bloqueia novos movimentos e reordenações enquanto há gravação pendente", () => {
+    expect(kanban).toContain("if (!card || state!.busy)");
+    expect(kanban).toContain("state!.busy || !state!.board");
+    expect(kanban).toContain("if (!state.board || state.busy) return");
+    expect(kanban).toContain("state.busy = true; state.pendingItemId");
+  });
+  it("restaura snapshot após falha e mantém o feedback depois da releitura", () => {
+    expect(kanban).toContain("board.items = snapshot");
+    expect(kanban).toContain("Movimentação não confirmada; posição anterior restaurada.");
+    expect(kanban).toContain("Reordenação não confirmada; posição anterior restaurada.");
+    expect(kanban).toContain("const operationError = state.error, operationMessage = state.message");
+    expect(kanban).toContain("if (!state.error && operationError)");
+  });
+  it("preserva a posição relativa ao card-alvo e a inserção no fim da coluna", () => {
+    expect(kanban).toContain("previousItemIdForDrop(state!.board.items, itemId, anchor.id, anchor.columnId)");
+    expect(kanban).toContain("lastItemIdInColumn(state!.board.items, itemId, columnId)");
+    expect(kanban).toContain("void move(root, state!, anchor.columnId, afterItemId, true)");
+    expect(kanban).toContain("void move(root, state!, columnId, afterItemId, true)");
+  });
+  it("mantém o diálogo Mover conectado ao mesmo fluxo de gravação", () => {
+    expect(kanban).toContain('if (kind === "move") void move(root, state!, String(data.get("column") || ""))');
+    expect(kanban).toContain("Gravar no GitHub");
+  });
+  it("não cria quadro e oferece acesso ao Projects do repositório quando não encontra um existente", () => {
+    expect(kanban).toContain('state.setup?.action === "needs_link"');
+    expect(kanban).toContain("Nenhum quadro existente foi localizado.");
+    expect(kanban).toContain("O Portal não cria quadros automaticamente.");
+    expect(server).not.toContain("createProjectV2");
+    expect(kanban).toContain("state.setup?.repositoryProjectsUrl");
+    expect(kanban).not.toContain("created_unlinked");
+  });
+});

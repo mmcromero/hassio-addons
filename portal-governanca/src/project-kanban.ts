@@ -1,14 +1,15 @@
 import "./project-kanban.css";
+import { lastItemIdInColumn, previousItemIdForDrop } from "./kanban-order";
 import { createProjectKanbanCard, diagnoseProjectKanban, ensureProjectKanban, getProjectKanban, getProjectKanbanCard, moveProjectKanbanCard, reorderProjectKanbanCard, updateProjectKanbanColumns, type KanbanBoard, type KanbanBoardSummary, type KanbanCardDetail, type KanbanDiagnosticResponse, type KanbanItem, type KanbanSetupResponse } from "./kanban-api";
 
 type Dialog = "details" | "move" | "create" | "columns" | null;
-type State = { projectId: string; root: HTMLElement | null; loaded: boolean; loading: boolean; busy: boolean; error: string; message: string; setup: KanbanSetupResponse | null; boards: KanbanBoardSummary[]; board: KanbanBoard | null; selectedBoardId: string | null; search: string; dialog: Dialog; itemId: string | null; detail: KanbanCardDetail | null; detailLoading: boolean; columnsDraft: { id: string | null; name: string; color: string }[]; diagnosticLoading: boolean; diagnostic: KanbanDiagnosticResponse | null; diagnosticError: string };
+type State = { projectId: string; root: HTMLElement | null; loaded: boolean; loading: boolean; busy: boolean; pendingItemId: string | null; error: string; message: string; setup: KanbanSetupResponse | null; boards: KanbanBoardSummary[]; board: KanbanBoard | null; selectedBoardId: string | null; search: string; dialog: Dialog; itemId: string | null; detail: KanbanCardDetail | null; detailLoading: boolean; columnsDraft: { id: string | null; name: string; color: string }[]; diagnosticLoading: boolean; diagnostic: KanbanDiagnosticResponse | null; diagnosticError: string };
 const states = new Map<string, State>();
 const esc = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] || c));
 const kindLabel = (kind: KanbanItem["kind"]) => kind === "pull_request" ? "Pull request" : kind === "draft" ? "Rascunho" : "Issue";
 const numberLabel = (item: KanbanItem) => item.number ? (item.kind === "pull_request" ? "PR #" : "#") + item.number : "Rascunho";
 const stateLabel = (state: string | null) => !state ? "Sem estado" : state.toLowerCase() === "open" ? "Aberta" : state.toLowerCase() === "closed" ? "Fechada" : state;
-function createState(projectId: string): State { return { projectId, root: null, loaded: false, loading: false, busy: false, error: "", message: "", setup: null, boards: [], board: null, selectedBoardId: null, search: "", dialog: null, itemId: null, detail: null, detailLoading: false, columnsDraft: [], diagnosticLoading: false, diagnostic: null, diagnosticError: "" }; }
+function createState(projectId: string): State { return { projectId, root: null, loaded: false, loading: false, busy: false, pendingItemId: null, error: "", message: "", setup: null, boards: [], board: null, selectedBoardId: null, search: "", dialog: null, itemId: null, detail: null, detailLoading: false, columnsDraft: [], diagnosticLoading: false, diagnostic: null, diagnosticError: "" }; }
 function filteredItems(state: State): KanbanItem[] {
   const query = state.search.trim().toLocaleLowerCase("pt-BR");
   return (state.board?.items || []).filter(item => !query || (item.title + " " + (item.number || "") + " " + kindLabel(item.kind)).toLocaleLowerCase("pt-BR").includes(query));
@@ -20,7 +21,7 @@ function lanes(state: State): string {
   return groups.map(group => {
     const cards = filteredItems(state).filter(item => (item.columnId || "") === group.id);
     return '<section class="pk-lane" ' + (group.id ? 'data-drop-column="' + esc(group.id) + '"' : '') + ' style="--pk-lane-color:var(--pk-' + esc(group.color) + ',#98a2b3)"><header class="pk-lane-head"><h4>' + esc(group.name) + '</h4><span class="pk-count">' + cards.length + '</span></header><div class="pk-lane-stack">' +
-      (cards.length ? cards.map(item => '<article class="pk-card" draggable="true" data-kanban-item="' + esc(item.id) + '" data-column-id="' + esc(item.columnId || '') + '"><div class="pk-card-meta"><span>' + esc(numberLabel(item)) + '</span><span class="pk-kind">' + esc(kindLabel(item.kind)) + '</span></div><h5>' + esc(item.title) + '</h5><div class="pk-card-foot"><span class="pk-state ' + (item.state?.toLowerCase() === "closed" ? "is-closed" : "") + '">' + esc(stateLabel(item.state)) + '</span><div class="pk-card-actions"><button type="button" data-action="details" data-item="' + esc(item.id) + '">Detalhes</button><button type="button" data-action="move" data-item="' + esc(item.id) + '" ' + (state.busy ? "disabled" : "") + '>Mover</button></div></div></article>').join("") : '<p class="pk-empty">' + (state.search ? "Nenhum card corresponde à busca." : "Nenhum card nesta coluna.") + '</p>') +
+      (cards.length ? cards.map(item => '<article class="pk-card ' + (state.pendingItemId === item.id ? "is-pending" : "") + '" draggable="' + (!state.busy) + '" data-kanban-item="' + esc(item.id) + '" data-column-id="' + esc(item.columnId || '') + '" aria-busy="' + (state.pendingItemId === item.id) + '"><div class="pk-card-meta"><span>' + esc(numberLabel(item)) + '</span><span class="pk-kind">' + esc(kindLabel(item.kind)) + '</span>' + (state.pendingItemId === item.id ? '<span class="pk-pending-label">Aguardando confirmação</span>' : '') + '</div><h5>' + esc(item.title) + '</h5><div class="pk-card-foot"><span class="pk-state ' + (item.state?.toLowerCase() === "closed" ? "is-closed" : "") + '">' + esc(stateLabel(item.state)) + '</span><div class="pk-card-actions"><button type="button" data-action="details" data-item="' + esc(item.id) + '" ' + (state.busy ? "disabled" : "") + '>Detalhes</button><button type="button" data-action="move" data-item="' + esc(item.id) + '" ' + (state.busy ? "disabled" : "") + '>Mover</button></div></div></article>').join("") : '<p class="pk-empty">' + (state.search ? "Nenhum card corresponde à busca." : "Nenhum card nesta coluna.") + '</p>') +
       '</div></section>';
   }).join("");
 }
@@ -66,13 +67,13 @@ function render(root: HTMLElement, state: State): void {
   const selector = state.boards.length > 1 ? '<label class="pk-board-select"><span>Quadro</span><select data-board><option value="">Selecione</option>' + state.boards.map(board => '<option value="' + esc(board.id) + '" ' + (state.selectedBoardId === board.id ? "selected" : "") + '>' + esc(board.title) + ' · #' + board.number + '</option>').join("") + '</select></label>' : "";
   const toolbar = '<div class="pk-toolbar"><label class="pk-search"><span class="pk-sr-only">Pesquisar cards</span><input type="search" data-search placeholder="Pesquisar Issue ou card" value="' + esc(state.search) + '"></label>' + selector + '<button type="button" data-action="columns" ' + (!state.board || state.busy ? "disabled" : "") + '>Colunas</button><button type="button" data-action="refresh" ' + (state.loading || state.busy ? "disabled" : "") + '>Atualizar</button><button type="button" class="pk-primary" data-action="create" ' + (!state.board || state.busy ? "disabled" : "") + '>+ Novo card</button></div>';
   let content = "";
-  const setupNeedsLink = Boolean(state.setup && (state.setup.action === "needs_link" || state.setup.action === "created_unlinked") && state.setup.repositoryProjectsUrl);
-  const linkPanel = setupNeedsLink ? '<div class="pk-panel pk-link-panel"><strong>' + (state.setup?.action === "created_unlinked" ? "Quadro criado. Falta vinculá-lo ao repositório." : "Quadro encontrado. Falta vinculá-lo ao repositório.") + '</strong><p>O quadro <strong>' + esc(state.setup?.boardTitle || "deste projeto") + '</strong> está pronto. No GitHub, abra Projects, clique em <strong>Link a project</strong> e selecione esse quadro. O endereço abaixo já aponta para o repositório correto: ' + esc(state.setup?.repositoryFullName || "") + '.</p>' + (state.setup?.warning ? '<p>' + esc(state.setup.warning) + '</p>' : '') + '<a class="pk-primary" href="' + esc(state.setup?.repositoryProjectsUrl || "") + '" target="_blank" rel="noopener noreferrer">Abrir Projects do repositório ↗</a><button type="button" data-action="diagnostic" ' + (state.loading || state.busy || state.diagnosticLoading ? "disabled" : "") + '>Diagnosticar acesso ao GitHub</button><button type="button" data-action="refresh" ' + (state.loading || state.busy || state.diagnosticLoading ? "disabled" : "") + '>Já vinculei — verificar</button>' + diagnosticMarkup(state) + '</div>' : "";
-  if (state.loading && !state.board) content = '<div class="pk-panel" role="status">Localizando ou preparando o quadro deste projeto…</div>';
+  const setupNeedsLink = Boolean(state.setup && (state.setup.action === "needs_link") && state.setup.repositoryProjectsUrl);
+  const linkPanel = setupNeedsLink ? '<div class="pk-panel pk-link-panel"><strong>' + "Quadro encontrado. Falta vinculá-lo ao repositório." + '</strong><p>O quadro <strong>' + esc(state.setup?.boardTitle || "deste projeto") + '</strong> está pronto. No GitHub, abra Projects, clique em <strong>Link a project</strong> e selecione esse quadro. O endereço abaixo já aponta para o repositório correto: ' + esc(state.setup?.repositoryFullName || "") + '.</p>' + (state.setup?.warning ? '<p>' + esc(state.setup.warning) + '</p>' : '') + '<a class="pk-primary" href="' + esc(state.setup?.repositoryProjectsUrl || "") + '" target="_blank" rel="noopener noreferrer">Abrir Projects do repositório ↗</a><button type="button" data-action="diagnostic" ' + (state.loading || state.busy || state.diagnosticLoading ? "disabled" : "") + '>Diagnosticar acesso ao GitHub</button><button type="button" data-action="refresh" ' + (state.loading || state.busy || state.diagnosticLoading ? "disabled" : "") + '>Já vinculei — verificar</button>' + diagnosticMarkup(state) + '</div>' : "";
+  if (state.loading && !state.board) content = '<div class="pk-panel" role="status">Localizando o quadro existente deste projeto…</div>';
   else if (state.error && !state.board) content = '<div class="pk-panel pk-error" role="alert"><strong>Não foi possível carregar o Kanban.</strong><p>' + esc(state.error) + '</p><button type="button" data-action="refresh">Tentar novamente</button></div>';
   else if (state.setup?.action === "indeterminate" && !state.board && !state.boards.length) content = '<div class="pk-panel" role="status"><strong>Associação indeterminada</strong><p>' + esc(state.setup.warning || "") + '</p><button type="button" data-action="diagnostic" ' + (state.diagnosticLoading ? "disabled" : "") + '>Diagnosticar acesso ao GitHub</button>' + diagnosticMarkup(state) + '</div>';
   else if (setupNeedsLink && !state.board) content = linkPanel;
-  else if (!state.boards.length && !state.board) content = '<div class="pk-panel"><strong>Nenhum quadro disponível.</strong><p>Não foi possível localizar ou criar o GitHub Project. Atualize para tentar novamente.</p></div>';
+  else if (!state.boards.length && !state.board) content = '<div class="pk-panel"><strong>Nenhum quadro existente foi localizado.</strong><p>O Portal não cria quadros automaticamente. Se este repositório já tiver um Project V2, vincule-o pelo GitHub; se não tiver, crie-o por lá e depois atualize esta tela.</p>'+ (state.setup?.repositoryProjectsUrl ? '<a class="pk-primary" href="' + esc(state.setup.repositoryProjectsUrl) + '" target="_blank" rel="noopener noreferrer">Abrir Projects do repositório ↗</a>' : "") + '<button type="button" data-action="diagnostic" '+ (state.diagnosticLoading ? "disabled" : "") + '>Diagnosticar acesso ao GitHub</button><button type="button" data-action="refresh">Atualizar</button>'+ diagnosticMarkup(state) + '</div>';
   else if (!state.board) content = '<div class="pk-panel"><strong>Selecione o quadro deste projeto.</strong><p>Mais de um Project V2 está vinculado aos repositórios cadastrados.</p>' + (state.boards.length > 1 ? '<select data-board><option value="">Selecione um quadro</option>' + state.boards.map(board => '<option value="' + esc(board.id) + '">' + esc(board.title) + ' · #' + board.number + '</option>').join("") + '</select>' : '') + '</div>';
   else content = linkPanel + '<div class="pk-board-heading"><div><h4>' + esc(state.board.board.title) + '</h4><p>GitHub Projects V2 · ' + state.board.items.length + ' cards · ' + state.board.columns.length + ' colunas</p></div><a href="' + esc(state.board.board.url) + '" target="_blank" rel="noopener noreferrer">Abrir quadro no GitHub ↗</a></div><div class="pk-board-scroll"><div class="pk-board">' + lanes(state) + '</div></div>';
   const feedback = state.error ? '<p class="pk-feedback is-error" role="alert">' + esc(state.error) + '</p>' : state.message ? '<p class="pk-feedback is-success" role="status">' + esc(state.message) + '</p>' : '<p class="pk-feedback" aria-live="polite">' + (state.loading ? "Sincronizando…" : state.board ? "Sincronizado com GitHub Projects V2." : "") + '</p>';
@@ -113,27 +114,75 @@ async function details(root: HTMLElement, state: State, itemId: string): Promise
   catch (error) { state.error = error instanceof Error ? error.message : "Não foi possível abrir o card."; }
   finally { state.detailLoading = false; render(state.root || root, state); }
 }
-async function move(root: HTMLElement, state: State, toColumnId: string): Promise<void> {
-  if (!state.board || !state.itemId || state.busy) return;
-  const item = state.board.items.find(entry => entry.id === state.itemId); if (!item) return;
-  state.busy = true; state.error = ""; state.message = "Movendo card no GitHub…"; render(state.root || root, state);
+async function move(root: HTMLElement, state: State, toColumnId: string, afterItemId: string | null = null, persistOrder = false): Promise<void> {
+  if (!state.board || !state.itemId || state.busy || !toColumnId) return;
+  const board = state.board, item = board.items.find(entry => entry.id === state.itemId); if (!item || item.columnId === toColumnId) return;
+  const snapshot = board.items.map(entry => ({ ...entry }));
+  const moved = { ...item, columnId: toColumnId };
+  const remaining = board.items.filter(entry => entry.id !== item.id);
+  const anchorIndex = afterItemId ? remaining.findIndex(entry => entry.id === afterItemId && entry.columnId === toColumnId) : -1;
+  if (afterItemId && anchorIndex < 0) return;
+  if (anchorIndex >= 0) remaining.splice(anchorIndex + 1, 0, moved);
+  else {
+    const firstInColumn = remaining.findIndex(entry => entry.columnId === toColumnId);
+    remaining.splice(firstInColumn < 0 ? remaining.length : firstInColumn, 0, moved);
+  }
+  board.items = remaining;
+  state.dialog = null; state.busy = true; state.pendingItemId = item.id; state.error = "";
+  state.message = "Aguardando confirmação do GitHub…"; render(state.root || root, state);
   try {
-    const result = await moveProjectKanbanCard({ projectId: state.projectId, boardId: state.board.board.id, itemId: item.id, toColumnId, expectedColumnId: item.columnId });
-    state.dialog = null; state.message = result.verified ? "Movimentação confirmada no GitHub." : "O GitHub recebeu a ação, mas a releitura não confirmou a coluna.";
-    await load(state.root || root, state, true);
-  } catch (error) { state.error = error instanceof Error ? error.message : "Não foi possível mover o card."; }
-  finally { state.busy = false; render(state.root || root, state); }
+    const result = await moveProjectKanbanCard({ projectId: state.projectId, boardId: board.board.id, itemId: item.id, toColumnId, expectedColumnId: item.columnId });
+    if (!result.verified) throw new Error("O GitHub não confirmou a nova coluna.");
+    if (persistOrder) {
+      const ordered = await reorderProjectKanbanCard({ projectId: state.projectId, boardId: board.board.id, itemId: item.id, afterItemId, expectedColumnId: toColumnId });
+      if (!ordered.verified) throw new Error("O GitHub não confirmou a posição do card.");
+    }
+    state.dialog = null; state.message = "Movimentação confirmada no GitHub.";
+  } catch (error) {
+    board.items = snapshot;
+    state.error = error instanceof Error ? error.message : "Não foi possível mover o card.";
+    state.message = "Movimentação não confirmada; posição anterior restaurada.";
+  } finally {
+    state.pendingItemId = null;
+    const operationError = state.error, operationMessage = state.message;
+    try {
+      await load(state.root || root, state, true);
+      if (!state.error && operationError) { state.error = operationError; state.message = operationMessage; }
+      else if (!state.error && operationMessage) state.message = operationMessage;
+    } finally { state.busy = false; render(state.root || root, state); }
+  }
 }
 async function reorder(root: HTMLElement, state: State, itemId: string, afterItemId: string | null): Promise<void> {
   if (!state.board || state.busy) return;
-  const item = state.board.items.find(entry => entry.id === itemId); if (!item) return;
-  state.busy = true; state.error = ""; state.message = "Reordenando cards no GitHub…"; render(state.root || root, state);
+  const board = state.board, item = board.items.find(entry => entry.id === itemId); if (!item) return;
+  const snapshot = board.items.map(entry => ({ ...entry }));
+  const remaining = board.items.filter(entry => entry.id !== itemId);
+  const anchorIndex = afterItemId ? remaining.findIndex(entry => entry.id === afterItemId && entry.columnId === item.columnId) : -1;
+  if (afterItemId && anchorIndex < 0) return;
+  if (anchorIndex >= 0) remaining.splice(anchorIndex + 1, 0, item);
+  else {
+    const firstInColumn = remaining.findIndex(entry => entry.columnId === item.columnId);
+    remaining.splice(firstInColumn < 0 ? remaining.length : firstInColumn, 0, item);
+  }
+  board.items = remaining;
+  state.busy = true; state.pendingItemId = itemId; state.error = ""; state.message = "Aguardando confirmação da ordem no GitHub…"; render(state.root || root, state);
   try {
-    const result = await reorderProjectKanbanCard({ projectId: state.projectId, boardId: state.board.board.id, itemId, afterItemId, expectedColumnId: item.columnId });
-    state.message = result.verified ? "Ordem confirmada no GitHub." : "A ordem foi enviada, mas a releitura não confirmou a posição.";
-    await load(state.root || root, state, true);
-  } catch (error) { state.error = error instanceof Error ? error.message : "Não foi possível reordenar o card."; }
-  finally { state.busy = false; render(state.root || root, state); }
+    const result = await reorderProjectKanbanCard({ projectId: state.projectId, boardId: board.board.id, itemId, afterItemId, expectedColumnId: item.columnId });
+    if (!result.verified) throw new Error("O GitHub não confirmou a nova ordem.");
+    state.message = "Ordem confirmada no GitHub.";
+  } catch (error) {
+    board.items = snapshot;
+    state.error = error instanceof Error ? error.message : "Não foi possível reordenar o card.";
+    state.message = "Reordenação não confirmada; posição anterior restaurada.";
+  } finally {
+    state.pendingItemId = null;
+    const operationError = state.error, operationMessage = state.message;
+    try {
+      await load(state.root || root, state, true);
+      if (!state.error && operationError) { state.error = operationError; state.message = operationMessage; }
+      else if (!state.error && operationMessage) state.message = operationMessage;
+    } finally { state.busy = false; render(state.root || root, state); }
+  }
 }
 export function mountProjectKanban(root: HTMLElement, projectId: string): void {
   let state = states.get(projectId); if (!state) { state = createState(projectId); states.set(projectId, state); }
@@ -182,10 +231,11 @@ export function mountProjectKanban(root: HTMLElement, projectId: string): void {
       if (targetCard) {
         const anchorId = targetCard.dataset.kanbanItem || "";
         const anchor = state!.board.items.find(entry => entry.id === anchorId);
-        if (!anchor || anchor.id === item.id) return;
+        if (!anchor || anchor.id === item.id || !anchor.columnId) return;
         event.preventDefault();
-        if (anchor.columnId !== item.columnId) { state!.itemId = itemId; void move(root, state!, anchor.columnId || ""); }
-        else void reorder(root, state!, itemId, anchor.id);
+        const afterItemId = previousItemIdForDrop(state!.board.items, itemId, anchor.id, anchor.columnId);
+        if (anchor.columnId !== item.columnId) { state!.itemId = itemId; void move(root, state!, anchor.columnId, afterItemId, true); }
+        else void reorder(root, state!, itemId, afterItemId);
         return;
       }
       const lane = target.closest<HTMLElement>("[data-drop-column]");
@@ -193,11 +243,9 @@ export function mountProjectKanban(root: HTMLElement, projectId: string): void {
       const columnId = lane.dataset.dropColumn || "";
       if (!columnId) return;
       event.preventDefault();
-      if (item.columnId !== columnId) { state!.itemId = itemId; void move(root, state!, columnId); }
-      else {
-        const siblings = state!.board.items.filter(entry => entry.columnId === columnId && entry.id !== itemId);
-        void reorder(root, state!, itemId, siblings.at(-1)?.id || null);
-      }
+      const afterItemId = lastItemIdInColumn(state!.board.items, itemId, columnId);
+      if (item.columnId !== columnId) { state!.itemId = itemId; void move(root, state!, columnId, afterItemId, true); }
+      else void reorder(root, state!, itemId, afterItemId);
     });
     root.addEventListener("submit", event => {
       const form = event.target as HTMLFormElement, kind = form.dataset.form; if (!kind) return; event.preventDefault();

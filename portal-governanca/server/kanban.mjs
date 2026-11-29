@@ -36,9 +36,6 @@ const M_COLUMNS = 'mutation($field:ID!,$options:[ProjectV2SingleSelectFieldOptio
 const COLORS = new Set(["GRAY", "BLUE", "GREEN", "YELLOW", "ORANGE", "RED", "PINK", "PURPLE"]);
 const COLOR_CYCLE = ["BLUE", "YELLOW", "GREEN", "PURPLE", "ORANGE", "RED", "PINK", "GRAY"];
 const M_CREATE = 'mutation($project:ID!,$title:String!,$body:String){addProjectV2DraftIssue(input:{projectId:$project,title:$title,body:$body}){projectItem{id}}}';
-const Q_OWNER = 'query{user(login:"' + OWNER + '"){id}}';
-const M_CREATE_PROJECT = 'mutation($owner:ID!,$title:String!){createProjectV2(input:{ownerId:$owner,title:$title}){projectV2{id number title url}}}';
-const DEFAULT_BOARD_COLUMNS = ["A fazer", "Em execução", "Concluído"];
 
 export class ProjectKanbanError extends Error {
   constructor(message, status = 502, code = "KANBAN_API_ERROR") { super(message); this.name = "ProjectKanbanError"; this.status = status; this.code = code; }
@@ -359,38 +356,13 @@ export function createProjectKanbanClient({ projectsToken = "", issuesToken = ""
         return response("needs_link", target, repository);
       }
 
-      const ownerId = (await graphql(Q_OWNER, {})).user?.id;
-      if (!ownerId) throw new ProjectKanbanError("Não foi possível localizar o proprietário mmcromero no GitHub.", 502, "KANBAN_PROJECT_OWNER_NOT_FOUND");
-      let created;
-      try {
-        // Mesma mutation do add-on Kanban funcional no Home Assistant:
-        // cria o User Project sem repositoryId; o vínculo é concluído na UI do GitHub.
-        created = (await graphql(M_CREATE_PROJECT, { owner: ownerId, title: project.name })).createProjectV2?.projectV2;
-        cache = null; cachedAt = 0;
-      } catch (error) {
-        cache = null; cachedAt = 0;
-        throw new ProjectKanbanError("Não foi possível criar o GitHub Project para " + project.name + ". Verifique a credencial github_projects_token (escopo project). Detalhe: " + text(error?.message || "erro desconhecido", 180), error?.status || 502, "KANBAN_PROJECT_CREATE_FAILED");
-      }
-      if (!created?.id) throw new ProjectKanbanError("GitHub não confirmou a criação do quadro.", 502, "KANBAN_PROJECT_CREATE_UNCONFIRMED");
-
-      let warning = "";
-      try {
-        const fields = arr((await graphql(Q_FIELDS, { id: created.id })).node?.fields?.nodes);
-        const status = fields.find(field => field?.name === STATUS && Array.isArray(field.options));
-        if (!status?.id || !status.options.length) warning = 'O quadro foi criado, mas o campo "Status" não foi encontrado para aplicar as colunas padrão.';
-        else {
-          const options = status.options.map((option, index) => ({ id: option.id, name: DEFAULT_BOARD_COLUMNS[index] || text(option.name, 40), description: "", color: text(option.color, 20) || "GRAY" }));
-          await graphql(M_COLUMNS, { field: status.id, options });
-        }
-      } catch (error) {
-        warning = "O quadro foi criado, mas as colunas padrão não foram renomeadas: " + text(error?.message || "erro desconhecido", 180);
-      }
-
-      cache = null; cachedAt = 0;
-      const verified = (await listProjects()).boards.find(board => board.id === created.id);
-      if (!verified) throw new ProjectKanbanError("O GitHub recebeu a criação, mas o quadro não apareceu na releitura.", 502, "KANBAN_SETUP_NOT_VERIFIED");
-      if (!verified.repositoriesComplete) return uncertain();
-      return response("created_unlinked", verified, project.repositories[0], warning);
+      // O Portal não cria Projects V2. Cada repositório reutiliza seu quadro existente.
+      return response(
+        "not_found",
+        null,
+        project.repositories[0] || null,
+        "Nenhum quadro existente foi localizado para este repositório. A criação automática de quadros está desativada no Portal."
+      );
     });
   }
 
