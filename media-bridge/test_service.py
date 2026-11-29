@@ -654,43 +654,71 @@ class GallerySyncEndpointTests(unittest.TestCase):
 
 
 class TinderTests(unittest.TestCase):
-    def test_local_phase_one_persists_without_group(self):
+    def test_local_manual_classification_persists_without_group(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "reviews.jsonl")
             store = ReviewStore(path)
-            store.save("Fotos/a.jpg", "1-2_LAB", phase_one=True)
-            self.assertEqual(ReviewStore(path).list_latest()["Fotos/a.jpg"]["relevance_class"], "1-2_LAB")
+            store.save("Fotos de 2025/a.jpg", "UM_DOIS_LAB_PRODUTOS")
+            self.assertEqual(ReviewStore(path).list_latest()["Fotos de 2025/a.jpg"]["relevance_class"], "UM_DOIS_LAB_PRODUTOS")
             self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
 
-    def test_tinder_excludes_accepted_and_resumes_after_post(self):
+    def test_tinder_scans_all_year_folders_and_resumes_after_post(self):
         with tempfile.TemporaryDirectory() as tmp:
             class Client(FakeClient):
                 def list_items(self, path):
-                    return {"files": ["outside-manifest.jpg"], "folders": []}
-            bridge = MediaBridge(Client(), AuditLog(os.path.join(tmp,"audit")), "/MIDIAS2/UMDOISLAB-ACERVO", "catalogo-bridge")
-            reviews = ReviewStore(os.path.join(tmp,"reviews"))
-            snapshot = ManifestSnapshotStore(os.path.join(tmp,"manifest"))
-            snapshot.save({"totalAssets":3,"items":[
-                {"asset_path":"/Fotos/a.jpg","pending_row_ids":[],"suggestions":[{"review_status":"ACEITO_AUTOMATICAMENTE"}]},
-                {"asset_path":"/Fotos/b.jpg","pending_row_ids":[7],"suggestions":[{"review_status":"PENDENTE_REVISAO_HUMANA"}]},
-                {"asset_path":"/Fotos/video.mp4","pending_row_ids":[8],"suggestions":[{"review_status":"PENDENTE_REVISAO_HUMANA"}]}
-            ]})
-            queue = DecisionQueue(os.path.join(tmp,"queue"))
-            server = ThreadingHTTPServer(("127.0.0.1",0),build_handler(bridge,"k"*40,reviews,None,snapshot,queue))
-            thread=threading.Thread(target=server.serve_forever,daemon=True); thread.start()
+                    return {"files": {
+                        "Fotos de 2023": ["a.jpg"],
+                        "Fotos de 2024": ["b.jpg"],
+                        "Fotos de 2025": ["c.jpg"],
+                        "Fotos de 2026": ["d.jpg"],
+                    }.get(path, []), "folders": []}
+            bridge = MediaBridge(Client(), AuditLog(os.path.join(tmp, "audit")), "/MIDIAS2/UMDOISLAB-ACERVO", "catalogo-bridge")
+            reviews = ReviewStore(os.path.join(tmp, "reviews"))
+            snapshot = ManifestSnapshotStore(os.path.join(tmp, "manifest"))
+            queue = DecisionQueue(os.path.join(tmp, "queue"))
+            server = ThreadingHTTPServer(("127.0.0.1", 0), build_handler(bridge, "k"*40, reviews, None, snapshot, queue))
+            thread = threading.Thread(target=server.serve_forever, daemon=True); thread.start()
             try:
-                url="http://127.0.0.1:%d/v1/tinder"%server.server_address[1]
-                headers={"X-Bridge-Key":"k"*40,"Content-Type":"application/json"}
-                def call(body=None):
-                    with urlopen(Request(url,data=json.dumps(body).encode() if body else None,headers=headers),timeout=3) as response:
+                base = "http://127.0.0.1:%d" % server.server_address[1]
+                headers = {"X-Bridge-Key": "k"*40, "Content-Type": "application/json"}
+                def get():
+                    with urlopen(Request(base + "/v1/tinder", headers=headers), timeout=3) as response:
                         return json.loads(response.read())
-                self.assertEqual(call()["paths"],["Fotos/b.jpg"])
-                self.assertEqual(call()["total"],2)
-                self.assertNotIn("Fotos/video.mp4",call()["paths"])
-                self.assertEqual(call({"path":"Fotos/b.jpg","decision":"1-2_LAB"})["relevance_class"],"1-2_LAB")
-                self.assertEqual(call()["paths"],[])
-                self.assertEqual(call()["completed"],2)
-                self.assertEqual(ReviewStore(reviews.path).list_latest()["Fotos/b.jpg"]["relevance_class"],"1-2_LAB")
+                def post(body):
+                    with urlopen(Request(base + "/v1/tinder", data=json.dumps(body).encode(), headers=headers), timeout=3) as response:
+                        return json.loads(response.read())
+                initial = get()
+                self.assertEqual(initial["total"], 4)
+                self.assertEqual(initial["completed"], 0)
+                self.assertEqual(initial["paths"], ["Fotos de 2023/a.jpg", "Fotos de 2024/b.jpg", "Fotos de 2025/c.jpg", "Fotos de 2026/d.jpg"])
+                saved = post({"path": initial["paths"][0], "decision": "UM_DOIS_LAB_PRODUTOS"})
+                self.assertEqual(saved["relevance_class"], "UM_DOIS_LAB_PRODUTOS")
+                after = get()
+                self.assertEqual(after["completed"], 1)
+                self.assertEqual(len(after["paths"]), 3)
+            finally:
+                server.shutdown(); server.server_close(); thread.join(timeout=3)
+
+    def test_reset_clears_reviews_queue_and_legacy_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            reviews = ReviewStore(os.path.join(tmp, "reviews"))
+            reviews.save("Fotos de 2025/a.jpg", "UM_DOIS_LAB_INSTITUCIONAL")
+            queue = DecisionQueue(os.path.join(tmp, "queue"))
+            queue.enqueue("/Fotos de 2025/a.jpg", [1], "NAO_INTERESSA")
+            snapshot = ManifestSnapshotStore(os.path.join(tmp, "manifest"))
+            snapshot.save({"items": [{"asset_path": "/Fotos de 2025/a.jpg"}]})
+            server = ThreadingHTTPServer(("127.0.0.1", 0), build_handler(None, "k"*40, reviews, None, snapshot, queue))
+            thread = threading.Thread(target=server.serve_forever, daemon=True); thread.start()
+            try:
+                base = "http://127.0.0.1:%d" % server.server_address[1]
+                headers = {"X-Bridge-Key": "k"*40, "Content-Type": "application/json"}
+                request = Request(base + "/v1/tinder/reset", data=json.dumps({"confirm": "ZERAR_CLASSIFICACOES"}).encode(), headers=headers)
+                with urlopen(request, timeout=3) as response:
+                    result = json.loads(response.read())
+                self.assertTrue(result["reviews_cleared"])
+                self.assertEqual(reviews.list_latest(), {})
+                self.assertEqual(queue.list_latest(), [])
+                self.assertEqual(snapshot.load()["items"], [])
             finally:
                 server.shutdown(); server.server_close(); thread.join(timeout=3)
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.22 — 2026-11-29
+- Ajusta os testes legados do Tinder para validar o novo inventário direto das quatro pastas anuais e as três categorias; elimina asserções antigas vinculadas ao manifesto n8n.
+- Adiciona teste HTTP de persistência/retomada e de reset das classificações locais, fila e cache legado.
+
+
 ## 0.1.21 — 2026-11-29
 - Tinder manual independente do manifesto e da classificação automática: inventaria recursivamente somente Fotos de 2023, Fotos de 2024, Fotos de 2025 e Fotos de 2026.
 - Três decisões: Não interessa, Um Dois Lab Produtos e Um Dois Lab Institucional.
