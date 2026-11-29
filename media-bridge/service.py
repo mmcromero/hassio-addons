@@ -935,7 +935,7 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
                 elif route == "/v1/reviews":
                     self._send(200, reviews.list_latest())
                 elif route == "/v1/tinder":
-                    inventory = bridge.tinder_images() if bridge is not None else {"paths": [], "counts": {}}
+                    inventory = bridge.client.tinder_images() if bridge is not None else {"paths": [], "counts": {}}
                     all_images = inventory["paths"]
                     local_reviews = reviews.list_latest()
                     pending = [path for path in all_images if path not in local_reviews]
