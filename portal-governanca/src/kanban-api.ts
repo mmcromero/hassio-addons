@@ -3,6 +3,7 @@ export type KanbanItem = { id: string; kind: "issue" | "pull_request" | "draft";
 export type KanbanBoardSummary = { id: string; number: number; title: string; url: string; repositories: string[] };
 export type KanbanBoard = { projectId: string; board: { id: string; number: number; title: string; url: string }; columns: KanbanColumn[]; items: KanbanItem[] };
 export type ProjectKanbanResponse = { projectId: string; boards: KanbanBoardSummary[]; board: KanbanBoard | null };
+export type KanbanSetupResponse = { action: "already_linked" | "linked_existing" | "created" | "multiple"; projectId: string; boardId: string | null; warning?: string };
 export type KanbanCardDetail = { id: string; kind: "issue" | "pull_request" | "draft"; number: number | null; title: string; url: string | null; state: string | null; column: string; labels: string[]; assignees: string[]; body: string; bodyError: string };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -19,6 +20,10 @@ export function getProjectKanban(projectId: string, boardId?: string | null, ref
   if (boardId) query.set("board", boardId);
   if (refresh) query.set("refresh", "1");
   return request("api/v1/kanban?" + query.toString());
+}
+
+export function ensureProjectKanban(projectId: string): Promise<KanbanSetupResponse> {
+  return request("api/v1/kanban/ensure", { method: "POST", body: JSON.stringify({ projectId }) });
 }
 
 export function getProjectKanbanCard(projectId: string, boardId: string, itemId: string): Promise<KanbanCardDetail> {

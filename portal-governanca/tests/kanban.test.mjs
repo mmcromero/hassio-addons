@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { createProjectKanbanClient, ProjectKanbanError } from "../server/kanban.mjs";
 
-function fixture({ linked = true } = {}) {
+function fixture({ linked = true, title = "Portal de Governança", repositories = null } = {}) {
   let column = "todo";
   let createdId = null;
-  const board = { id: "PVT_kwHOA", number: 7, title: "Portal de Governança", url: "https://github.com/users/mmcromero/projects/7", repositories: linked ? ["mmcromero/portal-governanca"] : ["mmcromero/outro"] };
   let options = [{ id: "todo", name: "A fazer", color: "GRAY" }, { id: "doing", name: "Em execução", color: "BLUE" }];
+  const repositoryIds = { "mmcromero/portal-governanca": "REPO_PORTAL", "mmcromero/outro": "REPO_OTHER" };
+  const board = { id: "PVT_kwHOA", number: 7, title, url: "https://github.com/users/mmcromero/projects/7", repositories: repositories ?? (linked ? ["mmcromero/portal-governanca"] : ["mmcromero/outro"]) };
+  const boards = [board];
   const items = [{ id: "ITEM_1", kind: "issue", number: 12, title: "Implementar Kanban", url: "https://github.com/mmcromero/portal-governanca/issues/12", state: "OPEN", columnId: column }];
   const calls = [];
   const response = data => ({ ok: true, status: 200, json: async () => data });
@@ -13,7 +15,21 @@ function fixture({ linked = true } = {}) {
     calls.push({ url: String(url), init });
     if (String(url).includes("graphql")) {
       const body = JSON.parse(init.body || "{}"), query = body.query || "";
-      if (query.includes("projectsV2(first:50")) return response({ data: { user: { projectsV2: { nodes: [{ ...board, closed: false, repositories: { nodes: board.repositories.map(nameWithOwner => ({ nameWithOwner })) } }], pageInfo: { hasNextPage: false, endCursor: null } } } } });
+      if (query.includes("projectsV2(first:50")) return response({ data: { user: { projectsV2: { nodes: boards.map(entry => ({ ...entry, closed: false, repositories: { nodes: entry.repositories.map(nameWithOwner => ({ id: repositoryIds[nameWithOwner] || "REPO_OTHER", nameWithOwner })) } })), pageInfo: { hasNextPage: false, endCursor: null } } } } });
+      if (query.includes("user(login:")) return response({ data: { user: { id: "USER_1" } } });
+      if (query.includes("createProjectV2")) {
+        const repository = Object.keys(repositoryIds).find(name => repositoryIds[name] === body.variables.repository);
+        const created = { id: "PVT_NEW", number: 8, title: body.variables.title, url: "https://github.com/users/mmcromero/projects/8", repositories: repository ? [repository] : [] };
+        boards.push(created);
+        return response({ data: { createProjectV2: { projectV2: { id: created.id, number: created.number, title: created.title, url: created.url } } } });
+      }
+      if (query.includes("linkProjectV2ToRepository")) {
+        const target = boards.find(entry => entry.id === body.variables.project);
+        const repository = Object.keys(repositoryIds).find(name => repositoryIds[name] === body.variables.repository);
+        if (!target || !repository) throw new Error("Associação inesperada");
+        if (!target.repositories.includes(repository)) target.repositories.push(repository);
+        return response({ data: { linkProjectV2ToRepository: { repository: { id: body.variables.repository, nameWithOwner: repository } } } });
+      }
       if (query.includes("fields(first:50)")) return response({ data: { node: { fields: { nodes: [{ id: "FIELD_STATUS", name: "Status", options }] } } } });
       if (query.includes("items(first:100")) {
         const rows = [...items];
@@ -40,13 +56,12 @@ function fixture({ linked = true } = {}) {
   };
   const client = createProjectKanbanClient({
     projectsToken: "projects-token", issuesToken: "issues-token", fetchImpl,
-    getPortfolio: async () => ({ projects: [{ id: "portal-governanca", repositories: [{ fullName: "mmcromero/portal-governanca" }] }] })
+    getPortfolio: async () => ({ projects: [{ id: "portal-governanca", name: "Portal de Governança", repositories: [{ fullName: "mmcromero/portal-governanca", nodeId: "REPO_PORTAL" }] }] })
   });
-  return { client, calls, board, items };
+  return { client, calls, board, boards, items };
 }
-
 describe("GitHub Projects V2 no detalhe do projeto", () => {
-  it("associa o quadro somente quando ele está ligado a um repositório do projeto", async () => {
+  it("mantém a leitura restrita aos quadros já associados ao projeto", async () => {
     const linked = fixture();
     const result = await linked.client.getBoard({ projectId: "portal-governanca" });
     expect(result.board?.board.title).toBe("Portal de Governança");
@@ -55,6 +70,33 @@ describe("GitHub Projects V2 no detalhe do projeto", () => {
     const empty = await unlinked.client.getBoard({ projectId: "portal-governanca" });
     expect(empty.boards).toHaveLength(0);
     expect(empty.board).toBeNull();
+  });
+  it("localiza pelo nome e associa um Project V2 existente sem criar outro", async () => {
+    const { client, calls, board } = fixture({ linked: false, title: "Portal de Governanca", repositories: [] });
+    const setup = await client.ensureBoard({ projectId: "portal-governanca" });
+    expect(setup.action).toBe("linked_existing");
+    expect(board.repositories).toContain("mmcromero/portal-governanca");
+    expect(calls.some(call => JSON.parse(call.init.body || "{}").query?.includes("linkProjectV2ToRepository"))).toBe(true);
+    expect(calls.some(call => JSON.parse(call.init.body || "{}").query?.includes("createProjectV2"))).toBe(false);
+    const result = await client.getBoard({ projectId: "portal-governanca" });
+    expect(result.board?.board.id).toBe(board.id);
+  });
+  it("cria e associa um Project V2 quando não existe quadro correspondente", async () => {
+    const { client, calls, boards } = fixture({ linked: false, title: "Quadro de outro projeto", repositories: ["mmcromero/outro"] });
+    const setup = await client.ensureBoard({ projectId: "portal-governanca" });
+    expect(setup.action).toBe("created");
+    expect(boards).toHaveLength(2);
+    const created = boards.find(entry => entry.id === setup.boardId);
+    expect(created?.title).toBe("Portal de Governança");
+    expect(created?.repositories).toContain("mmcromero/portal-governanca");
+    expect(calls.some(call => JSON.parse(call.init.body || "{}").query?.includes("createProjectV2"))).toBe(true);
+    expect(calls.some(call => JSON.parse(call.init.body || "{}").query?.includes("updateProjectV2Field"))).toBe(true);
+  });
+  it("não reutiliza um quadro homônimo já associado a outro projeto", async () => {
+    const { client, calls } = fixture({ linked: false, title: "Portal de Governança", repositories: ["mmcromero/outro"] });
+    await expect(client.ensureBoard({ projectId: "portal-governanca" })).rejects.toMatchObject({ status: 409, code: "KANBAN_PROJECT_NAME_OWNED_BY_OTHER_REPOSITORY" });
+    expect(calls.some(call => JSON.parse(call.init.body || "{}").query?.includes("linkProjectV2ToRepository"))).toBe(false);
+    expect(calls.some(call => JSON.parse(call.init.body || "{}").query?.includes("createProjectV2"))).toBe(false);
   });
   it("lê o conteúdo interno da Issue pela credencial de leitura existente", async () => {
     const { client, calls } = fixture();

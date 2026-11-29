@@ -1,12 +1,12 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.64",
+  "addon_version": "0.1.0-dev.65",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "cf3a422364c9f8cde9cc1675387a4ffdafc5a256",
+  "source_commit": "2430659afb9bb85da35846e7784e62eb44a0a219",
   "source_worktree": {
-    "state": "committed_snapshot",
+    "state": "clean",
     "status_entries": [],
-    "fingerprint_sha256": "a991ec54ad3d97cad7ccd90d0b3416e3d5890bdbf42dab5113d8039d6693fe8c"
+    "fingerprint_sha256": "cde622524cda0ab14488ae2cbb0344e7a494162dbe544005acd138e57188ac6e"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -16,8 +16,8 @@
   },
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
-  "npm_lockfile_sha256": "1df9cec7776ea1027e0331ecf7719dd58da4b795b3e820db205053e81c1f5d88",
-  "package_manifest_sha256": "fc56e91145d62e1e1f2b41cfa48ebf67e7b884f55d19915aa07c9365c02f8469",
+  "npm_lockfile_sha256": "30077453d2e800e7268544b7ece71fa120303925595976b61931e6b0b7767312",
+  "package_manifest_sha256": "67450476f28beb6e7dd999549b61eb03f6067976642927010c2033c712207396",
   "build_strategy": "Supervisor Docker multi-stage build; npm ci + npm test + npm run build on target architecture",
   "files": [
     {
@@ -26,7 +26,7 @@
     },
     {
       "path": "config.yaml",
-      "sha256": "eac838826a11ff1dcb96b6a3717c198762dc82f123c78223e28d83a4d612bcae"
+      "sha256": "48b2790b926a23850d1b5673ba01eec76f9fc9d0c612d4d62fb4646e7a1e5921"
     },
     {
       "path": "config/design-system.lock.json",
@@ -58,11 +58,11 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "1df9cec7776ea1027e0331ecf7719dd58da4b795b3e820db205053e81c1f5d88"
+      "sha256": "30077453d2e800e7268544b7ece71fa120303925595976b61931e6b0b7767312"
     },
     {
       "path": "package.json",
-      "sha256": "2c63bd7f1988670a32b45848f7214b2ed9598b654c6e3bd352a44e8aeccefbce"
+      "sha256": "75477f61abbeea273b7b3fcfbf553f07fa7410e5070fa226d044f1a7abba39a8"
     },
     {
       "path": "public/brand-icon.png",
@@ -98,11 +98,11 @@
     },
     {
       "path": "server/github.mjs",
-      "sha256": "45a37c3b6977fe9790fb6f5280e21db2cf3d63f8c743cb8362d7b35082704042"
+      "sha256": "9a8c803a3d434d9a3155859b6638550457560686b5683a22c7409a952d6434f7"
     },
     {
       "path": "server/index.mjs",
-      "sha256": "b06a5b3fc1d5a995d475e825cf2c822978d8ba018ed4e44de07910aaf2c47e46"
+      "sha256": "96ced9467e60577bb2627078b9ae39187e386e67937557a2f6b035d44ce0dd32"
     },
     {
       "path": "server/ingress.mjs",
@@ -110,7 +110,7 @@
     },
     {
       "path": "server/kanban.mjs",
-      "sha256": "34183b8449c6e92fa4f469026596c055f5822dbe049d62f9a0f54acc21e7ca22"
+      "sha256": "26e79886d1ea1d3ed44ca639a4fc2f49744dbd507d7dd035ef9b06923ac68865"
     },
     {
       "path": "server/ledger.mjs",
@@ -150,7 +150,7 @@
     },
     {
       "path": "src/kanban-api.ts",
-      "sha256": "875f7cdebb8cb82bfe2b4bdb4c24a073e4f7a34290e480031a29a2c8dae013f1"
+      "sha256": "db8b4ce0c4e0f669c9a6803768704698e3c142c94456e36ba3bb7f3235ff3e6c"
     },
     {
       "path": "src/main.ts",
@@ -170,7 +170,7 @@
     },
     {
       "path": "src/project-kanban.ts",
-      "sha256": "e7bf724da3646c419f74bf83714c61a23f13814a190ad41e23f9d25e6380a1b4"
+      "sha256": "33210a1d1286a5fbbf6309823a92b47cb28c3e82ac0c598eca9760edf3398e2e"
     },
     {
       "path": "src/project-navigation.ts",
@@ -230,7 +230,7 @@
     },
     {
       "path": "tests/kanban.test.mjs",
-      "sha256": "0e3afa80bb985229618b4cb0533095b913decfa38d3fbf4f07eb65c7615d4d3e"
+      "sha256": "37d4a67e48b51c9bc676b6c565b0be09a32ae8e48bbbe9b0ee805f592056225a"
     },
     {
       "path": "tests/layout.test.mjs",
@@ -409,5 +409,5 @@
       "sha256": "5004a1cfd3bad6346e04979f8ffc58cb8e769283dba4705edf32e3438a9e3ae3"
     }
   ],
-  "generated_by": "GitHub Git Data API export matching the file selection in scripts/package-addon.mjs; local packager not executed"
+  "generated_by": "GitHub Git Data API export (selection-equivalent to scripts/package-addon.mjs)"
 }

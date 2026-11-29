@@ -220,6 +220,11 @@ const server=http.createServer(async(req,res)=>{
   catch(error){json(res,error.status||502,{error:{code:error.code||"PROJECT_UNREGISTRATION_FAILED",message:error.message}});}
   return;
  }
+ if(pathname==="/api/v1/kanban/ensure"&&req.method==="POST"){
+  if(!sameOrigin(req)){json(res,403,{error:{code:"ORIGIN_NOT_ALLOWED",message:"Origem da solicitação não autorizada."}});return;}
+  try{const input=await readJson(req,10000);json(res,200,await projectKanban.ensureBoard({projectId:input?.projectId||""}));}
+  catch(error){json(res,error.status||502,{error:{code:error.code||"KANBAN_SETUP_FAILED",message:error.message}});}return;
+ }
  if(pathname==="/api/v1/kanban"&&req.method==="GET"){
   try{if(requestUrl.searchParams.get("refresh")==="1")projectKanban.invalidateCache();json(res,200,await projectKanban.getBoard({projectId:requestUrl.searchParams.get("project")||"",boardId:requestUrl.searchParams.get("board")||null}));}
   catch(error){json(res,error.status||502,{error:{code:error.code||"KANBAN_UNAVAILABLE",message:error.message}});}return;

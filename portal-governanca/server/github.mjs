@@ -62,7 +62,7 @@ export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=
    let p=projects.get(item.id);
    if(!p){p={id:item.id,name:item.name,domain:item.domain,summary:item.summary,repositories:[]};projects.set(item.id,p);}
    else if(p.name!==item.name||p.domain!==item.domain||p.summary!==item.summary){warnings.push({repository:repo.full_name,code:"GITHUB_PROJECT_METADATA_CONFLICT",message:"Metadados divergentes para project.id "+item.id+" em "+repo.full_name});continue;}
-   p.repositories.push({fullName:repo.full_name,role:item.role});
+   p.repositories.push({fullName:repo.full_name,nodeId:repo.node_id,role:item.role});
   }
   return{projects:[...projects.values()].sort((a,b)=>a.name.localeCompare(b.name,"pt-BR")),scannedRepositories:repos.length,warnings};
  }

@@ -4,7 +4,7 @@ const OWNER = "mmcromero";
 const STATUS = "Status";
 const arr = value => Array.isArray(value) ? value : [];
 const text = (value, max = 500) => typeof value === "string" ? value.slice(0, max) : "";
-const Q_PROJECTS = 'query($after:String){user(login:"' + OWNER + '"){projectsV2(first:50,after:$after){pageInfo{hasNextPage endCursor}nodes{id number title closed url repositories(first:100){nodes{nameWithOwner}}}}}}';
+const Q_PROJECTS = 'query($after:String){user(login:"' + OWNER + '"){projectsV2(first:50,after:$after){pageInfo{hasNextPage endCursor}nodes{id number title closed url repositories(first:100){nodes{id nameWithOwner}}}}}}';
 const Q_FIELDS = 'query($id:ID!){node(id:$id){... on ProjectV2{id fields(first:50){nodes{... on ProjectV2SingleSelectField{id name options{id name color}}}}}}}';
 const Q_ITEMS = 'query($id:ID!,$after:String,$field:String!){node(id:$id){... on ProjectV2{items(first:100,after:$after){pageInfo{hasNextPage endCursor}nodes{id updatedAt content{__typename ... on Issue{number title url state} ... on PullRequest{number title url state} ... on DraftIssue{title body}} fieldValueByName(name:$field){... on ProjectV2ItemFieldSingleSelectValue{optionId name}}}}}}}';
 const M_MOVE = 'mutation($project:ID!,$item:ID!,$field:ID!,$option:String!){updateProjectV2ItemFieldValue(input:{projectId:$project,itemId:$item,fieldId:$field,value:{singleSelectOptionId:$option}}){projectV2Item{id}}}';
@@ -13,6 +13,10 @@ const M_COLUMNS = 'mutation($field:ID!,$options:[ProjectV2SingleSelectFieldOptio
 const COLORS = new Set(["GRAY", "BLUE", "GREEN", "YELLOW", "ORANGE", "RED", "PINK", "PURPLE"]);
 const COLOR_CYCLE = ["BLUE", "YELLOW", "GREEN", "PURPLE", "ORANGE", "RED", "PINK", "GRAY"];
 const M_CREATE = 'mutation($project:ID!,$title:String!,$body:String){addProjectV2DraftIssue(input:{projectId:$project,title:$title,body:$body}){projectItem{id}}}';
+const Q_OWNER = 'query{user(login:"' + OWNER + '"){id}}';
+const M_CREATE_PROJECT = 'mutation($owner:ID!,$title:String!,$repository:ID!){createProjectV2(input:{ownerId:$owner,title:$title,repositoryId:$repository}){projectV2{id number title url}}}';
+const M_LINK_REPOSITORY = 'mutation($project:ID!,$repository:ID!){linkProjectV2ToRepository(input:{projectId:$project,repositoryId:$repository}){repository{id nameWithOwner}}}';
+const DEFAULT_BOARD_COLUMNS = ["A fazer", "Em execução", "Concluído"];
 
 export class ProjectKanbanError extends Error {
   constructor(message, status = 502, code = "KANBAN_API_ERROR") { super(message); this.name = "ProjectKanbanError"; this.status = status; this.code = code; }
@@ -51,14 +55,26 @@ export function createProjectKanbanClient({ projectsToken = "", issuesToken = ""
     return data || {};
   }
 
-  async function resolveRepositories(projectId) {
+  function normalizeTitle(value) {
+    return String(value || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
+  }
+
+  async function resolveProject(projectId) {
     if (typeof projectId !== "string" || !/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/.test(projectId)) throw new ProjectKanbanError("Projeto inválido.", 400, "KANBAN_INVALID_PROJECT");
     const portfolio = await getPortfolio?.();
     const project = arr(portfolio?.projects).find(item => item?.id === projectId);
     if (!project) throw new ProjectKanbanError("Projeto não encontrado no Portfólio.", 404, "KANBAN_PROJECT_NOT_FOUND");
-    const repos = new Set(arr(project.repositories).map(repo => repo?.fullName).filter(Boolean));
-    if (!repos.size) throw new ProjectKanbanError("Projeto sem repositórios vinculados.", 409, "KANBAN_PROJECT_WITHOUT_REPOSITORIES");
-    return repos;
+    const name = text(project.name, 120).trim();
+    if (!name) throw new ProjectKanbanError("O projeto não possui nome válido no Portfólio.", 409, "KANBAN_PROJECT_NAME_MISSING");
+    if (name.length > 100) throw new ProjectKanbanError("O nome do projeto excede o limite de 100 caracteres do GitHub Projects.", 409, "KANBAN_PROJECT_NAME_TOO_LONG");
+    const repositories = arr(project.repositories).map(repo => ({
+      fullName: text(repo?.fullName, 200).trim(),
+      nodeId: text(repo?.nodeId, 200).trim()
+    })).filter(repo => repo.fullName);
+    if (!repositories.length) throw new ProjectKanbanError("Projeto sem repositórios vinculados.", 409, "KANBAN_PROJECT_WITHOUT_REPOSITORIES");
+    const missingIds = repositories.filter(repo => !repo.nodeId);
+    if (missingIds.length) throw new ProjectKanbanError("O catálogo do GitHub não forneceu o identificador GraphQL de " + missingIds.map(repo => repo.fullName).join(", ") + ". Atualize o inventário do Portfólio e tente novamente.", 503, "KANBAN_REPOSITORY_NODE_ID_MISSING");
+    return { id: project.id, name, repositories };
   }
 
   async function listProjects() {
@@ -69,7 +85,7 @@ export function createProjectKanbanClient({ projectsToken = "", issuesToken = ""
       do {
         const connection = (await graphql(Q_PROJECTS, { after })).user?.projectsV2;
         if (!connection) throw new ProjectKanbanError("Não foi possível listar Projects V2.", 502, "KANBAN_PROJECT_LIST_INVALID");
-        for (const p of arr(connection.nodes)) if (p && !p.closed) result.push({ id: p.id, number: p.number, title: text(p.title), url: text(p.url), repositories: arr(p.repositories?.nodes).map(repo => text(repo?.nameWithOwner)).filter(Boolean) });
+        for (const p of arr(connection.nodes)) if (p && !p.closed) result.push({ id: p.id, number: p.number, title: text(p.title), url: text(p.url), repositories: arr(p.repositories?.nodes).map(repo => text(repo?.nameWithOwner, 200)).filter(Boolean) });
         if (!connection.pageInfo?.hasNextPage) break;
         after = connection.pageInfo.endCursor; pages++;
         if (!after || pages >= 20) throw new ProjectKanbanError("Limite de paginação de Projects V2 atingido.", 502, "KANBAN_PROJECT_PAGE_LIMIT");
@@ -80,7 +96,8 @@ export function createProjectKanbanClient({ projectsToken = "", issuesToken = ""
   }
 
   async function boardsFor(projectId) {
-    const repos = await resolveRepositories(projectId);
+    const project = await resolveProject(projectId);
+    const repos = new Set(project.repositories.map(repo => repo.fullName));
     return (await listProjects()).filter(board => board.repositories.some(repo => repos.has(repo)));
   }
 
@@ -137,6 +154,132 @@ export function createProjectKanbanClient({ projectsToken = "", issuesToken = ""
     const current = new Promise(resolve => { release = resolve; }), chain = previous.then(() => current);
     locks.set(boardId, chain); await previous;
     try { return await task(); } finally { release(); if (locks.get(boardId) === chain) locks.delete(boardId); }
+  }
+
+  async function linkRepository(boardId, repository) {
+    try {
+      const linked = (await graphql(M_LINK_REPOSITORY, { project: boardId, repository: repository.nodeId })).linkProjectV2ToRepository?.repository;
+      if (!linked?.id) throw new ProjectKanbanError("GitHub não confirmou a associação do repositório.", 502, "KANBAN_REPOSITORY_LINK_UNCONFIRMED");
+    } catch (error) {
+      if (error?.code === "KANBAN_REPOSITORY_LINK_FAILED") throw error;
+      throw new ProjectKanbanError(
+        "Não foi possível associar o quadro ao repositório " + repository.fullName + ". Confira o acesso de github_projects_token ao repositório e a permissão para gerenciar GitHub Projects. Detalhe: " + text(error?.message || "erro desconhecido", 180),
+        error?.status || 502,
+        "KANBAN_REPOSITORY_LINK_FAILED"
+      );
+    }
+  }
+
+  async function ensureBoard({ projectId } = {}) {
+    return withLock("ensure:" + String(projectId || ""), async () => {
+      const project = await resolveProject(projectId);
+      const projectRepositories = new Set(project.repositories.map(repo => repo.fullName));
+      const all = await listProjects();
+      const linked = all.filter(board => board.repositories.some(repo => projectRepositories.has(repo)));
+
+      if (linked.length > 1) return { action: "multiple", projectId, boardId: null };
+
+      let target = null;
+      let action = "already_linked";
+      let warning = "";
+
+      if (linked.length === 1) {
+        target = linked[0];
+        let addedRepository = false;
+        for (const repository of project.repositories) {
+          if (!target.repositories.includes(repository.fullName)) {
+            await linkRepository(target.id, repository);
+            addedRepository = true;
+          }
+        }
+        if (addedRepository) action = "linked_existing";
+      } else {
+        const aliases = new Set([
+          project.name,
+          project.id,
+          ...project.repositories.map(repository => repository.fullName.split("/").pop())
+        ].map(normalizeTitle).filter(Boolean));
+        const matches = all.filter(board => aliases.has(normalizeTitle(board.title)));
+
+        if (matches.length > 1) {
+          throw new ProjectKanbanError("Mais de um GitHub Project corresponde ao nome deste projeto. Nenhum quadro foi associado para evitar misturar projetos.", 409, "KANBAN_PROJECT_MATCH_AMBIGUOUS");
+        }
+
+        if (matches.length === 1) {
+          target = matches[0];
+          const foreignRepositories = target.repositories.filter(repository => !projectRepositories.has(repository));
+          if (foreignRepositories.length) {
+            throw new ProjectKanbanError("Existe um GitHub Project com o mesmo nome, mas ele já está associado a outro repositório (" + foreignRepositories.join(", ") + "). Nenhuma associação foi alterada.", 409, "KANBAN_PROJECT_NAME_OWNED_BY_OTHER_REPOSITORY");
+          }
+          for (const repository of project.repositories) {
+            if (!target.repositories.includes(repository.fullName)) await linkRepository(target.id, repository);
+          }
+          action = "linked_existing";
+        } else {
+          const ownerId = (await graphql(Q_OWNER, {})).user?.id;
+          if (!ownerId) throw new ProjectKanbanError("Não foi possível localizar o proprietário mmcromero no GitHub.", 502, "KANBAN_PROJECT_OWNER_NOT_FOUND");
+
+          const primaryRepository = project.repositories[0];
+          let created;
+          try {
+            created = (await graphql(M_CREATE_PROJECT, {
+              owner: ownerId,
+              title: project.name,
+              repository: primaryRepository.nodeId
+            })).createProjectV2?.projectV2;
+            cache = null;
+            cachedAt = 0;
+          } catch (error) {
+            cache = null;
+            cachedAt = 0;
+            throw new ProjectKanbanError(
+              "Não foi possível criar o GitHub Project já associado a " + primaryRepository.fullName + ". Verifique as permissões da credencial github_projects_token. Detalhe: " + text(error?.message || "erro desconhecido", 180),
+              error?.status || 502,
+              "KANBAN_PROJECT_CREATE_FAILED"
+            );
+          }
+          if (!created?.id) throw new ProjectKanbanError("GitHub não confirmou a criação do quadro.", 502, "KANBAN_PROJECT_CREATE_UNCONFIRMED");
+
+          target = {
+            id: created.id,
+            number: created.number,
+            title: text(created.title || project.name),
+            url: text(created.url),
+            repositories: [primaryRepository.fullName]
+          };
+          action = "created";
+
+          for (const repository of project.repositories.slice(1)) await linkRepository(target.id, repository);
+
+          try {
+            const fields = arr((await graphql(Q_FIELDS, { id: target.id })).node?.fields?.nodes);
+            const status = fields.find(field => field?.name === STATUS && Array.isArray(field.options));
+            if (!status?.id || !status.options.length) {
+              warning = 'O quadro foi criado, mas o campo "Status" não foi encontrado para aplicar as colunas padrão.';
+            } else {
+              const options = status.options.map((option, index) => ({
+                id: option.id,
+                name: DEFAULT_BOARD_COLUMNS[index] || text(option.name, 40),
+                description: "",
+                color: text(option.color, 20) || "GRAY"
+              }));
+              await graphql(M_COLUMNS, { field: status.id, options });
+            }
+          } catch (error) {
+            warning = "O quadro foi criado e vinculado, mas as colunas padrão não foram renomeadas: " + text(error?.message || "erro desconhecido", 180);
+          }
+        }
+      }
+
+      cache = null;
+      cachedAt = 0;
+      const refreshed = await listProjects();
+      const verified = refreshed.find(board => board.id === target.id);
+      if (!verified) throw new ProjectKanbanError("O GitHub recebeu a preparação, mas o quadro não apareceu na releitura.", 502, "KANBAN_SETUP_NOT_VERIFIED");
+      const missing = project.repositories.filter(repository => !verified.repositories.includes(repository.fullName));
+      if (missing.length) throw new ProjectKanbanError("O quadro foi preparado parcialmente; faltou confirmar a associação de " + missing.map(repository => repository.fullName).join(", ") + ".", 502, "KANBAN_SETUP_PARTIAL");
+      return { action, projectId, boardId: target.id, warning };
+    });
   }
 
   async function moveCard({ projectId, boardId, itemId, toColumnId, expectedColumnId = null } = {}) {
@@ -219,5 +362,5 @@ export function createProjectKanbanClient({ projectsToken = "", issuesToken = ""
     });
   }
 
-  return { getBoard, getCard, moveCard, reorderCard, updateColumns, createCard, invalidateCache() { cache = null; cachedAt = 0; } };
+  return { getBoard, ensureBoard, getCard, moveCard, reorderCard, updateColumns, createCard, invalidateCache() { cache = null; cachedAt = 0; } };
 }
