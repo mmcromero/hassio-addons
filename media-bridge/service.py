@@ -621,6 +621,41 @@ class ReviewStore:
         return {"ok": True, "cleared": True}
 
 
+class LocalInventoryStore:
+    """Local inventory snapshot generated only from the four approved annual folders."""
+    ROOTS = ("Fotos de 2023", "Fotos de 2024", "Fotos de 2025", "Fotos de 2026")
+
+    def __init__(self, path="/data/media_inventory.json"):
+        self.path = path
+        self.lock = threading.Lock()
+
+    def refresh(self, bridge):
+        scanned = bridge.tinder_images()
+        value = {"source": "filebrowser_annual_folders", "roots": list(self.ROOTS),
+                 "paths": scanned["paths"], "counts": scanned["counts"],
+                 "total": len(scanned["paths"]),
+                 "updated_at": datetime.now(timezone.utc).isoformat()}
+        os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
+        with self.lock:
+            temporary = self.path + ".tmp"
+            with open(temporary, "w", encoding="utf-8") as handle:
+                json.dump(value, handle, ensure_ascii=False)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.chmod(temporary, 0o600)
+            os.replace(temporary, self.path)
+        return value
+
+    def load(self):
+        try:
+            with open(self.path, "r", encoding="utf-8") as handle:
+                value = json.load(handle)
+        except (FileNotFoundError, OSError, json.JSONDecodeError):
+            return None
+        if not isinstance(value, dict) or not isinstance(value.get("paths"), list):
+            return None
+        return value
+
 class ManifestSnapshotStore:
     """Persistent read-only cache of the n8n-owned manifest for gallery rendering."""
     def __init__(self, path="/data/manifest.json"):
@@ -819,10 +854,11 @@ class DecisionQueue:
         return {"ok": True, "confirmed": len(confirmed), "items": confirmed}
 
 
-def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None = None, manifest: N8nManifestClient | None = None, manifest_store: ManifestSnapshotStore | None = None, decision_queue: DecisionQueue | None = None):
+def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None = None, manifest: N8nManifestClient | None = None, manifest_store: ManifestSnapshotStore | None = None, decision_queue: DecisionQueue | None = None, inventory_store: LocalInventoryStore | None = None):
     reviews = reviews or ReviewStore("/tmp/media-bridge-reviews-test.jsonl")
     manifest_store = manifest_store or ManifestSnapshotStore("/tmp/media-bridge-manifest-test.json")
     decision_queue = decision_queue or DecisionQueue("/tmp/media-bridge-decisions-test.jsonl")
+    inventory_store = inventory_store or LocalInventoryStore("/tmp/media-bridge-inventory-test.json")
     class Handler(BaseHTTPRequestHandler):
         server_version = "UmdoislabMediaBridge/0.1"
 
@@ -937,7 +973,9 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
                 elif route == "/v1/reviews":
                     self._send(200, reviews.list_latest())
                 elif route == "/v1/tinder":
-                    inventory = bridge.tinder_images() if bridge is not None else {"paths": [], "counts": {}}
+                    if bridge is None:
+                        raise BridgeError("FileBrowser indisponível", 503)
+                    inventory = inventory_store.refresh(bridge)
                     all_images = inventory["paths"]
                     local_reviews = reviews.list_latest()
                     pending = [path for path in all_images if path not in local_reviews]
@@ -1183,8 +1221,9 @@ def main():
     reviews = ReviewStore(os.environ.get("REVIEWS_LOG", "/data/reviews.jsonl"))
     manifest_store = ManifestSnapshotStore(os.environ.get("MANIFEST_CACHE", "/data/manifest.json"))
     decision_queue = DecisionQueue(os.environ.get("DECISION_QUEUE", "/data/decisions.jsonl"))
+    inventory_store = LocalInventoryStore(os.environ.get("MEDIA_INVENTORY", "/data/media_inventory.json"))
     server = ThreadingHTTPServer(( "0.0.0.0", port),
-        build_handler(bridge, api_key, reviews, None, manifest_store, decision_queue))
+        build_handler(bridge, api_key, reviews, None, manifest_store, decision_queue, inventory_store))
     server.serve_forever()
 
 
