@@ -62,15 +62,15 @@ describe("catálogo de credenciais",()=>{
   expect(updated.item.id).toBe(created.item.id);
   expect(updated.item.createdAt).toBe(created.item.createdAt);
   expect(updated.item.purpose).toBe("Finalidade atualizada");
-  expect((await catalog.list()).audit.map(event=>event.action)).toEqual(["created","updated"]);
+  expect((await catalog.list()).audit.map(event=>event.action)).toEqual(["updated","created"]);
  });
 
  it("filtra credenciais por projeto, tipo e texto",async()=>{
   await catalog.save(sample());
-  await catalog.save(sample({name:"Senha do painel",type:"password",projectIds:["artesao-digital"],consumers:["Portal Artesão"]}));
+  await catalog.save(sample({name:"Senha do painel",type:"password",provider:"Outro provedor",projectIds:["artesao-digital"],consumers:["Portal Artesão"]}));
   expect((await catalog.list({projectId:"portal-governanca"})).total).toBe(1);
   expect((await catalog.list({type:"password"})).items[0].name).toBe("Senha do painel");
-  expect((await catalog.list({q:"Evolution"})).total).toBe(1);
+  expect((await catalog.list({q:"Roteador Evolution"})).total).toBe(1);
  });
 
  it("rejeita campos de segredo, tokens reconhecíveis e URLs com query string",async()=>{
@@ -83,7 +83,7 @@ describe("catálogo de credenciais",()=>{
   const created=await catalog.save(sample());
   const result=await catalog.setStatus(created.item.id,"revoked");
   expect(result.item.status).toBe("revoked");
-  expect((await catalog.list()).audit.at(-1).action).toBe("status:revoked");
+  expect((await catalog.list()).audit[0].action).toBe("status:revoked");
  });
 
  it("bloqueia leitura após adulteração da cadeia de auditoria",async()=>{

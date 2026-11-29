@@ -1,3 +1,9 @@
+## 0.1.0-dev.62 — 29/11/2026
+
+- Exibe também a finalidade e o local de configuração nos cards de credenciais, além dos demais metadados.
+- Corrige expectativas de auditoria para refletir a ordem cronológica inversa (alteração mais recente primeiro).
+- Ajusta a busca automatizada para validar correspondência em consumidores, sem colisão com campos herdados do registro de exemplo.
+
 ## 0.1.0-dev.61 — 29/11/2026
 
 - Adiciona o catálogo global de credenciais com pesquisa, filtros, projetos associados, consumidores, validade, situação e histórico de alterações.
