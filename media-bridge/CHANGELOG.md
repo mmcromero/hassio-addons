@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.30 — 2026-11-29
+- Tinder usa prévia pequena, decodificada antes da exibição, com buffer temporário de três próximas fotos e uma requisição antecipada por vez.
+- Atualiza contadores e fila localmente após confirmação de gravação; elimina nova varredura do acervo a cada decisão.
+- Preserva layout, categorias, dados, Galeria e segurança; sem ampliação por toque no Tinder.
+
 ## 0.1.29 — 2026-11-29
 - Ajusta a experiência mobile do Tinder: os três botões existentes ficam sobre a parte superior da fotografia, sem criar controles novos.
 - Oculta o cabeçalho global somente no painel Tinder; as abas Tinder manual e Galeria permanecem no topo.

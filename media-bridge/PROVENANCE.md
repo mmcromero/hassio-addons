@@ -1,5 +1,16 @@
 # Proveniência — Media Bridge (histórico de releases)
 
+## Candidata 0.1.30 — Tinder rápido (29/11/2026)
+
+- Fonte: mmcromero/gerenciador-de-midias, release-candidate, SHA `06b4d403597b3c8111c6a5c44896d21df3be43e3` (PR #28).
+- `addon/web/index.html` blob `483c7a4fc9419c90f1440b24eee7759cbed8a553`; `addon/test_service.py` blob `e4e0ccc5db33c59fd478c3e368b2262e88b68842`; `addon/config.yaml` blob `66ec96322d762be667b9862807665b4187915afe`; `addon/CHANGELOG.md` blob `57230906c3b7f592e86729b7673e245b61be7e28`.
+- Espelhos bridge conferidos; service.py, Dockerfile, entrypoint.py e assets oficiais preservados.
+- Buffer de três miniaturas pequenas, decodificação antecipada, atualização local após POST confirmado; sem zoom no Tinder. Sem migração de dados.
+- Build e testes ARM64 serão executados pelo Supervisor na atualização autorizada; homologação visual e latência real ainda não medidas.
+
+---
+
+
 ## Candidata 0.1.29 — Tinder mobile UX (29/11/2026)
 
 - Fonte: `mmcromero/gerenciador-de-midias`, branch `release-candidate`, corte `80ce4ab304a6cee1bff8b7db264df89bf3c9a2d6`.

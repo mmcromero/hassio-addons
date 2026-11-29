@@ -68,7 +68,7 @@ body.tinder-view .top{display:none}#tinderPanel{max-width:900px;margin:auto;text
  async function request(path,opts={}){const r=await fetch(api(path),{cache:"no-store",...opts,headers:{"Content-Type":"application/json",...(opts.headers||{})}});if(!r.ok){let m="HTTP "+r.status;try{m=(await r.json()).error||m}catch{}throw new Error(m)}return r.json()}
  const relPath=x=>String(x.path||"").replace(/^\/+/, "");
  function categoryCounts(){const c={NAO_INTERESSA:0,UM_DOIS_LAB_PRODUTOS:0,UM_DOIS_LAB_INSTITUCIONAL:0};for(const r of Object.values(reviews)){if(c[r.relevance_class]!==undefined)c[r.relevance_class]++}return c}
- function counters(){const c=categoryCounts(),total=items.length,classified=Object.keys(reviews).filter(p=>items.some(x=>relPath(x)===p)).length;$("total").textContent=total.toLocaleString("pt-BR");$("classified").textContent=classified.toLocaleString("pt-BR");$("pending").textContent=Math.max(0,total-classified).toLocaleString("pt-BR");$("no").textContent=c.NAO_INTERESSA.toLocaleString("pt-BR");$("products").textContent=c.UM_DOIS_LAB_PRODUTOS.toLocaleString("pt-BR");$("institutional").textContent=c.UM_DOIS_LAB_INSTITUCIONAL.toLocaleString("pt-BR")}
+ function counters(){const c=categoryCounts(),total=items.length,known=new Set(items.map(relPath)),classified=Object.keys(reviews).filter(p=>known.has(p)).length;$("total").textContent=total.toLocaleString("pt-BR");$("classified").textContent=classified.toLocaleString("pt-BR");$("pending").textContent=Math.max(0,total-classified).toLocaleString("pt-BR");$("no").textContent=c.NAO_INTERESSA.toLocaleString("pt-BR");$("products").textContent=c.UM_DOIS_LAB_PRODUTOS.toLocaleString("pt-BR");$("institutional").textContent=c.UM_DOIS_LAB_INSTITUCIONAL.toLocaleString("pt-BR")}
  function badge(path){const r=reviews[path];return r?'<span class="tag '+(r.relevance_class==="NAO_INTERESSA"?"no":"lab")+'">'+esc(labels[r.relevance_class]||r.relevance_class)+'</span>':'<span class="tag review">Sem classificação</span>'}
  function current(){const term=$("search").value.trim().toLocaleLowerCase("pt-BR"),filter=$("filter").value,folder=$("folder").value;return items.filter(x=>{const p=relPath(x),r=reviews[p];if(folder&&!p.startsWith(folder+"/"))return false;if(term&&!p.toLocaleLowerCase("pt-BR").includes(term))return false;if(filter==="pending"&&r)return false;if(filter!=="all"&&filter!=="pending"&&r?.relevance_class!==filter)return false;return true})}
  function card(x){const p=relPath(x);return '<article class="card"><div class="thumb" data-preview="'+esc(p)+'"><span class="placeholder">Carregando miniatura…</span></div><div class="info"><div class="filename">'+esc(p.split("/").pop())+'</div><div class="filepath">'+esc(p)+'</div>'+badge(p)+'</div></article>'}
@@ -78,13 +78,96 @@ body.tinder-view .top{display:none}#tinderPanel{max-width:900px;margin:auto;text
  function render(){const list=current();$("grid").innerHTML=list.slice(0,shown).map(card).join("");$("empty").hidden=list.length!==0;$("more").hidden=list.length<=shown;$("message").textContent=list.length.toLocaleString("pt-BR")+" fotos nesta visualização · "+Math.min(shown,list.length).toLocaleString("pt-BR")+" exibidas";observeThumbs();counters()}
  async function load(){shown=60;$("reload").disabled=true;$("message").textContent="Lendo acervo local…";try{const d=await request("v1/media");items=d.paths.map(path=>({path}));reviews=d.reviews||{};render()}catch(e){$("grid").innerHTML='<div class="error">Não foi possível carregar o acervo: '+esc(e.message)+'</div>';$("message").textContent="Falha ao carregar"}finally{$("reload").disabled=false}}
  function tinderEnable(v){$("tinderNo").disabled=!v;$("tinderProducts").disabled=!v;$("tinderInstitutional").disabled=!v}
- async function tinderShow(){const generation=++tinderGeneration,path=tinderPaths[0];tinderEnable(false);$("tinderPhoto").hidden=true;$("tinderPhoto").removeAttribute("src");$("tinderProgress").textContent=(items.length-tinderPaths.length)+" de "+items.length+" classificadas";$("tinderName").textContent=path||"";$("tinderMessage").textContent=path?"Carregando foto…":"Todas as fotografias já têm classificação.";if(!path)return;try{const d=await request("v1/preview?size=large&path="+encodeURIComponent(path));if(generation!==tinderGeneration)return;const img=$("tinderPhoto");img.onload=()=>{if(generation===tinderGeneration){img.hidden=false;$("tinderMessage").textContent="";tinderEnable(true)}};img.onerror=()=>{if(generation===tinderGeneration)$("tinderMessage").textContent="Não foi possível exibir a foto."};img.src="data:"+d.mime+";base64,"+d.base64}catch(e){if(generation===tinderGeneration)$("tinderMessage").textContent="Falha na prévia: "+e.message}}
- async function refreshCounters(){try{const d=await request("v1/media");items=d.paths.map(path=>({path}));reviews=d.reviews||{};counters()}catch(e){$("tinderMessage").textContent="Foto gravada, mas não consegui atualizar os indicadores: "+e.message}}
- async function tinderLoad(){if(tinderBusy)return;tinderBusy=true;++tinderGeneration;tinderEnable(false);$("tinderRetry").disabled=true;$("tinderMessage").textContent="Lendo fotografias sem classificação…";try{const d=await request("v1/tinder");tinderPaths=d.paths;tinderTotal=d.total;await refreshCounters();await tinderShow()}catch(e){$("tinderMessage").textContent="Falha ao carregar: "+e.message}finally{tinderBusy=false;$("tinderRetry").disabled=false}}
- async function tinderSave(decision){if(tinderBusy||!tinderPaths.length||$("tinderNo").disabled)return;const path=tinderPaths[0];tinderBusy=true;tinderEnable(false);$("tinderRetry").disabled=true;try{const d=await request("v1/tinder",{method:"POST",body:JSON.stringify({path,decision})});if(d.path!==path||d.relevance_class!==decision)throw new Error("Gravação não confirmada");tinderPaths.shift();await refreshCounters();await tinderShow()}catch(e){$("tinderMessage").textContent="Não foi possível confirmar a classificação: "+e.message;tinderEnable(true)}finally{tinderBusy=false;$("tinderRetry").disabled=false}}
+ // Cache privado, temporário e limitado à foto atual + três próximas.
+ const TINDER_LOOKAHEAD=3;
+ const tinderBuffer=new Map();
+ let tinderWarmEpoch=0,tinderWarming=false;
+ function tinderClearBuffer(){
+   ++tinderWarmEpoch;tinderWarming=false;
+   for(const entry of tinderBuffer.values())entry.controller.abort();
+   tinderBuffer.clear();
+ }
+ function tinderPreview(path){
+   const cached=tinderBuffer.get(path);
+   if(cached)return cached.promise;
+   const controller=new AbortController();
+   const entry={controller,promise:null};
+   entry.promise=(async()=>{
+     const d=await request("v1/preview?size=small&path="+encodeURIComponent(path),{signal:controller.signal});
+     const img=new Image();
+     img.alt="Fotografia atual";
+     img.src="data:"+d.mime+";base64,"+d.base64;
+     await img.decode();
+     return img;
+   })().catch(e=>{if(tinderBuffer.get(path)===entry)tinderBuffer.delete(path);throw e});
+   tinderBuffer.set(path,entry);
+   return entry.promise;
+ }
+ function tinderTrim(){
+   const keep=new Set(tinderPaths.slice(0,TINDER_LOOKAHEAD+1));
+   for(const [path,entry] of tinderBuffer)if(!keep.has(path)){entry.controller.abort();tinderBuffer.delete(path)}
+ }
+ async function tinderWarm(){
+   if(tinderWarming||$("tinderPanel").hidden)return;
+   tinderWarming=true;
+   const epoch=tinderWarmEpoch;
+   try{
+     // Uma requisição antecipada por vez, sem sobrecarregar o Raspberry Pi.
+     while(epoch===tinderWarmEpoch&&!$("tinderPanel").hidden){
+       const next=tinderPaths.slice(1,TINDER_LOOKAHEAD+1).find(path=>!tinderBuffer.has(path));
+       if(!next)break;
+       try{await tinderPreview(next)}catch{break}
+     }
+   }finally{if(epoch===tinderWarmEpoch)tinderWarming=false}
+ }
+ async function tinderShow(){
+   const generation=++tinderGeneration,path=tinderPaths[0];
+   tinderEnable(false);tinderTrim();
+   $("tinderProgress").textContent=(items.length-tinderPaths.length)+" de "+items.length+" classificadas";
+   $("tinderName").textContent=path||"";
+   $("tinderMessage").textContent=path?"":"Todas as fotografias já têm classificação.";
+   if(!path){$("tinderPhoto").hidden=true;$("tinderPhoto").removeAttribute("src");return}
+   if($("tinderPanel").hidden)return;
+   if(!tinderBuffer.has(path)){$("tinderPhoto").hidden=true;$("tinderMessage").textContent="Carregando foto…"}
+   try{
+     const img=await tinderPreview(path);
+     if(generation!==tinderGeneration||$("tinderPanel").hidden)return;
+     img.id="tinderPhoto";img.hidden=false;
+     const previous=$("tinderPhoto");if(previous!==img)previous.replaceWith(img);
+     $("tinderMessage").textContent="";tinderEnable(true);
+     void tinderWarm();
+   }catch(e){
+     if(generation===tinderGeneration){$("tinderPhoto").hidden=true;$("tinderMessage").textContent="Falha na prévia: "+e.message}
+   }
+ }
+ async function tinderLoad(){
+   if(tinderBusy)return;
+   tinderBusy=true;++tinderGeneration;tinderClearBuffer();tinderEnable(false);
+   $("tinderRetry").disabled=true;$("tinderMessage").textContent="Lendo fotografias sem classificação…";
+   try{
+     // Uma única leitura do inventário e das decisões na entrada/atualização.
+     const d=await request("v1/media");
+     items=d.paths.map(path=>({path}));reviews=d.reviews||{};
+     tinderPaths=d.paths.filter(path=>!Object.prototype.hasOwnProperty.call(reviews,path));
+     counters();await tinderShow();
+   }catch(e){$("tinderMessage").textContent="Falha ao carregar: "+e.message}
+   finally{tinderBusy=false;$("tinderRetry").disabled=false}
+ }
+ async function tinderSave(decision){
+   if(tinderBusy||!tinderPaths.length||$("tinderNo").disabled)return;
+   const path=tinderPaths[0];tinderBusy=true;tinderEnable(false);$("tinderRetry").disabled=true;
+   try{
+     const d=await request("v1/tinder",{method:"POST",body:JSON.stringify({path,decision})});
+     if(d.path!==path||d.relevance_class!==decision)throw new Error("Gravação não confirmada");
+     // O servidor confirmou persistência. Atualizar somente o estado em memória.
+     reviews[path]=d;tinderPaths.shift();counters();
+     await tinderShow();
+   }catch(e){$("tinderMessage").textContent="Não foi possível confirmar a classificação: "+e.message;tinderEnable(true)}
+   finally{tinderBusy=false;$("tinderRetry").disabled=false}
+ }
  $("tinderNo").onclick=()=>tinderSave("NAO_INTERESSA");$("tinderProducts").onclick=()=>tinderSave("UM_DOIS_LAB_PRODUTOS");$("tinderInstitutional").onclick=()=>tinderSave("UM_DOIS_LAB_INSTITUCIONAL");$("tinderRetry").onclick=tinderLoad;
  $("tinderTab").onclick=()=>{document.body.classList.add("tinder-view");$("galleryMain").hidden=true;$("tinderPanel").hidden=false;tinderLoad()};
- $("galleryTab").onclick=()=>{document.body.classList.remove("tinder-view");$("tinderPanel").hidden=true;$("galleryMain").hidden=false;load()};
+ $("galleryTab").onclick=()=>{++tinderGeneration;tinderClearBuffer();document.body.classList.remove("tinder-view");$("tinderPanel").hidden=true;$("galleryMain").hidden=false;load()};
  $("folder").onchange=()=>{shown=60;render()};$("reload").onclick=load;$("search").oninput=()=>{shown=60;render()};$("filter").onchange=()=>{shown=60;render()};$("more").onclick=()=>{shown+=60;render()};
  $("close").onclick=()=>$("modal").classList.remove("open");$("modal").onclick=e=>{if(e.target===$("modal"))$("modal").classList.remove("open")};document.onkeydown=e=>{if(e.key==="Escape")$("modal").classList.remove("open")};
  document.body.classList.add("tinder-view");

@@ -500,6 +500,15 @@ class GalleryStaticTests(unittest.TestCase):
                     self.assertIn('body.tinder-view .top{display:none}', body)
                     self.assertLess(body.index('id="tinderStage"'), body.index('id="tinderHeading"'))
                     self.assertNotIn('<h2>Tinder de Fotos</h2>', body)
+                    self.assertIn('const TINDER_LOOKAHEAD=3;', body)
+                    self.assertIn('await img.decode()', body)
+                    self.assertIn('v1/preview?size=small&path=', body)
+                    self.assertIn('tinderPaths.slice(1,TINDER_LOOKAHEAD+1)', body)
+                    self.assertIn('reviews[path]=d;tinderPaths.shift();counters()', body)
+                    self.assertNotIn('refreshCounters', body)
+                    save = body.split('async function tinderSave(decision){', 1)[1].split('$("tinderNo").onclick=', 1)[0]
+                    self.assertNotIn('v1/media', save)
+                    self.assertLess(save.index('Gravação não confirmada'), save.index('tinderPaths.shift()'))
             finally:
                 server.shutdown(); server.server_close(); thread.join(timeout=3)
 
