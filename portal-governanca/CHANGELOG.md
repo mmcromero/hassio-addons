@@ -1,3 +1,10 @@
+## 0.1.0-dev.77 — 29/11/2026
+
+- Corrige a regressão da DEV.76: o seletor universal permanece imediatamente abaixo do título do cabeçalho em **todas** as rotas, não somente na Central do Projeto.
+- Mantém o mesmo App Shell e a mesma posição do seletor ao navegar entre Visão Geral, Portfólio, cadastro e Central do Projeto; somente o título da página muda.
+- Preserva as melhorias aprovadas do Kanban DEV.75: barra unificada, colunas altas e rolagem interna/horizontal.
+- Acrescenta teste de regressão que exige o seletor dentro da área do título e impede sua volta para a área de ações ou condicionamento por rota.
+
 ## 0.1.0-dev.76 — 29/11/2026
 
 - Corrige regressão visual da DEV.75: cabeçalho único e universal em todas as rotas, com seletor de projeto, status de conexão e ação Atualizar GitHub na mesma posição.

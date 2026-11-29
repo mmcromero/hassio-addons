@@ -154,7 +154,7 @@ ds-card.project-card>.ds-card>.ds-card-body{display:flex;flex-direction:column;g
 /* Visão Geral — recuperar a composição aprovada no protótipo fiel V4. */
 .workspace > header.topbar{
   grid-column:2;grid-row:1;align-self:stretch;
-  height:84px;min-height:84px;flex:none;
+  height:124px;min-height:124px;flex:none;
   margin:0;padding:0 18px;
   display:flex;align-items:center;justify-content:space-between;gap:14px;
   background:#fff;border:0;border-bottom:1px solid #d7dfeb;border-radius:0;
@@ -163,8 +163,9 @@ ds-card.project-card>.ds-card>.ds-card-body{display:flex;flex-direction:column;g
 .page-title .kicker{font-size:12px;font-weight:700;color:#526176;margin:0 0 3px;letter-spacing:normal}
 .page-title h1{font-size:34px;line-height:1;margin:0;letter-spacing:-1px;font-weight:750}
 .top-actions{display:flex;align-items:center;gap:12px;min-width:0}
-.top-actions .project-context{display:grid;gap:3px;font-size:13px;font-weight:700;color:#25354b;letter-spacing:normal}
-.top-actions .project-context select{width:316px;max-width:316px;height:39px;border:1px solid #c4cfdd;border-radius:7px;background:#fff;padding:0 12px;font-size:15px;color:#202c3e}
+.page-title{display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:0}
+.page-title .project-context{display:grid;gap:0;margin-top:0;font-size:0;letter-spacing:normal}
+.page-title .project-context select{width:316px;max-width:316px;height:36px;border:1px solid #c4cfdd;border-radius:7px;background:#fff;padding:0 12px;font-size:14px;color:#202c3e}
 .connection{height:39px;padding:0 14px;border-radius:8px;background:#d9f5e4;color:#176d3b;display:flex;align-items:center;gap:8px;font-weight:700;white-space:nowrap;font-size:13px}
 .connection-dot{width:10px;height:10px;border-radius:50%;background:#16a34a;flex:none}
 .connection:has(+ .btn:disabled) .connection-dot{background:#d97706}
@@ -186,15 +187,16 @@ ds-card.integration-card>.ds-card{height:88px;min-width:0;margin:0;padding:9px 1
 .integration-copy .state .ico-svg{width:13px;height:13px}
 .integration-copy small{display:block;color:#526176;font-size:11px;line-height:1.25;overflow-wrap:anywhere}
 @media(max-width:1120px){
- .top-actions .project-context select{width:230px;max-width:230px}
+ .page-title .project-context select{width:230px;max-width:230px}
  .integration-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:760px){
  .workspace > header.topbar{height:auto;min-height:76px;padding:12px 14px;align-items:flex-start;flex-direction:column;gap:10px}
  .page-title h1{font-size:27px}
  .top-actions{width:100%;flex-wrap:wrap;gap:7px}
- .top-actions .project-context{flex:1;min-width:160px}
- .top-actions .project-context select{width:100%;max-width:100%}
+ .page-title{width:100%}
+ .page-title .project-context{width:100%}
+ .page-title .project-context select{width:100%;max-width:100%}
  .connection,.top-actions>.btn{height:36px;font-size:12px}
  .integration-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
