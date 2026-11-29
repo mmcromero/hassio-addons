@@ -32,3 +32,13 @@
 - Changelog atualizado; blob `53193375e5a9dc7d673b049befbbe7572f11e768`.
 - Commit da fonte corrigida na main: `60b6c1083762b963e5c43a573bfe38143b291e08`.
 - Novo build Supervisor pendente; a versão 0.1.26 permanece instalada até a conclusão do build da 0.1.27.
+
+## Candidata 0.1.28 — inicialização automática do Tinder (29/11/2026)
+- Fonte principal promovida: `mmcromero/gerenciador-de-midias:main`, commit `e7e74e7adbf0d2ee55004def0cb42f9774cb61d4`.
+- Versão do manifesto: `0.1.28`.
+- Correção: o carregamento inicial chama `tinderLoad()` para preencher imediatamente o painel Tinder que já aparece aberto; a Galeria permanece acessível pela aba própria.
+- Teste estático atualizado e sincronizado entre `bridge/test_service.py` e `addon/test_service.py`: blob `e44b4a52827a0ce7a50f40f9ae7ac49c8daedeac`.
+- Interface sincronizada entre `bridge/web/index.html` e `addon/web/index.html`: blob `5783ab15a1364202595f4b5a458c09583f1da138`.
+- Configuração `addon/config.yaml`: blob `db0d34a7489d685b56146a199dc6828a8e79b0e4`.
+- Changelog: blob `4eef4d2b025ee66b4e2743d99be9ebb2ac98df1f`.
+- Build ARM64, instalação e homologação da 0.1.28 ainda pendentes neste registro.
