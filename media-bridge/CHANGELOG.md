@@ -46,3 +46,10 @@
 - Para 1-2_LAB, exige grupo MINIATURAS_3D, BRINCOS ou INSTITUCIONAL.
 - Não move, renomeia, coloca em quarentena ou exclui fotos; operações de arquivo continuam protegidas pela chave privada da ponte.
 - Valida peer e cabeçalho dinâmico do Ingress; não expõe segredos no navegador.
+
+
+## 0.1.5 — candidata de correção (29/11/2026)
+- Corrige validação de parâmetros da busca na camada MediaBridge, para que testes com cliente simulado e clientes reais apliquem os mesmos limites.
+- Corrige persistência JSONL das decisões da galeria, gravando separadores de linha reais para permitir leitura do histórico.
+- Corrige resposta de modo seguro: rotas operacionais retornam 503 quando não há configuração, sem exigir chave antes de informar o estado.
+- Build 0.1.4 falhou em 5 testes e 1 erro; correções registradas antes de nova tentativa. Build 0.1.5 pendente.

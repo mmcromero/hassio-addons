@@ -316,6 +316,14 @@ class MediaBridge:
 
     def search(self, path: str = "", query: str = "type:image", limit: int = 1000,
                newer_than=None, older_than=None):
+        path = safe_relative_path(path) if path else ""
+        if not isinstance(query, str) or len(query.strip()) < 3 or len(query) > 256:
+            raise BridgeError("Consulta de busca inválida")
+        if type(limit) is not int or limit < 1 or limit > 1000:
+            raise BridgeError("Limite de busca deve estar entre 1 e 1000")
+        for value in (newer_than, older_than):
+            if value is not None and (type(value) is not int or value < 0):
+                raise BridgeError("Filtro de data inválido")
         return self.client.search(path, query, limit, newer_than, older_than)
 
     def inspect(self, path: str):
@@ -487,7 +495,7 @@ class ReviewStore:
             fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
             try:
                 os.fchmod(fd, 0o600)
-                payload = (json.dumps(event, ensure_ascii=False, sort_keys=True) + "\\n").encode("utf-8")
+                payload = (json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8")
                 offset = 0
                 while offset < len(payload):
                     offset += os.write(fd, payload[offset:])
@@ -554,6 +562,9 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
             route, allowed = self._route()
             if route == "/health":
                 self._send(200, {"ok": True, "service": "media-bridge", "configured": bridge is not None})
+                return
+            if route in ("/v1/items", "/v1/search", "/v1/metadata", "/v1/preview", "/v1/reviews") and bridge is None:
+                self._send(503, {"error": "not_configured"})
                 return
             if not allowed or route is None:
                 self._send(403, {"error": "forbidden"})

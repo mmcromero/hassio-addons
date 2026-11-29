@@ -37,3 +37,10 @@
 - O browser não recebe X-Bridge-Key; a sessão Home Assistant Ingress autoriza apenas leitura e gravação de decisões.
 - Operações de mover/quarentena/purga continuam exigindo a chave privada e não são expostas na galeria.
 - Build ARM64 e homologação visual ainda pendentes.
+
+
+## Candidata 0.1.5 — correções pós-build (29/11/2026)
+- Corrigida validação de parâmetros em MediaBridge.search para não depender apenas do cliente FileBrowser real.
+- Corrigida gravação de newline no reviews.jsonl para permitir leitura de eventos consecutivos.
+- Modo seguro retorna HTTP 503 nas rotas operacionais sem configuração, preservando o contrato anterior.
+- Build 0.1.4 falhou: 5 testes e 1 erro. Build 0.1.5 pendente.
