@@ -1,3 +1,11 @@
+## 0.1.0-dev.78 — 29/11/2026
+
+- Adiciona o botão destacado **Iniciar conversa** no cabeçalho interno da Central do Projeto, ao lado da identificação do projeto.
+- Reutiliza o mesmo construtor de contexto e URL dos cards da Visão Geral/Portfólio; os dois atalhos abrem uma nova conversa no ChatGPT com o mesmo resumo, repositórios e Issues.
+- Mantém o cabeçalho universal do App Shell, o seletor abaixo do título, sidebar, footer e navegação global sem alterações.
+- Ajusta o botão para ocupar a largura disponível em telas estreitas e adiciona regressão para garantir o uso do construtor compartilhado.
+- Candidata de desenvolvimento; testes/build e publicação ainda não executados.
+
 ## 0.1.0-dev.77 — 29/11/2026
 
 - Corrige a regressão da DEV.76: o seletor universal permanece imediatamente abaixo do título do cabeçalho em **todas** as rotas, não somente na Central do Projeto.

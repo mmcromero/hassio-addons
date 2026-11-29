@@ -61,7 +61,11 @@ ds-app-shell.workspace{display:flex;flex-direction:column;min-width:0;max-width:
 .project-card .actions a{min-height:2rem;padding:.35rem .5rem;border:1px solid #cbd7e7;border-radius:.42rem;background:#fff;font-size:.69rem}
 .project-card .actions a:hover{background:#f0f5fc;text-decoration:none}.project-card .project-chat-link{white-space:nowrap}
 .project-intro{align-items:center;padding:.4rem 0 .9rem;border-bottom:1px solid var(--line)}
-.project-intro-main{display:flex;align-items:center;gap:.9rem;min-width:0}.project-intro-copy{min-width:0}
+.project-intro-main{display:flex;align-items:center;gap:.9rem;min-width:0;flex:1;flex-wrap:wrap}.project-intro-copy{min-width:0;flex:1 1 20rem}
+.project-chat-action{display:inline-flex;align-items:center;justify-content:center;gap:.65rem;min-height:3.25rem;padding:.8rem 1.25rem;margin-left:.4rem;border:1px solid #075ee8;border-radius:.65rem;background:#075ee8;color:#fff;text-decoration:none;font-size:1rem;font-weight:750;white-space:nowrap;box-shadow:0 2px 5px #075ee826;flex:none}
+.project-chat-action:hover{background:#064fc5;border-color:#064fc5}
+.project-chat-action:focus-visible{outline:3px solid #e89a3c;outline-offset:3px}
+.project-chat-action .ico-svg{width:1.2rem;height:1.2rem;flex:none}
 .project-intro-copy .eyebrow{margin-bottom:.2rem}.project-intro-copy h2{font-size:1.5rem;margin:0 0 .25rem}.project-intro-copy p{margin:0;font-size:.8rem;max-width:58rem}
 .project-intro .header-meta{align-items:end;flex:none}
 .project-tabs{gap:.15rem;overflow-x:auto;border-bottom:1px solid var(--line);padding:.5rem 0 .4rem;margin:.5rem 0 1rem;scrollbar-width:thin}
@@ -306,4 +310,10 @@ ds-card.integration-card>.ds-card{height:88px;min-width:0;margin:0;padding:9px 1
 @media(max-width:380px){
  .credential-metrics strong{font-size:1.3rem}
  .credential-record{padding:.75rem}
+}
+
+@media(max-width:600px){
+  .project-intro-main{width:100%;align-items:flex-start}
+  .project-intro-copy{flex:1 1 calc(100% - 4.5rem)}
+  .project-chat-action{width:100%;margin:.35rem 0 0}
 }

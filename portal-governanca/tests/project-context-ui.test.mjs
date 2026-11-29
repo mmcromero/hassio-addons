@@ -84,6 +84,17 @@ describe("central de projeto e contexto universal",()=>{
   expect(kanban).toContain("state.busy || !targetColumns.length");
  });
 
+ it("oferece Iniciar conversa dentro da Central usando exatamente o mesmo construtor dos cards",()=>{
+  const card=main.slice(main.indexOf("function projectCard(p: Project)"),main.indexOf("function timelineDate"));
+  const detail=main.slice(main.indexOf("function projectDetail(p: Project)"),main.indexOf("function integrationsPanel"));
+  const shared=main.slice(main.indexOf("function projectChatUrl("),main.indexOf("function projectCard(p: Project)"));
+  expect(shared).toContain("buildProjectChatUrl(");
+  expect(card).toContain("projectChatUrl(p, lifecycle, ageLabel)");
+  expect(detail).toContain("projectChatUrl(p, lifecycle, ageLabel)");
+  expect(detail).toContain('data-project-chat-action');
+  expect(detail).toContain('target="_blank" rel="noopener noreferrer"');
+  expect(detail).toContain('>Iniciar conversa</span>');
+ });
  it("mantém o seletor universal abaixo do título em todas as rotas",()=>{
   expect(main).toContain("</h1>' + projectContextSelector() + '</div><div class=");
   expect(main).not.toContain("projectFocused ? projectContextSelector()");

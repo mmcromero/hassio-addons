@@ -360,6 +360,17 @@ function projectLogoMarkup(p: Project, large = false): string {
   return '<span class="project-logo ' + (large ? 'project-logo-lg ' : '') + 'tone-' + mark.tone + '" role="img" aria-label="Identidade visual provisória de ' + esc(p.name) + '"><span aria-hidden="true">' + mark.initials + '</span></span>';
 }
 
+function projectChatUrl(p: Project, lifecycle: ReturnType<typeof getProjectStatus>, ageLabel: string): string {
+  return buildProjectChatUrl({
+    id: p.id, name: p.name, domain: p.domain, summary: p.summary,
+    status: lifecycle.label, statusReason: lifecycle.reason, age: ageLabel,
+    repositories: p.repositories.map(reference => {
+      const repository = repoFor(reference.fullName);
+      return { ...reference, latestIssue: repository?.latestIssue ?? null, latestIssueState: repository?.latestIssueState };
+    })
+  });
+}
+
 function projectCard(p: Project) {
   const timeline = projectTimelineCards.get(p.id);
   const now = new Date(Date.now() + timelineServerOffset).toISOString();
@@ -367,7 +378,7 @@ function projectCard(p: Project) {
   const lifecycle = getProjectStatus(p.id, p.repositories.map(ref => repoFor(ref.fullName)).filter((repo): repo is RepoSnapshot => Boolean(repo)), projectStatusRecords, timeline?.events ?? [], now);
   const ageLabel = !timeline ? 'Histórico sendo consultado' : age.days === null ? 'Início não identificado' : (age.confidence === 'estimated' ? 'Aproximadamente ' : '') + age.days.toLocaleString('pt-BR') + ' dias' + (age.ended ? ' até o encerramento' : ' de existência');
   const ageMarkup = '<span class="project-age-inline">' + (!timeline ? (projectTimelineCardsLoading ? 'Consultando histórico…' : 'Histórico indisponível') : age.days === null ? 'Idade não identificada' : (age.confidence === 'estimated' ? '≈ ' : '') + age.days.toLocaleString('pt-BR') + ' dias') + '</span>';
-  const chatUrl = buildProjectChatUrl({ id: p.id, name: p.name, domain: p.domain, summary: p.summary, status: lifecycle.label, statusReason: lifecycle.reason, age: ageLabel, repositories: p.repositories.map(reference => { const repository = repoFor(reference.fullName); return { ...reference, latestIssue: repository?.latestIssue ?? null, latestIssueState: repository?.latestIssueState }; }) });
+  const chatUrl = projectChatUrl(p, lifecycle, ageLabel);
   const states = p.repositories.map(r => repoFor(r.fullName)?.status);
   const s = states.length && states.every(x => x === 'ok') ? 'ok' : states.some(x => x === 'ok' || x === 'partial') ? 'partial' : snapshot ? 'unavailable' : 'not_queried';
   return ('<ds-card class="project-card"><div class="project-head"><div class="project-identity">' + projectLogoMarkup(p) + '<div class="project-title"><p class="eyebrow">' + esc(p.domain) + '</p><h3>' + esc(p.name) + '</h3></div></div><ds-badge variant="' + variant(s) + '">' + (snapshot ? label(s) : 'Aguardando consulta') + '</ds-badge></div><p class="project-summary">' + esc(p.summary) + '</p><div class="project-status-row" title="' + esc(lifecycle.reason) + '"><ds-badge variant="' + lifecycle.variant + '">' + lifecycle.label + '</ds-badge></div><div class="project-meta">' + ageMarkup + '<span class="project-repo-count">' + p.repositories.length + (p.repositories.length === 1 ? ' repositório' : ' repositórios') + '</span></div><div class="actions"><ds-button variant="primary" size="sm" data-project="' + p.id + '">Abrir projeto <span aria-hidden="true">↗</span></ds-button>' + (p.repositories[0] ? '<a class="project-chat-link" href="' + esc(repoFor(p.repositories[0].fullName)?.htmlUrl || ('https://github.com/' + p.repositories[0].fullName)) + '" target="_blank" rel="noopener noreferrer">GitHub ↗</a>' : '') + '<a class="project-chat-link" href="' + esc(chatUrl) + '" target="_blank" rel="noopener noreferrer" aria-label="Iniciar conversa no ChatGPT sobre ' + esc(p.name) + '">Iniciar conversa ↗</a></div></ds-card>');
@@ -447,9 +458,15 @@ function projectDetail(p: Project) {
     : projectSection === 'development' ? '<section><div class="section-head"><div><h3>Repositórios e desenvolvimento</h3><p>Branches, commits, Issues, Pull Requests, workflows e releases identificados.</p></div></div><div class="repo-list">' + (p.repositories.length ? p.repositories.map(repoMarkup).join('') : '<ds-card><p>Nenhum repositório vinculado a este projeto.</p></ds-card>') + '</div></section>'
     : projectSection === 'kanban' ? '<div class="project-kanban-host" data-project-kanban></div>'
     : '<section>' + projectTimelineMarkup(p) + '<div class="section-head"><div><h3>Repositórios vinculados</h3><p>' + p.repositories.length + ' repositório(s) identificados.</p></div></div><div class="repo-list">' + p.repositories.map(repoMarkup).join('') + '</div></section>';
+  const timeline = projectTimelineCards.get(p.id);
+  const now = new Date(Date.now() + timelineServerOffset).toISOString();
+  const age = getProjectAge(timeline?.events ?? [], now);
+  const ageLabel = !timeline ? 'Histórico sendo consultado' : age.days === null ? 'Início não identificado' : (age.confidence === 'estimated' ? 'Aproximadamente ' : '') + age.days.toLocaleString('pt-BR') + ' dias' + (age.ended ? ' até o encerramento' : ' de existência');
+  const lifecycle = getProjectStatus(p.id, p.repositories.map(ref => repoFor(ref.fullName)).filter((repo): repo is RepoSnapshot => Boolean(repo)), projectStatusRecords, timeline?.events ?? [], now);
+  const chatUrl = projectChatUrl(p, lifecycle, ageLabel);
   const primaryRepo = p.repositories[0]?.fullName;
   const primaryUrl = primaryRepo ? (repoFor(primaryRepo)?.htmlUrl || 'https://github.com/' + primaryRepo) : null;
-  return '<section><button class="back" data-back>← Voltar ao portfólio</button><div class="intro project-intro"><div class="project-intro-main">' + projectLogoMarkup(p,true) + '<div class="project-intro-copy"><p class="eyebrow">' + esc(p.domain) + '</p><h2>' + esc(p.name) + '</h2><p>' + esc(p.summary) + '</p></div></div><div class="header-meta"><ds-badge variant="info">Projeto selecionado</ds-badge>' + (primaryUrl ? '<a href="' + esc(primaryUrl) + '" target="_blank" rel="noopener noreferrer">Abrir GitHub ↗</a>' : '') + '</div></div><nav class="project-tabs" aria-label="Áreas do projeto">' + sections.map(item => '<button type="button" data-project-section="' + item.id + '" ' + (projectSection === item.id ? 'aria-current="page"' : '') + '>' + item.label + '</button>').join('') + '</nav><div class="project-section-content">' + section + '</div></section>';
+  return '<section><button class="back" data-back>← Voltar ao portfólio</button><div class="intro project-intro"><div class="project-intro-main">' + projectLogoMarkup(p,true) + '<div class="project-intro-copy"><p class="eyebrow">' + esc(p.domain) + '</p><h2>' + esc(p.name) + '</h2><p>' + esc(p.summary) + '</p></div><a class="project-chat-action" data-project-chat-action href="' + esc(chatUrl) + '" target="_blank" rel="noopener noreferrer" aria-label="Iniciar conversa no ChatGPT sobre ' + esc(p.name) + '">' + uiIcon('bot') + '<span>Iniciar conversa</span><span aria-hidden="true">↗</span></a></div><div class="header-meta"><ds-badge variant="info">Projeto selecionado</ds-badge>' + (primaryUrl ? '<a href="' + esc(primaryUrl) + '" target="_blank" rel="noopener noreferrer">Abrir GitHub ↗</a>' : '') + '</div></div><nav class="project-tabs" aria-label="Áreas do projeto">' + sections.map(item => '<button type="button" data-project-section="' + item.id + '" ' + (projectSection === item.id ? 'aria-current="page"' : '') + '>' + item.label + '</button>').join('') + '</nav><div class="project-section-content">' + section + '</div></section>';
 }
 function integrationsPanel() {
   const gh = statusSnapshot?.github;
