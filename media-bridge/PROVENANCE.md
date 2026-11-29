@@ -42,3 +42,13 @@
 - Configuração `addon/config.yaml`: blob `db0d34a7489d685b56146a199dc6828a8e79b0e4`.
 - Changelog: blob `4eef4d2b025ee66b4e2743d99be9ebb2ac98df1f`.
 - Build ARM64, instalação e homologação da 0.1.28 ainda pendentes neste registro.
+
+## Resultado real da 0.1.28 — 29/11/2026
+- Catálogo atualizado na pasta `media-bridge/` com config, teste e interface 0.1.28; assets oficiais preservados.
+- Supervisor reconheceu 0.1.28, construiu imagem ARM64 com sucesso (`Build ...:0.1.28 done`) e concluiu a atualização; app instalado `0.1.28`, estado `started`, sem update pendente.
+- O Dockerfile executa `py_compile` e `python3 -m unittest -v`; o build concluiu sem erro após a correção da asserção legada e do startup.
+- HTML via Ingress: HTTP 200; verificado Tinder e Galeria, chamada inicial `tinderLoad()` e ausência do grupo legado `MINIATURAS_3D`.
+- `GET /v1/media`: HTTP 200; total 3.934; classificadas 2; pendentes 3.932; categorias: `NAO_INTERESSA=2`, `UM_DOIS_LAB_PRODUTOS=0`, `UM_DOIS_LAB_INSTITUCIONAL=0`; contagens anuais 594, 1.312, 990 e 1.038.
+- `GET /v1/tinder`: HTTP 200; total 3.934, concluídas 2, pendentes 3.932.
+- A foto `Fotos de 2023/1700720316920.jpg`, classificada como `NAO_INTERESSA`, foi conferida na Galeria e ausente da fila Tinder. Preview real HTTP 200, MIME `image/jpeg`, 7.797 bytes.
+- Nenhum original foi movido, renomeado ou apagado. O n8n/manifesto/Data Tables não é consultado pela Galeria nem pelo Tinder manual.
