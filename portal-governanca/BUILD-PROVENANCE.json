@@ -6,7 +6,7 @@
   "source_worktree": {
     "state": "clean",
     "status_entries": [],
-    "fingerprint_sha256": "cd1ec6d871cceaa9071c0c50c1e8b211e5489d685144df32536b6aff403a8c36"
+    "fingerprint_sha256": "ddcd33101580fa096056182d99b2a5f6fb4b27ac76fc58e849373e341881cd10"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
