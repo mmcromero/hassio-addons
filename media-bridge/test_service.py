@@ -494,6 +494,7 @@ class GalleryStaticTests(unittest.TestCase):
                     self.assertIn('Um Dois Lab Institucional', body)
                     self.assertIn('Não interessa', body)
                     self.assertNotIn('MINIATURAS_3D', body)
+                    self.assertIn('tinderLoad();', body)
             finally:
                 server.shutdown(); server.server_close(); thread.join(timeout=3)
 
