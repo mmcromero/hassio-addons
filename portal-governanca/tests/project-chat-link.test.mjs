@@ -113,7 +113,7 @@ describe("contexto do botão Iniciar conversa", () => {
 
   it("contabiliza corretamente as Issues omitidas pelo limite global de 30", () => {
     const issues = Array.from({ length: 360 }, (_, index) => ({
-      ...issue(index + 1, "Issue " + (index + 1), "Descrição " + index, new Date(2026, 10, 30 - (index % 30)).toISOString()),
+      ...issue(index + 1, "Issue " + (index + 1), "Descrição " + index, new Date(Date.UTC(2026, 10, 30 - index)).toISOString()),
       repository: `mmcromero/repo-${Math.floor(index / 30)}`
     }));
     const repositories = Array.from({ length: 12 }, (_, index) => ({

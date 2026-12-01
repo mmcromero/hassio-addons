@@ -203,19 +203,19 @@ describe("Kanban — interação otimista e confirmação remota", () => {
 
 describe("Iniciar conversa com consulta atual de Issues",()=>{
  it("consulta Issues no clique e só navega a aba temporária depois da resposta",()=>{
-  expect(main).toContain("getProjectLatestIssues(projectId)");
+  expect(main).toContain("getProjectOpenIssues(projectId)");
   expect(main).toContain("window.open('about:blank', '_blank')");
   expect(main).toContain("tab.location.replace(chatUrl)");
   expect(main).toContain("setAttribute('loading', '')");
   expect(main).toContain("data-project-chat");
   expect(main).toContain("issueLookup.checkedAt");
   expect(main).not.toContain("latestIssue: repository?.latestIssue ?? null");
-  expect(api).toContain("getProjectLatestIssues(projectId:string)");
-  expect(server).toContain('pathname==="/api/v1/projects/latest-issues"');
-  expect(server).toContain("github.getLatestIssues(project.repositories.slice(0,12))");
+  expect(api).toContain("getProjectOpenIssues(projectId:string)");
+  expect(server).toContain('pathname==="/api/v1/projects/open-issues"');
+  expect(server).toContain("github.getProjectOpenIssues(project.repositories.slice(0,12))");
   expect(styles).toContain(".project-chat-feedback");
   expect(styles).toContain("a.project-chat-link");
-  expect(chatLink).toContain("Consulta das Issues no GitHub realizada antes de abrir a conversa");
+  expect(chatLink).toContain("NÃO escolha automaticamente");
  });
  it("mantém a mesma ação atualizada nos cards e na Central do Projeto",()=>{
   const card=main.slice(main.indexOf("function projectCard"),main.indexOf("function timelineDate"));

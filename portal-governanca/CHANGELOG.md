@@ -1,3 +1,9 @@
+## 0.1.0-dev.90 — 01/12/2026
+
+- Corrige as duas falhas identificadas no build Supervisor da DEV.89: um teste de UI ainda esperava o endpoint antigo e a fixture do limite global de Issues usava datas repetidas, tornando incorreta a expectativa de ordenação.
+- Mantém a consulta atual de Issues abertas, exclusão de Pull Requests, resumo das pendências, seleção explícita do proprietário e aviso correto de itens omitidos.
+- Testes, TypeScript/Vite e build ARM64 serão reexecutados no Supervisor; ainda não executados nesta candidata.
+
 ## 0.1.0-dev.89 — 01/12/2026
 
 - Substitui a escolha automática da Issue mais recente por uma consulta atual de todas as Issues abertas dos repositórios consultados do projeto.
@@ -7,7 +13,7 @@
 - Informa explicitamente quando há mais Issues ou repositórios do que cabem no contexto inicial; não declara cobertura completa indevidamente.
 - Preserva os dois botões, o indicador de carregamento, a aba temporária e o bloqueio contra contexto antigo.
 - Corrige a contagem global de Issues omitidas quando há várias dezenas distribuídas entre repositórios: o resumo agora contabiliza também as Issues recebidas mas não exibidas pelo limite de 30 itens.
-- Testes automatizados adicionados/atualizados. Execução da suíte, build TypeScript/Vite e build ARM64 ainda pendentes; esta candidata não foi publicada nem instalada.
+- DEV.89 foi publicada no catálogo (commit `3a1ef07819c1f83989079473a7ae4c23af0c6440`), mas o build Supervisor parou no Vitest: 252/254 testes passaram e 2 falharam. A versão não foi instalada; DEV.88 permaneceu em execução.
 
 ## 0.1.0-dev.88 — 01/12/2026
 
