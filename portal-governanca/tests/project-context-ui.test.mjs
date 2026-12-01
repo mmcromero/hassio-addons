@@ -98,18 +98,19 @@ describe("central de projeto e contexto universal",()=>{
   const detail=main.slice(main.indexOf("function projectDetail(p: Project)"),main.indexOf("function integrationsPanel"));
   const shared=main.slice(main.indexOf("function projectChatUrl("),main.indexOf("function projectCard(p: Project)"));
   expect(shared).toContain("buildProjectChatUrl(");
-  expect(card).toContain("projectChatUrl(p, lifecycle, ageLabel)");
-  expect(detail).toContain("projectChatUrl(p, lifecycle, ageLabel)");
-  expect(detail).toContain('data-project-chat-action');
-  expect(detail).toContain('target="_blank" rel="noopener noreferrer"');
-  expect(detail).toContain('>Iniciar conversa</span>');
+  expect(card).toContain('data-project-chat');
+  expect(detail).toContain('data-project-chat');
+  expect(card).toContain('data-project-id="');
+  expect(detail).toContain('data-project-id="');
+  expect(main).toContain("getProjectLatestIssues(projectId)");
+  expect(main).toContain("tab.location.replace(chatUrl)");
  });
  it("posiciona Iniciar conversa imediatamente ao lado do título do projeto",()=>{
   const detail=main.slice(main.indexOf("function projectDetail(p: Project)"),main.indexOf("function integrationsPanel"));
   expect(detail).toContain('class="project-intro-title-row"><h2>');
-  expect(detail).toContain('</h2><a class="project-chat-action" data-project-chat-action');
+  expect(detail).toContain('<ds-button variant="primary" size="lg" class="project-chat-action" data-project-chat');
   expect(styles).toContain(".project-intro-title-row{display:flex;align-items:center;gap:.8rem");
-  expect(styles).toContain(".project-chat-action{width:auto;margin:0}");
+  expect(styles).toContain(".project-chat-action{display:inline-block;margin-left:.4rem;flex:none}");
   expect(styles).not.toContain(".project-chat-action{width:100%;margin:.35rem 0 0}");
  });
  it("mantém o seletor universal abaixo do título em todas as rotas",()=>{

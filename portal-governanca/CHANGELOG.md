@@ -1,3 +1,9 @@
+## 0.1.0-dev.88 — 01/12/2026
+
+- Corrige duas asserções de regressão que ainda esperavam o antigo link síncrono; agora verificam os botões assíncronos com consulta atual da Issue e a posição junto ao título.
+- Mantém a consulta atual ao GitHub, o loading nativo do Design System e a aba temporária da DEV.87.
+- A DEV.87 não foi instalada: o build ARM64 foi interrompido por essas duas asserções antigas (243/245 testes aprovados).
+
 ## 0.1.0-dev.87 — 01/12/2026
 
 - Altera os dois atalhos **Iniciar conversa** para consultar diretamente no GitHub a Issue mais recente por data de criação de cada repositório do projeto, no momento do clique.
