@@ -1,4 +1,4 @@
-## 0.1.0-dev.83 — 01/12/2026
+## 0.1.0-dev.84 — 01/12/2026
 
 - Persiste o último snapshot válido do GitHub no volume `/data` e o reutiliza imediatamente após reinícios.
 - Quando o snapshot está vencido, mostra os dados disponíveis e atualiza o GitHub em segundo plano; **Atualizar GitHub** continua forçando uma leitura nova.
@@ -7,6 +7,7 @@
 - Agrupa a persistência de eventos históricos em lote, mantendo deduplicação, hash encadeado e escrita append-only.
 - Restaura o helper compartilhado de abertura de conversas, preservando a mesma construção de links nos cards e na Central do Projeto.
 - Restaura o helper visual `projectLogoMarkup` usado pelos cards e pela Central do Projeto; adiciona teste para impedir remoção acidental.
+- Corrige a asserção desse teste para usar trechos literais simples, sem escape inválido.
 - Adiciona testes de cache persistente, resumos locais, coleta sob demanda e gravação em lote.
 
 ## 0.1.0-dev.80 — 01/12/2026

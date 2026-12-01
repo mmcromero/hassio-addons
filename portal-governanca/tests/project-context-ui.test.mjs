@@ -87,7 +87,8 @@ describe("central de projeto e contexto universal",()=>{
  it("preserva o helper compartilhado da marca visual dos projetos",()=>{
   const logo=main.slice(main.indexOf("function projectLogoMarkup("),main.indexOf("function projectChatUrl("));
   expect(logo).toContain("const marks: Record<string");
-  expect(logo).toContain("return '<span class=\\"project-logo ");
+  expect(logo).toContain("project-logo ");
+  expect(logo).toContain("tone-");
   expect(main).toContain("projectLogoMarkup(p)");
   expect(main).toContain("projectLogoMarkup(p,true)");
  });
