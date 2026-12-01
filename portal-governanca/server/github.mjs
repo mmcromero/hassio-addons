@@ -225,6 +225,43 @@ export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=
   }));
  }
 
+
+ async function getProjectOpenIssues(repositories=[]){
+  if(!token)throw new GitHubApiError("Integração GitHub ainda não configurada no servidor.",503,"GITHUB_NOT_CONFIGURED");
+  if(!Array.isArray(repositories))throw new GitHubApiError("Lista de repositórios inválida para consultar Issues abertas.",400,"GITHUB_INVALID_PROJECT_REPOSITORIES");
+  const fullNames=[...new Set(repositories.map(item=>item?.fullName))];
+  if(fullNames.some(fullName=>{
+   if(typeof fullName!=="string")return true;
+   const parts=fullName.split("/");
+   return parts.length!==2||parts.some(part=>!/^[-A-Za-z0-9_.]{1,100}$/.test(part))||parts[0].length>39;
+  }))throw new GitHubApiError("O projeto contém uma referência de repositório inválida.",400,"GITHUB_INVALID_PROJECT_REPOSITORIES");
+  return Promise.all(fullNames.map(async fullName=>{
+   const issues=[];let totalOpenIssues=0;
+   for(let page=1;page<=20;page++){
+    const result=await request("/repos/"+fullName+"/issues?state=open&sort=updated&direction=desc&per_page=100&page="+page);
+    if(!Array.isArray(result.data))throw new GitHubApiError("Resposta inválida ao consultar Issues abertas de "+fullName+".",502,"GITHUB_INVALID_OPEN_ISSUES");
+    for(const item of result.data){
+     if(!item||item.pull_request)continue;
+     if(!Number.isSafeInteger(item.number)||typeof item.title!=="string"||item.state!=="open"||typeof item.html_url!=="string"||typeof item.created_at!=="string"||typeof item.updated_at!=="string")
+      throw new GitHubApiError("Uma Issue aberta de "+fullName+" veio incompleta.",502,"GITHUB_INCOMPLETE_OPEN_ISSUE");
+     totalOpenIssues++;
+     if(issues.length<30){
+      const raw=typeof item.body==="string"?item.body:"";
+      const summary=raw.replace(/<!--[\s\S]*?-->/g," ").replace(/<[^>]*>/g," ").replace(/\[([^\]]+)\]\([^)]*\)/g,"$1").replace(/https?:\/\/\S+/g," ").replace(/[`*_>#~|]/g," ").replace(/\s+/g," ").trim();
+      issues.push({
+       number:item.number,title:item.title,state:"open",url:item.html_url,
+       createdAt:item.created_at,updatedAt:item.updated_at,
+       labels:(Array.isArray(item.labels)?item.labels:[]).map(label=>typeof label?.name==="string"?label.name:"").filter(Boolean).slice(0,10),
+       summary:summary?summary.slice(0,220).trim()+(summary.length>220?"…":""):"Descrição não fornecida na Issue."
+      });
+     }
+    }
+    if(!result.link.includes('rel="next"'))return{fullName,totalOpenIssues,issues,truncated:totalOpenIssues>issues.length,state:totalOpenIssues?"available":"empty"};
+   }
+   throw new GitHubApiError("A consulta de Issues abertas excedeu o limite de paginação para "+fullName+"; a lista não é considerada completa.",502,"GITHUB_OPEN_ISSUE_PAGINATION_LIMIT");
+  }));
+ }
+
  async function getRecentAgentComments({since,perPage=100,maxPages=5}={}){
   if(!token)throw new GitHubApiError("Integração GitHub ainda não configurada no servidor.",503,"GITHUB_NOT_CONFIGURED");
   const current=now(),candidate=since?new Date(since):new Date(current.getTime()-6*60*60*1000);
@@ -368,5 +405,5 @@ export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=
   logCache("serve",{outcome:force?"FORCE":"MISS",durationMs:Date.now()-started});
   return refreshPortfolio();
  }
- return{getPortfolio,discoverProjects,getRepositoryCatalog,registerProject,quickRegisterProject,unregisterProject,getLatestIssues,getRecentAgentComments,getProjectHistory};
+ return{getPortfolio,discoverProjects,getRepositoryCatalog,registerProject,quickRegisterProject,unregisterProject,getLatestIssues,getProjectOpenIssues,getRecentAgentComments,getProjectHistory};
 }

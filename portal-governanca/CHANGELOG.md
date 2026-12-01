@@ -1,3 +1,14 @@
+## 0.1.0-dev.89 — 01/12/2026
+
+- Substitui a escolha automática da Issue mais recente por uma consulta atual de todas as Issues abertas dos repositórios consultados do projeto.
+- Exclui Pull Requests; pagina até completar a consulta, falhando de forma fechada se exceder o limite de segurança ou houver erro.
+- Inclui número, título, repositório, link, estado, datas, labels e resumo curto da descrição de cada pendência.
+- Instrui o novo agente a apresentar as opções e perguntar ao proprietário qual assunto deseja continuar, sem priorizar automaticamente uma Issue.
+- Informa explicitamente quando há mais Issues ou repositórios do que cabem no contexto inicial; não declara cobertura completa indevidamente.
+- Preserva os dois botões, o indicador de carregamento, a aba temporária e o bloqueio contra contexto antigo.
+- Corrige a contagem global de Issues omitidas quando há várias dezenas distribuídas entre repositórios: o resumo agora contabiliza também as Issues recebidas mas não exibidas pelo limite de 30 itens.
+- Testes automatizados adicionados/atualizados. Execução da suíte, build TypeScript/Vite e build ARM64 ainda pendentes; esta candidata não foi publicada nem instalada.
+
 ## 0.1.0-dev.88 — 01/12/2026
 
 - Corrige duas asserções de regressão que ainda esperavam o antigo link síncrono; agora verificam os botões assíncronos com consulta atual da Issue e a posição junto ao título.

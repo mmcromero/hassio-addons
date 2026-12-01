@@ -24,14 +24,16 @@ export async function getPortfolio(refresh=false):Promise<PortfolioSnapshot>{
  return data as PortfolioSnapshot;
 }
 
-export type LatestIssueSummary=NonNullable<RepoSnapshot["latestIssue"]>;
-export type ProjectLatestIssues={
- projectId:string;checkedAt:string;
- repositories:Array<{fullName:string;latestIssue:LatestIssueSummary|null;latestIssueState:"available"|"empty"}>;
+export type OpenIssueSummary={
+ number:number;title:string;state:"open";url:string;createdAt:string;updatedAt:string;labels:string[];summary:string;
 };
-export function getProjectLatestIssues(projectId:string):Promise<ProjectLatestIssues>{
+export type ProjectOpenIssues={
+ projectId:string;checkedAt:string;
+ repositories:Array<{fullName:string;totalOpenIssues:number;issues:OpenIssueSummary[];truncated:boolean;state:"available"|"empty"}>;
+};
+export function getProjectOpenIssues(projectId:string):Promise<ProjectOpenIssues>{
  if(!projectId.trim()||projectId.length>120||Array.from(projectId).some(character=>character.charCodeAt(0)<32))return Promise.reject(new Error("ID de projeto inválido."));
- return apiRequest<ProjectLatestIssues>("api/v1/projects/latest-issues?project="+encodeURIComponent(projectId));
+ return apiRequest<ProjectOpenIssues>("api/v1/projects/open-issues?project="+encodeURIComponent(projectId));
 }
 
 export type RepositoryCatalogItem={fullName:string;defaultBranch:string;description:string;htmlUrl:string;archived:boolean;markerStatus:"available"|"registered"|"disabled"|"invalid"|"unavailable";projectId:string|null;projectName:string|null;error?:{code:string;message:string}};

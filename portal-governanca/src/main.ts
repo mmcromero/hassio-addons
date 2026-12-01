@@ -3,7 +3,7 @@ import '@mmcromero/ds-components/styles.css';
 import '@mmcromero/ds-components';
 import {
   getPortfolio,
-  getProjectLatestIssues,
+  getProjectOpenIssues,
   getRepositoryCatalog,
   registerProject,
   quickRegisterProject,
@@ -22,7 +22,7 @@ import {
   endProjectTimeline,
   cancelProjectTimeline,
   type ProjectTimelineResponse,
-  type ProjectLatestIssues,
+  type ProjectOpenIssues,
   getSystemStatus,
   getCredentialCatalog,
   saveCredential,
@@ -345,28 +345,49 @@ function projectLogoMarkup(p: Project, large = false): string {
   return '<span class="project-logo ' + (large ? 'project-logo-lg ' : '') + 'tone-' + mark.tone + '" role="img" aria-label="Identidade visual provisória de ' + esc(p.name) + '"><span aria-hidden="true">' + mark.initials + '</span></span>';
 }
 
-function projectChatUrl(p: Project, lifecycle: ReturnType<typeof getProjectStatus>, ageLabel: string, issueLookup: ProjectLatestIssues): string {
+function projectChatUrl(p: Project, lifecycle: ReturnType<typeof getProjectStatus>, ageLabel: string, issueLookup: ProjectOpenIssues): string {
   const relevantRepositories = p.repositories.slice(0, 12);
-  const latestByRepository = new Map(issueLookup.repositories.map(item => [item.fullName, item] as const));
+  const byRepository = new Map(issueLookup.repositories.map(item => [item.fullName, item] as const));
   const expectedRepositories = [...new Set(relevantRepositories.map(item => item.fullName))];
   if (
     issueLookup.projectId !== p.id ||
     !Number.isFinite(Date.parse(issueLookup.checkedAt)) ||
-    latestByRepository.size !== expectedRepositories.length ||
-    expectedRepositories.some(fullName => !latestByRepository.has(fullName))
+    issueLookup.repositories.length !== expectedRepositories.length ||
+    byRepository.size !== expectedRepositories.length ||
+    expectedRepositories.some(fullName => !byRepository.has(fullName)) ||
+    issueLookup.repositories.some(item =>
+      !Number.isSafeInteger(item.totalOpenIssues) ||
+      item.totalOpenIssues < 0 ||
+      item.totalOpenIssues < item.issues.length ||
+      typeof item.truncated !== 'boolean' ||
+      item.truncated !== (item.totalOpenIssues > item.issues.length) ||
+      item.state !== (item.totalOpenIssues > 0 ? 'available' : 'empty') ||
+      item.issues.some(issue =>
+        !Number.isSafeInteger(issue.number) ||
+        issue.state !== 'open' ||
+        typeof issue.title !== 'string' ||
+        typeof issue.url !== 'string' ||
+        !Number.isFinite(Date.parse(issue.createdAt)) ||
+        !Number.isFinite(Date.parse(issue.updatedAt)) ||
+        typeof issue.summary !== 'string' ||
+        !Array.isArray(issue.labels)
+      )
+    )
   ) {
-    throw new Error('A consulta atual de Issues não corresponde aos repositórios do projeto.');
+    throw new Error('A consulta atual de Issues abertas não corresponde aos repositórios do projeto ou veio incompleta.');
   }
+  const openIssues = issueLookup.repositories.flatMap(repository =>
+    repository.issues.map(issue => ({ ...issue, repository: repository.fullName }))
+  ).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  const totalOpenIssues = issueLookup.repositories.reduce((sum, item) => sum + item.totalOpenIssues, 0);
   return buildProjectChatUrl({
     id: p.id, name: p.name, domain: p.domain, summary: p.summary,
     status: lifecycle.label, statusReason: lifecycle.reason, age: ageLabel,
     issueCheckedAt: issueLookup.checkedAt,
-    repositories: p.repositories.map(reference => {
-      const latest = latestByRepository.get(reference.fullName);
-      return latest
-        ? { ...reference, latestIssue: latest.latestIssue, latestIssueState: latest.latestIssueState }
-        : { ...reference };
-    })
+    repositories: relevantRepositories,
+    totalRepositories: p.repositories.length,
+    openIssues,
+    totalOpenIssues
   });
 }
 
@@ -382,11 +403,11 @@ function setProjectChatLoading(button: HTMLElement, isLoading: boolean): void {
   const arrow = button.querySelector<HTMLElement>('.project-chat-arrow');
   if (isLoading) button.setAttribute('loading', '');
   else button.removeAttribute('loading');
-  if (label) label.textContent = isLoading ? 'Pesquisando última Issue…' : 'Iniciar conversa';
+  if (label) label.textContent = isLoading ? 'Consultando Issues abertas…' : 'Iniciar conversa';
   if (arrow) arrow.hidden = isLoading;
   button.setAttribute(
     'aria-label',
-    isLoading ? 'Pesquisando a última Issue no GitHub' : button.dataset.chatAriaLabel || 'Iniciar conversa'
+    isLoading ? 'Consultando Issues abertas no GitHub' : button.dataset.chatAriaLabel || 'Iniciar conversa'
   );
 }
 
@@ -409,7 +430,7 @@ function openProjectChatPreparationTab(): Window | null {
     spinner.setAttribute('aria-hidden', 'true');
     spinner.style.cssText = 'width:1.2rem;height:1.2rem;border:3px solid #d5dfed;border-top-color:#075ee8;border-radius:50%;animation:portal-chat-spin .8s linear infinite;flex:none';
     const message = doc.createElement('span');
-    message.textContent = 'Preparando conversa: pesquisando a última Issue no GitHub…';
+    message.textContent = 'Preparando conversa: consultando Issues abertas no GitHub…';
     content.append(spinner, message);
     doc.body.style.margin = '0';
     doc.body.replaceChildren(content);
@@ -424,7 +445,7 @@ async function prepareProjectChat(button: HTMLElement, tab: Window, projectId: s
   try {
     const project = projects().find(item => item.id === projectId);
     if (!project) throw new Error('Projeto não encontrado no Portfólio atual. Atualize o Portal e tente novamente.');
-    const issueLookup = await getProjectLatestIssues(projectId);
+    const issueLookup = await getProjectOpenIssues(projectId);
     if (tab.closed) {
       setProjectChatFeedback(button, 'A aba de preparação foi fechada antes de concluir a consulta. Clique novamente.');
       return;
@@ -439,7 +460,7 @@ async function prepareProjectChat(button: HTMLElement, tab: Window, projectId: s
   } catch (error) {
     try { if (!tab.closed) tab.close(); } catch {}
     const detail = error instanceof Error ? error.message : 'Falha desconhecida.';
-    setProjectChatFeedback(button, 'Não foi possível consultar a última Issue no GitHub. Nenhuma conversa foi aberta. ' + detail);
+    setProjectChatFeedback(button, 'Não foi possível consultar as Issues abertas no GitHub. Nenhuma conversa foi aberta. ' + detail);
   } finally {
     setProjectChatLoading(button, false);
   }

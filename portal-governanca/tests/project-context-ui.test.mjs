@@ -102,8 +102,12 @@ describe("central de projeto e contexto universal",()=>{
   expect(detail).toContain('data-project-chat');
   expect(card).toContain('data-project-id="');
   expect(detail).toContain('data-project-id="');
-  expect(main).toContain("getProjectLatestIssues(projectId)");
+  expect(main).toContain("getProjectOpenIssues(projectId)");
   expect(main).toContain("tab.location.replace(chatUrl)");
+  expect(main).toContain("Consultando Issues abertas…");
+  expect(chatLink).toContain("NÃO escolha automaticamente");
+  expect(server).toContain('/api/v1/projects/open-issues');
+  expect(server).toContain("github.getProjectOpenIssues");
  });
  it("posiciona Iniciar conversa imediatamente ao lado do título do projeto",()=>{
   const detail=main.slice(main.indexOf("function projectDetail(p: Project)"),main.indexOf("function integrationsPanel"));

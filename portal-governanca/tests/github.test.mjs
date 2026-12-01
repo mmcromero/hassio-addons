@@ -244,3 +244,67 @@ describe("consulta atual das Issues para iniciar conversa",()=>{
   expect(fetchImpl).not.toHaveBeenCalled();
  });
 });
+
+
+describe("GitHub — consulta de todas as Issues abertas por projeto",()=>{
+ it("inclui Issues antigas e novas abertas, resumo da descrição e exclui Pull Requests",async()=>{
+  const issue={number:12,title:"Pendência antiga",state:"open",html_url:"https://github.com/mmcromero/demo/issues/12",created_at:"2026-11-01T10:00:00Z",updated_at:"2026-11-20T10:00:00Z",body:"Revisar **navegação** e [central de recursos](https://example.com).",labels:[{name:"governança"}]};
+  const newer={number:13,title:"Nova tarefa",state:"open",html_url:"https://github.com/mmcromero/demo/issues/13",created_at:"2026-12-01T10:00:00Z",updated_at:"2026-12-01T10:05:00Z",body:"Implementar a próxima etapa.",labels:[]};
+  const pull={number:99,pull_request:{url:"https://api.github.com/repos/mmcromero/demo/pulls/99"}};
+  const fetchImpl=vi.fn(async input=>{
+   const url=new URL(String(input));
+   expect(url.pathname).toBe("/repos/mmcromero/demo/issues");
+   expect(url.searchParams.get("state")).toBe("open");
+   expect(url.searchParams.get("sort")).toBe("updated");
+   expect(url.searchParams.get("direction")).toBe("desc");
+   expect(url.searchParams.get("per_page")).toBe("100");
+   return response([newer,pull,issue]);
+  });
+  const result=await createGitHubClient({token:"test-token",fetchImpl}).getProjectOpenIssues([{fullName:"mmcromero/demo"}]);
+  expect(result).toEqual([{
+   fullName:"mmcromero/demo",totalOpenIssues:2,truncated:false,state:"available",
+   issues:[
+    {number:13,title:"Nova tarefa",state:"open",url:newer.html_url,createdAt:newer.created_at,updatedAt:newer.updated_at,labels:[],summary:"Implementar a próxima etapa."},
+    {number:12,title:"Pendência antiga",state:"open",url:issue.html_url,createdAt:issue.created_at,updatedAt:issue.updated_at,labels:["governança"],summary:"Revisar navegação e central de recursos."}
+   ]
+  }]);
+  expect(fetchImpl).toHaveBeenCalledTimes(1);
+ });
+ it("continua a paginação até localizar Issues após uma página só com Pull Requests",async()=>{
+  const pageOne=Array.from({length:100},(_,index)=>({number:1000-index,pull_request:{url:"https://api.github.com/repos/mmcromero/demo/pulls/"+(1000-index)}}));
+  const oldIssue={number:5,title:"Issue aberta após PRs",state:"open",html_url:"https://github.com/mmcromero/demo/issues/5",created_at:"2026-11-01T10:00:00Z",updated_at:"2026-11-02T10:00:00Z",body:"Descrição."};
+  const fetchImpl=vi.fn(async input=>{
+   const url=new URL(String(input));
+   if(url.searchParams.get("page")==="1")return response(pageOne,200,'<https://api.github.com/repos/mmcromero/demo/issues?page=2>; rel="next"');
+   return response([oldIssue]);
+  });
+  const result=await createGitHubClient({token:"test-token",fetchImpl}).getProjectOpenIssues([{fullName:"mmcromero/demo"}]);
+  expect(result[0].issues[0].number).toBe(5);
+  expect(fetchImpl).toHaveBeenCalledTimes(2);
+ });
+ it("conta todas as Issues abertas e marca a lista limitada",async()=>{
+  const issues=Array.from({length:100},(_,index)=>({
+   number:100-index,title:"Issue "+index,state:"open",
+   html_url:"https://github.com/mmcromero/demo/issues/"+(100-index),
+   created_at:"2026-11-01T10:00:00Z",updated_at:"2026-12-01T10:00:00Z",
+   body:"Descrição "+index
+  }));
+  const result=await createGitHubClient({token:"test-token",fetchImpl:vi.fn(async()=>response(issues))})
+   .getProjectOpenIssues([{fullName:"mmcromero/demo"}]);
+  expect(result[0].totalOpenIssues).toBe(100);
+  expect(result[0].issues).toHaveLength(30);
+  expect(result[0].truncated).toBe(true);
+ });
+ it("declara zero pendências somente após a consulta completa",async()=>{
+  const result=await createGitHubClient({token:"test-token",fetchImpl:vi.fn(async()=>response([]))})
+   .getProjectOpenIssues([{fullName:"mmcromero/empty"}]);
+  expect(result[0]).toEqual({fullName:"mmcromero/empty",totalOpenIssues:0,issues:[],truncated:false,state:"empty"});
+ });
+ it("falha fechada quando a consulta de um repositório falha ou a referência é inválida",async()=>{
+  const fetchImpl=vi.fn(async()=>response({message:"Not Found"},404));
+  await expect(createGitHubClient({token:"test-token",fetchImpl}).getProjectOpenIssues([{fullName:"mmcromero/private"}]))
+   .rejects.toMatchObject({status:404});
+  await expect(createGitHubClient({token:"test-token",fetchImpl}).getProjectOpenIssues([{fullName:"other/demo/extra"}]))
+   .rejects.toMatchObject({code:"GITHUB_INVALID_PROJECT_REPOSITORIES"});
+ });
+});
