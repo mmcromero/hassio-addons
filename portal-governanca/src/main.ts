@@ -332,6 +332,17 @@ async function loadProjectCardSummaries(force = false) {
   }
 }
 
+function projectLogoMarkup(p: Project, large = false): string {
+  const marks: Record<string, { initials: string; tone: string }> = {
+    'portal-governanca': { initials: 'PG', tone: 'blue' }, avisaqui: { initials: 'AV', tone: 'orange' },
+    'artesao-digital': { initials: 'AD', tone: 'navy' }, 'factory-runner': { initials: 'FR', tone: 'cyan' },
+    'design-system': { initials: 'DS', tone: 'violet' }, 'central-editorial': { initials: 'CE', tone: 'rose' }
+  };
+  const fallback = p.name.trim().split(/[ ]+/).slice(0, 2).map(part => part[0] || '').join('').toUpperCase();
+  const mark = marks[p.id] || { initials: fallback || 'PR', tone: 'neutral' };
+  return '<span class="project-logo ' + (large ? 'project-logo-lg ' : '') + 'tone-' + mark.tone + '" role="img" aria-label="Identidade visual provisória de ' + esc(p.name) + '"><span aria-hidden="true">' + mark.initials + '</span></span>';
+}
+
 function projectChatUrl(p: Project, lifecycle: ReturnType<typeof getProjectStatus>, ageLabel: string): string {
   return buildProjectChatUrl({
     id: p.id, name: p.name, domain: p.domain, summary: p.summary,

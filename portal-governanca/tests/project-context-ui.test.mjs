@@ -84,6 +84,13 @@ describe("central de projeto e contexto universal",()=>{
   expect(kanban).toContain("state.busy || !targetColumns.length");
  });
 
+ it("preserva o helper compartilhado da marca visual dos projetos",()=>{
+  const logo=main.slice(main.indexOf("function projectLogoMarkup("),main.indexOf("function projectChatUrl("));
+  expect(logo).toContain("const marks: Record<string");
+  expect(logo).toContain("return '<span class=\\"project-logo ");
+  expect(main).toContain("projectLogoMarkup(p)");
+  expect(main).toContain("projectLogoMarkup(p,true)");
+ });
  it("oferece Iniciar conversa dentro da Central usando exatamente o mesmo construtor dos cards",()=>{
   const card=main.slice(main.indexOf("function projectCard(p: Project)"),main.indexOf("function timelineDate"));
   const detail=main.slice(main.indexOf("function projectDetail(p: Project)"),main.indexOf("function integrationsPanel"));
