@@ -1,4 +1,4 @@
-import {createPortfolioCache} from "./portfolio-cache.mjs";
+import {assessPortfolioSnapshot,createPortfolioCache} from "./portfolio-cache.mjs";
 const API_ROOT="https://api.github.com";
 const API_VERSION="2022-11-28";
 const OWNER="mmcromero";
@@ -6,12 +6,30 @@ const MARKER=".portal-governanca.json";
 export class GitHubApiError extends Error{
  constructor(message,status=502,code="GITHUB_API_ERROR"){super(message);this.name="GitHubApiError";this.status=status;this.code=code;}
 }
-export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=60_000,cacheFilePath="",now=()=>new Date()}){
+export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=60_000,cacheFilePath="",now=()=>new Date(),logImpl=record=>process.stdout.write("[github-cache] "+JSON.stringify(record)+String.fromCharCode(10))}){
  let cached=null,inFlight=0,refreshPromise=null,cacheLoadPromise=null;const waiters=[];
  const portfolioCache=createPortfolioCache({filePath:cacheFilePath});
+ function logCache(event,details={}){
+  try{logImpl({component:"github-cache",event,at:now().toISOString(),...details});}catch{}
+ }
  async function loadPortfolioCache(){
   if(cached)return;
-  if(!cacheLoadPromise)cacheLoadPromise=portfolioCache.read().then(value=>{if(value)cached=value;}).catch(()=>{});
+  if(!cacheLoadPromise)cacheLoadPromise=(async()=>{
+   const started=Date.now();
+   try{
+    const value=await portfolioCache.read();
+    if(value)cached=value;
+    const quality=value?assessPortfolioSnapshot(value.payload):null;
+    logCache("disk_read",{
+     outcome:value?"HIT":"MISS",durationMs:Date.now()-started,
+     ageMs:value?Math.max(0,Date.now()-value.cachedAt):null,
+     projects:quality?.projects??0,repositories:quality?.repositories??0,
+     quality:quality?.quality??"empty"
+    });
+   }catch(error){
+    logCache("disk_read",{outcome:"ERROR",durationMs:Date.now()-started,errorCode:error.code||"CACHE_READ_FAILED"});
+   }
+  })();
   await cacheLoadPromise;
  }
  async function limited(task){if(inFlight>=4)await new Promise(resolve=>waiters.push(resolve));inFlight++;try{return await task();}finally{inFlight--;const next=waiters.shift();if(next)next();}}
@@ -276,27 +294,53 @@ export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=
   return {events:output,checkedAt:now().toISOString(),projectCount:(projects||[]).length};
  }
  async function buildPortfolioSnapshot(){
-  const discovery=await discoverProjects(),unique=[...new Set(discovery.projects.flatMap(p=>p.repositories.map(r=>r.fullName)))];
-  const pairs=await Promise.all(unique.map(async name=>[name,await fetchRepository(name)])),snapshots=Object.fromEntries(pairs);
-  const payload={source:"GitHub REST API",mode:"live-read-only-auto-discovery",checkedAt:now().toISOString(),cache:"MISS",refreshRecommended:false,discovery:{file:MARKER,owner:OWNER,scannedRepositories:discovery.scannedRepositories,projectsFound:discovery.projects.length,warnings:discovery.warnings},projects:discovery.projects.map(p=>({...p,repositories:p.repositories.map(r=>({...r,snapshot:snapshots[r.fullName]||{fullName:r.fullName,status:"not_queried",errors:[]}}))}))};
-  const persistable=discovery.warnings.length===0&&Object.values(snapshots).every(item=>item.status==="ok"||item.status==="partial");
-  if(persistable||!cached){
-   cached={cachedAt:Date.now(),payload};
-   if(persistable)try{await portfolioCache.write(payload);}catch{}
+  const started=Date.now();
+  try{
+   const discovery=await discoverProjects(),unique=[...new Set(discovery.projects.flatMap(p=>p.repositories.map(r=>r.fullName)))];
+   const pairs=await Promise.all(unique.map(async name=>[name,await fetchRepository(name)])),snapshots=Object.fromEntries(pairs);
+   const payload={source:"GitHub REST API",mode:"live-read-only-auto-discovery",checkedAt:now().toISOString(),cache:"MISS",refreshRecommended:false,discovery:{file:MARKER,owner:OWNER,scannedRepositories:discovery.scannedRepositories,projectsFound:discovery.projects.length,warnings:discovery.warnings},projects:discovery.projects.map(p=>({...p,repositories:p.repositories.map(r=>({...r,snapshot:snapshots[r.fullName]||{fullName:r.fullName,status:"not_queried",errors:[]}}))}))};
+   const quality=assessPortfolioSnapshot(payload),previous=cached,previousQuality=previous?assessPortfolioSnapshot(previous.payload):null;
+   let persistence={written:false,reason:quality.usable?"not_attempted":"not_usable",quality:quality.quality};
+   if(quality.usable){
+    try{persistence=await portfolioCache.write(payload);}
+    catch(error){persistence={written:false,reason:"write_error",quality:quality.quality,errorCode:error.code||"CACHE_WRITE_FAILED"};}
+    if(!previous||quality.complete||!previousQuality?.complete)cached={cachedAt:Date.now(),payload};
+   }
+   const retainedPrevious=Boolean(previous&&(!quality.usable||(previousQuality?.complete&&!quality.complete)));
+   const result=retainedPrevious
+    ?{...previous.payload,cache:"STALE",refreshRecommended:true}
+    :{...payload,cache:"MISS",refreshRecommended:false};
+   logCache("refresh_complete",{
+    durationMs:Date.now()-started,scannedRepositories:discovery.scannedRepositories,
+    projects:quality.projects,repositories:quality.repositories,warnings:quality.warnings,
+    repositoryStatuses:quality.statusCounts,quality:quality.quality,
+    persisted:persistence.written===true,persistenceReason:persistence.reason,
+    persistenceErrorCode:persistence.errorCode||null,retainedPrevious
+   });
+   return result;
+  }catch(error){
+   logCache("refresh_failed",{durationMs:Date.now()-started,errorCode:error.code||"GITHUB_REFRESH_FAILED"});
+   throw error;
   }
-  return payload;
  }
  function refreshPortfolio(){
   if(!refreshPromise)refreshPromise=buildPortfolioSnapshot().finally(()=>{refreshPromise=null;});
   return refreshPromise;
  }
  async function getPortfolio(_projects=[],{force=false}={}){
+  const started=Date.now();
   if(!token)throw new GitHubApiError("Integração GitHub ainda não configurada no servidor.",503,"GITHUB_NOT_CONFIGURED");
   await loadPortfolioCache();
   if(!force&&cached){
-   if(Date.now()-cached.cachedAt<cacheMs)return{...cached.payload,cache:"HIT",refreshRecommended:false};
-   return{...cached.payload,cache:"STALE",refreshRecommended:true};
+   const ageMs=Math.max(0,Date.now()-cached.cachedAt),outcome=ageMs<cacheMs?"HIT":"STALE";
+   const quality=assessPortfolioSnapshot(cached.payload);
+   logCache("serve",{
+    outcome,durationMs:Date.now()-started,ageMs,projects:quality.projects,
+    repositories:quality.repositories,quality:quality.quality
+   });
+   return{...cached.payload,cache:outcome,refreshRecommended:outcome==="STALE"};
   }
+  logCache("serve",{outcome:force?"FORCE":"MISS",durationMs:Date.now()-started});
   return refreshPortfolio();
  }
  return{getPortfolio,discoverProjects,getRepositoryCatalog,registerProject,quickRegisterProject,unregisterProject,getRecentAgentComments,getProjectHistory};

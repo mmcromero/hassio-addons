@@ -1,4 +1,9 @@
-## 0.1.0-dev.84 — 01/12/2026
+## 0.1.0-dev.85 — 01/12/2026
+
+- Persiste snapshots parciais utilizáveis quando ainda não existe um snapshot completo; uma atualização parcial nunca substitui um snapshot completo já salvo.
+- Registra nos logs do Supervisor leituras de cache HIT/MISS, idade, duração, quantidade de projetos/repositórios, qualidade do snapshot e resultado/erro da persistência.
+- Mantém o último snapshot utilizável em memória quando uma atualização falha ou retorna dados incompletos.
+- Adiciona testes para persistência parcial, proteção do snapshot completo e reutilização do cache em um novo processo.
 
 - Persiste o último snapshot válido do GitHub no volume `/data` e o reutiliza imediatamente após reinícios.
 - Quando o snapshot está vencido, mostra os dados disponíveis e atualiza o GitHub em segundo plano; **Atualizar GitHub** continua forçando uma leitura nova.
