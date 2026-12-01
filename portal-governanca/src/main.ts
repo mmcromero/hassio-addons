@@ -1460,6 +1460,31 @@ function uiIcon(name: string, className = "ico-svg"): string {
   };
   return '<svg class="' + className + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + (paths[name] || paths.info) + '</svg>';
 }
+function syncInitialLoadingOverlay(shell: HTMLElement) {
+  const initialLoading = loading && !snapshot;
+  document.body.classList.toggle('portal-initial-loading', initialLoading);
+  shell.inert = initialLoading;
+  shell.setAttribute('aria-busy', initialLoading ? 'true' : 'false');
+
+  const skipLink = app!.querySelector<HTMLAnchorElement>('.skip');
+  if (skipLink) skipLink.inert = initialLoading;
+
+  let overlay = app!.querySelector<HTMLElement>('.initial-loading-overlay');
+  if (!initialLoading) {
+    overlay?.remove();
+    return;
+  }
+  if (overlay) return;
+
+  overlay = document.createElement('div');
+  overlay.className = 'initial-loading-overlay';
+  overlay.setAttribute('role', 'status');
+  overlay.setAttribute('aria-live', 'polite');
+  overlay.setAttribute('aria-atomic', 'true');
+  overlay.innerHTML = '<div class="initial-loading-panel"><span class="initial-loading-spinner" aria-hidden="true"></span><p class="initial-loading-message">Carregando informações do GitHub...</p></div>';
+  app!.append(overlay);
+}
+
 function render() {
   const projectFocused = view === 'projects' && !!activeProject();
   const status = lastError
@@ -1501,6 +1526,7 @@ function render() {
   const header = app!.querySelector<HTMLElement>('header[data-ds-region="header"]')!;
   const globalNav = app!.querySelector<HTMLElement>('nav[data-ds-region="navigation"]')!;
   const main = app!.querySelector<HTMLElement>('main[data-ds-region="main"]')!;
+  syncInitialLoadingOverlay(shell);
   // Header, navegação e footer são regiões globais permanentes em todas as rotas.
   // A navegação nunca é ocultada; somente o conteúdo de main é substituído.
   globalNav.hidden = false;

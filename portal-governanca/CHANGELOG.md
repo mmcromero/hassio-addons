@@ -1,3 +1,11 @@
+## 0.1.0-dev.80 — 01/12/2026
+
+- Bloqueia a interação com o Portal durante a primeira consulta ao GitHub.
+- Exibe uma camada central com indicador de carregamento, fundo desfocado e mensagem explícita.
+- Mantém o App Shell inacessível por mouse, toque e teclado até o primeiro snapshot ficar disponível.
+- Mantém o Portal disponível durante atualizações manuais posteriores, sem bloquear dados já carregados.
+- Adiciona testes de regressão para o bloqueio inicial, acessibilidade e comportamento visual.
+
 ## 0.1.0-dev.79 — 29/11/2026
 
 - Reposiciona **Iniciar conversa** para dentro da linha do título do projeto, imediatamente ao lado do nome, eliminando o espaço flexível que o empurrava para a extremidade direita.

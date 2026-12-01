@@ -318,3 +318,12 @@ ds-card.integration-card>.ds-card{height:88px;min-width:0;margin:0;padding:9px 1
   .project-intro-title-row{align-items:flex-start;gap:.6rem}
   .project-chat-action{width:auto;margin:0}
 }
+
+/* Bloqueio visual da consulta inicial ao GitHub. */
+body.portal-initial-loading{overflow:hidden}
+.initial-loading-overlay{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:1rem;background:rgba(8,19,35,.46);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);pointer-events:auto;touch-action:none;overscroll-behavior:contain;cursor:progress}
+.initial-loading-panel{display:grid;justify-items:center;gap:.9rem;width:min(100%,22rem);padding:1.5rem 1.25rem;border:1px solid rgba(255,255,255,.8);border-radius:.9rem;background:rgba(255,255,255,.97);box-shadow:0 1.2rem 3rem rgba(8,19,35,.2);text-align:center;color:#172b46}
+.initial-loading-spinner{width:2.5rem;height:2.5rem;border:.22rem solid #dce6f3;border-top-color:var(--accent);border-radius:50%;animation:portal-loading-spin .8s linear infinite}
+.initial-loading-message{margin:0;font-size:.95rem;font-weight:700;line-height:1.4}
+@keyframes portal-loading-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.initial-loading-spinner{animation:none;border-top-color:var(--accent);border-right-color:var(--accent)}}
