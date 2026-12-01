@@ -6,7 +6,7 @@
   "source_worktree": {
     "state": "commit-snapshot",
     "status_entries": [],
-    "fingerprint_sha256": "229c2c1a719c978c39e1f42b2a407227728efefebb11fc559ee230ed2965f1fb"
+    "fingerprint_sha256": "2991e005460b82c53562be0c73a906bfb3414a25ae51f275fb9fc01f20c75eaf"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -17,7 +17,7 @@
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
   "npm_lockfile_sha256": "4c438e356f4241e4732faee3c25d4b1cc65fb7efa63ef081ada004434a12e298",
-  "package_manifest_sha256": "a29899c50ade382c691a7c478febe436ce9fb3febdb95804bc8e728baedbd912",
+  "package_manifest_sha256": "62985c8dee58c59070ac3c2f2222ca4a68144c8e9e1b79cc7d8ab85e31df38de",
   "build_strategy": "Supervisor Docker multi-stage build; npm ci + npm test + npm run build on target architecture",
   "files": [
     {
