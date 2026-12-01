@@ -332,6 +332,18 @@ async function loadProjectCardSummaries(force = false) {
   }
 }
 
+function projectChatUrl(p: Project, lifecycle: ReturnType<typeof getProjectStatus>, ageLabel: string): string {
+  return buildProjectChatUrl({
+    id: p.id, name: p.name, domain: p.domain, summary: p.summary,
+    status: lifecycle.label, statusReason: lifecycle.reason, age: ageLabel,
+    repositories: p.repositories.map(reference => {
+      const repository = repoFor(reference.fullName);
+      return { ...reference, latestIssue: repository?.latestIssue ?? null, latestIssueState: repository?.latestIssueState };
+    })
+  });
+}
+
+
 function projectCard(p: Project) {
   const timeline = projectTimelineCards.get(p.id);
   const now = new Date(Date.now() + timelineServerOffset).toISOString();
