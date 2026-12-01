@@ -491,6 +491,20 @@ const server=http.createServer(async(req,res)=>{
  if(pathname==="/api/health"){
   json(res,200,{status:"ok",checkedAt:new Date().toISOString(),github:{configured:Boolean(process.env.GITHUB_TOKEN),access:"read-only",registrationConfigured:Boolean(process.env.GITHUB_WRITE_TOKEN)},homeAssistant:{bridgeConfigured:Boolean(haBridgeUrl),access:"read-only-default-role"},mode:ingressMode?"home-assistant-ingress":production?"production":"development"});return;
  }
+ if(pathname==="/api/v1/projects/latest-issues"&&req.method==="GET"){
+  const projectId=requestUrl.searchParams.get("project")||"";
+  if(!projectId.trim()||projectId.length>120||Array.from(projectId).some(character=>character.charCodeAt(0)<32)){
+   json(res,400,{error:{code:"INVALID_PROJECT_ID",message:"Informe um ID de projeto válido."}});return;
+  }
+  try{
+   const portfolio=await github.getPortfolio(registry.projects,{force:false});
+   const project=portfolio.projects.find(item=>item.id===projectId);
+   if(!project){json(res,404,{error:{code:"PROJECT_NOT_FOUND",message:"Projeto não encontrado no portfólio atual."}});return;}
+   const repositories=await github.getLatestIssues(project.repositories.slice(0,12));
+   json(res,200,{projectId,checkedAt:new Date().toISOString(),repositories});
+  }catch(error){json(res,error.status||502,{error:{code:error.code||"PROJECT_LATEST_ISSUES_FAILED",message:error.message}});}
+  return;
+ }
  if(pathname==="/api/v1/portfolio"){
   try{json(res,200,await github.getPortfolio(registry.projects,{force:requestUrl.searchParams.get("refresh")==="1"}));}
   catch(error){json(res,error.status||502,{error:{code:error.code||"PORTFOLIO_UNAVAILABLE",message:error.message},source:"GitHub REST API",checkedAt:new Date().toISOString()});}

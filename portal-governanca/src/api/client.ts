@@ -24,6 +24,16 @@ export async function getPortfolio(refresh=false):Promise<PortfolioSnapshot>{
  return data as PortfolioSnapshot;
 }
 
+export type LatestIssueSummary=NonNullable<RepoSnapshot["latestIssue"]>;
+export type ProjectLatestIssues={
+ projectId:string;checkedAt:string;
+ repositories:Array<{fullName:string;latestIssue:LatestIssueSummary|null;latestIssueState:"available"|"empty"}>;
+};
+export function getProjectLatestIssues(projectId:string):Promise<ProjectLatestIssues>{
+ if(!projectId.trim()||projectId.length>120||Array.from(projectId).some(character=>character.charCodeAt(0)<32))return Promise.reject(new Error("ID de projeto inválido."));
+ return apiRequest<ProjectLatestIssues>("api/v1/projects/latest-issues?project="+encodeURIComponent(projectId));
+}
+
 export type RepositoryCatalogItem={fullName:string;defaultBranch:string;description:string;htmlUrl:string;archived:boolean;markerStatus:"available"|"registered"|"disabled"|"invalid"|"unavailable";projectId:string|null;projectName:string|null;error?:{code:string;message:string}};
 export type RepositoryCatalog={owner:string;canRegister:boolean;marker:string;repositories:RepositoryCatalogItem[]};
 async function apiRequest<T>(url:string,init?:RequestInit):Promise<T>{

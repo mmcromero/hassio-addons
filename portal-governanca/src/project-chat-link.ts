@@ -14,6 +14,7 @@ export type ProjectChatContext = {
   status: string;
   statusReason: string;
   age: string;
+  issueCheckedAt?: string;
   repositories: ProjectChatRepository[];
 };
 
@@ -54,10 +55,12 @@ export function buildProjectChatUrl(context: ProjectChatContext): string {
     `Idade: ${bounded(context.age, 100)}`,
     "",
     "## Repositórios relacionados e Issues",
+    ...(context.issueCheckedAt ? ["Consulta das Issues no GitHub realizada antes de abrir a conversa: " + bounded(context.issueCheckedAt, 40)] : []),
     ...(repositories.length ? repositories : ["- Nenhum repositório cadastrado."]),
     "",
     "## Orientações",
     "- Comece consultando diretamente a última Issue indicada para cada repositório relevante; abra o link e leia a Issue e seus comentários antes de propor trabalho.",
+    "- A Issue indicada é a mais recente por data de criação na consulta ao GitHub feita no clique do botão.",
     "- Use o número e o link da Issue como ponto de entrada, mas confira se ela continua sendo a mais recente quando iniciar a tarefa.",
     "- Considere esses dados como um resumo inicial, não como prova de que o código ou o runtime foram inspecionados agora.",
     "- Não presuma acesso aos repositórios privados. Se precisar consultar código ou estado atual, verifique se a integração GitHub está disponível nesta conversa.",

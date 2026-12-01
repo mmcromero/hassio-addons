@@ -200,6 +200,31 @@ export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=
   return{fullName,status:errors.length?"partial":"ok",htmlUrl:metadata.html_url,isPrivate:metadata.private,defaultBranch:metadata.default_branch,description:metadata.description||"",pushedAt:metadata.pushed_at,updatedAt:metadata.updated_at,branches:asArray(branches.data).map(x=>({name:x.name,sha:x.commit?.sha||null})),branchesTruncated:asArray(branches.data).length===100,latestCommit:commit?{sha:commit.sha,message:(commit.commit?.message||"").split("\n")[0],date:commit.commit?.committer?.date||commit.commit?.author?.date||null,url:commit.html_url}:null,latestIssue:latestIssue?{number:latestIssue.number,title:latestIssue.title,state:latestIssue.state,url:latestIssue.html_url,createdAt:latestIssue.created_at,updatedAt:latestIssue.updated_at}:null,latestIssueState,openIssues,openIssuesTruncated:asArray(issues.data).length===100,openPulls,openPullsTruncated:asArray(pulls.data).length===100,latestRelease:release?{tag:release.tag_name,name:release.name,publishedAt:release.published_at,draft:release.draft,prerelease:release.prerelease,url:release.html_url}:null,workflowRunState:runs.error?"unavailable":run?"available":"empty",releaseState:releases.error?"unavailable":release?"available":"empty",latestWorkflowRun:run?{id:run.id,name:run.name,event:run.event,status:run.status,conclusion:run.conclusion,createdAt:run.created_at,updatedAt:run.updated_at,headSha:run.head_sha,headBranch:run.head_branch,url:run.html_url}:null,errors};
  }
 
+ async function getLatestIssues(repositories=[]){
+  if(!token)throw new GitHubApiError("Integração GitHub ainda não configurada no servidor.",503,"GITHUB_NOT_CONFIGURED");
+  if(!Array.isArray(repositories))throw new GitHubApiError("Lista de repositórios inválida para consultar Issues.",400,"GITHUB_INVALID_PROJECT_REPOSITORIES");
+  const fullNames=[...new Set(repositories.map(item=>item?.fullName))];
+  if(fullNames.some(fullName=>{
+   if(typeof fullName!=="string")return true;
+   const parts=fullName.split("/");
+   return parts.length!==2||parts.some(part=>!/^[-A-Za-z0-9_.]{1,100}$/.test(part))||parts[0].length>39;
+  }))throw new GitHubApiError("O projeto contém uma referência de repositório inválida.",400,"GITHUB_INVALID_PROJECT_REPOSITORIES");
+  return Promise.all(fullNames.map(async fullName=>{
+   for(let page=1;page<=20;page++){
+    const result=await request("/repos/"+fullName+"/issues?state=all&sort=created&direction=desc&per_page=100&page="+page);
+    if(!Array.isArray(result.data))throw new GitHubApiError("Resposta inválida ao consultar Issues de "+fullName+".",502,"GITHUB_INVALID_LATEST_ISSUES");
+    const issue=result.data.find(item=>item&&!item.pull_request);
+    if(issue){
+     if(!Number.isSafeInteger(issue.number)||typeof issue.title!=="string"||!["open","closed"].includes(issue.state)||typeof issue.html_url!=="string"||typeof issue.created_at!=="string"||typeof issue.updated_at!=="string")
+      throw new GitHubApiError("A Issue mais recente de "+fullName+" veio incompleta.",502,"GITHUB_INCOMPLETE_LATEST_ISSUE");
+     return{fullName,latestIssue:{number:issue.number,title:issue.title,state:issue.state,url:issue.html_url,createdAt:issue.created_at,updatedAt:issue.updated_at},latestIssueState:"available"};
+    }
+    if(!result.link.includes('rel="next"'))return{fullName,latestIssue:null,latestIssueState:"empty"};
+   }
+   throw new GitHubApiError("A consulta de Issues excedeu o limite de paginação para "+fullName+".",502,"GITHUB_LATEST_ISSUE_PAGINATION_LIMIT");
+  }));
+ }
+
  async function getRecentAgentComments({since,perPage=100,maxPages=5}={}){
   if(!token)throw new GitHubApiError("Integração GitHub ainda não configurada no servidor.",503,"GITHUB_NOT_CONFIGURED");
   const current=now(),candidate=since?new Date(since):new Date(current.getTime()-6*60*60*1000);
@@ -343,5 +368,5 @@ export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=
   logCache("serve",{outcome:force?"FORCE":"MISS",durationMs:Date.now()-started});
   return refreshPortfolio();
  }
- return{getPortfolio,discoverProjects,getRepositoryCatalog,registerProject,quickRegisterProject,unregisterProject,getRecentAgentComments,getProjectHistory};
+ return{getPortfolio,discoverProjects,getRepositoryCatalog,registerProject,quickRegisterProject,unregisterProject,getLatestIssues,getRecentAgentComments,getProjectHistory};
 }

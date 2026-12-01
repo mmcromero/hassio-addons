@@ -1,3 +1,11 @@
+## 0.1.0-dev.87 — 01/12/2026
+
+- Altera os dois atalhos **Iniciar conversa** para consultar diretamente no GitHub a Issue mais recente por data de criação de cada repositório do projeto, no momento do clique.
+- Usa endpoint específico e sem cache, sem forçar a atualização completa do Portfólio.
+- Exibe o estado de carregamento do Design System junto ao botão e reserva uma aba temporária para evitar bloqueio de pop-ups.
+- Só abre o ChatGPT depois de validar a resposta atual; falha de consulta ou popup bloqueado não reutiliza Issue antiga nem abre conversa com contexto desatualizado.
+- Adiciona testes para Pull Requests, paginação, ausência real de Issues e falha fechada por repositório.
+
 ## 0.1.0-dev.86 — 01/12/2026
 
 - Corrige a persistência do cache GitHub: cria `/data/portal-cache` como diretório dedicado, atribui acesso somente ao usuário não-root `portal` e define explicitamente `PORTAL_GITHUB_CACHE_PATH`.

@@ -11,6 +11,7 @@ describe("link de nova conversa do ChatGPT por projeto", () => {
       status: "EM DESENVOLVIMENTO",
       statusReason: "Commit recente",
       age: "120 dias",
+      issueCheckedAt: "2026-12-01T15:00:00.000Z",
       repositories: [{ fullName: "mmcromero/demo", role: "Fonte", path: "src/", latestIssue: { number: 42, title: "Continuar integração do projeto", state: "open", url: "https://github.com/mmcromero/demo/issues/42", createdAt: "2026-11-26T10:00:00Z", updatedAt: "2026-11-27T10:00:00Z" }, latestIssueState: "available" }]
     });
     const parsed = new URL(url);
@@ -19,7 +20,9 @@ describe("link de nova conversa do ChatGPT por projeto", () => {
     expect(prompt).toContain("Projeto de demonstração");
     expect(prompt).toContain("EM DESENVOLVIMENTO");
     expect(prompt).toContain("https://github.com/mmcromero/demo");
+    expect(prompt).toContain("Consulta das Issues no GitHub realizada antes de abrir a conversa: 2026-12-01T15:00:00.000Z");
     expect(prompt).toContain("Última Issue criada: #42");
+    expect(prompt).toContain("mais recente por data de criação");
     expect(prompt).toContain("https://github.com/mmcromero/demo/issues/42");
     expect(prompt).toContain("Comece consultando diretamente a última Issue indicada");
     expect(prompt).toContain("Não presuma acesso aos repositórios privados");

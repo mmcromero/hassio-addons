@@ -200,3 +200,47 @@ describe("GitHub issue-comment polling for Agent Protocol",()=>{
   expect(fetchImpl).not.toHaveBeenCalled();
  });
 });
+
+
+describe("consulta atual das Issues para iniciar conversa",()=>{
+ it("consulta diretamente o GitHub, ignora Pull Requests e retorna a Issue mais recente por criação",async()=>{
+  const issue={number:42,title:"Issue mais recente",state:"open",html_url:"https://github.com/mmcromero/demo/issues/42",created_at:"2026-12-01T10:00:00Z",updated_at:"2026-12-01T10:05:00Z"};
+  const fetchImpl=vi.fn(async input=>{const url=new URL(String(input));
+   expect(url.pathname).toBe("/repos/mmcromero/demo/issues");
+   expect(url.searchParams.get("state")).toBe("all");
+   expect(url.searchParams.get("sort")).toBe("created");
+   expect(url.searchParams.get("direction")).toBe("desc");
+   expect(url.searchParams.get("per_page")).toBe("100");
+   return response([{number:99,pull_request:{url:"https://api.github.com/repos/mmcromero/demo/pulls/99"}},issue]);
+  });
+  const result=await createGitHubClient({token:"test-token",fetchImpl}).getLatestIssues([{fullName:"mmcromero/demo"}]);
+  expect(result).toEqual([{fullName:"mmcromero/demo",latestIssue:{number:42,title:"Issue mais recente",state:"open",url:issue.html_url,createdAt:issue.created_at,updatedAt:issue.updated_at},latestIssueState:"available"}]);
+  expect(fetchImpl).toHaveBeenCalledTimes(1);
+ });
+ it("continua a paginação quando os 100 itens mais recentes são Pull Requests",async()=>{
+  const issue={number:5,title:"Issue após PRs",state:"closed",html_url:"https://github.com/mmcromero/demo/issues/5",created_at:"2026-11-01T10:00:00Z",updated_at:"2026-11-02T10:00:00Z"};
+  const pageOne=Array.from({length:100},(_,index)=>({number:1000-index,pull_request:{url:"https://api.github.com/repos/mmcromero/demo/pulls/"+(1000-index)}}));
+  const fetchImpl=vi.fn(async input=>{const url=new URL(String(input));
+   if(url.searchParams.get("page")==="1")return response(pageOne,200,'<https://api.github.com/repos/mmcromero/demo/issues?page=2>; rel="next"');
+   return response([issue]);
+  });
+  const result=await createGitHubClient({token:"test-token",fetchImpl}).getLatestIssues([{fullName:"mmcromero/demo"}]);
+  expect(result[0].latestIssue.number).toBe(5);
+  expect(fetchImpl).toHaveBeenCalledTimes(2);
+ });
+ it("declara ausência somente depois da última página confirmada",async()=>{
+  const fetchImpl=vi.fn(async()=>response([{number:9,pull_request:{}}]));
+  const result=await createGitHubClient({token:"test-token",fetchImpl}).getLatestIssues([{fullName:"mmcromero/empty"}]);
+  expect(result).toEqual([{fullName:"mmcromero/empty",latestIssue:null,latestIssueState:"empty"}]);
+ });
+ it("falha fechada quando qualquer repositório não pode ser consultado",async()=>{
+  const fetchImpl=vi.fn(async()=>response({message:"Not Found"},404));
+  await expect(createGitHubClient({token:"test-token",fetchImpl}).getLatestIssues([{fullName:"mmcromero/private"}])).rejects.toMatchObject({status:404});
+ });
+ it("não consulta sem token e valida as referências de repositório",async()=>{
+  const fetchImpl=vi.fn();
+  await expect(createGitHubClient({token:"",fetchImpl}).getLatestIssues([{fullName:"mmcromero/demo"}])).rejects.toMatchObject({code:"GITHUB_NOT_CONFIGURED"});
+  await expect(createGitHubClient({token:"test-token",fetchImpl}).getLatestIssues([{fullName:"other/demo/extra"}])).rejects.toMatchObject({code:"GITHUB_INVALID_PROJECT_REPOSITORIES"});
+  expect(fetchImpl).not.toHaveBeenCalled();
+ });
+});

@@ -3,6 +3,7 @@ import fs from "node:fs";
 
 const main=fs.readFileSync(new URL("../src/main.ts",import.meta.url),"utf8");
 const api=fs.readFileSync(new URL("../src/api/client.ts",import.meta.url),"utf8");
+const chatLink=fs.readFileSync(new URL("../src/project-chat-link.ts",import.meta.url),"utf8");
 const server=fs.readFileSync(new URL("../server/index.mjs",import.meta.url),"utf8");
 const kanban=fs.readFileSync(new URL("../src/project-kanban.ts",import.meta.url),"utf8");
 const styles=fs.readFileSync(new URL("../src/styles.css",import.meta.url),"utf8");
@@ -191,5 +192,34 @@ describe("Kanban — interação otimista e confirmação remota", () => {
   expect(main).toContain("collectProjectTimeline(projectId,force)");
   expect(server).toContain('pathname==="/api/v1/portfolio/summaries"');
   expect(server).toContain("ledger.appendMany(collected.events.map");
+ });
+});
+
+
+describe("Iniciar conversa com consulta atual de Issues",()=>{
+ it("consulta Issues no clique e só navega a aba temporária depois da resposta",()=>{
+  expect(main).toContain("getProjectLatestIssues(projectId)");
+  expect(main).toContain("window.open('about:blank', '_blank')");
+  expect(main).toContain("tab.location.replace(chatUrl)");
+  expect(main).toContain("setAttribute('loading', '')");
+  expect(main).toContain("data-project-chat");
+  expect(main).toContain("issueLookup.checkedAt");
+  expect(main).not.toContain("latestIssue: repository?.latestIssue ?? null");
+  expect(api).toContain("getProjectLatestIssues(projectId:string)");
+  expect(server).toContain('pathname==="/api/v1/projects/latest-issues"');
+  expect(server).toContain("github.getLatestIssues(project.repositories.slice(0,12))");
+  expect(styles).toContain(".project-chat-feedback");
+  expect(styles).toContain("a.project-chat-link");
+  expect(chatLink).toContain("Consulta das Issues no GitHub realizada antes de abrir a conversa");
+ });
+ it("mantém a mesma ação atualizada nos cards e na Central do Projeto",()=>{
+  const card=main.slice(main.indexOf("function projectCard"),main.indexOf("function timelineDate"));
+  const detail=main.slice(main.indexOf("function projectDetail"),main.indexOf("function integrationsPanel"));
+  expect(card).toContain('data-project-chat');
+  expect(detail).toContain('data-project-chat');
+  expect(card).not.toContain("const chatUrl");
+  expect(detail).not.toContain("const chatUrl");
+  expect(main).toContain("Nenhuma conversa foi aberta");
+  expect(main).toContain("O navegador bloqueou a nova aba");
  });
 });

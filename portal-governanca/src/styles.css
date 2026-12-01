@@ -13,7 +13,16 @@
 
 .project-status-row{display:flex;align-items:center;gap:.5rem;margin:.65rem 0}.project-status-row ds-badge{font-size:.72rem;font-weight:750;letter-spacing:.025em}.timeline-cancel-action{background:#fff0f0;color:#a32626;border:1px solid #e2aaaa}
 
-.project-chat-link{display:inline-flex;align-items:center;gap:.35rem;min-height:2rem;padding:.35rem .65rem;border-radius:var(--ds-radius-sm,8px);color:var(--ds-color-primary,#2457a7);font-size:.82rem;font-weight:650;text-decoration:none}.project-chat-link:hover{text-decoration:underline;background:var(--ds-color-surface-subtle,#f3f6fa)}.project-chat-link:focus-visible{outline:2px solid var(--ds-color-focus,#2457a7);outline-offset:3px}
+a.project-chat-link{display:inline-flex;align-items:center;gap:.35rem;min-height:2rem;padding:.35rem .65rem;border-radius:var(--ds-radius-sm,8px);color:var(--ds-color-primary,#2457a7);font-size:.82rem;font-weight:650;text-decoration:none}
+a.project-chat-link:hover{text-decoration:underline;background:var(--ds-color-surface-subtle,#f3f6fa)}
+a.project-chat-link:focus-visible{outline:2px solid var(--ds-color-focus,#2457a7);outline-offset:3px}
+ds-button.project-chat-link{display:inline-block;vertical-align:middle}
+ds-button.project-chat-link .ds-btn{min-height:var(--ds-sys-layout-touch-target,2.75rem);padding:.35rem .65rem;border-radius:var(--ds-radius-sm,8px);font-size:.82rem;font-weight:650}
+ds-button.project-chat-link .ds-btn:hover:not(:disabled){text-decoration:underline}
+ds-button.project-chat-link .ds-btn:focus-visible{outline:2px solid var(--ds-color-focus,#2457a7);outline-offset:3px}
+.project-card .actions ds-button.project-chat-link .ds-btn{padding:.35rem .5rem;font-size:.69rem}
+.project-chat-feedback{display:block;flex-basis:100%;max-width:100%;color:var(--ds-sys-color-feedback-error-text,#a32626);font-size:.72rem;line-height:1.35;overflow-wrap:anywhere}
+.project-chat-feedback[hidden]{display:none}
 
 .actions{gap:.65rem;align-items:center;flex-wrap:wrap}.project-chat-link{white-space:normal}
 
@@ -62,10 +71,11 @@ ds-app-shell.workspace{display:flex;flex-direction:column;min-width:0;max-width:
 .project-card .actions a:hover{background:#f0f5fc;text-decoration:none}.project-card .project-chat-link{white-space:nowrap}
 .project-intro{align-items:center;padding:.4rem 0 .9rem;border-bottom:1px solid var(--line)}
 .project-intro-main{display:flex;align-items:center;gap:.9rem;min-width:0;flex:1;flex-wrap:wrap}.project-intro-copy{min-width:0;flex:1 1 20rem}
-.project-chat-action{display:inline-flex;align-items:center;justify-content:center;gap:.65rem;min-height:3.25rem;padding:.8rem 1.25rem;margin-left:.4rem;border:1px solid #075ee8;border-radius:.65rem;background:#075ee8;color:#fff;text-decoration:none;font-size:1rem;font-weight:750;white-space:nowrap;box-shadow:0 2px 5px #075ee826;flex:none}
-.project-chat-action:hover{background:#064fc5;border-color:#064fc5}
-.project-chat-action:focus-visible{outline:3px solid #e89a3c;outline-offset:3px}
-.project-chat-action .ico-svg{width:1.2rem;height:1.2rem;flex:none}
+.project-chat-action{display:inline-block;margin-left:.4rem;flex:none}
+.project-chat-action .ds-btn{min-height:3.25rem;padding:.8rem 1.25rem;border-radius:.65rem;font-size:1rem;font-weight:750;white-space:nowrap;box-shadow:0 2px 5px #075ee826}
+.project-chat-action .ds-btn:hover:not(:disabled){background:#064fc5;border-color:#064fc5}
+.project-chat-action .ds-btn:focus-visible{outline:3px solid #e89a3c;outline-offset:3px}
+.project-chat-action .ds-btn .ico-svg{width:1.2rem;height:1.2rem;flex:none}
 .project-intro-copy .eyebrow{margin-bottom:.2rem}.project-intro-title-row{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap}.project-intro-title-row h2{font-size:1.5rem;margin:0}.project-intro-copy p{margin:0;font-size:.8rem;max-width:58rem}
 .project-intro .header-meta{align-items:end;flex:none}
 .project-tabs{gap:.15rem;overflow-x:auto;border-bottom:1px solid var(--line);padding:.5rem 0 .4rem;margin:.5rem 0 1rem;scrollbar-width:thin}
