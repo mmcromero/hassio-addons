@@ -25,4 +25,18 @@ describe("isolamento do ambiente do Portal e do bridge",()=>{
   expect(bridgeEnv).not.toContain("GITHUB_TOKEN");
   expect(bridgeEnv).not.toContain("GITHUB_WRITE_TOKEN");
  });
+ it("prepara um diretório privado e dedicado para persistir o cache GitHub",async()=>{
+  const entrypoint=await readFirst(["addon/run.sh","run.sh"]);
+  expect(entrypoint).toContain('CACHE_DIR="/data/portal-cache"');
+  expect(entrypoint).toContain('mkdir -p "$CACHE_DIR"');
+  expect(entrypoint).toContain('chown portal:portal "$CACHE_DIR"');
+  expect(entrypoint).toContain('chmod 0700 "$CACHE_DIR"');
+  expect(entrypoint).toContain('CACHE_FILE="$CACHE_DIR/portfolio-snapshot.json"');
+  expect(entrypoint).toContain('PORTAL_GITHUB_CACHE_PATH="$CACHE_FILE"');
+  expect(entrypoint).toContain('if [ -L "$CACHE_DIR" ]');
+  expect(entrypoint).toContain('if [ -L "$CACHE_FILE" ]');
+  expect(entrypoint).not.toContain('chown -R portal:portal /data');
+  expect(entrypoint).not.toContain('chmod 0777 /data');
+ });
+
 });

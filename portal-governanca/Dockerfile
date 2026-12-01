@@ -33,6 +33,7 @@ COPY --chown=root:root config/portfolio.json /app/config/portfolio.json
 COPY --chown=root:root config/home-assistant-addons.json /app/config/home-assistant-addons.json
 COPY --chown=root:root run.sh /app/run.sh
 RUN chmod 0755 /app/run.sh \
+ && bash -n /app/run.sh \
  && node --version \
  && node -e 'const v=process.versions.node.split(".").map(Number); if(v[0]<20||(v[0]===20&&v[1]<11)) process.exit(1)' \
  && node --check /app/server/index.mjs \

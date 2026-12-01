@@ -24,6 +24,28 @@ if [ ! -e "$LEDGER_PATH" ]; then
 fi
 chown portal:portal "$LEDGER_PATH"
 chmod 0600 "$LEDGER_PATH"
+# Cache GitHub: /data pertence ao Supervisor; liberar somente este diretório dedicado.
+CACHE_DIR="/data/portal-cache"
+if [ -L "$CACHE_DIR" ] || { [ -e "$CACHE_DIR" ] && [ ! -d "$CACHE_DIR" ]; }; then
+  echo "[ERROR] Caminho do cache GitHub não é um diretório regular; início recusado" >&2
+  exit 1
+fi
+mkdir -p "$CACHE_DIR"
+if [ -L "$CACHE_DIR" ] || [ ! -d "$CACHE_DIR" ]; then
+  echo "[ERROR] Diretório do cache GitHub não é seguro; início recusado" >&2
+  exit 1
+fi
+chown portal:portal "$CACHE_DIR"
+chmod 0700 "$CACHE_DIR"
+CACHE_FILE="$CACHE_DIR/portfolio-snapshot.json"
+if [ -L "$CACHE_FILE" ] || { [ -e "$CACHE_FILE" ] && [ ! -f "$CACHE_FILE" ]; }; then
+  echo "[ERROR] Caminho do cache GitHub não é um arquivo regular; início recusado" >&2
+  exit 1
+fi
+if [ -e "$CACHE_FILE" ]; then
+  chown portal:portal "$CACHE_FILE"
+  chmod 0600 "$CACHE_FILE"
+fi
 SUPERVISOR_READ_TOKEN="${SUPERVISOR_TOKEN:-}"
 # A credencial do Supervisor é entregue somente ao bridge dedicado.
 # O papel "default" autoriza leitura de status/info, sem privilégios manager.
@@ -54,4 +76,5 @@ exec su-exec portal:portal env -i \
   N8N_API_KEY="$N8N_API_KEY" \
   N8N_INTERNAL_PEER="$N8N_INTERNAL_PEER" \
   FACTORY_RUNNER_DISPATCH_TOKEN="$FACTORY_RUNNER_DISPATCH_TOKEN" \
+  PORTAL_GITHUB_CACHE_PATH="$CACHE_FILE" \
   node /app/server/index.mjs

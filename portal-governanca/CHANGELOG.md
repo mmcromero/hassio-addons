@@ -1,4 +1,9 @@
-## 0.1.0-dev.85 — 01/12/2026
+## 0.1.0-dev.86 — 01/12/2026
+
+- Corrige a persistência do cache GitHub: cria `/data/portal-cache` como diretório dedicado, atribui acesso somente ao usuário não-root `portal` e define explicitamente `PORTAL_GITHUB_CACHE_PATH`.
+- Preserva o restante de `/data` e os arquivos persistentes existentes; não altera permissões recursivamente.
+- Recusa diretório/arquivo de cache que seja symlink ou tipo inesperado.
+- Adiciona regressão para o preparo seguro do cache e validação `bash -n` no build ARM64.
 
 - Persiste snapshots parciais utilizáveis quando ainda não existe um snapshot completo; uma atualização parcial nunca substitui um snapshot completo já salvo.
 - Registra nos logs do Supervisor leituras de cache HIT/MISS, idade, duração, quantidade de projetos/repositórios, qualidade do snapshot e resultado/erro da persistência.

@@ -1,12 +1,12 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.85",
+  "addon_version": "0.1.0-dev.86",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "75604c0c3cbc08e3ed05fc11de6b0f1dd4aca262",
+  "source_commit": "ac7f4b57bc5442b10363ab8e172332270647dfe8",
   "source_worktree": {
     "state": "not_materialized",
     "status_entries": [],
-    "fingerprint_sha256": "216b816ca779a7c674d8679bc57c00766a9a902c0f25beee39bb1e25d0e623f2"
+    "fingerprint_sha256": "ccd36f3f12121a50ada6e22bdf3be33a62d162b43a1cf6e5dcd0294bd2406825"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -16,17 +16,17 @@
   },
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
-  "npm_lockfile_sha256": "29d8ec03c58f8dc4fecad0e204f3e36212f1ce5c5fc607b745e6817970d01d8f",
-  "package_manifest_sha256": "e3cc35c5d110044305f4732f5b8593f9016ed34d51d18fce3103227671f92b89",
+  "npm_lockfile_sha256": "bbd0e61c1414470743f87060042eacce16279d5e53aa2dece03d37d3885a9327",
+  "package_manifest_sha256": "a328d921ef14a9235371324a432bcb45f063eaa709615322342a5a77b1a711ac",
   "build_strategy": "Supervisor Docker multi-stage build; npm ci + npm test + npm run build on target architecture",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "7a6a0278d480a9de5d567599f7cd779145cef44e4971f62bbd667501697d7e1a"
+      "sha256": "dea3e6bb6ebfc75780796a57cb6d5a3d13d6093331f47860ede9eaf0d850d188"
     },
     {
       "path": "config.yaml",
-      "sha256": "907205c37918a1ed250631057ac4142b35c0c6da96bfbc5057b00535ff24bb7d"
+      "sha256": "754c9d93caf44bccd60a52717dee321d40d55f3753dd74f1d75fae50fa5b7907"
     },
     {
       "path": "config/design-system.lock.json",
@@ -42,7 +42,7 @@
     },
     {
       "path": "Dockerfile",
-      "sha256": "402601b31cca64dcbdc5751b26ea1c053e29fb333dd857a3921d79b5b915711d"
+      "sha256": "3571a8ef3f43f6005b718f90e0930e617901f306a7ac661ca29b111ef09e18d1"
     },
     {
       "path": "icon.png",
@@ -58,11 +58,11 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "29d8ec03c58f8dc4fecad0e204f3e36212f1ce5c5fc607b745e6817970d01d8f"
+      "sha256": "bbd0e61c1414470743f87060042eacce16279d5e53aa2dece03d37d3885a9327"
     },
     {
       "path": "package.json",
-      "sha256": "c52f2b9808bedc2f9dc37a6a580cf986475b7e8ec3c29658c84cb08f34b4e66f"
+      "sha256": "3573a1070dd65f4098aefa958da67ec44bf0920d561e2e09cd7e5fdfdb122be3"
     },
     {
       "path": "public/brand-icon.png",
@@ -70,11 +70,11 @@
     },
     {
       "path": "README.md",
-      "sha256": "ed3d45468aac8f89dd8e1ca4cf0b3d8c4de8b178c8dd9586f72913a3015488b7"
+      "sha256": "2e068bfaecfc35e3b3fe8c663b74745877660ee44c4dc34546e41e7e2f7df127"
     },
     {
       "path": "run.sh",
-      "sha256": "5206beb69172acf7f934b1c36fb4b1b16155a5338678e28c2d11111f4575233d"
+      "sha256": "6bc8b73384565ad7f9996c6b252e54e5527e741dad7bfe5daca156d9be1efe6b"
     },
     {
       "path": "scripts/package-addon.mjs",
@@ -302,7 +302,7 @@
     },
     {
       "path": "tests/run-sh-env.test.mjs",
-      "sha256": "06169f9b6feb35ff14a605e34f402e51594fc617f868557508856a87f1dfde39"
+      "sha256": "e94acd8b0873299ce44961d248bab122649ab550c1e44dd02d36aa668aa113cd"
     },
     {
       "path": "tests/runner-bridge.test.mjs",
