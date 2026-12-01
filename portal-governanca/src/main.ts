@@ -10,6 +10,7 @@ import {
   getSupervisorInventory,
   getN8nOverview,
   getPortalRecords,
+  getProjectPortfolioSummaries,
   getBuildEvidence,
   appendPortalRecord,
   getAgentEvents,
@@ -129,9 +130,8 @@ let timelineError: string | null = null;
 let timelineServerOffset = 0;
 const projectTimelineCards = new Map<string, ProjectTimelineResponse>();
 let projectTimelineCardsLoading = false;
+let projectCardSummariesLoaded = false;
 let projectStatusRecords: PortalRecord[] = [];
-let projectStatusRecordsLoaded = false;
-let projectStatusRecordsLoading = false;
 
 let statusSnapshot: SystemStatus | null = null;
 let statusLoading = false;
@@ -308,67 +308,28 @@ function repoMarkup(ref: { fullName: string; role: string; path?: string }) {
   );
 }
 
-async function loadProjectTimelineCards(items: Project[], force = false) {
-  if (projectTimelineCardsLoading || !items.length) return;
+async function loadProjectCardSummaries(force = false) {
+  if (projectTimelineCardsLoading || (projectCardSummariesLoaded && !force)) return;
   projectTimelineCardsLoading = true;
-  if (force) projectStatusRecordsLoaded = false;
   render();
   try {
-    if (!projectStatusRecordsLoaded && !projectStatusRecordsLoading) {
-      projectStatusRecordsLoading = true;
-      try {
-        const ledger = await getPortalRecords();
-        projectStatusRecords = ledger.records;
-        projectStatusRecordsLoaded = true;
-      } catch {
-        projectStatusRecords = [];
-      } finally {
-        projectStatusRecordsLoading = false;
-      }
+    const data = await getProjectPortfolioSummaries();
+    for (const [projectId, events] of Object.entries(data.eventsByProject)) {
+      if (!events.length) continue;
+      projectTimelineCards.set(projectId, {
+        events, total: events.length, integrity: data.integrity, lastHash: data.lastHash,
+        serverNow: data.serverNow, timeZone: data.timeZone
+      });
     }
-    for (const project of items) {
-      if (!force && projectTimelineCards.has(project.id)) continue;
-      try {
-        const data = await collectProjectTimeline(project.id, force);
-        projectTimelineCards.set(project.id, data);
-        if (data.serverNow) timelineServerOffset = Date.parse(data.serverNow) - Date.now();
-      } catch {
-        try {
-          const data = await getProjectTimeline(project.id);
-          projectTimelineCards.set(project.id, data);
-          if (data.serverNow) timelineServerOffset = Date.parse(data.serverNow) - Date.now();
-        } catch {
-          // A falha de um projeto não impede a exibição dos demais.
-        }
-      }
-      render();
-    }
+    projectStatusRecords = data.records;
+    if (data.serverNow) timelineServerOffset = Date.parse(data.serverNow) - Date.now();
+    projectCardSummariesLoaded = true;
+  } catch {
+    // Mantém o último resumo válido; a próxima atualização poderá tentar novamente.
   } finally {
     projectTimelineCardsLoading = false;
     render();
   }
-}
-
-function projectLogoMarkup(p: Project, large = false): string {
-  const marks: Record<string, { initials: string; tone: string }> = {
-    'portal-governanca': { initials: 'PG', tone: 'blue' }, avisaqui: { initials: 'AV', tone: 'orange' },
-    'artesao-digital': { initials: 'AD', tone: 'navy' }, 'factory-runner': { initials: 'FR', tone: 'cyan' },
-    'design-system': { initials: 'DS', tone: 'violet' }, 'central-editorial': { initials: 'CE', tone: 'rose' }
-  };
-  const fallback = p.name.trim().split(/[ ]+/).slice(0, 2).map(part => part[0] || '').join('').toUpperCase();
-  const mark = marks[p.id] || { initials: fallback || 'PR', tone: 'neutral' };
-  return '<span class="project-logo ' + (large ? 'project-logo-lg ' : '') + 'tone-' + mark.tone + '" role="img" aria-label="Identidade visual provisória de ' + esc(p.name) + '"><span aria-hidden="true">' + mark.initials + '</span></span>';
-}
-
-function projectChatUrl(p: Project, lifecycle: ReturnType<typeof getProjectStatus>, ageLabel: string): string {
-  return buildProjectChatUrl({
-    id: p.id, name: p.name, domain: p.domain, summary: p.summary,
-    status: lifecycle.label, statusReason: lifecycle.reason, age: ageLabel,
-    repositories: p.repositories.map(reference => {
-      const repository = repoFor(reference.fullName);
-      return { ...reference, latestIssue: repository?.latestIssue ?? null, latestIssueState: repository?.latestIssueState };
-    })
-  });
 }
 
 function projectCard(p: Project) {
@@ -376,8 +337,8 @@ function projectCard(p: Project) {
   const now = new Date(Date.now() + timelineServerOffset).toISOString();
   const age = getProjectAge(timeline?.events ?? [], now);
   const lifecycle = getProjectStatus(p.id, p.repositories.map(ref => repoFor(ref.fullName)).filter((repo): repo is RepoSnapshot => Boolean(repo)), projectStatusRecords, timeline?.events ?? [], now);
-  const ageLabel = !timeline ? 'Histórico sendo consultado' : age.days === null ? 'Início não identificado' : (age.confidence === 'estimated' ? 'Aproximadamente ' : '') + age.days.toLocaleString('pt-BR') + ' dias' + (age.ended ? ' até o encerramento' : ' de existência');
-  const ageMarkup = '<span class="project-age-inline">' + (!timeline ? (projectTimelineCardsLoading ? 'Consultando histórico…' : 'Histórico indisponível') : age.days === null ? 'Idade não identificada' : (age.confidence === 'estimated' ? '≈ ' : '') + age.days.toLocaleString('pt-BR') + ' dias') + '</span>';
+  const ageLabel = !timeline ? 'Histórico ainda não coletado; será carregado ao abrir o projeto' : age.days === null ? 'Início não identificado' : (age.confidence === 'estimated' ? 'Aproximadamente ' : '') + age.days.toLocaleString('pt-BR') + ' dias' + (age.ended ? ' até o encerramento' : ' de existência');
+  const ageMarkup = '<span class="project-age-inline">' + (!timeline ? (projectTimelineCardsLoading ? 'Carregando resumo…' : 'Abra o projeto para carregar o histórico') : age.days === null ? 'Idade não identificada' : (age.confidence === 'estimated' ? '≈ ' : '') + age.days.toLocaleString('pt-BR') + ' dias') + '</span>';
   const chatUrl = projectChatUrl(p, lifecycle, ageLabel);
   const states = p.repositories.map(r => repoFor(r.fullName)?.status);
   const s = states.length && states.every(x => x === 'ok') ? 'ok' : states.some(x => x === 'ok' || x === 'partial') ? 'partial' : snapshot ? 'unavailable' : 'not_queried';
@@ -415,11 +376,11 @@ function projectTimelineMarkup(p:Project):string{
  '<small class="repo-detail">'+(data?.total||0)+' eventos preservados · '+(data?.collection?'Última coleta: '+timelineDate(data.collection.checkedAt):'Coleta ainda não executada')+'</small></section>';
 }
 async function loadTimeline(projectId:string,force=false){
- if(timelineLoading)return;
- timelineLoading=true;timelineProjectId=projectId;timelineError=null;render();
- try{timelineSnapshot=await collectProjectTimeline(projectId,force);if(timelineSnapshot.serverNow)timelineServerOffset=Date.parse(timelineSnapshot.serverNow)-Date.now();}
- catch(e){timelineError=e instanceof Error?e.message:"Falha ao coletar histórico";try{timelineSnapshot=await getProjectTimeline(projectId);if(timelineSnapshot.serverNow)timelineServerOffset=Date.parse(timelineSnapshot.serverNow)-Date.now();}catch(readError){timelineError=readError instanceof Error?readError.message:timelineError;}}
- finally{timelineLoading=false;render();}
+  if(timelineLoading)return;
+  timelineLoading=true;timelineProjectId=projectId;timelineSnapshot=null;timelineError=null;render();
+  try{timelineSnapshot=await collectProjectTimeline(projectId,force);if(timelineSnapshot.serverNow)timelineServerOffset=Date.parse(timelineSnapshot.serverNow)-Date.now();}
+  catch(e){timelineError=e instanceof Error?e.message:"Falha ao coletar histórico";try{timelineSnapshot=await getProjectTimeline(projectId);if(timelineSnapshot.serverNow)timelineServerOffset=Date.parse(timelineSnapshot.serverNow)-Date.now();}catch(readError){timelineError=readError instanceof Error?readError.message:timelineError;}}
+  finally{if(timelineSnapshot)projectTimelineCards.set(projectId,timelineSnapshot);timelineLoading=false;render();}
 }
 
 function projectResourcesPanel(p: Project): string {
@@ -461,7 +422,7 @@ function projectDetail(p: Project) {
   const timeline = projectTimelineCards.get(p.id);
   const now = new Date(Date.now() + timelineServerOffset).toISOString();
   const age = getProjectAge(timeline?.events ?? [], now);
-  const ageLabel = !timeline ? 'Histórico sendo consultado' : age.days === null ? 'Início não identificado' : (age.confidence === 'estimated' ? 'Aproximadamente ' : '') + age.days.toLocaleString('pt-BR') + ' dias' + (age.ended ? ' até o encerramento' : ' de existência');
+  const ageLabel = !timeline ? 'Histórico será carregado ao abrir o projeto' : age.days === null ? 'Início não identificado' : (age.confidence === 'estimated' ? 'Aproximadamente ' : '') + age.days.toLocaleString('pt-BR') + ' dias' + (age.ended ? ' até o encerramento' : ' de existência');
   const lifecycle = getProjectStatus(p.id, p.repositories.map(ref => repoFor(ref.fullName)).filter((repo): repo is RepoSnapshot => Boolean(repo)), projectStatusRecords, timeline?.events ?? [], now);
   const chatUrl = projectChatUrl(p, lifecycle, ageLabel);
   const primaryRepo = p.repositories[0]?.fullName;
@@ -1734,10 +1695,12 @@ async function refresh(force = false) {
   loading = true;
   lastError = null;
   lastErrorCode = null;
+  let refreshRecommended = false;
   render();
   try {
     snapshot = await getPortfolio(force);
     lastChecked = snapshot.checkedAt;
+    refreshRecommended = !force && snapshot.refreshRecommended === true;
     selected = contextProjectId ? snapshot.projects.find(p => p.id === contextProjectId) || null : null;
   } catch (error) {
     lastError = error instanceof Error ? error.message : 'Falha desconhecida na consulta GitHub';
@@ -1761,7 +1724,8 @@ async function refresh(force = false) {
       if (view === 'environments') void loadSupervisor(false);
       if (view === 'automations') void loadN8n(false);
       if (view === 'credentials') void loadCredentials();
-      void loadProjectTimelineCards(snapshot.projects, force);
+      void loadProjectCardSummaries(force);
+      if (refreshRecommended) void refresh(true);
     }
   }
 }

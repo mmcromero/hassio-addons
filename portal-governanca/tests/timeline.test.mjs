@@ -47,4 +47,23 @@ describe("timeline histórica no ledger append-only",()=>{
   await ledger.append({type:"agent_event",title:"Início",summary:"Evento real",eventId:"123e4567-e89b-12d3-a456-426614174000",eventType:"inicio",projectId:"portal-governanca",agentId:"agent",taskId:"task"});
   expect((await ledger.listEvents({projectId:"portal-governanca"})).events[0].eventId).toBe("123e4567-e89b-12d3-a456-426614174000");
  });
+
+ it("insere lotes incrementais de timeline com deduplicação e cadeia íntegra",async()=>{
+  const second={...event,eventId:"github:issue:portal-governanca:42",category:"first_issue",sourceName:"GitHub Issue",title:"Primeira Issue",summary:"Issue inicial",sha:"",sourceUrl:"https://github.com/mmcromero/portal-governanca/issues/42"};
+  const inserted=await ledger.appendMany([event,second,event]);
+  expect(inserted).toHaveLength(2);
+  expect(await ledger.appendMany([event,second])).toEqual([]);
+  expect(await ledger.listTimelineEvents({projectId:"portal-governanca"})).toMatchObject({total:2,integrity:"valid"});
+  expect((await ledger.list()).integrity).toBe("valid");
+ });
+ it("entrega resumos locais de idade, encerramento e homologações",async()=>{
+  await ledger.append(event);
+  await ledger.append({...event,eventId:"owner:project_end:portal-governanca",category:"project_end",title:"Projeto encerrado",summary:"Encerramento explícito",sha:"",sourceUrl:""});
+  await ledger.append({type:"homologation",status:"PASS",title:"Homologação",summary:"Resultado aprovado",projectId:"portal-governanca"});
+  const summary=await ledger.listProjectSummaries();
+  expect(summary.eventsByProject["portal-governanca"].map(row=>row.category)).toEqual(["project_start","project_end"]);
+  expect(summary.records).toHaveLength(1);
+  expect(summary.records[0]).toMatchObject({type:"homologation",status:"PASS",projectId:"portal-governanca"});
+  expect(summary.integrity).toBe("valid");
+ });
 });

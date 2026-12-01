@@ -1,3 +1,4 @@
+import {createPortfolioCache} from "./portfolio-cache.mjs";
 const API_ROOT="https://api.github.com";
 const API_VERSION="2022-11-28";
 const OWNER="mmcromero";
@@ -5,8 +6,14 @@ const MARKER=".portal-governanca.json";
 export class GitHubApiError extends Error{
  constructor(message,status=502,code="GITHUB_API_ERROR"){super(message);this.name="GitHubApiError";this.status=status;this.code=code;}
 }
-export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=60_000,now=()=>new Date()}){
- let cached=null,inFlight=0;const waiters=[];
+export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=60_000,cacheFilePath="",now=()=>new Date()}){
+ let cached=null,inFlight=0,refreshPromise=null,cacheLoadPromise=null;const waiters=[];
+ const portfolioCache=createPortfolioCache({filePath:cacheFilePath});
+ async function loadPortfolioCache(){
+  if(cached)return;
+  if(!cacheLoadPromise)cacheLoadPromise=portfolioCache.read().then(value=>{if(value)cached=value;}).catch(()=>{});
+  await cacheLoadPromise;
+ }
  async function limited(task){if(inFlight>=4)await new Promise(resolve=>waiters.push(resolve));inFlight++;try{return await task();}finally{inFlight--;const next=waiters.shift();if(next)next();}}
  async function request(path){
   return limited(async()=>{const response=await fetchImpl(new URL(path,API_ROOT),{method:"GET",headers:{Accept:"application/vnd.github+json",Authorization:"Bearer "+token,"X-GitHub-Api-Version":API_VERSION,"User-Agent":"mmcromero-portal-governanca"},signal:AbortSignal.timeout(12_000)});
@@ -268,13 +275,29 @@ export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=
   }
   return {events:output,checkedAt:now().toISOString(),projectCount:(projects||[]).length};
  }
- async function getPortfolio(_projects=[],{force=false}={}){
-  if(!token)throw new GitHubApiError("Integração GitHub ainda não configurada no servidor.",503,"GITHUB_NOT_CONFIGURED");
-  if(!force&&cached&&Date.now()-cached.cachedAt<cacheMs)return{...cached.payload,cache:"HIT"};
+ async function buildPortfolioSnapshot(){
   const discovery=await discoverProjects(),unique=[...new Set(discovery.projects.flatMap(p=>p.repositories.map(r=>r.fullName)))];
   const pairs=await Promise.all(unique.map(async name=>[name,await fetchRepository(name)])),snapshots=Object.fromEntries(pairs);
-  const payload={source:"GitHub REST API",mode:"live-read-only-auto-discovery",checkedAt:now().toISOString(),cache:"MISS",discovery:{file:MARKER,owner:OWNER,scannedRepositories:discovery.scannedRepositories,projectsFound:discovery.projects.length,warnings:discovery.warnings},projects:discovery.projects.map(p=>({...p,repositories:p.repositories.map(r=>({...r,snapshot:snapshots[r.fullName]||{fullName:r.fullName,status:"not_queried",errors:[]}}))}))};
-  cached={cachedAt:Date.now(),payload};return payload;
+  const payload={source:"GitHub REST API",mode:"live-read-only-auto-discovery",checkedAt:now().toISOString(),cache:"MISS",refreshRecommended:false,discovery:{file:MARKER,owner:OWNER,scannedRepositories:discovery.scannedRepositories,projectsFound:discovery.projects.length,warnings:discovery.warnings},projects:discovery.projects.map(p=>({...p,repositories:p.repositories.map(r=>({...r,snapshot:snapshots[r.fullName]||{fullName:r.fullName,status:"not_queried",errors:[]}}))}))};
+  const persistable=discovery.warnings.length===0&&Object.values(snapshots).every(item=>item.status==="ok"||item.status==="partial");
+  if(persistable||!cached){
+   cached={cachedAt:Date.now(),payload};
+   if(persistable)try{await portfolioCache.write(payload);}catch{}
+  }
+  return payload;
+ }
+ function refreshPortfolio(){
+  if(!refreshPromise)refreshPromise=buildPortfolioSnapshot().finally(()=>{refreshPromise=null;});
+  return refreshPromise;
+ }
+ async function getPortfolio(_projects=[],{force=false}={}){
+  if(!token)throw new GitHubApiError("Integração GitHub ainda não configurada no servidor.",503,"GITHUB_NOT_CONFIGURED");
+  await loadPortfolioCache();
+  if(!force&&cached){
+   if(Date.now()-cached.cachedAt<cacheMs)return{...cached.payload,cache:"HIT",refreshRecommended:false};
+   return{...cached.payload,cache:"STALE",refreshRecommended:true};
+  }
+  return refreshPortfolio();
  }
  return{getPortfolio,discoverProjects,getRepositoryCatalog,registerProject,quickRegisterProject,unregisterProject,getRecentAgentComments,getProjectHistory};
 }

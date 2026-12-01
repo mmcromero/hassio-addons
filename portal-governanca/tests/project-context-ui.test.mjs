@@ -174,4 +174,14 @@ describe("Kanban — interação otimista e confirmação remota", () => {
     expect(kanban).toContain("state.setup?.repositoryProjectsUrl");
     expect(kanban).not.toContain("created_unlinked");
   });
+
+ it("usa resumos locais no portfólio e coleta histórico GitHub somente ao abrir um projeto",()=>{
+  expect(main).toContain("loadProjectCardSummaries");
+  expect(main).toContain("getProjectPortfolioSummaries");
+  expect(main).not.toContain("loadProjectTimelineCards");
+  expect(main).toContain("Abra o projeto para carregar o histórico");
+  expect(main).toContain("collectProjectTimeline(projectId,force)");
+  expect(server).toContain('pathname==="/api/v1/portfolio/summaries"');
+  expect(server).toContain("ledger.appendMany(collected.events.map");
+ });
 });

@@ -12,7 +12,7 @@ export type RepoSnapshot={
  workflowRunState?:"unavailable"|"available"|"empty";releaseState?:"unavailable"|"available"|"empty";
  errors?:{code:string;message:string}[];
 };
-export type PortfolioSnapshot={source:string;mode:string;checkedAt:string;cache:"HIT"|"MISS";
+export type PortfolioSnapshot={source:string;mode:string;checkedAt:string;cache:"HIT"|"MISS"|"STALE";refreshRecommended?:boolean;
  discovery:{file:string;owner:string;scannedRepositories:number;projectsFound:number;warnings:{repository:string;code:string;message:string}[]};
  projects:Project[]};
 export async function getPortfolio(refresh=false):Promise<PortfolioSnapshot>{
@@ -71,6 +71,8 @@ export function collectProjectTimeline(projectId:string,force=false):Promise<Pro
 export function endProjectTimeline(projectId:string):Promise<ProjectTimelineResponse>{return apiRequest<ProjectTimelineResponse>("api/v1/timeline/end",{method:"POST",body:JSON.stringify({projectId})});}
 export function cancelProjectTimeline(projectId:string):Promise<ProjectTimelineResponse>{return apiRequest<ProjectTimelineResponse>("api/v1/timeline/cancel",{method:"POST",body:JSON.stringify({projectId})});}
 export type PortalRecord={id:string;createdAt:string;type:"homologation"|"evidence"|"decision"|"agent_event"|"timeline_event"|"mission"|"mission_status";title:string;summary:string;status:string|null;projectId:string|null;repository:string|null;sha:string|null;version:string|null;environment:string|null;responsible:string|null;origin:string;evidenceKind:string|null;sourceUrl:string|null;previousHash:string;hash:string;eventId?:string|null;eventType?:string|null;agentId?:string|null;taskId?:string|null;deliverables?:string[];nextAction?:string|null;occurredAt?:string|null;confidence?:string|null;category?:string|null;sourceName?:string|null;activeDays?:number|null;missionStatus?:string|null;executionId?:string|null;runnerStatus?:string|null;dispatchError?:string|null;prompt?:string|null};
+export type ProjectPortfolioSummaries={eventsByProject:Record<string,TimelineEvent[]>;records:PortalRecord[];totalEvents:number;totalRecords:number;integrity:string;lastHash:string;serverNow?:string;timeZone?:string};
+export function getProjectPortfolioSummaries():Promise<ProjectPortfolioSummaries>{return apiRequest<ProjectPortfolioSummaries>("api/v1/portfolio/summaries");}
 export type PortalLedger={records:PortalRecord[];total:number;integrity:string;lastHash:string};
 export type BuildEvidence={schemaVersion:1;kind:"supervisor-addon-build";status:"PASS";builtAt:string;source:{repository:string;commit:string};addon:{version:string;architecture:"aarch64";nodeVersion:string};designSystem:{repository:string;commit:string};lockfile:{version:3;sha256:string};tests:{runner:"Vitest";status:"PASS";total:number;passed:number;failed:number;pending:number;todo:number;totalSuites:number;passedSuites:number;failedSuites:number;durationMs:number|null};build:{designSystem:"PASS";typescript:"PASS";vite:"PASS";strategy:string}};
 export function getBuildEvidence():Promise<BuildEvidence>{return apiRequest<BuildEvidence>("build-evidence.json");}

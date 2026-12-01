@@ -22,7 +22,7 @@ const HOST=process.env.PORTAL_HOST||(ingressMode?"0.0.0.0":"127.0.0.1");
 const registry=JSON.parse(await readFile(path.join(ROOT,"config/portfolio.json"),"utf8"));
 const haConfig=JSON.parse(await readFile(path.join(ROOT,"config/home-assistant-addons.json"),"utf8"));
 const haMappings=new Map((haConfig.mappings||[]).map(item=>[item.slug,item]));
-const github=createGitHubClient({token:process.env.GITHUB_TOKEN||"",writeToken:process.env.GITHUB_WRITE_TOKEN||""});
+const github=createGitHubClient({token:process.env.GITHUB_TOKEN||"",writeToken:process.env.GITHUB_WRITE_TOKEN||"",cacheMs:5*60_000,cacheFilePath:process.env.PORTAL_GITHUB_CACHE_PATH||"/data/portfolio-snapshot.json"});
 const projectKanban=createProjectKanbanClient({projectsToken:process.env.GITHUB_PROJECTS_TOKEN||"",issuesToken:process.env.GITHUB_TOKEN||"",getPortfolio:()=>github.getPortfolio(registry.projects||[],{force:false})});
 const n8n=createN8nClient({baseUrl:process.env.N8N_BASE_URL||"",apiKey:process.env.N8N_API_KEY||""});
 const ledger=createLedger({filePath:process.env.PORTAL_LEDGER_PATH||"/data/portal-ledger.ndjson"});
@@ -258,6 +258,11 @@ const server=http.createServer(async(req,res)=>{
   try{json(res,201,await projectKanban.createCard(await readJson(req,30000)));}
   catch(error){json(res,error.status||502,{error:{code:error.code||"KANBAN_CARD_CREATE_FAILED",message:error.message}});}return;
  }
+ if(pathname==="/api/v1/portfolio/summaries"&&req.method==="GET"){
+  try{json(res,200,{...await ledger.listProjectSummaries(),serverNow:new Date().toISOString(),timeZone:"America/Sao_Paulo"});}
+  catch(error){json(res,error.status||503,{error:{code:error.code||"PORTFOLIO_SUMMARIES_UNAVAILABLE",message:error.message}});}
+  return;
+ }
  if(pathname==="/api/v1/timeline"&&req.method==="GET"){
   try{const projectId=requestUrl.searchParams.get("project")||"";if(typeof projectId!=="string"||!projectId.trim()||projectId.length>120||/[\\u0000-\\u001f]/.test(projectId)){json(res,400,{error:{code:"INVALID_PROJECT_ID",message:"Informe um ID de projeto válido."}});return;}json(res,200,{...await ledger.listTimelineEvents({projectId,limit:2000}),serverNow:new Date().toISOString(),timeZone:"America/Sao_Paulo"});}
   catch(error){json(res,error.status||503,{error:{code:error.code||"TIMELINE_UNAVAILABLE",message:error.message}});}return;
@@ -275,11 +280,8 @@ const server=http.createServer(async(req,res)=>{
    const existingTimeline=await ledger.listTimelineEvents({projectId,limit:2000}),sinceByRepo={};
    for(const event of existingTimeline.events){if(event.category==="collection_cursor"&&event.repository&&(!sinceByRepo[event.repository]||Date.parse(event.occurredAt)>Date.parse(sinceByRepo[event.repository])))sinceByRepo[event.repository]=event.occurredAt;}
    const collected=await github.getProjectHistory([project],{sinceByRepo});
-   let added=0;
-   for(const event of collected.events){
-    if(!await ledger.hasEvent(event.eventId))added++;
-    await ledger.append({type:"timeline_event",eventId:event.eventId,occurredAt:event.occurredAt,confidence:event.confidence,category:event.category,sourceName:event.sourceName,title:event.title,summary:event.summary,projectId:event.projectId,repository:event.repository,sha:event.sha||"",origin:"GitHubHistoryCollector",sourceUrl:event.sourceUrl||"",activeDays:event.activeDays});
-   }
+   const appended=await ledger.appendMany(collected.events.map(event=>({type:"timeline_event",eventId:event.eventId,occurredAt:event.occurredAt,confidence:event.confidence,category:event.category,sourceName:event.sourceName,title:event.title,summary:event.summary,projectId:event.projectId,repository:event.repository,sha:event.sha||"",origin:"GitHubHistoryCollector",sourceUrl:event.sourceUrl||"",activeDays:event.activeDays})));
+   const added=appended.length;
    const result=await ledger.listTimelineEvents({projectId,limit:2000});
    const collection={checkedAt:collected.checkedAt,discovered:collected.events.length,added,projectCount:collected.projectCount};
    timelineCollectionCache.set(projectId,{cachedAt:Date.now(),collection});
