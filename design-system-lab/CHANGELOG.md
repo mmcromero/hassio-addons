@@ -1,5 +1,11 @@
 # Changelog — Design System Lab
 
+## 0.1.0-test.7 — 02/12/2026
+- Catálogo aprovado persistido em /data, separado da execução; troca atômica após recibo T4 PASS.
+- Versões imutáveis e links relativos ao Ingress; mantém acesso durante execução/falha e restaura após reinício.
+- Testes de persistência, falha de candidato e rejeição de recibos/links simbólicos no build.
+- Painéis separados de visualização e validação; mantém slug, credencial e porta.
+
 ## 0.1.0-test.6 — 25/11/2026
 - Remove `ingress_entry: /` redundante para a página inicial na raiz; evita URL de Ingress com barra duplicada.
 

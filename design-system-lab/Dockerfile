@@ -24,11 +24,14 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/opt/pw-cache
 WORKDIR /app
 COPY config.yaml /app/config.yaml
 COPY server.js /app/server.js
+COPY catalog-store.js /app/catalog-store.js
+COPY catalog-store.test.js /app/catalog-store.test.js
 COPY run-validation.sh /app/run-validation.sh
 COPY git-askpass.sh /app/git-askpass.sh
 COPY public/ /app/public/
 RUN chmod 0755 /app/run-validation.sh /app/git-askpass.sh \
- && node --check /app/server.js
+ && node --check /app/server.js \
+ && node --test /app/catalog-store.test.js
 
 EXPOSE 8099
 CMD ["node", "/app/server.js"]

@@ -24,6 +24,10 @@ async function refresh() {
       lastLog = data.log;
     }
     $('demo').hidden = !data.demoAvailable;
+    $('approved-sha').textContent = data.approvedSha || 'Ainda não existe';
+    $('approved-at').textContent = formatDate(data.approvedAt);
+    $('catalog-state').textContent = data.demoAvailable ? 'Catálogo disponível. A validação não interrompe a consulta.' : 'A primeira validação aprovada disponibilizará o catálogo.';
+    if(data.approvedUrl) $('demo').href=data.approvedUrl;
   } catch {
     $('status').textContent = 'Não foi possível consultar o estado do executor.';
   }

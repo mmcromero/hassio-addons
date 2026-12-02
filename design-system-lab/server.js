@@ -4,13 +4,18 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
+const { createStore } = require('./catalog-store');
+const store = createStore('/data/design-system-lab');
+let approved = store.current();
+let candidateRoot = null;
+let lineBuffer = '';
+let validationPass = false;
 
 const HOST = '0.0.0.0';
 const PORT = Number(process.env.PORT || 8099);
 const PUBLIC = '/app/public';
 const MAX_LOG = 60000;
 let child = null;
-let demoRoot = null;
 let githubToken = '';
 
 const state = {
@@ -50,13 +55,16 @@ function appendLog(chunk) {
   let value = String(chunk);
   if (githubToken) value = value.split(githubToken).join('[REDACTED]');
   state.log = (state.log + value).slice(-MAX_LOG);
-  for (const line of value.split(/\r?\n/)) {
+  lineBuffer += value;
+  const lines = lineBuffer.split(/\r?\n/); lineBuffer = lines.pop() || '';
+  for (const line of lines) {
+    if (line === 'VALIDATION_RESULT=PASS') validationPass = true;
     let match = line.match(/^SOURCE_SHA=([a-f0-9]{40})$/);
     if (match) state.sourceSha = match[1];
     match = line.match(/^EVIDENCE_DIR=(\/tmp\/ds-lote-e-[A-Za-z0-9._-]+)$/);
     if (match) state.evidenceDir = match[1];
     match = line.match(/^DEMO_DIR=(\/tmp\/ds-lote-e-[A-Za-z0-9._-]+\/checkout\/apps\/demo\/dist)$/);
-    if (match) demoRoot = match[1];
+    if (match) candidateRoot = match[1];
   }
 }
 
@@ -65,7 +73,10 @@ function publicStatus() {
   return {
     ...state,
     tokenConfigured: typeof options.github_read_token === 'string' && options.github_read_token.length > 0,
-    demoAvailable: state.status === 'success' && !!demoRoot
+    demoAvailable: !!approved,
+    approvedSha: approved?.sha || null,
+    approvedAt: approved?.approvedAt || null,
+    approvedUrl: approved ? 'demo/releases/'+approved.id+'/' : null
   };
 }
 
@@ -80,7 +91,9 @@ function startRun(res) {
   }
 
   githubToken = token;
-  demoRoot = null;
+  candidateRoot = null;
+  validationPass = false;
+  lineBuffer = '';
   state.status = 'running';
   state.message = 'Executando validação no Raspberry Pi ARM64.';
   state.sourceSha = null;
@@ -113,12 +126,19 @@ function startRun(res) {
   });
   child.on('close', code => {
     state.finishedAt = new Date().toISOString();
-    if (code === 0 && demoRoot) {
-      state.status = 'success';
-      state.message = 'Build, testes e Chromium concluídos. Demo disponível para homologação manual.';
+    if (code === 0 && candidateRoot && validationPass && state.sourceSha) {
+      try {
+        approved = store.publish(candidateRoot, state.sourceSha);
+        state.status = 'success';
+        state.message = 'Validação aprovada. Catálogo persistente atualizado.';
+      } catch (error) {
+        appendLog('\nFalha ao salvar catálogo: '+error.message+'\n');
+        state.status = 'error';
+        state.message = 'Não foi possível salvar a nova versão. Catálogo anterior preservado.';
+      }
     } else {
       state.status = 'error';
-      state.message = 'Validação não concluída. Consulte o log para identificar a etapa.';
+      state.message = 'Validação não concluída. Catálogo anterior preservado, se disponível.';
     }
     child = null;
     githubToken = '';
@@ -180,18 +200,20 @@ const server = http.createServer((req, res) => {
     res.setHeader('Content-Disposition', 'attachment; filename="design-system-validation.log"');
     return send(res, 200, state.log, 'text/plain; charset=utf-8');
   }
-  if (url.pathname === '/demo' || url.pathname === '/demo/') {
-    if (!demoRoot || state.status !== 'success') {
-      return send(res, 404, 'A Demo estará disponível após a validação PASS.', 'text/plain; charset=utf-8');
+  if (req.method === 'GET' && (url.pathname === '/demo' || url.pathname === '/demo/' || url.pathname.startsWith('/demo/'))) {
+    const p=url.pathname;
+    const version=p.match(/^\/demo\/releases\/([a-f0-9]{40}-[a-f0-9]{16})(\/.*)?$/);
+    const catalog=version?store.resolve(version[1]):approved;
+    if (!catalog) return send(res,404,'Nenhum catálogo aprovado disponível. Execute a primeira validação.', 'text/plain; charset=utf-8');
+    // Pin the HTML and its assets to the same release, including across a new validation.
+    if (p==='/demo'||p==='/demo/') {
+      const location=(p.endsWith('/')?'':'demo/')+'releases/'+catalog.id+'/';
+      res.writeHead(302,{'Location':location,'Cache-Control':'no-store'});return res.end();
     }
-    return serveFile(res, demoRoot, '/index.html');
-  }
-  if (url.pathname.startsWith('/demo/')) {
-    if (!demoRoot || state.status !== 'success') return send(res, 404, 'Demo não disponível.', 'text/plain; charset=utf-8');
     let relative;
-    try { relative = decodeURIComponent(url.pathname.slice('/demo'.length)); }
-    catch { return send(res, 400, 'Bad path', 'text/plain; charset=utf-8'); }
-    return serveFile(res, demoRoot, relative);
+    try { relative=decodeURIComponent(version?(version[2]||'/'):p.slice('/demo'.length)); }
+    catch { return send(res,400,'Bad path','text/plain; charset=utf-8'); }
+    return serveFile(res,catalog.root,relative);
   }
   if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) return serveFile(res, PUBLIC, '/index.html');
   if (req.method === 'GET' && url.pathname === '/app.js') return serveFile(res, PUBLIC, '/app.js');

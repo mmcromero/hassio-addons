@@ -36,3 +36,5 @@ footer { color: #657187; font-size: .8rem; text-align: center; padding: 16px 0; 
   .panel { padding: 16px; }
   .actions { flex-direction: column; }
 }
+
+.catalog-open { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:10px 18px; border-radius:8px; background:#164e91; color:white!important; text-decoration:none; font-weight:650; }
