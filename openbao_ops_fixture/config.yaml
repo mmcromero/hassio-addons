@@ -1,6 +1,6 @@
 {
   "name": "Fábrica de Ideias - OpenBao QA Operacional",
-  "version": "0.1.0-test.2",
+  "version": "0.1.0-test.3",
   "slug": "openbao_ops_fixture",
   "description": "Fixture sintética isolada temporária Issue #12; sem credenciais reais ou portas no host",
   "url": "https://github.com/mmcromero/portal-governanca/issues/12",

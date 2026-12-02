@@ -1,15 +1,15 @@
 {
   "source_repository": "mmcromero/portal-governanca",
   "source_branch": "desenvolvimento",
-  "source_commit": "4e3747ca130a272b64494194b332ec3dd1b73a43",
+  "source_commit": "11d1abf8549ea11f0cc6887f31c3b3154a1f44ad",
   "source_path": "addon-openbao-ops-fixture/",
-  "candidate": "0.1.0-test.2",
-  "validation": "pending ARM64 backup runtime; prior network proof preserved",
+  "candidate": "0.1.0-test.3",
+  "validation": "test.2 CMS and Drive roundtrip PASS; restore UNSEAL_TIMEOUT; test.3 pending",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "git_blob_sha": "fc04a95af7c8168e292303cb3d33005e31c17793",
-      "size": 178
+      "git_blob_sha": "a5f3faa877ec085df24b97dbd7cd65e2efb163b1",
+      "size": 588
     },
     {
       "path": "Dockerfile",
@@ -23,12 +23,12 @@
     },
     {
       "path": "backup_ops.py",
-      "git_blob_sha": "d39dfe64a1fcc76d60ef7a58bb86790f677d6059",
-      "size": 8129
+      "git_blob_sha": "47740dd09abfac48e02b3f905fcc0bc3646e5b6b",
+      "size": 8536
     },
     {
       "path": "config.yaml",
-      "git_blob_sha": "5f2e834c28566c3bfe7ec27c4fad47d095fe1203",
+      "git_blob_sha": "ea7d1c7d791ec2b36c9b5a4a910cfcf73f1d0ace",
       "size": 625
     },
     {

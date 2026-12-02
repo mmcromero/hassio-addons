@@ -17,6 +17,11 @@ def main():
     require(any(x.split()[4]=="/tmp" and " - tmpfs " in x for x in Path("/proc/self/mountinfo").read_text().splitlines()),"TMPFS")
     for line in Path("/proc/meminfo").read_text().splitlines():
         if line.startswith(("SwapTotal:","SwapFree:")):log(line.split(":")[0].upper()+"_KIB",line.split()[1])
+    for name in ("memory.swap.max","memory.swap.current"):
+        p=Path("/sys/fs/cgroup")/name
+        if p.is_file():
+            value=p.read_text().strip()
+            if value=="max" or value.isdigit():log(name.upper().replace(".","_"),value)
     with tempfile.TemporaryDirectory(prefix="openbao-backup-",dir="/tmp") as w:
         work=Path(w); cert=work/"tls"; tls(cert)
         recipient=work/"recipient";recipient.mkdir(mode=0o700)
@@ -24,7 +29,7 @@ def main():
         (recipient/"key.pem").chmod(0o600)
         marker="synthetic-"+secrets.token_hex(24)
         with tempfile.TemporaryDirectory(prefix="source-",dir=work) as s:
-            cli=Client(18200,cert);proc=start(configure(Path(s)/"node",cert,18200),cli)
+            cli=Client(18200,cert);proc=start(configure(Path(s),cert,18200),cli)
             try:
                 root,keys=init(cli);unseal(cli,keys)
                 cli.put("sys/mounts/technical",root,{"type":"kv","options":{"version":"2"}})
@@ -97,11 +102,14 @@ def main():
         log("CMS_DECRYPT_INTEGRITY")
         # Restore to NEW data directory, original source already removed.
         with tempfile.TemporaryDirectory(prefix="restore-",dir=work) as dst:
-            cli=Client(18300,cert);cfg=configure(Path(dst)/"node",cert,18300);proc=start(cfg,cli)
+            cli=Client(18300,cert);cfg=configure(Path(dst),cert,18300);proc=start(cfg,cli)
             try:
                 dst_root,dst_keys=init(cli);unseal(cli,dst_keys)
+                log("DESTINATION_INITIAL_UNSEAL")
                 cli.put("sys/storage/raft/snapshot-force",dst_root,restored_snap)
-                time.sleep(2);stop(proc);proc=start(cfg,cli);unseal(cli,keys)
+                log("SNAPSHOT_FORCE_ACCEPTED")
+                time.sleep(2);stop(proc);proc=start(cfg,cli);log("DESTINATION_RESTARTED");unseal(cli,keys)
+                log("ORIGINAL_SHARES_UNSEAL")
                 # Snapshot captures pre-revocation synthetic root. Use only for test, revoke after proof.
                 check_value(cli,root,TARGET,marker)
                 log("ISOLATED_RESTORE_FROM_RETURNED_BYTES")
