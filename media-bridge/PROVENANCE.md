@@ -1,5 +1,14 @@
 # Proveniência — Media Bridge (histórico de releases)
 
+## 0.1.37-rc.1 — perfil integrado (02/12/2026)
+
+- Fonte testada `713a3856ec8cd908989b9a9ea56ca0282f66265a`; RC PR #35 `338388d05ac80408bddd1b58c47fc321240e334b`. Forja offline AMD64/ARM64 PASS job e482f0d5ff5542a5b83bc42b786ab0f1, candidato 7112485f8bb4c4d435cbe9ad6cf024f8, plano ab9ae5c38620bfab3f7c61a84c0cd7c18309cf503e519dc8d6c012097d477d92, provenance SHA 6b9c502fd9633e13f0f823e2de08aee79f507d3a533d130b2ab307b96abdbca2. Export/import local e publicação GHCR PASS.
+- Imagem ghcr.io/mmcromero/gerenciador-de-midias:0.1.37-rc.1, índice sha256:3a5eaccaf2699c130cf9fc58a6ceb863a8ebc1833d137d5e7a883821f077afc3; AMD64 sha256:87aa5c5c6e601fe430edff096cb7a1d329eaf20491e616e13ccfb9dd68eadcdf, ARM64 sha256:7bc9173d5755fdf6d42401296af5faa67091939fb01d4340b969482a793be71d.
+- Interface compartilhada /embedded/, allowlist v2 e handshake autenticado. Homologação real do navegador pendente. Sem alteração de arquivos ou dados.
+
+---
+
+
 ## 0.1.36-rc.1 — tamanho lógico do streaming (02/12/2026)
 
 - Fonte testada `95688c3b8c8e8c9d7966f6c990a823ccb3075731`; RC PR #34 `1c881ce735d92bc3a576a27c261489b5c3696f5d`. Manifesto de distribuição aponta para imagem pré-construída.

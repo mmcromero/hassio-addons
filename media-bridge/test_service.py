@@ -1084,3 +1084,75 @@ class VideoInventoryTests(unittest.TestCase):
             client.opener = Opener(response)
             with self.assertRaises(BridgeError):
                 client.video_length(path)
+
+
+class PortalEmbeddedTests(unittest.TestCase):
+    def test_allowlist_and_independent_cleanup_context(self):
+        from service import embedded_route, independent_cleanup_referrer
+        for path in ("/v2/libraries","/v2/folders","/v2/items","/v2/asset","/health","/"):
+            self.assertEqual(embedded_route("/embedded"+path,"GET"),path)
+        for path in ("/v2/libraries","/v2/categories","/v2/decision"):
+            self.assertEqual(embedded_route("/embedded"+path,"POST"),path)
+        for path in ("/v1/cleanup/step","/v1/tinder/reset","/v1/move","/v1/purge-quarantine","/v1/manifest/sync","/v2/asset","/../v1/cleanup/step","/%2e%2e/v1/cleanup/step"):
+            self.assertIsNone(embedded_route("/embedded"+path,"POST"))
+        self.assertIsNone(embedded_route("/embedded/v1/media","GET"))
+        origin="https://ha.example"
+        base="/api/hassio_ingress/test"
+        self.assertTrue(independent_cleanup_referrer(origin+base+"/",origin,base))
+        for r in (origin+base+"/embedded/",origin+base+"/embedded/v2/items",origin+"/", "https://evil.example"+base+"/", "", origin+base+"/?x=1"):
+            self.assertFalse(independent_cleanup_referrer(r,origin,base))
+
+    def test_shared_catalog_via_embedded_http_and_denied_legacy(self):
+        from urllib.request import Request, urlopen
+        from urllib.error import HTTPError
+        from http.server import ThreadingHTTPServer
+        import json, threading
+        with tempfile.TemporaryDirectory() as tmp:
+            os.mkdir(os.path.join(tmp,"photos"))
+            with open(os.path.join(tmp,"photos","a.jpg"),"wb") as f:
+                f.write(b"0123456789")
+            reviews=ReviewStore(os.path.join(tmp,"reviews.jsonl"))
+            handler=build_handler(None,"k"*40,reviews=reviews,inventory_store=LocalInventoryStore(os.path.join(tmp,"inventory.json")),library_roots={"media":tmp})
+            server=ThreadingHTTPServer(("127.0.0.1",0),handler)
+            thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+            base="http://127.0.0.1:%d"%server.server_address[1]
+            def req(p,body=None,auth=True,extra=None):
+                headers={"Content-Type":"application/json"}
+                if auth: headers["X-Bridge-Key"]="k"*40
+                headers.update(extra or {})
+                return urlopen(Request(base+p,headers=headers,data=None if body is None else json.dumps(body).encode()),timeout=5)
+            try:
+                with self.assertRaises(HTTPError) as e:
+                    req("/embedded/health",auth=False)
+                self.assertEqual(e.exception.code,403)
+                with req("/embedded/health") as r:
+                    self.assertEqual(json.load(r)["contract"],"1.0")
+                with req("/embedded/") as r:
+                    self.assertIn(b'data-portal-embedded="1"',r.read())
+                with req("/") as r:
+                    self.assertNotIn(b'<body data-portal-embedded="1">',r.read())
+                with req("/embedded/v2/libraries",{"name":"Fixture","mount":"media","folder":"photos"}) as r:
+                    lid=json.load(r)["id"]
+                with req("/embedded/v2/categories",{"library":lid,"action":"add","name":"One"}) as r:
+                    cat=json.load(r)["categories"][0]["id"]
+                with req("/v2/categories",{"library":lid,"action":"add","name":"Two"}) as r:
+                    two=json.load(r)["categories"][1]["id"]
+                with req("/embedded/v2/items?library="+lid) as r:
+                    self.assertEqual(json.load(r)["total"],1)
+                with req("/embedded/v2/decision",{"library":lid,"path":"a.jpg","category":cat}) as r:
+                    self.assertEqual(json.load(r)["category"],cat)
+                with req("/v2/items?library="+lid) as r:
+                    self.assertEqual(json.load(r)["items"][0]["category"],cat)
+                with req("/v2/decision",{"library":lid,"path":"a.jpg","category":two}) as r:
+                    self.assertEqual(json.load(r)["category"],two)
+                with req("/embedded/v2/items?library="+lid) as r:
+                    self.assertEqual(json.load(r)["items"][0]["category"],two)
+                with req("/embedded/v2/asset?library="+lid+"&path=a.jpg",extra={"Range":"bytes=2-5"}) as r:
+                    self.assertEqual(r.status,206);self.assertEqual(r.read(),b"2345")
+                for path in ("/embedded/v1/cleanup/step","/embedded/v1/tinder/reset","/embedded/v1/move","/embedded/v1/purge-quarantine"):
+                    with self.assertRaises(HTTPError) as e:
+                        req(path,{})
+                    self.assertEqual(e.exception.code,403)
+                self.assertTrue(os.path.isfile(os.path.join(tmp,"photos","a.jpg")))
+            finally:
+                server.shutdown();server.server_close();thread.join(timeout=3)

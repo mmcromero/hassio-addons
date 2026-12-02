@@ -1344,6 +1344,37 @@ class LibraryCatalog:
             return {"library": lid, "path": path, "category": cat}
 
 
+# PORTAL-TOOL-STD-001 v1.0: separate capability surface, not a second UI or database.
+EMBEDDED_GET_ROUTES = frozenset(("/health", "/", "/v2/libraries", "/v2/folders", "/v2/items", "/v2/asset"))
+EMBEDDED_POST_ROUTES = frozenset(("/v2/libraries", "/v2/categories", "/v2/decision"))
+
+
+def embedded_route(route, method):
+    if not isinstance(route, str) or not route.startswith("/embedded/"):
+        return None
+    target = route[len("/embedded"):]
+    allowed = EMBEDDED_GET_ROUTES if method == "GET" else EMBEDDED_POST_ROUTES if method == "POST" else ()
+    return target if target in allowed else None
+
+
+def independent_cleanup_referrer(referer, origin, ingress_path):
+    """Browser-only context guard. API key clients retain their existing contract."""
+    import re
+    from urllib.parse import urlsplit
+    if not all(isinstance(v, str) and v for v in (referer, origin, ingress_path)):
+        return False
+    base = ingress_path.rstrip("/")
+    if not re.fullmatch(r"/api/hassio_ingress/[A-Za-z0-9._~-]{1,512}", base):
+        return False
+    try:
+        r, o = urlsplit(referer), urlsplit(origin)
+        return (r.scheme in ("http", "https") and r.scheme == o.scheme and r.netloc == o.netloc
+                and not r.username and not r.password and not r.query and not r.fragment
+                and r.path in (base + "/", base + "/index.html"))
+    except ValueError:
+        return False
+
+
 def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None = None, manifest: N8nManifestClient | None = None, manifest_store: ManifestSnapshotStore | None = None, decision_queue: DecisionQueue | None = None, inventory_store: LocalInventoryStore | None = None, library_roots=None):
     reviews = reviews or ReviewStore("/tmp/media-bridge-reviews-test.jsonl")
     manifest_store = manifest_store or ManifestSnapshotStore("/tmp/media-bridge-manifest-test.json")
@@ -1422,12 +1453,27 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
             if not allowed or route is None:
                 self._send(403, {"error": "forbidden"})
                 return
+            embedded = route.startswith("/embedded/") or route == "/embedded"
+            if embedded:
+                route = embedded_route(route, "GET")
+                if route is None:
+                    self._send(403, {"error": "embedded_route_not_allowed"})
+                    return
+                if route == "/health":
+                    self._send(200, {"service": "central-de-midias", "contract": "1.0", "mode": "embedded", "ready": bridge is not None})
+                    return
             if route == "/" or route == "/index.html":
                 try:
                     with open(os.path.join(os.path.dirname(__file__), "web", "index.html"), "rb") as handle:
                         raw = handle.read(512 * 1024)
+                    if embedded:
+                        raw = raw.replace(b"<body>", b'<body data-portal-embedded="1">', 1)
                     self.send_response(200)
                     self.send_header("Content-Type", "text/html; charset=utf-8")
+                    self.send_header("Referrer-Policy", "same-origin")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    if embedded:
+                        self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'")
                     self.send_header("Content-Length", str(len(raw)))
                     self.send_header("Cache-Control", "no-store")
                     self.end_headers()
@@ -1623,6 +1669,18 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
             if not allowed or route is None:
                 self._send(403, {"error": "forbidden"})
                 return
+            if route.startswith("/embedded/") or route == "/embedded":
+                route = embedded_route(route, "POST")
+                if route is None:
+                    self._send(403, {"error": "embedded_route_not_allowed"})
+                    return
+            # A browser request from the embedded UI cannot escape its surface
+            # through an absolute URL to a destructive standalone endpoint.
+            if (route.startswith("/v1/cleanup/") or route == "/v1/tinder/reset") and not self._authorized():
+                if not independent_cleanup_referrer(self.headers.get("Referer"), self.headers.get("Origin"),
+                                                    self.headers.get("X-Ingress-Path")):
+                    self._send(403, {"error": "independent_context_required"})
+                    return
             if route.startswith("/v2/"):
                 if not self._authorized() and (not self._same_origin() or
                         self.client_address[0] not in ("172.30.32.2", "::ffff:172.30.32.2")):

@@ -1,6 +1,6 @@
 name: "Fábrica de Ideias - Gerenciador de Mídias"
 slug: umdoislab_media_bridge
-version: "0.1.36-rc.1"
+version: "0.1.37-rc.1"
 image: ghcr.io/mmcromero/gerenciador-de-midias
 legacy: true
 description: "Bibliotecas de mídia e classificação manual por categorias."

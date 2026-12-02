@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.37 — 2026-12-02
+- Perfil integrado PORTAL-TOOL-STD-001: mesma UI, API e dados; allowlist exclusiva v2, health autenticado e bloqueio de limpeza/reset no contexto integrado.
+
 ## 0.1.36 — 2026-12-02
 - Sondagem do comprimento lógico do download autenticado com Range 0-0; validação estrita da representação e intervalos. Não usar tamanho indexado para reprodução.
 

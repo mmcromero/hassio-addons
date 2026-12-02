@@ -1,3 +1,7 @@
+## 0.1.37 — Perfil integrado v1.0
+
+A mesma UI e o mesmo catálogo SQLite estão em `/embedded/`, com handshake autenticado `/embedded/health` (service, contract, mode, ready). O prefixo é normalizado pelo servidor, com lista explícita GET/POST v2; qualquer rota v1 no modo integrado é negada. Limpeza/reset browser exigem referrer exato da página independente, além dos controles existentes. API key interna permanece como antes. Não é sandbox de origem: a autorização real continua no Supervisor Ingress e o usuário admin mantém acesso direto independente. Nunca encaminhar credenciais do Portal. Testar com sessão HA real antes de considerar a incorporação homologada.
+
 ## 0.1.36 — Tamanho lógico do streaming
 
 O tamanho usado na reprodução anual é obtido da resposta HTTP autenticada do FileBrowser: sondagem Range bytes=0-0, total Content-Range; fallback Content-Length de 200 integral sem Content-Range. A transmissão seguinte precisa confirmar o mesmo tamanho e intervalo. Não confiar no tamanho indexado nem na montagem divergente. Nenhuma cópia persistente ou alteração de arquivo.
