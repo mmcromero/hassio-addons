@@ -310,6 +310,16 @@ def main():
         require(not tmp.is_symlink(),"OPS_RECEIPT_PATH")
         tmp.write_text(json.dumps({"version":"0.1.0-test.4","snapshot_policy_cms":"PASS"})+"\n")
         tmp.replace(ops_receipt)
+    provision_receipt=ROOT/"qa-0.1.0-test.5-provision.json"
+    if provision_receipt.exists():
+        require(not provision_receipt.is_symlink() and json.loads(provision_receipt.read_text())=={"version":"0.1.0-test.5","provision":"PASS"},"PROVISION_RECEIPT_INVALID")
+    else:
+        from provision_test import qualify as qualify_provision
+        qualify_provision(ROOT)
+        tmp=provision_receipt.with_suffix(".tmp")
+        require(not tmp.is_symlink(),"PROVISION_RECEIPT_PATH")
+        tmp.write_text(json.dumps({"version":"0.1.0-test.5","provision":"PASS"})+"\n")
+        tmp.replace(provision_receipt)
     # Production-like candidate starts on loopback only, with no initialization.
     # An operator-controlled bootstrap and authenticated internal access are later gates.
     cert=ROOT/"tls"

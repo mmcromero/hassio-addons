@@ -1,3 +1,6 @@
+# 0.1.0-test.5
+- Núcleo reutilizável de emissão, hash, escopo, TTL, ACL e destruição de versão em KV v2; prova dirigida em Raft sintético real. Adaptadores DEV.97 e n8n (prova simulada, não ativados).
+
 # 0.1.0-test.4
 - Monitoramento próprio de swap/PSI/OOM com registro persistente de incidente, sem privilégios extras ou alterações de host. Preserva QA test.3.
 - Utilitário de snapshot cifrado, acionado pelo operador; transporte externo/custódia ainda não ativados.

@@ -2,8 +2,8 @@ FROM ghcr.io/openbao/openbao@sha256:6a68ede0364092d8b93c12f8ea3b8ff1305925a80245
 USER root
 RUN apk add --no-cache python3 openssl && bao version
 WORKDIR /opt/openbao-ha
-COPY runtime.py contract_test.py config.yaml memory_monitor.py memory_test.py snapshot_backup.py snapshot_test.py ./
-RUN python3 -m py_compile runtime.py memory_monitor.py snapshot_backup.py snapshot_test.py && python3 contract_test.py && python3 memory_test.py
+COPY runtime.py contract_test.py config.yaml memory_monitor.py memory_test.py snapshot_backup.py snapshot_test.py provision.py provision_test.py ./
+RUN python3 -m py_compile runtime.py memory_monitor.py snapshot_backup.py snapshot_test.py provision.py provision_test.py && python3 contract_test.py && python3 memory_test.py
 COPY run.sh /usr/local/bin/openbao-ha
 RUN chmod 0555 /usr/local/bin/openbao-ha
 ENTRYPOINT ["/usr/bin/dumb-init","--","/usr/local/bin/openbao-ha"]
