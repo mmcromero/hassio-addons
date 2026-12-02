@@ -1,3 +1,7 @@
+## 0.1.36 — Tamanho lógico do streaming
+
+O tamanho usado na reprodução anual é obtido da resposta HTTP autenticada do FileBrowser: sondagem Range bytes=0-0, total Content-Range; fallback Content-Length de 200 integral sem Content-Range. A transmissão seguinte precisa confirmar o mesmo tamanho e intervalo. Não confiar no tamanho indexado nem na montagem divergente. Nenhuma cópia persistente ou alteração de arquivo.
+
 # 0.1.34 — Vídeos
 
 A biblioteca Acervo original — Vídeos usa a listagem FileBrowser das quatro pastas anuais, e lê o vídeo pela mesma API de download FileBrowser autenticada; Range validado contra os metadados. Se a origem ignora Range, o prefixo é descartado por streaming sem escrever no disco. A montagem física divergente não é usada para vídeos anuais. A Galeria original inclui vídeos; /v1/media e limpeza permanecem somente fotos. Filtros de tipo no Tinder e Galeria. Miniaturas JPEG em memória do navegador, uma extração por vez, apenas itens visíveis; duração pelo player. Reprodução nativa depende de codec, sem transcodificação no servidor; download do original somente após clique. Tela cheia pelo navegador. Arquivos originais nunca são modificados; categoria de vídeo é evento SQLite separado. Vídeos incompatíveis podem ser classificados pelo nome ou reproduzidos externamente. 

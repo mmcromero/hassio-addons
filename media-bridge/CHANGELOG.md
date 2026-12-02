@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.36 — 2026-12-02
+- Sondagem do comprimento lógico do download autenticado com Range 0-0; validação estrita da representação e intervalos. Não usar tamanho indexado para reprodução.
+
 ## 0.1.35 — 2026-12-02
 - Vídeos anuais lidos na mesma API FileBrowser autenticada dos metadados, com Range verificado e fallback de leitura sequencial sem cópia; não usar a montagem divergente.
 

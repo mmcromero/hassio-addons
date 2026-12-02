@@ -233,8 +233,8 @@ class FileBrowserClient:
             raise BridgeError("FileBrowser indisponível para preview", 502) from None
 
     @contextlib.contextmanager
-    def video_stream(self, path, start, end, length):
-        """Read exactly the same authenticated resource used by FileBrowser metadata."""
+    def _video_response(self, path, start, end):
+        """Open the authenticated download endpoint, never the disk mount."""
         url = self._api_url("/api/resources/download", {"source": self.source, "file": api_path(path)})
         req = Request(url, headers={"Authorization": "Bearer " + self.token,
                                     "Accept": "application/octet-stream",
@@ -254,15 +254,40 @@ class FileBrowserClient:
                 raise BridgeError("Resposta não é um arquivo de vídeo", 502)
             if response.headers.get("Content-Encoding", "identity").lower() != "identity":
                 raise BridgeError("Codificação inesperada no download", 502)
+            yield response
+
+    def video_length(self, path):
+        """Probe the actual HTTP representation, not a cached/indexed metadata size."""
+        import re
+        with self._video_response(path, 0, 0) as response:
+            value = response.headers.get("Content-Length", "")
+            if not re.fullmatch(r"[0-9]{1,19}", value):
+                raise BridgeError("Comprimento do vídeo não confirmado", 502)
+            if response.status == 206:
+                match = re.fullmatch(r"bytes 0-0/([0-9]{1,19})",
+                                     response.headers.get("Content-Range", ""), re.IGNORECASE)
+                if not match or value != "1" or int(match.group(1)) <= 0 or len(response.read(1)) != 1:
+                    raise BridgeError("Sondagem parcial inválida na origem", 502)
+                return int(match.group(1))
+            if response.status == 200 and not response.headers.get("Content-Range") and int(value) > 0:
+                # A server ignoring Range can still report its full length.
+                # Close immediately; do not download the entire file to get size.
+                return int(value)
+            raise BridgeError("Tamanho lógico do vídeo não confirmado", 502)
+
+    @contextlib.contextmanager
+    def video_stream(self, path, start, end, length):
+        """Check the requested interval against the probed representation."""
+        with self._video_response(path, start, end) as response:
             expected = end - start + 1
             if response.status == 206:
-                if response.headers.get("Content-Range") != "bytes %d-%d/%d" % (start, end, length):
+                if response.headers.get("Content-Range", "").lower() != "bytes %d-%d/%d" % (start, end, length):
                     raise BridgeError("Intervalo divergente na origem", 502)
                 if response.headers.get("Content-Length") != str(expected):
                     raise BridgeError("Comprimento parcial divergente", 502)
             elif response.status == 200:
-                if response.headers.get("Content-Length") != str(length):
-                    raise BridgeError("Comprimento do download divergente dos metadados", 409)
+                if response.headers.get("Content-Range") or response.headers.get("Content-Length") != str(length):
+                    raise BridgeError("Comprimento do download divergente da sondagem", 409)
                 # Some versions ignore Range. Stream and discard the prefix without
                 # writing to disk, never send incorrect bytes as a partial response.
                 remaining = start
@@ -1287,9 +1312,9 @@ class LibraryCatalog:
         if self.bridge is None or self.bridge.expected_scope != "/MIDIAS2/UMDOISLAB-ACERVO":
             raise BridgeError("Origem do acervo não confirmada", 503)
         meta = self.bridge.inspect(path)
-        if not isinstance(meta, dict) or meta.get("type") == "directory" or type(meta.get("size")) is not int or meta["size"] <= 0:
+        if not isinstance(meta, dict) or meta.get("type") == "directory" or not isinstance(meta.get("type"), str) or not meta["type"].startswith(("video/", "application/octet-stream")):
             raise BridgeError("Metadados do vídeo não confirmados", 409)
-        return meta["size"], VIDEO_TYPES[os.path.splitext(path)[1].lower()]
+        return VIDEO_TYPES[os.path.splitext(path)[1].lower()]
 
     def save(self, body):
         lid = body.get("library")
@@ -1531,7 +1556,8 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
                 self.wfile.write(raw)
                 return
             if annual_video:
-                length, mime = catalog.annual_video_metadata(path)
+                mime = catalog.annual_video_metadata(path)
+                length = catalog.bridge.client.video_length(path)
                 interval = self._range(length)
                 if interval is None:
                     return

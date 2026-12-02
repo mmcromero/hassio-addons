@@ -1010,7 +1010,7 @@ class VideoInventoryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             b = MediaBridge(Client(), AuditLog(os.path.join(tmp,"audit.jsonl")), "/MIDIAS2/UMDOISLAB-ACERVO", "catalogo")
             cat = LibraryCatalog(os.path.join(tmp,"catalog.sqlite3"), b, ReviewStore(os.path.join(tmp,"reviews.jsonl")), ProductReviewStore(os.path.join(tmp,"products.jsonl")), LocalInventoryStore(os.path.join(tmp,"inv.json")), {"media":tmp})
-            self.assertEqual(cat.annual_video_metadata("Fotos de 2023/a.mp4"), (4,"video/mp4"))
+            self.assertEqual(cat.annual_video_metadata("Fotos de 2023/a.mp4"), "video/mp4")
             with self.assertRaises(BridgeError):
                 cat.annual_video_metadata("other/a.mp4")
 
@@ -1048,3 +1048,39 @@ class VideoInventoryTests(unittest.TestCase):
         with self.assertRaises(BridgeError):
             with client.video_stream("Fotos de 2023/a.mp4",2,4,6):
                 pass
+
+
+    def test_video_length_uses_representation_not_indexed_size(self):
+        import io
+        from email.message import Message
+        class Response(io.BytesIO):
+            def __init__(self, status, raw, content_range=None, content_length=None):
+                super().__init__(raw)
+                self.status = status
+                self.headers = Message()
+                self.headers["Content-Type"] = "video/mp4"
+                self.headers["Content-Length"] = str(len(raw) if content_length is None else content_length)
+                if content_range is not None:
+                    self.headers["Content-Range"] = content_range
+        class Opener:
+            def __init__(self, response):
+                self.response = response
+            def open(self, request, timeout):
+                assert request.get_header("Range") == "bytes=0-0"
+                return self.response
+        client = FileBrowserClient("http://db21ed7f-filebrowser-quantum:8072", "k"*40, "Default")
+        client.base_path = "/api/hassio_ingress/test"
+        path = "Fotos de 2023/a.mp4"
+        client.opener = Opener(Response(206,b"0","bytes 0-0/2445001"))
+        self.assertEqual(client.video_length(path),2445001)
+        client.opener = Opener(Response(200,b"012345",content_length=6))
+        self.assertEqual(client.video_length(path),6)
+        for response in (Response(206,b"0","bytes 0-0/*"),
+                         Response(206,b"0","bytes 1-1/6"),
+                         Response(206,b"0","bytes 0-0/0"),
+                         Response(206,b"","bytes 0-0/6",1),
+                         Response(206,b"01","bytes 0-1/6"),
+                         Response(200,b"0","bytes 0-0/6")):
+            client.opener = Opener(response)
+            with self.assertRaises(BridgeError):
+                client.video_length(path)

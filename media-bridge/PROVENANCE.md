@@ -1,5 +1,15 @@
 # Proveniência — Media Bridge (histórico de releases)
 
+## 0.1.36-rc.1 — tamanho lógico do streaming (02/12/2026)
+
+- Fonte testada `95688c3b8c8e8c9d7966f6c990a823ccb3075731`; RC PR #34 `1c881ce735d92bc3a576a27c261489b5c3696f5d`. Manifesto de distribuição aponta para imagem pré-construída.
+- Forja offline AMD64/ARM64 PASS job 4af80d7a7b164427bbdcedb9762c5b4b, candidato 2a3ea2224bcfe7cc32c70e8a33abf8df, plano 3253ac26cfbd3f7e5ad2d383738554bfe53ae2a35bce0bbda626d7431755e9d4, provenance SHA f7d8dbb58b7cb05cb09c5f7d63ae768bbe90a1474435fb0e7d874fb35fd00de1. Export/import local e publicação GHCR PASS.
+- Imagem ghcr.io/mmcromero/gerenciador-de-midias:0.1.36-rc.1, índice sha256:b1874fcdf8ec9a9b558df8e7996686293a45df8890d765958ec85bb27fc807aa, AMD64 sha256:e7609f2726da8b30d33ec7af6e82f03520f435b0564cd71d662ec32a813f8c69, ARM64 sha256:fe6296deffea9531eb2cd1999f9d60ad0e8bc15e01eb57ccc605fff45ca3de14. Não compilar no Supervisor.
+- Sondagem Range 0-0 da representação autenticada antes de validar intervalos. Sem alterações de arquivos ou classificações. Runtime a conferir.
+
+---
+
+
 ## 0.1.35-rc.1 — streaming corrigido (02/12/2026)
 
 - Fonte testada `dbb67f944ff1701b01f356e1d69b9fd857364b4c`; RC PR #33 `9a6aa4168667bcaeb05f0ab683d56f4cd4b6bbe3`. Delta posterior de documentação apenas. Manifesto de distribuição aponta para imagem pré-construída.
