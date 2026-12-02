@@ -331,8 +331,8 @@ class MediaBridge:
             path = safe_relative_path(path)
         return self.client.list_items(path)
 
-    def tinder_images(self):
-        """Enumerate still images only inside the four agreed annual folders."""
+    def tinder_images(self, videos_only=False):
+        """Enumerate photos by default; video inventory is a separate read-only projection."""
         roots = ("Fotos de 2023", "Fotos de 2024", "Fotos de 2025", "Fotos de 2026")
         images = []
         visited = set()
@@ -352,7 +352,7 @@ class MediaBridge:
                 if not isinstance(name, str) or not name:
                     continue
                 relative = safe_relative_path(folder + "/" + name)
-                if is_image_path(relative):
+                if (is_video_path(relative) if videos_only else is_image_path(relative)):
                     found.append(relative)
             images.extend(found)
             for item in subfolders:
@@ -985,7 +985,13 @@ TRIAGE_LABELS = {"NAO_INTERESSA": "Não interessa",
                  "UM_DOIS_LAB_PRODUTOS": "um dois lab — Produtos",
                  "UM_DOIS_LAB_INSTITUCIONAL": "um dois lab — Institucional"}
 VIDEO_TYPES = {".mp4": "video/mp4", ".m4v": "video/mp4", ".webm": "video/webm",
-               ".mov": "video/quicktime", ".mkv": "video/x-matroska", ".avi": "video/x-msvideo"}
+               ".mov": "video/quicktime", ".mkv": "video/x-matroska", ".avi": "video/x-msvideo",
+               ".mpg": "video/mpeg", ".mpeg": "video/mpeg", ".3gp": "video/3gpp",
+               ".wmv": "video/x-ms-wmv", ".mts": "video/mp2t", ".m2ts": "video/mp2t"}
+
+
+def is_video_path(path):
+    return os.path.splitext(path)[1].lower() in VIDEO_TYPES
 BROWSER_IMAGES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
                   ".webp": "image/webp", ".gif": "image/gif", ".bmp": "image/bmp",
                   ".avif": "image/avif"}
@@ -996,6 +1002,7 @@ class LibraryCatalog:
     BUILTINS = (
         ("products", "um dois lab — Produtos", "products"),
         ("institutional", "um dois lab — Institucional", "institutional"),
+        ("videos", "Acervo original — Vídeos", "videos"),
         ("legacy", "Acervo original — Galeria e limpeza", "legacy"),
     )
 
@@ -1045,7 +1052,7 @@ class LibraryCatalog:
 
     def libraries(self):
         with self.lock, self.db() as conn:
-            return [self.record(r) for r in conn.execute("SELECT * FROM libraries ORDER BY CASE id WHEN 'products' THEN 0 WHEN 'institutional' THEN 1 WHEN 'legacy' THEN 2 ELSE 3 END, name")]
+            return [self.record(r) for r in conn.execute("SELECT * FROM libraries ORDER BY CASE id WHEN 'products' THEN 0 WHEN 'institutional' THEN 1 WHEN 'videos' THEN 2 WHEN 'legacy' THEN 3 ELSE 4 END, name")]
 
     @staticmethod
     def name(value):
@@ -1169,11 +1176,16 @@ class LibraryCatalog:
     def legacy_items(self, lib):
         if self.bridge is None:
             raise BridgeError("Acervo original indisponível", 503)
+        if lib["kind"] == "videos":
+            return [{"path": p, "kind": "video"} for p in self.bridge.tinder_images(videos_only=True)["paths"]]
         inv = self.inventory.refresh(self.bridge)
         triage = self.reviews.list_latest()
         wanted = {"products": "UM_DOIS_LAB_PRODUTOS", "institutional": "UM_DOIS_LAB_INSTITUCIONAL"}.get(lib["kind"])
-        return [{"path": p, "kind": "image", "triage": triage.get(p, {}).get("relevance_class")}
-                for p in inv["paths"] if wanted is None or triage.get(p, {}).get("relevance_class") == wanted]
+        result = [{"path": p, "kind": "image", "triage": triage.get(p, {}).get("relevance_class")}
+                  for p in inv["paths"] if wanted is None or triage.get(p, {}).get("relevance_class") == wanted]
+        if lib["kind"] == "legacy":
+            result.extend({"path": p, "kind": "video"} for p in self.bridge.tinder_images(videos_only=True)["paths"])
+        return result
 
     def latest(self, lid):
         result = {}
@@ -1184,6 +1196,8 @@ class LibraryCatalog:
             source = "products" if lid == "legacy" else lid
             for path, cat in conn.execute("SELECT e.path,e.category FROM category_events e JOIN (SELECT path,MAX(seq) seq FROM category_events WHERE library=? GROUP BY path) m ON e.seq=m.seq", (source,)):
                 result[path] = cat
+        if lid == "legacy":
+            result.update(self.latest("videos"))
         return result
 
     def items(self, lid):
@@ -1195,7 +1209,7 @@ class LibraryCatalog:
                 item["category"] = latest.get(item["path"])
             self.snapshots[lid] = {item["path"] for item in items}
             if lid == "legacy":
-                lib["categories"] = self.get("products")["categories"]
+                lib["categories"] = self.get("products")["categories"] + self.get("videos")["categories"]
             return {"library": lib, "items": items,
                     "total": len(items), "classified": sum(item["category"] is not None for item in items)}
 
@@ -1223,6 +1237,22 @@ class LibraryCatalog:
                 if filefd is not None:
                     os.close(filefd)
 
+    @contextlib.contextmanager
+    def open_annual_video(self, path):
+        path = safe_relative_path(path)
+        if not is_video_path(path) or path.split("/", 1)[0] not in LocalInventoryStore.ROOTS:
+            raise BridgeError("Vídeo fora do acervo anual", 403)
+        if self.bridge is None or self.bridge.expected_scope != "/MIDIAS2/UMDOISLAB-ACERVO":
+            raise BridgeError("Origem física do acervo não confirmada", 503)
+        meta = self.bridge.inspect(path)
+        if not isinstance(meta, dict) or meta.get("type") == "directory" or type(meta.get("size")) is not int:
+            raise BridgeError("Metadados do vídeo não confirmados", 409)
+        source = {"mount": "media", "folder": "MIDIAS2/UMDOISLAB-ACERVO"}
+        with self.open_mounted(source, path) as opened:
+            if opened[1] != meta["size"]:
+                raise BridgeError("Tamanho do vídeo diverge entre origem e montagem", 409)
+            yield opened
+
     def save(self, body):
         lid = body.get("library")
         path = safe_relative_path(body.get("path"))
@@ -1233,6 +1263,9 @@ class LibraryCatalog:
                 raise BridgeError("Categoria não disponível", 409)
             if lib["kind"] == "mounted":
                 with self.open_mounted(lib, path):
+                    pass
+            elif lib["kind"] == "videos":
+                with self.open_annual_video(path):
                     pass
             else:
                 if self.bridge is None:
@@ -1352,7 +1385,7 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
                     elif route == "/v2/items":
                         self._send(200, catalog.items(value("library")))
                     elif route == "/v2/asset":
-                        self._asset(catalog, value("library"), value("path"), value("size", "small"))
+                        self._asset(catalog, value("library"), value("path"), value("size", "small"), value("download") == "1")
                     else:
                         self._send(404, {"error": "not_found"})
                 except BridgeError as exc:
@@ -1440,12 +1473,15 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
             except BridgeError as exc:
                 self._send(exc.status, {"error": str(exc)})
 
-        def _asset(self, catalog, lid, path, size):
+        def _asset(self, catalog, lid, path, size, download=False):
             lib = catalog.get(lid)
             path = safe_relative_path(path)
             if path not in catalog.snapshots.get(lid, set()):
                 raise BridgeError("Mídia não pertence ao inventário atual", 404)
-            if lib["kind"] != "mounted":
+            annual_video = lib["kind"] in ("videos", "legacy") and is_video_path(path)
+            if download and not is_video_path(path):
+                raise BridgeError("Download original disponível somente para vídeo", 415)
+            if lib["kind"] != "mounted" and not annual_video:
                 if catalog.bridge is None:
                     raise BridgeError("Acervo original indisponível", 503)
                 mime, raw = catalog.bridge.client.preview(path, size)
@@ -1457,7 +1493,8 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
                 self.end_headers()
                 self.wfile.write(raw)
                 return
-            with catalog.open_mounted(lib, path) as (stream, length, mime):
+            source = catalog.open_annual_video(path) if annual_video else catalog.open_mounted(lib, path)
+            with source as (stream, length, mime):
                 if mime is None:
                     raise BridgeError("Formato sem prévia no navegador", 415)
                 start, end = 0, length - 1
@@ -1484,7 +1521,10 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
                     status = 206
                 amount = max(0, end-start+1)
                 self.send_response(status)
-                self.send_header("Content-Type", mime)
+                self.send_header("Content-Type", "application/octet-stream" if download else mime)
+                if download:
+                    from urllib.parse import quote
+                    self.send_header("Content-Disposition", "attachment; filename*=UTF-8\x27\x27" + quote(path.split("/")[-1], safe=""))
                 self.send_header("Content-Length", str(amount))
                 self.send_header("Cache-Control", "private, no-store")
                 self.send_header("X-Content-Type-Options", "nosniff")

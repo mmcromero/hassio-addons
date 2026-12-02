@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.34 — 2026-12-02
+- Vídeos do acervo anual em biblioteca própria e Galeria original, sem alterar a limpeza de fotos.
+- Filtros por tipo, player com duração e tela cheia, miniaturas de vídeo sob demanda no navegador.
+- Streaming Range, fallback com download original para codecs incompatíveis, sem transcodificação ou cópias persistentes.
+
 ## 0.1.33 — 2026-12-02
 - Bibliotecas por pasta mapeada em /media ou /share, sem copiar mídias; montagem somente leitura.
 - Tinder de Categorias único com cadastro, renomeação e arquivamento de categorias, Voltar e destaque da decisão anterior.

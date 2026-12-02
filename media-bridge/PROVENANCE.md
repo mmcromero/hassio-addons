@@ -1,5 +1,15 @@
 # Proveniência — Media Bridge (histórico de releases)
 
+## 0.1.34-rc.1 — vídeos (02/12/2026)
+
+- Fonte testada `b6d97ca816113697af3a03c87f66e931a2f2bf99`; RC PR #32 `7f552aa2b24510f77f22ef57eb7a62307404f121`. Arquivos executáveis idênticos; manifesto de distribuição ajustado apenas para tag e imagem OCI.
+- Forja build offline AMD64/ARM64 job af5cb79381ca45929ce9bff5779e90ad, candidato 7fba8661d2aeda32e90720d33c61cd06, plano 46aa7812267cd3d589feeb720c83ab6e6707dcac0632a67262bca52a7f2c24d7, provenance PASS SHA bc66ecc64475d6f901b14569b005efcb4c5f80e63bf1245dc4bbf45e426910de; export/import local verificados, publicação GHCR PASS.
+- Imagem ghcr.io/mmcromero/gerenciador-de-midias:0.1.34-rc.1, índice sha256:481a3828cbb258a5b472b1385c1d2551ad9cc7a5cdc7b697f0bd06e5fc49ac2f; AMD64 sha256:c0741bcdb62e3250e4e9071ff46a54f1ae843cbbec500497bbc398dcbf02ab4b, ARM64 sha256:725fa1481260ba40861aaae4a554f5f13f0ed71c9ba6cea5f656f4aa3ab66b0d. Não compilar no Supervisor.
+- Inventário de fotos e limpeza inalterados; vídeos em biblioteca independente; streaming Range, miniaturas e duração nativas do navegador, fallback download original sem transcodificação. Sem mudanças de mídia real.
+
+---
+
+
 ## 0.1.33 — bibliotecas e Tinder de Categorias (02/12/2026)
 
 - Fonte testada: `24e6b9a0e781447b34fa9a54b6e68970c3ecb7da`; RC PR #31 `57462d58319eec8ac51e6abc28eba466c8dd716e`. Arquivos de execução idênticos.

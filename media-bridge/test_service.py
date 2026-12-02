@@ -984,3 +984,43 @@ class LibraryHttpTests(unittest.TestCase):
                 self.assertEqual(reviews.list_latest(), {})
             finally:
                 server.shutdown();server.server_close();thread.join(timeout=3)
+
+
+class VideoInventoryTests(unittest.TestCase):
+    def test_video_scan_is_separate_from_photo_cleanup(self):
+        class Client(FakeClient):
+            def list_items(self, path):
+                return {"files": ["a.jpg", "b.mp4", "c.AVI", "d.mkv", "note.txt"] if path == "Fotos de 2023" else []}
+        with tempfile.TemporaryDirectory() as tmp:
+            b = MediaBridge(Client(), AuditLog(os.path.join(tmp,"audit.jsonl")), "/MIDIAS2/UMDOISLAB-ACERVO", "catalogo")
+            self.assertEqual(b.tinder_images()["paths"], ["Fotos de 2023/a.jpg"])
+            self.assertEqual(b.tinder_images(videos_only=True)["paths"], ["Fotos de 2023/b.mp4","Fotos de 2023/c.AVI","Fotos de 2023/d.mkv"])
+            r = ReviewStore(os.path.join(tmp,"reviews.jsonl"))
+            p = ProductReviewStore(os.path.join(tmp,"product_reviews.jsonl"))
+            inv = LocalInventoryStore(os.path.join(tmp,"inventory.json"))
+            cat = LibraryCatalog(os.path.join(tmp,"catalog.sqlite3"), b, r, p, inv)
+            self.assertEqual(cat.items("videos")["total"], 3)
+            self.assertEqual(cat.items("legacy")["total"], 4)
+            self.assertEqual(inv.refresh(b)["paths"], ["Fotos de 2023/a.jpg"])
+
+    def test_annual_video_mount_must_match_metadata_and_scope(self):
+        class Client(FakeClient):
+            def metadata(self, path):
+                return {"type":"video/mp4","size":4}
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = os.path.join(tmp,"MIDIAS2","UMDOISLAB-ACERVO","Fotos de 2023")
+            os.makedirs(folder)
+            with open(os.path.join(folder,"a.mp4"),"wb") as f:
+                f.write(b"1234")
+            b = MediaBridge(Client(), AuditLog(os.path.join(tmp,"audit.jsonl")), "/MIDIAS2/UMDOISLAB-ACERVO", "catalogo")
+            cat = LibraryCatalog(os.path.join(tmp,"catalog.sqlite3"), b, ReviewStore(os.path.join(tmp,"reviews.jsonl")), ProductReviewStore(os.path.join(tmp,"products.jsonl")), LocalInventoryStore(os.path.join(tmp,"inv.json")), {"media":tmp})
+            with cat.open_annual_video("Fotos de 2023/a.mp4") as (stream,size,mime):
+                self.assertEqual((stream.read(),size,mime),(b"1234",4,"video/mp4"))
+            with open(os.path.join(folder,"a.mp4"),"ab") as f:
+                f.write(b"5")
+            with self.assertRaises(BridgeError):
+                with cat.open_annual_video("Fotos de 2023/a.mp4"):
+                    pass
+            with self.assertRaises(BridgeError):
+                with cat.open_annual_video("other/a.mp4"):
+                    pass
