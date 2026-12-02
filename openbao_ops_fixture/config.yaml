@@ -1,6 +1,6 @@
 {
   "name": "Fábrica de Ideias - OpenBao QA Operacional",
-  "version": "0.1.0-test.1",
+  "version": "0.1.0-test.2",
   "slug": "openbao_ops_fixture",
   "description": "Fixture sintética isolada temporária Issue #12; sem credenciais reais ou portas no host",
   "url": "https://github.com/mmcromero/portal-governanca/issues/12",
@@ -11,10 +11,13 @@
   "boot": "manual",
   "init": false,
   "ingress": false,
-  "options": {
-    "trusted_cert": ""
+  "options": {},
+  "schema": {},
+  "tmpfs": true,
+  "ports": {
+    "18250/tcp": null
   },
-  "schema": {
-    "trusted_cert": "str"
+  "ports_description": {
+    "18250/tcp": "Relay temporário de ciphertext sintético, sem publicação no host"
   }
 }
