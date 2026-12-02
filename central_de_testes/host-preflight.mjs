@@ -16,22 +16,41 @@ export async function qualifyHost(){
  const facts={arm64:process.platform==='linux'&&process.arch==='arm64',nonRoot:typeof process.getuid==='function'&&process.getuid()>0,
   noNewPrivileges:/^NoNewPrivs:\s+1$/m.test(status),seccomp:/^Seccomp:\s+2$/m.test(status),emptyCaps:emptyCaps(status),
   dockerSocketAbsent:!await exists('/var/run/docker.sock'),supervisorTokenAbsent:!process.env.SUPERVISOR_TOKEN,
-  namespaceTool:await exists('/usr/bin/unshare'),privateNamespaces:false,cgroupDelegation:false,
+  namespaceTool:await exists('/usr/bin/unshare'),setprivTool:await exists('/usr/bin/setpriv'),childNoNewPrivileges:false,childEnvironmentClean:false,userNamespace:false,privateNamespaces:false,cgroupDelegation:false,
   fixtureManifestPresent:await exists('/opt/qa/fixture/qa-fixture-manifest.json'),fixtureFilesVerified:false};
  let inventory=null;
  if(facts.fixtureManifestPresent){try{inventory=await verifyFixtureFiles('/opt/qa/fixture',FIXTURE_PIN);facts.fixtureFilesVerified=true;}catch{}}
- // Probe the kernel using only a fixed, harmless child, not arbitrary code.
- // The child is created as an unprivileged user; no setuid or privileged fallback.
- if(facts.nonRoot&&facts.noNewPrivileges&&facts.emptyCaps&&facts.namespaceTool){
+ // Probe fixed children only. The parent defaults are not the child defaults:
+ // setpriv may add NNP and the minimal environment strips the Supervisor token.
+ // No host namespace is entered; no project code is launched.
+ const env={PATH:'/usr/bin:/bin',LANG:'C',HOME:'/tmp',TMPDIR:'/tmp'};
+ const childScript="const fs=require('node:fs'),os=require('node:os');const n=['user','net','mnt','pid','ipc'];const s=fs.readFileSync('/proc/self/status','utf8');console.log(JSON.stringify({namespaces:Object.fromEntries(n.map(k=>[k,fs.readlinkSync('/proc/self/ns/'+k)])),interfaces:Object.keys(os.networkInterfaces()),nnp:/^NoNewPrivs:\\s+1$/m.test(s),token:!!process.env.SUPERVISOR_TOKEN,uid:process.getuid()}))";
+ const fixed=['--no-new-privs','--inh-caps=-all','--ambient-caps=-all'];
+ const clean=async(args)=>JSON.parse((await exec('/usr/bin/setpriv',[...fixed,...args],{timeout:5000,maxBuffer:4096,env,cwd:'/tmp'})).stdout);
+ const classify=e=>e.killed?'timeout':/Operation not permitted|Permission denied/i.test(e.stderr??'')?'permission_denied':/invalid option|unrecognized option/i.test(e.stderr??'')?'option_unavailable':'probe_failed';
+ if(facts.nonRoot&&facts.setprivTool){
   try{
-   const outer=Object.fromEntries(await Promise.all(ns.map(async k=>[k,await readlink('/proc/self/ns/'+k)])));
-   const {stdout}=await exec('/usr/bin/unshare',['--user','--map-root-user','--mount','--net','--pid','--ipc','--fork','--kill-child=SIGKILL','--mount-proc',process.execPath,'-e',
-    "const fs=require('node:fs'),os=require('node:os');const n=['user','net','mnt','pid','ipc'];console.log(JSON.stringify({namespaces:Object.fromEntries(n.map(k=>[k,fs.readlinkSync('/proc/self/ns/'+k)])),interfaces:Object.keys(os.networkInterfaces())}))"
-   ],{timeout:5000,maxBuffer:4096,env:{PATH:'/usr/bin:/bin',LANG:'C',HOME:'/tmp'},cwd:'/tmp'});
-   const p=JSON.parse(stdout);
-   facts.privateNamespaces=ns.every(k=>typeof p.namespaces?.[k]==='string'&&p.namespaces[k]!==outer[k])&&p.interfaces.every(k=>k==='lo');
-  }catch(e){facts.namespaceProbeError=e.killed?'timeout':'unshare_denied_or_unavailable';}
+   const child=await clean([process.execPath,'-e',childScript]);
+   facts.childNoNewPrivileges=child.nnp===true;facts.childEnvironmentClean=child.token===false;
+   if(facts.childNoNewPrivileges&&facts.childEnvironmentClean&&facts.namespaceTool){
+    const outer=Object.fromEntries(await Promise.all(ns.map(async k=>[k,await readlink('/proc/self/ns/'+k)])));
+    try{
+     const user=await clean(['/usr/bin/unshare','--user','--map-root-user','--fork','--kill-child=SIGKILL',process.execPath,'-e',childScript]);
+     facts.userNamespace=user.namespaces?.user!==outer.user&&user.nnp===true&&user.token===false;
+    }catch(e){facts.userNamespaceError=classify(e);}
+    if(facts.userNamespace){
+     try{
+      const p=await clean(['/usr/bin/unshare','--user','--map-root-user','--mount','--net','--pid','--ipc','--fork','--kill-child=SIGKILL','--mount-proc',process.execPath,'-e',childScript]);
+      facts.privateNamespaces=ns.every(k=>typeof p.namespaces?.[k]==='string'&&p.namespaces[k]!==outer[k])&&p.interfaces.every(k=>k==='lo')&&p.nnp===true&&p.token===false;
+     }catch(e){facts.namespaceProbeError=classify(e);}
+    }
+   }
+  }catch(e){facts.childProbeError=classify(e);}
  }
+ const mounts=await read('/proc/self/mountinfo')??'';
+ const cgroupMount=mounts.split('\n').find(line=>line.split(' - ')[1]?.startsWith('cgroup2 '));
+ facts.cgroupV2=!!cgroupMount;
+ facts.cgroupMountReadOnly=cgroupMount?cgroupMount.split(' - ')[0].split(' ')[5].split(',').includes('ro'):null;
  try{await access('/sys/fs/cgroup/cgroup.subtree_control',constants.W_OK);await access('/sys/fs/cgroup/cgroup.procs',constants.W_OK);facts.cgroupDelegation=true;}catch{}
  // Merely writable is not proof of delegation or bounded cleanup.
  const required=['arm64','nonRoot','noNewPrivileges','seccomp','emptyCaps','dockerSocketAbsent','supervisorTokenAbsent','privateNamespaces','cgroupDelegation','fixtureManifestPresent','fixtureFilesVerified'];
