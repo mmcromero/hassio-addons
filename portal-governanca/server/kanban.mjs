@@ -1,10 +1,11 @@
+import {createKanbanAgentDomain} from "./kanban-agent.mjs";
 const GRAPHQL = "https://api.github.com/graphql";
 const REST = "https://api.github.com";
 const OWNER = "mmcromero";
 const STATUS = "Status";
 const arr = value => Array.isArray(value) ? value : [];
 const text = (value, max = 500) => typeof value === "string" ? value.slice(0, max) : "";
-const Q_PROJECTS = 'query($after:String){user(login:"' + OWNER + '"){projectsV2(first:50,after:$after){pageInfo{hasNextPage endCursor}nodes{id number title closed url repositories(first:100){pageInfo{hasNextPage endCursor}nodes{id nameWithOwner}}}}}}';
+const Q_PROJECTS = 'query($after:String){user(login:"' + OWNER + '"){projectsV2(first:50,after:$after){pageInfo{hasNextPage endCursor}nodes{id number title public closed url repositories(first:100){pageInfo{hasNextPage endCursor}nodes{id nameWithOwner}}}}}}';
 const Q_PROJECT_REPOSITORIES = 'query($id:ID!,$after:String!){node(id:$id){... on ProjectV2{id repositories(first:100,after:$after){pageInfo{hasNextPage endCursor}nodes{id nameWithOwner}}}}}';
 const PROJECT_PAGE_LIMIT = 20;
 const REPOSITORY_PAGE_LIMIT = 20;
@@ -41,7 +42,7 @@ export class ProjectKanbanError extends Error {
   constructor(message, status = 502, code = "KANBAN_API_ERROR") { super(message); this.name = "ProjectKanbanError"; this.status = status; this.code = code; }
 }
 
-export function createProjectKanbanClient({ projectsToken = "", issuesToken = "", getPortfolio, fetchImpl = fetch, cacheMs = 60000, now = () => Date.now() } = {}) {
+export function createProjectKanbanClient({ projectsToken = "", issuesToken = "", getPortfolio, getAgentPortfolio = getPortfolio, fetchImpl = fetch, cacheMs = 60000, now = () => Date.now() } = {}) {
   let cache = null, cachedAt = 0, inFlight = null;
   const locks = new Map();
 
@@ -49,7 +50,7 @@ export function createProjectKanbanClient({ projectsToken = "", issuesToken = ""
     if (!projectsToken) throw new ProjectKanbanError("Configure uma credencial separada do GitHub Projects com escopo project.", 503, "GITHUB_PROJECTS_NOT_CONFIGURED");
     let response;
     try {
-      response = await fetchImpl(GRAPHQL, { method: "POST", headers: { Authorization: "Bearer " + projectsToken, "Content-Type": "application/json", Accept: "application/json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "portal-governanca-kanban" }, body: JSON.stringify({ query, variables }), signal: AbortSignal.timeout(20000) });
+      response = await fetchImpl(GRAPHQL, { method: "POST", headers: { Authorization: "Bearer " + projectsToken, "Content-Type": "application/json", Accept: "application/json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "portal-governanca-kanban" }, body: JSON.stringify({ query, variables }), redirect: "error", signal: AbortSignal.timeout(20000) });
     } catch { throw new ProjectKanbanError("Falha de rede ao consultar GitHub Projects.", 503, "GITHUB_PROJECTS_NETWORK_ERROR"); }
     const data = await response.json().catch(() => null);
     if (!response.ok) {
@@ -64,13 +65,13 @@ export function createProjectKanbanClient({ projectsToken = "", issuesToken = ""
   async function readGraphql(query, variables = {}) {
     if (!projectsToken) return { data: null, errors: [{ message: "Credencial GitHub Projects não configurada.", code: "GITHUB_PROJECTS_NOT_CONFIGURED", path: null }], requestId: null };
     try {
-      const response = await fetchImpl(GRAPHQL, { method: "POST", headers: { Authorization: "Bearer " + projectsToken, "Content-Type": "application/json", Accept: "application/json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "portal-governanca-kanban" }, body: JSON.stringify({ query, variables }), signal: AbortSignal.timeout(20000) });
+      const response = await fetchImpl(GRAPHQL, { method: "POST", headers: { Authorization: "Bearer " + projectsToken, "Content-Type": "application/json", Accept: "application/json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "portal-governanca-kanban" }, body: JSON.stringify({ query, variables }), redirect: "error", signal: AbortSignal.timeout(20000) });
       const payload = await response.json().catch(() => null);
       const safe = value => text(value, 240).replace(/(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})/g, "[redigido]");
       const errors = arr(payload?.errors).map(error => ({ message: safe(error?.message), code: text(error?.extensions?.type || error?.extensions?.code || error?.type, 80) || null, path: arr(error?.path).map(String).join(".") || null }));
       if (!response.ok) errors.push({ message: "GitHub respondeu HTTP " + response.status + ".", code: "HTTP_" + response.status, path: null });
       if (!payload?.data && !errors.length) errors.push({ message: "Resposta GraphQL sem dados.", code: "GRAPHQL_RESPONSE_INVALID", path: null });
-      return { data: response.ok ? payload?.data || null : null, errors, requestId: text(response.headers?.get?.("x-github-request-id"), 100) || null };
+      return { data: response.ok ? payload?.data || null : null, errors, scopes: (response.headers?.get?.("x-oauth-scopes")||"").split(",").map(x=>x.trim()).filter(x=>["project","read:project","repo"].includes(x)), requestId: text(response.headers?.get?.("x-github-request-id"), 100) || null };
     } catch {
       return { data: null, errors: [{ message: "Falha de rede ao consultar GitHub GraphQL.", code: "GITHUB_PROJECTS_NETWORK_ERROR", path: null }], requestId: null };
     }
@@ -133,9 +134,9 @@ export function createProjectKanbanClient({ projectsToken = "", issuesToken = ""
     return "https://github.com/" + owner + "/" + name + "/projects";
   }
 
-  async function resolveProject(projectId) {
+  async function resolveProject(projectId, source = getPortfolio) {
     if (typeof projectId !== "string" || !/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/.test(projectId)) throw new ProjectKanbanError("Projeto inválido.", 400, "KANBAN_INVALID_PROJECT");
-    const portfolio = await getPortfolio?.();
+    const portfolio = await source?.();
     const project = arr(portfolio?.projects).find(item => item?.id === projectId);
     if (!project) throw new ProjectKanbanError("Projeto não encontrado no Portfólio.", 404, "KANBAN_PROJECT_NOT_FOUND");
     const name = text(project.name, 120).trim();
@@ -174,7 +175,7 @@ export function createProjectKanbanClient({ projectsToken = "", issuesToken = ""
     return { repositories, repositoriesComplete: errors.length === 0, errors };
   }
 
-  async function readProjects() {
+  async function readProjects({includeClosed = false} = {}) {
     const boards = [], errors = [], cursors = new Set();
     let after = null, complete = true, readable = false;
     while (true) {
@@ -187,7 +188,7 @@ export function createProjectKanbanClient({ projectsToken = "", issuesToken = ""
       for (const error of pageErrors) {
         const match = /^user\.projectsV2\.nodes\.(\d+)\.(.*)$/.exec(error.path || "");
         const board = match && nodes[Number(match[1])];
-        if (board?.id && !board.closed) {
+        if (board?.id && (includeClosed || !board.closed)) {
           if (!boardErrors.has(board.id)) boardErrors.set(board.id, []);
           boardErrors.get(board.id).push(error);
         } else {
@@ -206,11 +207,11 @@ export function createProjectKanbanClient({ projectsToken = "", issuesToken = ""
           complete = false;
           continue;
         }
-        if (board.closed) continue;
+        if (board.closed && !includeClosed) continue;
         const path = "user.projectsV2.nodes." + index + ".repositories";
         const relations = await readRepositories(board, boardErrors.get(board.id) || [], path);
         if (hasUnscopedErrors) relations.repositoriesComplete = false;
-        boards.push({ id: board.id, number: board.number, title: text(board.title), url: text(board.url), ...relations });
+        boards.push({ id: board.id, number: board.number, title: text(board.title), url: text(board.url), public: board.public, closed: board.closed, ...relations });
       }
       const next = nextPage(connection, cursors, PROJECT_PAGE_LIMIT);
       if (next.done) break;
@@ -492,5 +493,71 @@ export function createProjectKanbanClient({ projectsToken = "", issuesToken = ""
     });
   }
 
-  return { getBoard, ensureBoard, diagnoseProjectLink, getCard, moveCard, reorderCard, updateColumns, createCard, invalidateCache() { cache = null; cachedAt = 0; } };
+
+  // Strict agent-only view. No changes to the existing REST/Ingress contract.
+  function agentDomain(journal) {
+    const need = (ok, code) => { if (!ok) throw Object.assign(new Error(code), {guard:true, code}); };
+    const paged = async (read, limit=100) => {
+      const rows=[], cursors=new Set(); let after=null;
+      for(let i=0;i<limit;i++){
+        const c=await read(after);
+        need(Array.isArray(c?.nodes)&&c.nodes.every(n=>typeof n?.id==="string"&&n.id),"INCOMPLETE_CONNECTION");
+        rows.push(...c.nodes);
+        const n=nextPage(c,cursors,limit);
+        if(n.done){need(new Set(rows.map(x=>x.id)).size===rows.length,"DUPLICATE_NODE");return rows;}
+        need(!n.invalid,"INCOMPLETE_CONNECTION");after=n.cursor;
+      }
+      throw Object.assign(Error("PAGE_LIMIT"),{guard:true,code:"PAGE_LIMIT"});
+    };
+    async function resolveScope(scope) {
+      // Fresh marker discovery, never cached portfolio for grants.
+      const p=await resolveProject(scope.projectId,getAgentPortfolio);
+      const repo=p.repositories.find(r=>r.fullName===scope.repository);
+      need(repo?.nodeId&&repo.nodeId===scope.repositoryId,"REPOSITORY_NOT_AUTHORIZED");
+      const probe=await readGraphql('query($id:ID!){viewer{id login} node(id:$id){... on Repository{id nameWithOwner isPrivate isArchived owner{id login}}}}',{id:repo.nodeId});
+      need(!probe.errors.length&&probe.scopes?.includes('project')&&probe.scopes?.includes('repo'),'PROJECTS_CREDENTIAL_UNPROVED');
+      const identity=probe.data||{};
+      const n=identity.node,v=identity.viewer;
+      need(v?.login===OWNER&&v.id&&n?.id===repo.nodeId&&n.nameWithOwner===repo.fullName&&n.isPrivate===true&&n.isArchived===false&&n.owner?.login===OWNER&&n.owner.id===v.id,"REPOSITORY_IDENTITY_UNCONFIRMED");
+      return {repository:repo.fullName,repoId:repo.nodeId,ownerId:v.id,projectId:p.id};
+    }
+    async function readInventory() {
+      const i=await readProjects({includeClosed:true});
+      const complete=i.complete&&i.readable&&!i.errors.length&&i.boards.every(b=>b.repositoriesComplete&&!b.errors.length&&typeof b.public==="boolean"&&typeof b.closed==="boolean"&&b.repositories.every(r=>r.nodeId));
+      return {boards:i.boards,complete};
+    }
+    async function strictBoard(id,target,{allowUnlinked=false}={}) {
+      const meta=(await graphql('query($id:ID!){node(id:$id){... on ProjectV2{id title public closed owner{... on User{id login}} repositories(first:100){nodes{id nameWithOwner} pageInfo{hasNextPage endCursor}}}}}',{id})).node;
+      need(meta?.id===id&&meta.public===false&&meta.closed===false&&meta.owner?.id===target.ownerId&&meta.owner.login===OWNER,"BOARD_SCOPE_CONFLICT");
+      const rel=await readRepositories(meta,[],"agent.repositories");
+      need(rel.repositoriesComplete&&(allowUnlinked?rel.repositories.length===0&&meta.title==="Kanban "+target.repository.split("/")[1]:rel.repositories.length===1&&rel.repositories[0].nodeId===target.repoId),"BOARD_SCOPE_CONFLICT");
+      const fields=await paged(async after=>(await graphql('query($id:ID!,$after:String){node(id:$id){... on ProjectV2{id fields(first:50,after:$after){nodes{... on ProjectV2FieldCommon{id name} ... on ProjectV2SingleSelectField{options{id name color description}}} pageInfo{hasNextPage endCursor}}}}}',{id,after})).node?.fields);
+      const status=fields.filter(f=>f.name===STATUS&&Array.isArray(f.options));
+      need(status.length===1&&status[0].options.every(c=>c?.id&&typeof c.name==="string"&&COLORS.has(c.color))&&new Set(status[0].options.map(c=>c.id)).size===status[0].options.length,"STATUS_FIELD_INVALID");
+      const items=await paged(async after=>(await graphql('query($id:ID!,$after:String){node(id:$id){... on ProjectV2{id items(first:100,after:$after){nodes{id updatedAt content{__typename ... on Issue{id number title repository{id}} ... on PullRequest{id number title repository{id}} ... on DraftIssue{id title body updatedAt}} fieldValueByName(name:"Status"){... on ProjectV2ItemFieldSingleSelectValue{optionId}}} pageInfo{hasNextPage endCursor}}}}}',{id,after})).node?.items);
+      need(items.every(x=>x.content?.id&&["Issue","PullRequest","DraftIssue"].includes(x.content.__typename)&&(x.content.__typename==="DraftIssue"||x.content.repository?.id===target.repoId)),"FOREIGN_OR_REDACTED_ITEM");
+      return {id,complete:true,fieldId:status[0].id,columns:status[0].options,items:items.map(x=>({id:x.id,kind:x.content.__typename==="DraftIssue"?"draft":x.content.__typename==="Issue"?"issue":"pull_request",contentId:x.content.id,repositoryId:x.content.repository?.id,title:x.content.title,body:x.content.body??"",number:x.content.number??null,revision:x.content.updatedAt??x.updatedAt,columnId:x.fieldValueByName?.optionId??null}))};
+    }
+    async function readIssue(target,number) {
+      const [owner,name]=target.repository.split("/");
+      const x=await graphql('query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){id issue(number:$number){id repository{id}}}}',{owner,name,number});
+      need(x.repository?.id===target.repoId&&x.repository.issue?.repository?.id===target.repoId,"ISSUE_SCOPE_CONFLICT");
+      return {id:x.repository.issue.id,repositoryId:target.repoId};
+    }
+    // Explicit operation switch, shared HTTP client and mutation documents.
+    const mutations={
+      create_board:['mutation($ownerId:ID!,$title:String!){createProjectV2(input:{ownerId:$ownerId,title:$title}){projectV2{id title public}}}',x=>x.createProjectV2?.projectV2],
+      link:['mutation($project:ID!,$repository:ID!){linkProjectV2ToRepository(input:{projectId:$project,repositoryId:$repository}){repository{id}}}',x=>x.linkProjectV2ToRepository?.repository],
+      add_issue:['mutation($project:ID!,$contentId:ID!){addProjectV2ItemById(input:{projectId:$project,contentId:$contentId}){item{id}}}',x=>x.addProjectV2ItemById?.item],
+      edit_draft:['mutation($draftIssueId:ID!,$title:String!,$body:String!){updateProjectV2DraftIssue(input:{draftIssueId:$draftIssueId,title:$title,body:$body}){draftIssue{id}}}',x=>x.updateProjectV2DraftIssue?.draftIssue],
+      create_draft:[M_CREATE,x=>x.addProjectV2DraftIssue?.projectItem],
+      move:[M_MOVE,x=>x.updateProjectV2ItemFieldValue?.projectV2Item],
+      reorder:[M_REORDER,x=>x.updateProjectV2ItemPosition?.items],
+      columns:[M_COLUMNS,x=>x.updateProjectV2Field?.projectV2Field]
+    };
+    async function mutate(op,vars){const m=mutations[op];need(m,"OPERATION_FORBIDDEN");try{const x=m[1](await graphql(m[0],vars));need(x,"MUTATION_UNCONFIRMED");return x;}finally{cache=null;cachedAt=0;}}
+    return createKanbanAgentDomain({resolveScope,readInventory,readBoard:strictBoard,readIssue,mutate,withLock,journal,now});
+  }
+
+  return { getBoard, ensureBoard, diagnoseProjectLink, getCard, moveCard, reorderCard, updateColumns, createCard, agentDomain, invalidateCache() { cache = null; cachedAt = 0; } };
 }

@@ -5,6 +5,8 @@ import {fileURLToPath} from "node:url";
 import {timingSafeEqual} from "node:crypto";
 import {createGitHubClient} from "./github.mjs";
 import {createProjectKanbanClient} from "./kanban.mjs";
+import {createAgentJournal} from "./kanban-agent.mjs";
+import {createKanbanMcpHandler,readKanbanGrants} from "./kanban-mcp.mjs";
 import {createN8nClient} from "./n8n.mjs";
 import {createLedger} from "./ledger.mjs";
 import {createCredentialCatalog} from "./credential-catalog.mjs";
@@ -24,7 +26,10 @@ const registry=JSON.parse(await readFile(path.join(ROOT,"config/portfolio.json")
 const haConfig=JSON.parse(await readFile(path.join(ROOT,"config/home-assistant-addons.json"),"utf8"));
 const haMappings=new Map((haConfig.mappings||[]).map(item=>[item.slug,item]));
 const github=createGitHubClient({token:process.env.GITHUB_TOKEN||"",writeToken:process.env.GITHUB_WRITE_TOKEN||"",cacheMs:5*60_000,cacheFilePath:process.env.PORTAL_GITHUB_CACHE_PATH||"/data/portfolio-snapshot.json"});
-const projectKanban=createProjectKanbanClient({projectsToken:process.env.GITHUB_PROJECTS_TOKEN||"",issuesToken:process.env.GITHUB_TOKEN||"",getPortfolio:()=>github.getPortfolio(registry.projects||[],{force:false})});
+const projectKanban=createProjectKanbanClient({projectsToken:process.env.GITHUB_PROJECTS_TOKEN||"",issuesToken:process.env.GITHUB_TOKEN||"",getPortfolio:()=>github.getPortfolio(registry.projects||[],{force:false}),getAgentPortfolio:()=>github.discoverProjects()});
+// Off by default; no changes to add-on configuration, Ingress or public routes.
+const kanbanGrantPath=process.env.PORTAL_KANBAN_MCP_GRANTS_PATH||"";
+const kanbanMcp=kanbanGrantPath?createKanbanMcpHandler({domain:projectKanban.agentDomain(createAgentJournal(process.env.PORTAL_KANBAN_MCP_JOURNAL_DIR||"/data/kanban-agent-journal")),loadGrants:()=>readKanbanGrants(kanbanGrantPath),readJson,sendJson:json}):null;
 const n8n=createN8nClient({baseUrl:process.env.N8N_BASE_URL||"",apiKey:process.env.N8N_API_KEY||""});
 const ledger=createLedger({filePath:process.env.PORTAL_LEDGER_PATH||"/data/portal-ledger.ndjson"});
 const credentials=createCredentialCatalog({filePath:process.env.PORTAL_CREDENTIALS_PATH||"/data/credential-catalog.json"});
@@ -176,6 +181,11 @@ const server=http.createServer(async(req,res)=>{
  catch{text(res,400,"Bad request");return;}
  const rawPath=requestUrl.pathname,peer=req.socket.remoteAddress||"";
  if(rawPath==="/healthz"&&isLoopbackPeer(peer)){text(res,200,"ok");return;}
+ // This new service endpoint is not an Ingress or browser API. No forwarded peer is trusted.
+ if(rawPath==="/internal/kanban-mcp"){
+  if(!kanbanMcp||!isLoopbackPeer(peer)||req.headers["x-ingress-path"]!==undefined||requestUrl.search){text(res,404,"Not found");return;}
+  await kanbanMcp(req,res);return;
+ }
  const internalAgentEventRequest=rawPath==="/internal/agent-events"&&req.method==="POST"&&ingressMode&&isN8nPeer(peer,n8nInternalPeer);
  const internalAgentCommentsRequest=rawPath==="/internal/agent-comments"&&req.method==="GET"&&ingressMode&&isN8nPeer(peer,n8nInternalPeer);
  const internalAgentRequest=internalAgentEventRequest||internalAgentCommentsRequest;

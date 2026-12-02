@@ -14,7 +14,7 @@ export type CredentialCatalogPageOptions={
  saving:boolean;
 };
 
-const VAULT_PATH="/cofre/";
+
 const TYPE_LABELS:Record<string,string>={
  password:"Senha de conta",api_token:"Token de API",api_key:"API key",ssh_key:"Chave SSH",
  certificate:"Certificado",license:"Licença / serial",database:"Banco de dados",totp:"MFA / TOTP",other:"Outro"
@@ -66,16 +66,16 @@ function credentialForm({projects,contextProjectId,draft,formOpen,saving}:Creden
    '<label>Escopo / permissões <input name="scope" maxlength="500" value="'+value("scope")+'" placeholder="Ex.: leitura, escrita, envio"></label>'+
    '<label>Local da configuração <input name="configLocation" maxlength="200" value="'+value("configLocation")+'" placeholder="Nome da opção, variável ou credencial"></label>'+
    '<label>Responsável <input name="responsible" maxlength="100" value="'+(value("responsible")||"Proprietário")+'"></label>'+
-   '<label>Nome do item no Vaultwarden <input name="vaultItemName" maxlength="160" value="'+value("vaultItemName")+'" placeholder="Mesmo nome usado no Cofre"></label>'+
-   '<label>ID do item no Vaultwarden <input name="vaultItemId" maxlength="36" value="'+value("vaultItemId")+'" placeholder="UUID opcional"></label>'+
+   '<label>Nome de referência do segredo <input name="vaultItemName" maxlength="160" value="'+value("vaultItemName")+'" placeholder="Identificador não secreto"></label>'+
+   '<label>ID de referência do segredo <input name="vaultItemId" maxlength="36" value="'+value("vaultItemId")+'" placeholder="Referência opcional"></label>'+
    '<label>Procedimento de rotação <input name="rotationMethod" maxlength="300" value="'+value("rotationMethod")+'" placeholder="Como substituir sem interromper o serviço"></label>'+
    '<label>Link HTTPS para revogação <input type="url" name="revokeUrl" maxlength="500" value="'+value("revokeUrl")+'" placeholder="https://..."></label>'+
    '<label class="credential-wide">Observações não secretas <textarea name="notes" rows="3" maxlength="1000" placeholder="Somente contexto operacional; nunca cole senhas, tokens ou chaves.">'+value("notes")+'</textarea></label>'+
   '</div></details>'+
-  '<p class="credential-form-warning">Este formulário não armazena senhas, tokens, chaves ou códigos. Cadastre o valor secreto diretamente no Vaultwarden e registre aqui somente os metadados.</p>'+
+  '<p class="credential-form-warning">Este formulário não armazena senhas, tokens, chaves ou códigos. A integração OpenBao está em preparação. Registre apenas metadados não secretos.</p>'+
   '<div class="credential-actions"><button class="btn primary" type="submit" '+(saving?"disabled":"")+'>'+(saving?"Salvando…":"Salvar metadados")+'</button>'+
   '<button class="btn" type="button" data-credential-cancel '+(saving?"disabled":"")+'>Cancelar</button>'+
-  '<a class="btn" href="'+VAULT_PATH+'" target="_blank" rel="noopener noreferrer">Abrir Cofre</a></div>'+
+  '</div>'+
   '</form></details>';
 }
 function recordCard(item:CredentialRecord,projectNames:Map<string,string>){
@@ -89,7 +89,7 @@ function recordCard(item:CredentialRecord,projectNames:Map<string,string>){
   '<div class="credential-consumers"><b>Consumidores / locais de uso</b>'+consumers+'</div>'+
   (item.scope?'<p class="repo-detail"><b>Escopo:</b> '+esc(item.scope)+'</p>':'')+
   (item.notes?'<p class="repo-detail">'+esc(item.notes)+'</p>':'')+
-  '<div class="credential-actions"><a class="btn" href="'+VAULT_PATH+'" target="_blank" rel="noopener noreferrer">Abrir Cofre</a>'+
+  '<div class="credential-actions">'+
   '<button class="repo-action" type="button" data-credential-edit="'+esc(item.id)+'">Editar</button>'+
   statusAction+
   (item.revokeUrl?'<a class="repo-action" href="'+esc(item.revokeUrl)+'" target="_blank" rel="noopener noreferrer">Abrir revogação</a>':'')+
@@ -115,8 +115,8 @@ export function credentialCatalogPage(options:CredentialCatalogPageOptions):stri
   const label=event.action==="created"?"Criada":event.action==="updated"?"Atualizada":event.action.startsWith("status:")?"Situação: "+(STATUS_LABELS[event.action.slice(7)]||event.action.slice(7)):"Alteração";
   return '<li><b>'+esc(label)+'</b> · '+dateLabel(event.at)+' · registro <code>'+esc(event.credentialId.slice(0,8))+'</code></li>';
  }).join("");
- return '<section class="credential-page"><div class="intro"><div><h2>Cofre de Credenciais</h2><p>Catálogo de metadados, dependências e validade. Os valores secretos ficam no Vaultwarden.</p></div><a class="btn primary" href="'+VAULT_PATH+'" target="_blank" rel="noopener noreferrer">Abrir Cofre</a></div>'+
-  '<ds-alert variant="warning" title="Onde guardar o segredo">Cadastre senhas, tokens, chaves e licenças diretamente no Vaultwarden. No Portal, registre somente o nome do item, projetos, serviços consumidores, permissões, validade e referências. Não cole valores secretos aqui.</ds-alert>'+
+ return '<section class="credential-page"><div class="intro"><div><h2>Cofre de Credenciais</h2><p>Catálogo de metadados, dependências e validade. Gerenciador ativo OpenBao em preparação.</p></div></div>'+
+  '<ds-alert variant="warning" title="Onde guardar o segredo">Armazenamento ativo ainda indisponível. Registre somente metadados. Não cole valores secretos aqui.</ds-alert>'+
   '<div class="credential-metrics"><div><strong>'+items.length+'</strong><span>Registros</span></div><div><strong>'+active+'</strong><span>Ativas</span></div><div><strong>'+expiring+'</strong><span>Vencem em até 30 dias</span></div><div><strong>'+revoked+'</strong><span>Revogadas</span></div></div>'+
   projectContext+
   '<div class="section-head"><div><h2>Catálogo</h2><p>'+filtered.length+' exibidas · '+(catalog?.total??0)+' no contexto atual</p></div><div class="credential-actions"><button class="btn" type="button" data-credential-refresh>Atualizar catálogo</button><button class="btn primary" type="button" data-credential-new>Nova credencial</button></div></div>'+
@@ -124,8 +124,8 @@ export function credentialCatalogPage(options:CredentialCatalogPageOptions):stri
   (message?'<ds-alert variant="success" title="Registro atualizado">'+esc(message)+'</ds-alert>':'')+
   credentialForm(options)+
   '<form class="credential-filters" data-credential-filter><label>Buscar<input name="q" value="'+esc(filter.q)+'" placeholder="Nome, provedor, serviço ou consumidor"></label><label>Tipo<select name="type"><option value="">Todos os tipos</option>'+typeOptions+'</select></label><label>Situação<select name="status"><option value="">Todas as situações</option>'+statusOptions+'</select></label><button class="btn" type="submit">Filtrar</button></form>'+
-  (loading?'<ds-card><p>Carregando catálogo de credenciais…</p></ds-card>':filtered.length?'<div class="credential-list">'+filtered.map(item=>recordCard(item,names)).join("")+'</div>':'<ds-card><h3>Nenhuma credencial cadastrada</h3><p>Abra o Cofre, salve primeiro o segredo no Vaultwarden e depois registre aqui o nome e onde ele é utilizado.</p><a class="btn primary" href="'+VAULT_PATH+'" target="_blank" rel="noopener noreferrer">Abrir Vaultwarden</a></ds-card>')+
+  (loading?'<ds-card><p>Carregando catálogo de credenciais…</p></ds-card>':filtered.length?'<div class="credential-list">'+filtered.map(item=>recordCard(item,names)).join("")+'</div>':'<ds-card><h3>Nenhuma credencial cadastrada</h3><p>Cadastre metadados não secretos enquanto a integração OpenBao é homologada.</p></ds-card>')+
   '<div class="section-head"><div><h2>Atividade recente</h2><p>Auditoria de metadados; nenhum valor secreto é registrado.</p></div></div>'+
   (audit?'<ul class="credential-audit">'+audit+'</ul>':'<ds-card><p>Nenhuma alteração registrada ainda.</p></ds-card>')+
-  '<p class="credential-footnote">O Portal não lê nem grava o conteúdo secreto do Vaultwarden nesta primeira entrega. Alterar a situação aqui não executa rotação ou revogação no serviço externo.</p></section>';
+  '<p class="credential-footnote">O Portal ainda não lê nem grava segredos no OpenBao. Alterar a situação aqui não executa rotação ou revogação no serviço externo.</p></section>';
 }
