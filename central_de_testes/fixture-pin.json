@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "imageRef": "ghcr.io/mmcromero/central-de-testes-fixture@sha256:4050c3ddc47b7742d39a3e57c4d8e92606df44786faab7356789cc2d56eab8fa",
+  "imageId": "sha256:ae793df8000b6fd0c0dec1d1e7260b55a3c5a5472a71f1e500ac642d043352e3",
+  "leafDigest": "sha256:b27b318941ef70ffb665f53d85e72244cc2887cded0a8ee626c18b10280bca99",
+  "targetSha": "d2b13d1dd8c0a0772966ad65ce02eb61aa143d26",
+  "platform": "linux/arm64",
+  "manifestSha256": "662676e9fa213b9c80166c17667e243befc51a9e32d2f8a91bc9a0275c6e1c78",
+  "files": 5614,
+  "bytes": 108314626
+}

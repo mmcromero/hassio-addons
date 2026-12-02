@@ -1,0 +1,9 @@
+*
+!host-preflight.mjs
+!preflight-entry.mjs
+!fixture-pin.json
+!Dockerfile
+!config.yaml
+!verify-fixture-files.mjs
+!test/
+!test/preflight.test.mjs

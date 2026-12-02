@@ -1,0 +1,19 @@
+name: Fábrica de Ideias - Central de Testes
+slug: central_de_testes
+description: Qualificação experimental POC 1; execução desabilitada até prova de isolamento
+version: "0.1.0-test.2"
+arch:
+  - aarch64
+startup: application
+boot: manual
+init: false
+host_network: false
+hassio_api: false
+homeassistant_api: false
+docker_api: false
+full_access: false
+
+ingress: false
+options: {}
+schema: {}
+url: https://github.com/mmcromero/central-de-testes/issues/1
