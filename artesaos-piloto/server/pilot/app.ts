@@ -1,3 +1,4 @@
+import {registerMcpRoutes,mcpMachineRequest} from './mcp-routes.js';
 import {getModuleAccess} from './module-grants.js';
 import {allowsApi,viewModule,contextualApi} from '../module-access.js';
 import {entryPage,entryScript,entryCss} from './entry.js';
@@ -30,7 +31,7 @@ const SESSION='__Secure-artesaos_session',CSRF='__Secure-artesaos_csrf',FLOW='__
 function cookie(header:string|undefined,name:string){try{const entries=(header??'').split(';').map(s=>s.trim()).filter(s=>s.startsWith(name+'='));return entries.length===1?decodeURIComponent(entries[0].slice(name.length+1)):'';}catch{return '';}}
 export async function createPilotApp(config:PilotConfig,provider:IdentityProvider=googleProvider(config),mailer:InvitationMailer|null=smtpInvitationMailer(config),pixFetch:typeof fetch=fetch){
  const app=Fastify({logger:{redact:['req.headers.cookie','req.headers.authorization','res.headers.set-cookie']},disableRequestLogging:true,bodyLimit:2*1024*1024,trustProxy:false});
- const store=new PilotStore(config.dataDir);try{bindDistribution(store,config.distribution??'home-assistant');}catch(error){store.close();throw error;}const tenants=new TenantCache(id=>createApp({dataDir:join(config.dataDir,'tenants',id),staticDir:config.staticDir,mode:'local',logRequests:false,pilotFeatures:true,actorId:'tenant:'+id}));const prefix=config.prefix;
+ const store=new PilotStore(config.dataDir);try{bindDistribution(store,config.distribution??'home-assistant');}catch(error){store.close();throw error;}const mcpInternalKey=config.distribution==='home-assistant'&&config.mcpPocEmail?token():undefined;const tenants=new TenantCache(id=>createApp({dataDir:join(config.dataDir,'tenants',id),staticDir:config.staticDir,mode:'local',logRequests:false,pilotFeatures:true,actorId:'tenant:'+id,mcpInternalKey}));const prefix=config.prefix;
  let support:SupportStore;try{support=new SupportStore(config.dataDir);}catch(error){store.close();throw error;}
  const legal=new LegalStore(config.dataDir);
  const destination=prefix+'?view=produtos';
@@ -54,7 +55,7 @@ export async function createPilotApp(config:PilotConfig,provider:IdentityProvide
  app.addHook('onRequest',async(req,reply)=>{
   reply.header('Cache-Control','no-store').header('X-Content-Type-Options','nosniff').header('Referrer-Policy','same-origin').header('X-Frame-Options','DENY').header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; connect-src 'self'; frame-ancestors 'none'; form-action 'self' https://accounts.google.com; base-uri 'self'; object-src 'none'");
   if(req.headers.host!==config.publicUrl.host)return reply.code(421).send({message:'Endereço de acesso não autorizado.'});
-  if(!['GET','HEAD','OPTIONS'].includes(req.method)&&req.headers.origin!==config.publicUrl.origin)return reply.code(403).send({message:'Origem da alteração não autorizada.'});
+  if(!['GET','HEAD','OPTIONS'].includes(req.method)&&req.headers.origin!==config.publicUrl.origin&&!mcpMachineRequest(config,req))return reply.code(403).send({message:'Origem da alteração não autorizada.'});
  });
  registerVersionGuard(app,prefix,buildInfo.pilotVersion,cookie,(header,admin)=>{if(admin){const a=community.current({headers:{cookie:header}});return a?{context:a.context}:null;}const a=session({headers:{cookie:header}});return a?{context:a.userId}:null;},(context,admin)=>`<!doctype html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Artesão Digital atualizado</title><link rel="stylesheet" href="${prefix}pilot.css">${browserTag}<meta name="artesao-update-page" content="true"><meta name="${admin?'pilot-admin-context':'pilot-context'}" content="${context}"></head><body>${versionFooter}</body></html>`);
  app.get(prefix+'version-guard.js',(_req,reply)=>reply.type('application/javascript').send(versionGuardScript(prefix)));
@@ -103,6 +104,7 @@ export async function createPilotApp(config:PilotConfig,provider:IdentityProvide
  });
  app.get(prefix+'api/pilot/session',async(req,reply)=>{const current=session(req);return current?{email:current.email,context:current.userId,modules:getModuleAccess(store.db,current.userId)}:reply.code(401).send({message:'Entre na sua conta.'});});
  const legalRequired=(account:string)=>legal.status(account).required;
+ if(mcpInternalKey)registerMcpRoutes(app,{config,store,tenants,key:mcpInternalKey,session,readCookie:cookie,legalRequired});
  const legalAuth=(req:Parameters<typeof session>[0]&{method:string;headers:Record<string,any>},reply:any)=>{
   const current=session(req);if(!current){reply.code(401).send({message:'Entre na sua conta.'});return null;}
   if(req.headers['x-pilot-context']!==current.userId){reply.code(409).send({message:'A conta desta janela mudou.'});return null;}

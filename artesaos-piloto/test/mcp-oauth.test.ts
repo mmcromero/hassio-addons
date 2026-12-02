@@ -1,0 +1,22 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {McpOAuth,scope} from '../server/pilot/mcp-oauth.js';
+const resource='https://example.test/artesaos-piloto/mcp';
+const client={id:'https://chatgpt.com/oauth/client.json',redirect:'https://chatgpt.com/connector_platform_oauth_redirect'};
+const A={userId:'a',tenantId:'ta'},B={userId:'b',tenantId:'tb'};
+const verifier='a'.repeat(43),challenge=createHash('sha256').update(verifier).digest('base64url');
+const request={clientId:client.id,redirect:client.redirect,resource,state:'state',challenge,challengeMethod:'S256',responseType:'code',scope};
+function fixture(){let now=1000000;const denied=new Set<string>();const oauth=new McpOAuth(resource,[client],p=>!denied.has(p.userId),()=>now);const code=(p=A)=>oauth.consent(oauth.begin(request,p,'browser-a'),p,'browser-a',true).code;const exchange=(c=code())=>oauth.exchange({code:c,clientId:client.id,redirect:client.redirect,resource,verifier});return {oauth,denied,advance:(ms:number)=>{now+=ms;},code,exchange};}
+test('consentimento, PKCE e identidade resolvida',()=>{const f=fixture();const r=f.exchange();assert.deepEqual(f.oauth.resolve(r.access_token),A);assert.equal(r.scope,scope);});
+test('contas distintas recebem identidades distintas',()=>{const f=fixture();assert.deepEqual(f.oauth.resolve(f.exchange(f.code(B)).access_token),B);assert.deepEqual(f.oauth.resolve(f.exchange().access_token),A);});
+test('cliente, redirect, resource, scope e PKCE não autorizados',()=>{const f=fixture();for(const change of [{clientId:'other'},{redirect:'https://other.test'},{resource:'https://other.test'},{scope:'admin'},{challengeMethod:'plain'}])assert.throws(()=>f.oauth.begin({...request,...change},A,'browser-a'));});
+test('consentimento negativo ou outra identidade/navegador',()=>{const f=fixture();for(const [p,b,ok] of [[A,'browser-a',false],[B,'browser-a',true],[A,'browser-b',true]] as const){const h=f.oauth.begin(request,A,'browser-a');assert.throws(()=>f.oauth.consent(h,p,b,ok));}});
+test('código de uso único',()=>{const f=fixture();const c=f.code();f.exchange(c);assert.throws(()=>f.exchange(c));});
+test('verificador errado não concede token',()=>{const f=fixture();assert.throws(()=>f.oauth.exchange({code:f.code(),clientId:client.id,redirect:client.redirect,resource,verifier:'b'.repeat(43)}));});
+test('formulário e código expiram',()=>{const f=fixture();const h=f.oauth.begin(request,A,'browser-a');f.advance(300001);assert.throws(()=>f.oauth.consent(h,A,'browser-a',true));const c=f.code();f.advance(60001);assert.throws(()=>f.exchange(c));});
+test('token expira e elegibilidade é reavaliada',()=>{const f=fixture();const t=f.exchange().access_token;f.denied.add('a');assert.throws(()=>f.oauth.resolve(t));f.denied.clear();const r=f.exchange().access_token;f.advance(3600001);assert.throws(()=>f.oauth.resolve(r));});
+test('revogação individual preserva outro usuário',()=>{const f=fixture();const a=f.exchange().access_token,b=f.exchange(f.code(B)).access_token;const c=f.code();f.oauth.revoke(A);assert.throws(()=>f.oauth.resolve(a));assert.throws(()=>f.exchange(c));assert.deepEqual(f.oauth.resolve(b),B);});
+test('identidade devolvida não altera a concessão',()=>{const f=fixture();const t=f.exchange().access_token;f.oauth.resolve(t).tenantId='tb';assert.deepEqual(f.oauth.resolve(t),A);});
+test('cancelamento devolve apenas erro e estado ao redirect autorizado; não emite código',()=>{const f=fixture();const h=f.oauth.begin(request,A,'browser-a');assert.deepEqual(f.oauth.decline(h,A,'browser-a'),{error:'access_denied',state:'state',redirect:client.redirect});assert.throws(()=>f.oauth.consent(h,A,'browser-a',true));});
+test('cancelamento não aceita outra identidade ou navegador',()=>{const f=fixture();for(const [p,b] of [[B,'browser-a'],[A,'browser-b']] as const){const h=f.oauth.begin(request,A,'browser-a');assert.throws(()=>f.oauth.decline(h,p,b));}});

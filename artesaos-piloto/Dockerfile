@@ -3,15 +3,16 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --strict-ssl=true
 COPY . .
-RUN mkdir -p dist && npm test && npm run build && node scripts/verify-ha-source-schema.mjs && npm prune --omit=dev --ignore-scripts --no-audit && \
+RUN sha256sum -c SHA256SUMS
+RUN npm run build && npm test && node scripts/verify-ha-source-schema.mjs && npm prune --omit=dev --ignore-scripts --no-audit && \
     node scripts/verify-portable-runtime.mjs && \
     chmod -R a+rX /app/dist /app/dist-server /app/assets/fonts /app/node_modules && \
     chmod a+r /app/package.json /app/pilot-build.json
 
 FROM node:24.19.0-bookworm-slim
-LABEL org.opencontainers.image.revision="d2b13d1dd8c0a0772966ad65ce02eb61aa143d26" \
-      org.opencontainers.image.version="0.2.0-dev.41" \
-      org.opencontainers.image.created="2026-11-28T20:20:55.436Z" \
+LABEL org.opencontainers.image.revision="79dbdaeb6fc88be22176027d850e65c5afb1f8f9" \
+      org.opencontainers.image.version="0.2.0-dev.42" \
+      org.opencontainers.image.created="2026-12-02T14:18:13Z" \
       org.opencontainers.image.source="https://github.com/mmcromero/fabricacao_e_orcamentos" \
       dev.artesao.distribution="home-assistant"
 WORKDIR /app

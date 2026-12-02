@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0-dev.41",
+  "version": "0.2.0-dev.42",
   "stage": "offline-catalog",
   "distributions": [
     "home-assistant",
@@ -12,8 +12,8 @@
     "support": 2,
     "legal": 3
   },
-  "releaseVersion": "0.2.0-dev.41",
-  "sourceCommit": "d2b13d1dd8c0a0772966ad65ce02eb61aa143d26",
+  "releaseVersion": "0.2.0-dev.42",
+  "sourceCommit": "79dbdaeb6fc88be22176027d850e65c5afb1f8f9",
   "distribution": "home-assistant",
   "packageKind": "source-addon",
   "architecture": "linux/arm64",
@@ -22,50 +22,20 @@
   "repositoryPath": "artesaos-piloto",
   "baseVersion": "0.1.23",
   "metadataVersion": 1,
-  "preparedAt": "2026-11-28T20:20:55.436Z",
-  "builtAt": "2026-11-28T20:29:50.672Z",
-  "businessSourceSha256": "2afb9753402be421774ddd306f212f4dedcf028daeeb0976eb9137a57a53c0a2",
+  "preparedAt": "2026-12-02T14:18:13Z",
+  "builtAt": null,
+  "businessSourceSha256": "4ab344460b51cf9fb7bbc7105416fed4a419acc2a298caeab029bb844575b0ff",
   "validation": {
-    "sourceCommit": "d2b13d1dd8c0a0772966ad65ce02eb61aa143d26",
-    "status": "passed-supervisor",
+    "sourceCommit": "79dbdaeb6fc88be22176027d850e65c5afb1f8f9",
+    "status": "pending-supervisor",
     "directedChecks": [
       {
-        "name": "branch-reconciliation",
+        "name": "scope-and-pins",
         "status": "passed",
-        "evidence": "release-candidate congelada no SHA d2b13d1dd8c0a0772966ad65ce02eb61aa143d26 após promoção fast-forward de development."
-      },
-      {
-        "name": "core-base-pin",
-        "status": "passed",
-        "evidence": "core-base.json e package.json permanecem na base 0.1.23; identidade, slug, opções, /data e arquitetura aarch64 preservados."
-      },
-      {
-        "name": "schema-and-dependencies",
-        "status": "passed",
-        "evidence": "schemaVersions e package.json/package-lock.json sem alteração; sem migrações ou dependências novas."
-      },
-      {
-        "name": "build-failure-analysis-dev38-dev39-dev40",
-        "status": "passed",
-        "evidence": "Logs do Supervisor identificaram e corrigiram os erros TS2339, TS2367, regex e asserção obsoleta. No dev.40, 22/22 testes passaram; dev.41 remove a comparação redundante."
-      },
-      {
-        "name": "woocommerce-category-taxonomy-review",
-        "status": "passed",
-        "evidence": "GET Store API com hide_empty=false, paginação, hierarquia parent, validação de IDs/pais/ciclos/limites e falha fechada; WooCommerce prioritário e Excel complementar."
-      },
-      {
-        "name": "supervisor-build-and-tests",
-        "status": "passed",
-        "evidence": "Supervisor ARM64 concluiu Docker buildx: Build 45c28620/aarch64-addon-artesaos_piloto:0.2.0-dev.41 done; App successfully updated; Dockerfile RUN completo (npm test, npm run build, verify-ha-source-schema, verify-portable-runtime). Os 22 testes passaram na execução imediatamente anterior; dev.41 altera somente a comparação TypeScript redundante."
-      },
-      {
-        "name": "browser-and-data-homologation",
-        "status": "pending",
-        "evidence": "Aplicação instalada e estado started; falta conferir a tela autenticada e consultar a taxonomia pela sessão do proprietário. Nenhuma categoria ou produto foi importado."
+        "evidence": "Diff de código exclusivo Issue #89, 11 blobs fixados e configuração opt-in vazia; base dev.41 comprovada."
       }
     ],
-    "build": "passed",
+    "build": "not-performed",
     "physicalValidation": "not-performed"
   },
   "schemaChecksums": {
@@ -197,16 +167,17 @@
   },
   "schemaEvidence": {
     "mode": "unchanged-from-validated-source",
-    "sourceCommit": "e6b48ed1149a0e06fb74c268acfd20253306035c",
-    "publishedCommit": "e9ba3d4f4e5f98ca89a9ff0798276f8e1e13a906",
-    "supervisorCheck": "pending"
+    "sourceCommit": "d2b13d1dd8c0a0772966ad65ce02eb61aa143d26",
+    "publishedCommit": "cd1f4a02ed60b97379f6ace0bf451053f8e66942",
+    "supervisorCheck": "pending",
+    "profile": "AD-MCP-001-plan-c"
   },
   "compatibility": {
     "policy": "same-schema-only",
     "migrationAuthorizationRequired": true
   },
   "stable": false,
-  "physicalValidation": "pending-functional",
+  "physicalValidation": "pending",
   "publicationReady": false,
   "storeBranding": {
     "name": "Fábrica de Ideias - Artesão Digital",
@@ -216,7 +187,5 @@
       "icon.png": "a0fdd10938db1b6a65aa60469e83ed1c7c9bd33a",
       "logo.png": "7e500016222b0a5bf395be8ed17447edeb3e2af9"
     }
-  },
-  "exportMethod": "Git Data API incremental from frozen release-candidate; updated ProductSettings.tsx, common release manifest, Dockerfile labels and publication evidence copied only into artesaos-piloto. test/ included in build context and excluded from runtime image.",
-  "exporterScript": "scripts/prepare-ha-source.py not executed: UI-only backend guard rejects server/categories.ts. Incremental Git Data API route retained from dev.37 backend candidate precedent; npm test remains a mandatory Supervisor build gate."
+  }
 }

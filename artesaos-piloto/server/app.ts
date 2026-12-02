@@ -34,7 +34,7 @@ import { resolve } from 'node:path';
 import { registerHomeAssistantAccess } from './adapters/home-assistant.js';
 import type { AppMode } from './config.js';
 
-export async function createApp(options: { dataDir: string; staticDir: string; mode: AppMode; logRequests?:boolean;pilotFeatures?:boolean;actorId?:string }) {
+export async function createApp(options: { dataDir: string; staticDir: string; mode: AppMode; logRequests?:boolean;pilotFeatures?:boolean;actorId?:string;mcpInternalKey?:string }) {
   const { dataDir, staticDir, mode } = options;
   mkdirSync(dataDir, { recursive: true });
   const db = new DatabaseSync(resolve(dataDir, 'validation.sqlite'));
@@ -85,7 +85,7 @@ export async function createApp(options: { dataDir: string; staticDir: string; m
   registerQuotes(app, db,options.pilotFeatures??false);
   if(options.pilotFeatures){registerCompanyLogo(app,db);registerQuoteDocuments(app,db);}
   registerReconciliation(app, db,options.pilotFeatures??false);
-  registerProductEditor(app, db,options.pilotFeatures??false,options.actorId??'local-development');
+  registerProductEditor(app, db,options.pilotFeatures??false,options.actorId??'local-development',options.mcpInternalKey);
   registerRecordActions(app, db,options.pilotFeatures??false);
   registerLegacyMaterialUpgrade(app, db);
   if(options.pilotFeatures)registerOnboarding(app,db);
