@@ -12,10 +12,14 @@ const item={
 const base={catalog:{items:[item],total:1,audit:[],integrity:"valid"},projects:[project],contextProjectId:null,filter:{q:"",status:"",type:""},draft:null,formOpen:false,loading:false,error:null,message:null,saving:false};
 
 describe("tela do catálogo de credenciais",()=>{
- it("orienta o usuário a guardar valores no Vaultwarden, não no Portal",()=>{
+ it("informa que o armazenamento ativo OpenBao está em preparação e proíbe segredos no Portal",()=>{
   const html=credentialCatalogPage(base);
-  expect(html).toContain("Cadastre senhas, tokens, chaves e licenças diretamente no Vaultwarden");
-  expect(html).toContain('href="/cofre/"');
+  expect(html).toContain("Gerenciador ativo OpenBao em preparação.");
+  expect(html).toContain("Armazenamento ativo ainda indisponível. Registre somente metadados. Não cole valores secretos aqui.");
+  expect(html).toContain("O Portal ainda não lê nem grava segredos no OpenBao.");
+  expect(html).not.toContain("Vaultwarden");
+  expect(html).not.toContain('href="/cofre/"');
+  expect(credentialCatalogPage({...base,formOpen:true})).toContain("Este formulário não armazena senhas, tokens, chaves ou códigos.");
   expect(html).not.toMatch(/name="(password|token|secret|privateKey)"/i);
   expect(html).not.toContain('type="password"');
  });

@@ -1,12 +1,12 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.95",
+  "addon_version": "0.1.0-dev.96",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "35753703a8ca17e8646ac755d50248a4427bd74b",
+  "source_commit": "e8eac716a160efae8686801d26cc125c8d68be41",
   "source_worktree": {
     "state": "commit-snapshot",
     "status_entries": [],
-    "fingerprint_sha256": "d84b0f888080ae3ed0d57a21c4e77969a9bae24ff0dd5bc0289b8f5c56bc7b47"
+    "fingerprint_sha256": "c0011aacfacf14ec8ce99c32abf28540e265725e5aabbd5642203ee0dfaa97fd"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -16,17 +16,17 @@
   },
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
-  "npm_lockfile_sha256": "45c5eef0e10bde2822c73abbad8e7855d9f3bb4ad9074d141d4557eac6aa289f",
-  "package_manifest_sha256": "123dc491c93af7b69e68cecafce74b3170a4f71f03e41801a542fdddb1e08de5",
+  "npm_lockfile_sha256": "84288e16768f49c213a4d949ba45f10a879dbdf8055122fe738fa6a9c36be56b",
+  "package_manifest_sha256": "a711a6ae1a30c2cb938bec93d64cf869b8f3666f114fb155c990c788fc354448",
   "build_strategy": "Supervisor Docker multi-stage ARM64 contingency; npm ci + npm test + build; PORTAL-TOOLS-001 #14 documented Forja GHCR 403",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "5706ff595b9b07621fe4c7f4b638de63c2aa465d150abdd0c1103654bd7243e0"
+      "sha256": "a996971836bdfeb232622aba635fc74d88406b7570a6ca698d64bbedd3ae338b"
     },
     {
       "path": "config.yaml",
-      "sha256": "951087a0e6a1fa915c9231ee7b77e3b31757c05f6b6e09f0a0dc16820ce03975"
+      "sha256": "117c972bb8803c914e4a2e90f43b66931fcb001e57343b3ee0dcb15f09e47c27"
     },
     {
       "path": "config/design-system.lock.json",
@@ -58,11 +58,11 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "45c5eef0e10bde2822c73abbad8e7855d9f3bb4ad9074d141d4557eac6aa289f"
+      "sha256": "84288e16768f49c213a4d949ba45f10a879dbdf8055122fe738fa6a9c36be56b"
     },
     {
       "path": "package.json",
-      "sha256": "2a9ce56e939fd1380814aa9c9a5ec850c3e375ed54f6343e5bcc0f484a5f7154"
+      "sha256": "154d3e6abb13083d3ade72be96de4a30e9bf1d3f1e52a750d5db819b760481f7"
     },
     {
       "path": "public/brand-icon.png",
@@ -230,7 +230,7 @@
     },
     {
       "path": "tests/credential-catalog-view.test.mjs",
-      "sha256": "bd6c3f5573a2a98c8a2ba5762856f335b25c0bef047419c786e16cfbd5b5dc23"
+      "sha256": "2b13c97f409ef271d2b32f043210ce9a0738354dd2ddd52f9c285c9c24304ca4"
     },
     {
       "path": "tests/credential-catalog.test.mjs",

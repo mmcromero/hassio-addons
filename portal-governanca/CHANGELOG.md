@@ -1,3 +1,7 @@
+## 0.1.0-dev.96 — 02/12/2026
+
+- Corrige o teste obsoleto do catálogo de credenciais após a transição para OpenBao (Issue #12), mantendo a proibição de armazenamento de segredos no Portal. DEV.95: 263/264 testes aprovados no Supervisor, incluindo todos os novos testes Kanban da Issue #17.
+
 ## 0.1.0-dev.95 — 02/12/2026
 
 - Issue #17: integração inicial MCP Kanban no backend, desativada por padrão; testes de escopo, journal e autenticação no build Supervisor. Inclui atualização textual OpenBao da branch, sem instalar ou ativar OpenBao.
