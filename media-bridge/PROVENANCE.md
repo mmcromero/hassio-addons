@@ -1,5 +1,14 @@
 # Proveniência — Media Bridge (histórico de releases)
 
+## Candidata 0.1.33-test.1 — homologação OCI (02/12/2026)
+
+- Fonte: mmcromero/gerenciador-de-midias, desenvolvimento, `2b5701cf51acf13d97fb75a8d69eb3aea6b059c6`, arquivos do add-on idênticos à RC `7cd86e4e79fa3fa32c5b8ff6709a0ac9142523f3` da versão 0.1.32. Código, testes, Dockerfile e assets preservados.
+- Imagem: `ghcr.io/mmcromero/gerenciador-de-midias:0.1.33-test.1`, índice `sha256:5b85c5f5f222204410d4702496f5af08ca895786566d7ff346eac7cdf054c8ec`; AMD64 `sha256:33c664d6db1d19aa26dc0c897cb10285c9e18fa71178047030a3d8c05eb8c955`; ARM64 `sha256:a89601c0d2a8fa9ed6a0ef75588a4e819989ae45f5a9387a421ded3fb4b90d2d`.
+- Build offline Forja job `9d87ea200de24b4d84692ba60ee6c534`, candidato `df25b624cf600d52b955f8b77575cbdd`, plano `e5e076a736f95465945a1b9798810ef770d2066b5cc424665c8fa626575c7c70`. Handoff integral e publicação GHCR PASS. Não executar build no Supervisor.
+- Configuração de leitura GHCR e autorização de backup, publicação, instalação e homologação confirmadas pelo proprietário. Backup exclusivo 0.1.32 `85b39328` concluído; nenhuma operação de mídia. Instalação/pull/runtime pendentes no corte. Issue de engenharia https://github.com/mmcromero/factory-runner-agent/issues/6.
+
+---
+
 ## Candidata 0.1.32 — limpeza e categorias (01/12/2026)
 
 - Fonte: mmcromero/gerenciador-de-midias, release-candidate, SHA `7cd86e4e79fa3fa32c5b8ff6709a0ac9142523f3` (PR #30).

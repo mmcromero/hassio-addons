@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.33-test.1 — 2026-12-02
+- Ensaio de distribuição da mesma aplicação 0.1.32 por pull de imagem OCI previamente construída na Forja 01 (AMD64/ARM64).
+- Sem alterações de funcionalidade, permissões, dados ou código. O manifesto usa a versão de ensaio e modo legacy para a imagem existente sem labels HA.
+
 ## 0.1.32 — 2026-12-01
 - Tinder de Produtos com seis categorias persistidas separadamente da triagem original e filtros na Galeria.
 - Marca as 20 fotos pendentes somente após plano exato e confirmação, sem exigir prévia.
