@@ -8,6 +8,7 @@ import {verifyFixtureFiles} from './verify-fixture-files.mjs';
 const FIXTURE_PIN=Object.freeze(JSON.parse(await readFile(new URL('./fixture-pin.json',import.meta.url),'utf8')));
 const exec=promisify(execFile);
 const ns=['user','net','mnt','pid','ipc'];
+const independent=[['net','--net'],['mnt','--mount'],['pid','--pid'],['ipc','--ipc']];
 const emptyCaps=s=>['CapEff','CapPrm','CapInh','CapBnd','CapAmb'].every(k=>new RegExp('^'+k+':\\s+0+$','m').test(s));
 async function exists(path){try{await stat(path);return true;}catch{return false;}}
 async function read(path){try{return await readFile(path,'utf8');}catch{return null;}}
@@ -39,6 +40,15 @@ export async function qualifyHost(){
      facts.userNamespace=user.namespaces?.user!==outer.user&&user.nnp===true&&user.token===false;
     }catch(e){facts.userNamespaceError=classify(e);}
     if(facts.userNamespace){
+     facts.individualNamespaces={};
+     for(const [name,flag] of independent){
+      try{
+       const p=await clean(['/usr/bin/unshare','--user','--map-root-user',flag,'--fork','--kill-child=SIGKILL',process.execPath,'-e',childScript]);
+       // PID without remounting /proc needs a separate probe and cannot be
+       // marked passed from the inherited proc mount alone.
+       facts.individualNamespaces[name]=name==='pid'?'requires_private_proc':p.namespaces?.[name]!==outer[name]&&p.nnp===true&&p.token===false?'created':'not_proven';
+      }catch(e){facts.individualNamespaces[name]=classify(e);}
+     }
      try{
       const p=await clean(['/usr/bin/unshare','--user','--map-root-user','--mount','--net','--pid','--ipc','--fork','--kill-child=SIGKILL','--mount-proc',process.execPath,'-e',childScript]);
       facts.privateNamespaces=ns.every(k=>typeof p.namespaces?.[k]==='string'&&p.namespaces[k]!==outer[k])&&p.interfaces.every(k=>k==='lo')&&p.nnp===true&&p.token===false;
@@ -48,6 +58,16 @@ export async function qualifyHost(){
   }catch(e){facts.childProbeError=classify(e);}
  }
  const mounts=await read('/proc/self/mountinfo')??'';
+ const info=await read('/proc/meminfo')??'';
+ const available=info.match(/^MemAvailable:\s+(\d+)\s+kB$/m);
+ facts.memAvailableReported=available?Number(available[1])*1024:null;
+ // procfs MemAvailable is not qualified as the host value without an independent source.
+ facts.hostMetricsVerified=false;
+ facts.nodeMajor=Number(process.versions.node.split('.')[0]);
+ facts.browserExecutablePresent=false;
+ for(const p of ['/usr/bin/chromium','/usr/bin/chromium-browser','/usr/bin/google-chrome'])if(await exists(p))facts.browserExecutablePresent=true;
+ facts.displayPresent=typeof process.env.DISPLAY==='string'&&process.env.DISPLAY.length>0;
+ facts.rootMountReadOnly=mounts.split('\n').find(line=>line.split(' ')[4]==='/')?.split(' ')[5]?.split(',').includes('ro')??null;
  const cgroupMount=mounts.split('\n').find(line=>line.split(' - ')[1]?.startsWith('cgroup2 '));
  facts.cgroupV2=!!cgroupMount;
  facts.cgroupMountReadOnly=cgroupMount?cgroupMount.split(' - ')[0].split(' ')[5].split(',').includes('ro'):null;

@@ -1,0 +1,53 @@
+{
+  "schema": "universal-execution-profile-v1",
+  "profiles": {
+    "offline-build": {
+      "required": [
+        "artifactIntegrity",
+        "runtimePinned",
+        "offlineAcquisition",
+        "immutableInputs",
+        "networkDenied",
+        "secretsExcluded",
+        "resourceLimits",
+        "cleanupVerified",
+        "concurrencyGuard",
+        "authenticatedReceipts"
+      ]
+    },
+    "browser-qa": {
+      "required": [
+        "artifactIntegrity",
+        "runtimePinned",
+        "offlineAcquisition",
+        "immutableInputs",
+        "privateUser",
+        "privateMount",
+        "privateNetwork",
+        "privatePid",
+        "privateIpc",
+        "nonRoot",
+        "noNewPrivileges",
+        "capabilitiesDropped",
+        "seccompEnforced",
+        "secretsExcluded",
+        "networkDenied",
+        "browserSandbox",
+        "displayPrivate",
+        "resourceLimits",
+        "hostMetrics",
+        "cleanupVerified",
+        "concurrencyGuard",
+        "authenticatedReceipts",
+        "evidencePrivate",
+        "agentScopeRevocation"
+      ]
+    }
+  },
+  "states": [
+    "PASS",
+    "FAIL",
+    "UNKNOWN",
+    "NOT_APPLICABLE"
+  ]
+}

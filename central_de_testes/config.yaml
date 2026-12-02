@@ -1,7 +1,7 @@
 name: Fábrica de Ideias - Central de Testes
 slug: central_de_testes
 description: Qualificação experimental POC 1; execução desabilitada até prova de isolamento
-version: "0.1.0-test.3"
+version: "0.1.0-test.4"
 arch:
   - aarch64
 startup: application

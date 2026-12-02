@@ -7,3 +7,7 @@
 !verify-fixture-files.mjs
 !test/
 !test/preflight.test.mjs
+
+!execution-admission.mjs
+!execution-profiles.json
+!test/execution-admission.test.mjs
