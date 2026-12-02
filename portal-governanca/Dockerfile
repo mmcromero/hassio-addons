@@ -1,5 +1,5 @@
 # Build completo dentro do Supervisor/Home Assistant: sem checkout irmão ou executor externo.
-FROM node:22-alpine AS frontend-build
+FROM node:22-alpine@sha256:286344ef340c151df65af44a8c8cf2996c1783073d49b88fabcf90a56ea82023 AS frontend-build
 WORKDIR /build
 COPY package.json package-lock.json ./
 COPY vendor/design-system ./vendor/design-system
@@ -22,7 +22,7 @@ RUN npm run build:portal
 RUN node -e 'console.log("[Build environment] "+JSON.stringify({architecture:process.arch,node:process.version}));'
 RUN node server/build-evidence.mjs
 
-FROM node:22-alpine AS runtime
+FROM node:22-alpine@sha256:286344ef340c151df65af44a8c8cf2996c1783073d49b88fabcf90a56ea82023 AS runtime
 RUN apk add --no-cache bash su-exec jq \
  && addgroup -S portal \
  && adduser -S -D -H -G portal -s /sbin/nologin portal

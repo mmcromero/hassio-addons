@@ -1,3 +1,7 @@
+## 0.1.0-dev.93 — 02/12/2026
+
+- Seção Ferramentas, registro declarativo e piloto Central de Mídias com handshake Ingress e frame restrito; acesso independente preservado. Homologação real pendente.
+
 ## 0.1.0-dev.92 — 02/12/2026
 
 - Issue #6: atualiza a lista declarativa de inventário do Supervisor com os seis apps instalados após a lista original (40 slugs verificados via HA-MCP). Preserva o papel default, mappings e o bridge somente leitura; novos apps ainda exigem atualização declarativa.

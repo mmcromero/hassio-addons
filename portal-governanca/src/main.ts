@@ -55,6 +55,7 @@ import { recordsForArea, recordSourceLabel } from './record-views';
 import { projectResourcesFor } from './data/project-resources';
 import { mountProjectKanban } from './project-kanban';
 import { parsePortalHash, buildPortalHash, projectIdsMatch, runnerProjectId, type PortalView, type ProjectSection } from './project-navigation';
+import { mountTools } from './tools-view';
 import './styles.css';
 
 type View = PortalView;
@@ -66,7 +67,8 @@ const nav: { id: View; label: string }[] = [
   { id: 'agents', label: 'Centro de comando' },
   { id: 'automations', label: 'Automações' },
   { id: 'environments', label: 'Ambientes' },
-  { id: 'credentials', label: 'Credenciais' }
+  { id: 'credentials', label: 'Credenciais' },
+  { id: 'tools', label: 'Ferramentas' }
 ];
 
 const app = document.querySelector<HTMLDivElement>('#app');
@@ -74,6 +76,8 @@ if (!app) throw new Error('Elemento #app não encontrado.');
 
 const initialRoute = parsePortalHash(window.location.hash);
 let view: View = initialRoute.view;
+let selectedToolId:string|null=initialRoute.toolId??null;
+let toolsMount:{id:string|null,dispose:()=>void}|null=null;
 let contextProjectId: string | null = initialRoute.projectId;
 let projectSection: ProjectSection = initialRoute.section;
 let selected: Project | null = null;
@@ -151,7 +155,7 @@ let credentialsFilter: CredentialFilter = { q: '', status: '', type: '' };
 const projects = () => snapshot?.projects ?? [];
 
 function syncRoute() {
-  const hash = buildPortalHash({ view, projectId: view === 'register' ? null : contextProjectId, section: projectSection });
+  const hash = buildPortalHash({ view, projectId: view === 'register' ? null : contextProjectId, section: projectSection, toolId: selectedToolId });
   if (window.location.hash !== hash) window.history.pushState(null, '', window.location.pathname + window.location.search + hash);
 }
 
@@ -171,6 +175,7 @@ function restoreRouteFromHash() {
   if (window.location.hash === '#main-content') return;
   const route = parsePortalHash(window.location.hash);
   view = route.view;
+  selectedToolId=route.toolId??null;
   contextProjectId = route.projectId;
   projectSection = route.section;
   selected = contextProjectId ? projects().find(p => p.id === contextProjectId) || null : null;
@@ -1515,6 +1520,7 @@ function recordsPage(type: 'homologation' | 'evidence' | 'decision', projectId: 
 }
 
 function body() {
+  if (view === 'tools') return '<section data-tools-root class="tools-page"></section>';
   if (view === 'overview') return overview();
   if (view === 'agents') return agentsPage();
   if (view === 'missions') return missionsPage();
@@ -1543,6 +1549,7 @@ function navIcon(id: View): string {
     automations:'<path d="m13 2-9 12h7l-1 8 10-13h-7Z"/>',
     environments:'<rect x="3" y="3" width="18" height="7" rx="1.5"/><rect x="3" y="14" width="18" height="7" rx="1.5"/><path d="M7 6.5h.01M7 17.5h.01"/>',
     credentials:'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+    tools:'<path d="M4 7h16v13H4zM8 7V4h8v3M4 12h16M10 12v3h4v-3"/>',
     register:'<path d="M12 5v14M5 12h14"/>'
   };
   return '<span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true">' + (paths[id] || paths.overview) + '</svg></span>';
@@ -1564,7 +1571,7 @@ function uiIcon(name: string, className = "ico-svg"): string {
   return '<svg class="' + className + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + (paths[name] || paths.info) + '</svg>';
 }
 function syncInitialLoadingOverlay(shell: HTMLElement) {
-  const initialLoading = loading && !snapshot;
+  const initialLoading = loading && !snapshot && view !== 'tools';
   document.body.classList.toggle('portal-initial-loading', initialLoading);
   shell.inert = initialLoading;
   shell.setAttribute('aria-busy', initialLoading ? 'true' : 'false');
@@ -1609,6 +1616,7 @@ function render() {
       const button = (event.target as Element).closest<HTMLButtonElement>('[data-view]');
       if (!button) return;
       view = button.dataset.view as View;
+      if(view==='tools')selectedToolId=null;
       selected = view === 'projects' && contextProjectId ? projects().find(p => p.id === contextProjectId) || null : null;
       registerMessage = null;
       registerError = null;
@@ -1636,11 +1644,23 @@ function render() {
   header.className = 'topbar';
   header.innerHTML = '<div class="page-title"><div class="kicker">ECOSSISTEMA MMCROMERO</div><h1>' +
     (projectFocused ? 'Central do Projeto' : view === 'register' ? 'Cadastrar projeto' : nav.find(n => n.id === view)?.label) +
-    '</h1>' + projectContextSelector() + '</div><div class="top-actions">' +
+    '</h1>' + (view==='tools'?'':projectContextSelector()) + '</div><div class="top-actions">' +
     '<span class="connection"><span class="connection-dot"></span>' + esc(status) + '</span>' +
     '<button class="btn primary" type="button" data-refresh ' + (loading ? 'disabled' : '') + '>' +
     uiIcon('refresh') + (loading ? 'Consultando…' : 'Atualizar GitHub') + '</button></div>';
-  main.innerHTML = body();
+  if(view==='tools'){
+    if(!toolsMount||toolsMount.id!==selectedToolId){
+      toolsMount?.dispose();
+      main.innerHTML = body();
+      const root=main.querySelector<HTMLElement>('[data-tools-root]')!;
+      toolsMount={id:selectedToolId,dispose:mountTools(root,selectedToolId,id=>{
+        selectedToolId=id;syncRoute();render();
+      })};
+    }
+  }else{
+    toolsMount?.dispose();toolsMount=null;
+    main.innerHTML = body();
+  }
   main.querySelectorAll<HTMLElement>('[data-project-chat]').forEach(button =>
     button.addEventListener('click', event => {
       event.preventDefault();

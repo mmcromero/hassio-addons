@@ -87,7 +87,7 @@ describe("build autossuficiente do add-on",()=>{
  it("Dockerfile executa npm ci, testes e build antes da imagem runtime",()=>{
   const dockerPath=fs.existsSync(path.join(root,"Dockerfile"))?path.join(root,"Dockerfile"):path.join(root,"addon/Dockerfile");
   const docker=fs.readFileSync(dockerPath,"utf8");
-  expect(docker).toContain("FROM node:22-alpine AS frontend-build");
+  expect(docker).toMatch(/FROM node:22-alpine@sha256:[a-f0-9]{64} AS frontend-build/);
   expect(docker).toContain("RUN npm ci");
   expect(docker).toContain("npm run build:design-system");
   expect(docker).toContain("npm test -- --reporter=default --reporter=json --outputFile=/build/vitest-results.json");

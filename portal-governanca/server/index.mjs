@@ -10,6 +10,7 @@ import {createLedger} from "./ledger.mjs";
 import {createCredentialCatalog} from "./credential-catalog.mjs";
 import {createRunnerBridge} from "./runner-bridge.mjs";
 import {filterUnrecordedAgentEvents} from "./agent-events.mjs";
+import {lookupTool,publicTool,toolRegistry,validateResolvedTool} from "./tool-registry.mjs";
 import {getIngressBasePath,isIngressPeer,isLoopbackPeer,isN8nPeer,isAllowedPostPath,stripIngressPath} from "./ingress.mjs";
 
 if(process.env.NODE_ENV==="development")await import("dotenv/config");
@@ -200,6 +201,24 @@ const server=http.createServer(async(req,res)=>{
  }
  if(pathname.startsWith("/api/")&&req.method!=="GET"&&!(req.method==="POST"&&isAllowedPostPath(pathname))){
   json(res,405,{error:{code:"METHOD_NOT_ALLOWED",message:"Método não permitido para este endpoint."}},{Allow:isAllowedPostPath(pathname)?"GET, POST":"GET"});return;
+ }
+ if(pathname==="/api/v1/tools"&&req.method==="GET"){
+  if(!ingressMode){json(res,503,{error:{code:"INGRESS_REQUIRED"}});return;}
+  json(res,200,{contract:"1.0",tools:toolRegistry.map(publicTool)});return;
+ }
+ if(pathname.startsWith("/api/v1/tools/")&&req.method==="GET"){
+  if(!ingressMode){json(res,503,{error:{code:"INGRESS_REQUIRED"}});return;}
+  const tool=lookupTool(pathname.slice("/api/v1/tools/".length));
+  if(!tool){json(res,404,{error:{code:"TOOL_NOT_REGISTERED"}});return;}
+  if(!haBridgeUrl){json(res,503,{error:{code:"TOOL_UNAVAILABLE"}});return;}
+  try{
+   // Loopback read bridge only; no session creation, forwarding or write access.
+   const response=await fetch(new URL("/v1/tool-target/"+tool.id,haBridgeUrl),{headers:{Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(10000)});
+   const target=response.ok?validateResolvedTool(tool,await response.json()):null;
+   if(!target){json(res,503,{error:{code:"TOOL_UNAVAILABLE"}});return;}
+   json(res,200,target);
+  }catch{json(res,503,{error:{code:"TOOL_UNAVAILABLE"}});}
+  return;
  }
  if(pathname==="/api/v1/projects/register"&&req.method==="POST"){
   if(!sameOrigin(req)){json(res,403,{error:{code:"ORIGIN_NOT_ALLOWED",message:"Origem da solicitação não autorizada."}});return;}
