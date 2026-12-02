@@ -1,3 +1,7 @@
+## 0.1.0-dev.92 — 02/12/2026
+
+- Issue #6: atualiza a lista declarativa de inventário do Supervisor com os seis apps instalados após a lista original (40 slugs verificados via HA-MCP). Preserva o papel default, mappings e o bridge somente leitura; novos apps ainda exigem atualização declarativa.
+
 ## 0.1.0-dev.91 — 01/12/2026
 
 - Remove somente a seção redundante Repositórios de origem da Visão geral (Issue #12). Preserva indicadores e cards, bem como os recursos dos projetos.
