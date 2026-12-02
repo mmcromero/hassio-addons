@@ -1,0 +1,2 @@
+# OpenBao QA Cliente
+Fixture descartável para teste inter-add-ons, separada do OpenBao test.3. Trocar somente certificados públicos pela opção trusted_cert (base64). Servidor inicializa somente loopback, revoga root e abre listener interno por até 180 segundos. Cliente autentica por certificado individual, valida SAN e ACL, mede 100 leituras. Dados exclusivamente sintéticos. Não comprova backup externo nem custódia humana. Parar ambas as fixtures após obter evidências.
