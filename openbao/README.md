@@ -1,5 +1,5 @@
 # Fábrica de Ideias - OpenBao
-Candidata 0.1.0-test.1 para a Entrega 1 da Issue #12 do Portal. Não utilizar credenciais reais. Raspberry Pi / HA ARM64 exclusivamente. Sem Ingress, portas publicadas, acesso Supervisor, docker API ou volumes compartilhados. O servidor persistente inicia em loopback TLS e não é inicializado automaticamente.
+Candidata 0.1.0-test.2 para a Entrega 1 da Issue #12 do Portal. Não utilizar credenciais reais. Raspberry Pi / HA ARM64 exclusivamente. Sem Ingress, portas publicadas, acesso Supervisor, docker API ou volumes compartilhados. O servidor persistente inicia em loopback TLS e não é inicializado automaticamente.
 
 O script de qualificação cria dois Rafts isolados sob um diretório temporário exclusivo no volume do add-on. Usa Shamir 2/3, valores sintéticos aleatórios, TLS verificado, KV v2 CAS, AppRoles individuais, ACLs de escrita/leitura, TTL, renovação, revogação, audit HMAC e snapshot/restauração em outro Raft. As chaves e tokens da QA ficam em memória; nenhuma saída de API é impressa. O resultado PASS só é emitido após os testes. Se falhar, o serviço persistente não inicia. A cópia do snapshot usada na QA permanece em RAM e não comprova backup Google Drive.
 

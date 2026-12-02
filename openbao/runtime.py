@@ -13,7 +13,7 @@ import time
 import urllib.error
 import urllib.request
 
-VERSION = "0.1.0-test.1"
+VERSION = "0.1.0-test.2"
 ROOT = Path("/data/openbao")
 class Failure(Exception):
     pass

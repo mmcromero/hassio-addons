@@ -1,6 +1,6 @@
 {
   "name": "Fábrica de Ideias - OpenBao",
-  "version": "0.1.0-test.1",
+  "version": "0.1.0-test.2",
   "slug": "openbao",
   "description": "Gerenciador de credenciais técnicas — candidata sintética, acesso local e TLS obrigatório",
   "url": "https://github.com/mmcromero/portal-governanca/issues/12",
