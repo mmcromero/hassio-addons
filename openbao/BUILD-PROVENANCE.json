@@ -1,0 +1,59 @@
+{
+  "source_repository": "mmcromero/portal-governanca",
+  "source_branch": "desenvolvimento",
+  "source_commit": "6a5e3ed2f33ce7088f35ef6c2f1fdf783a819b82",
+  "source_path": "addon-openbao/",
+  "method": "Git Data API export; text files fetched by pinned source SHA; official assets reused by blob SHA",
+  "upstream_version": "2.7.3",
+  "upstream_arm64_manifest": "sha256:6a68ede0364092d8b93c12f8ea3b8ff1305925a8024511354a0d79a7cca68f23",
+  "architecture": "aarch64",
+  "candidate": "0.1.0-test.1",
+  "validation": "manifest static check; Python syntax and contract tests gated in Dockerfile; runtime QA gated on start; no test result claimed before execution",
+  "files": [
+    {
+      "path": "CHANGELOG.md",
+      "git_blob_sha": "c3441cb67e72344407db4926b9b17cee3e808ac4",
+      "size": 287
+    },
+    {
+      "path": "Dockerfile",
+      "git_blob_sha": "22a6fc3aa4274e69f9bbcf432feeb16eef674f8f",
+      "size": 457
+    },
+    {
+      "path": "README.md",
+      "git_blob_sha": "8d13195fa870355418f85be8fc3d45e7dd2b6910",
+      "size": 2677
+    },
+    {
+      "path": "config.yaml",
+      "git_blob_sha": "6ccf1b0f32705046a9c1aae9fe84e62ce5540222",
+      "size": 428
+    },
+    {
+      "path": "contract_test.py",
+      "git_blob_sha": "286fdf18e3f59651dd6e164ebb5cc2955e25b89a",
+      "size": 462
+    },
+    {
+      "path": "icon.png",
+      "git_blob_sha": "a0fdd10938db1b6a65aa60469e83ed1c7c9bd33a",
+      "size": 111228
+    },
+    {
+      "path": "logo.png",
+      "git_blob_sha": "7e500016222b0a5bf395be8ed17447edeb3e2af9",
+      "size": 194750
+    },
+    {
+      "path": "run.sh",
+      "git_blob_sha": "0ac2632a30f470bfb0e3e3289b937b247400725f",
+      "size": 263
+    },
+    {
+      "path": "runtime.py",
+      "git_blob_sha": "8a6e17640e9b07152560c16d35e672899e33ef2b",
+      "size": 13570
+    }
+  ]
+}
