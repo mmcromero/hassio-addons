@@ -13,7 +13,7 @@ import time
 import urllib.error
 import urllib.request
 
-VERSION = "0.1.0-test.3"
+VERSION = "0.1.0-test.3"  # QA baseline unchanged; monitor separately tested
 ROOT = Path("/data/openbao")
 class Failure(Exception):
     pass
@@ -299,13 +299,25 @@ def main():
         tmp.write_text(json.dumps({"version":VERSION,"result":"PASS"})+"\n")
         tmp.replace(receipt)
         print("OPENBAO_QA RESULT=PASS",flush=True)
+    # New qualification only. Preserve test.3 receipt and do not rerun unchanged QA.
+    ops_receipt=ROOT/"qa-0.1.0-test.4-ops.json"
+    if ops_receipt.exists():
+        require(not ops_receipt.is_symlink() and json.loads(ops_receipt.read_text())=={"version":"0.1.0-test.4","snapshot_policy_cms":"PASS"},"OPS_RECEIPT_INVALID")
+    else:
+        from snapshot_test import qualify
+        qualify(ROOT)
+        tmp=ops_receipt.with_suffix(".tmp")
+        require(not tmp.is_symlink(),"OPS_RECEIPT_PATH")
+        tmp.write_text(json.dumps({"version":"0.1.0-test.4","snapshot_policy_cms":"PASS"})+"\n")
+        tmp.replace(ops_receipt)
     # Production-like candidate starts on loopback only, with no initialization.
     # An operator-controlled bootstrap and authenticated internal access are later gates.
     cert=ROOT/"tls"
     tls(cert)
     cfg=configure(ROOT/"service",cert,8200)
     print("OPENBAO_RUNTIME LOCAL_TLS_ONLY; manual bootstrap; no real secrets",flush=True)
-    os.execv("/usr/bin/bao",["bao","server","-config",str(cfg)])
+    from memory_monitor import supervise
+    raise SystemExit(supervise(["/usr/bin/bao","server","-config",str(cfg)],ROOT))
 
 if __name__=="__main__":
     try:
@@ -313,6 +325,8 @@ if __name__=="__main__":
     except Failure as e:
         print("OPENBAO_QA RESULT=FAIL stage="+str(e),flush=True)
         raise SystemExit(1)
+    except SystemExit:
+        raise
     except BaseException as e:
         # Never print exception messages, request bodies, environment or tracebacks.
         print("OPENBAO_QA RESULT=FAIL class="+type(e).__name__,flush=True)
