@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.32 — 2026-12-01
+- Tinder de Produtos com seis categorias persistidas separadamente da triagem original e filtros na Galeria.
+- Marca as 20 fotos pendentes somente após plano exato e confirmação, sem exigir prévia.
+- Limpeza física seletiva com plano de arquivos, confirmação literal, verificação da decisão, quarentena, purga e auditoria por foto; falhas interrompem o lote.
+- Contadores refletem somente fotografias ainda presentes no inventário.
+
 ## 0.1.31 — 2026-11-29
 - Adiciona Pular foto: não grava decisão, mantém a imagem sem classificação e avança; itens pulados podem ser revistos após finalizar a fila ou reabrir o painel.
 - Corrige sobreposição de ações quando a prévia falha (ex.: DNG com HTTP 415).

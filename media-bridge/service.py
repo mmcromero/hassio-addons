@@ -470,7 +470,7 @@ class MediaBridge:
             raise BridgeError("Caminho de quarentena inválido")
         return path
 
-    def purge_quarantined_file(self, path: str, *, apply=False, confirmation=None):
+    def purge_quarantined_file(self, path: str, *, apply=False, confirmation=None, expected_sha256=None):
         """Permanently remove one file already isolated in its operation quarantine."""
         if type(apply) is not bool:
             raise BridgeError("apply deve ser booleano")
@@ -488,6 +488,8 @@ class MediaBridge:
             if not isinstance(metadata, dict) or metadata.get("type") == "directory":
                 raise BridgeError("A purga aceita somente arquivos individuais em quarentena")
             file_hash = self.client.sha256(path)
+            if expected_sha256 is not None and not hmac.compare_digest(file_hash, expected_sha256):
+                raise BridgeError("SHA-256 divergente antes da purga; arquivo preservado", 409)
             self.client.delete_resource(path)
             try:
                 self.client.metadata(path)
@@ -619,6 +621,121 @@ class ReviewStore:
             finally:
                 os.close(fd)
         return {"ok": True, "cleared": True}
+
+
+class ProductReviewStore(ReviewStore):
+    """Second classification dimension; never overwrites triage."""
+    ALLOWED = {"KITS", "DICHAVADORES", "CAPAS_ISQUEIROS", "CASES_MOCOS",
+               "PORTA_BECK_SLICK", "OUTROS_PRODUTOS"}
+
+
+class SelectiveCleanup:
+    """Exact server-generated plan; one verified photo per request."""
+    def __init__(self, bridge, reviews, inventory):
+        self.bridge, self.reviews, self.inventory = bridge, reviews, inventory
+        self.plan = None
+
+    @staticmethod
+    def image_metadata(bridge, path):
+        path = safe_relative_path(path)
+        if path.split("/", 1)[0] not in LocalInventoryStore.ROOTS or not is_image_path(path):
+            raise BridgeError("Arquivo fora do escopo anual", 409)
+        meta = bridge.inspect(path)
+        if not isinstance(meta, dict) or not str(meta.get("type", "")).lower().startswith("image/"):
+            raise BridgeError("Arquivo não confirmado como fotografia", 415)
+        return meta
+
+    def pending_plan(self):
+        paths = self.inventory.refresh(self.bridge)["paths"]
+        latest = self.reviews.list_latest()
+        pending = [p for p in paths if p not in latest]
+        return {"paths": pending, "count": len(pending),
+                "digest": hashlib.sha256(json.dumps(pending, ensure_ascii=False).encode()).hexdigest()}
+
+    def mark_pending(self, body):
+        plan = self.pending_plan()
+        if plan["count"] != 20 or body.get("digest") != plan["digest"] or body.get("confirmation") != "MARCAR 20":
+            raise BridgeError("A fila mudou ou não contém exatamente as 20 fotos autorizadas", 409)
+        for path in plan["paths"]:
+            self.image_metadata(self.bridge, path)
+        # Replace atomically with a byte-for-byte copy of prior events plus the
+        # exact batch. No partial marking if a write fails before the rename.
+        import tempfile
+        parent = os.path.dirname(self.reviews.path) or "."
+        os.makedirs(parent, exist_ok=True)
+        tmp = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=parent, prefix=".pending-", delete=False) as out:
+                tmp = out.name
+                try:
+                    with open(self.reviews.path, "rb") as old:
+                        raw = old.read()
+                        out.write(raw)
+                        if raw and not raw.endswith(b"\n"):
+                            out.write(b"\n")
+                except FileNotFoundError:
+                    pass
+                for path in plan["paths"]:
+                    event = {"path": path, "relevance_class": "NAO_INTERESSA",
+                             "top_group": None, "updated_at": datetime.now(timezone.utc).isoformat()}
+                    out.write((json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8"))
+                os.fchmod(out.fileno(), 0o600)
+                out.flush()
+                os.fsync(out.fileno())
+            os.replace(tmp, self.reviews.path)
+        finally:
+            if tmp and os.path.exists(tmp):
+                os.unlink(tmp)
+        return {"marked": 20}
+
+    def prepare(self):
+        self.bridge._verify_write_scope()
+        paths = self.inventory.refresh(self.bridge)["paths"]
+        latest = self.reviews.list_latest()
+        selected = [p for p in paths if latest.get(p, {}).get("relevance_class") == "NAO_INTERESSA"]
+        self.plan = {"id": uuid.uuid4().hex, "paths": selected, "index": 0, "bytes": 0,
+                     "done": 0, "failed": False}
+        return {"id": self.plan["id"], "count": len(selected), "paths": selected}
+
+    def step(self, body):
+        plan = self.plan
+        if not plan or body.get("id") != plan["id"] or body.get("confirmation") != "EXCLUIR":
+            raise BridgeError("Plano expirado ou confirmação inválida", 409)
+        if plan["failed"]:
+            raise BridgeError("Lote interrompido; confira a auditoria antes de gerar outro plano", 409)
+        if type(body.get("index")) is not int or body["index"] != plan["index"]:
+            raise BridgeError("Índice divergente; não repita a remoção", 409)
+        if plan["index"] >= len(plan["paths"]):
+            return {"done": plan["done"], "total": len(plan["paths"]), "bytes": plan["bytes"], "complete": True}
+        path = plan["paths"][plan["index"]]
+        destination = None
+        try:
+            latest = self.reviews.list_latest().get(path, {})
+            if latest.get("relevance_class") != "NAO_INTERESSA":
+                raise BridgeError("Classificação mudou; arquivo preservado", 409)
+            meta = self.image_metadata(self.bridge, path)
+            receipt = self.bridge.quarantine(path, apply=True, confirmation="QUARENTENA")
+            destination = receipt["destination"]
+            try:
+                self.bridge.inspect(path)
+            except BridgeError as exc:
+                if exc.status != 404:
+                    raise
+            else:
+                raise BridgeError("Origem ainda existe após movimentação", 502)
+            self.bridge.purge_quarantined_file(destination, apply=True, confirmation="PURGAR_QUARENTENA", expected_sha256=receipt["sha256"])
+            size = meta.get("size")
+            if type(size) is int and size >= 0:
+                plan["bytes"] += size
+            plan["done"] += 1
+            plan["index"] += 1
+            return {"done": plan["done"], "total": len(plan["paths"]), "bytes": plan["bytes"],
+                    "complete": plan["index"] == len(plan["paths"])}
+        except Exception:
+            plan["failed"] = True
+            self.bridge.audit.write({"action": "selective_cleanup", "result": "failed",
+                                     "source": path, "destination": destination, "plan_id": plan["id"]})
+            raise BridgeError("Limpeza interrompida. Consulte a auditoria e a quarentena antes de repetir.", 409)
 
 
 class LocalInventoryStore:
@@ -859,6 +976,9 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
     manifest_store = manifest_store or ManifestSnapshotStore("/tmp/media-bridge-manifest-test.json")
     decision_queue = decision_queue or DecisionQueue("/tmp/media-bridge-decisions-test.jsonl")
     inventory_store = inventory_store or LocalInventoryStore("/tmp/media-bridge-inventory-test.json")
+    reviews.lock = threading.RLock()
+    product_reviews = ProductReviewStore(os.path.join(os.path.dirname(reviews.path), "product_reviews.jsonl"))
+    cleanup = SelectiveCleanup(bridge, reviews, inventory_store)
     class Handler(BaseHTTPRequestHandler):
         server_version = "UmdoislabMediaBridge/0.1"
 
@@ -975,6 +1095,7 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
                     local_reviews = reviews.list_latest()
                     counts = {"NAO_INTERESSA": 0, "UM_DOIS_LAB_PRODUTOS": 0,
                               "UM_DOIS_LAB_INSTITUCIONAL": 0}
+                    local_reviews = {path: local_reviews[path] for path in inventory["paths"] if path in local_reviews}
                     for decision in local_reviews.values():
                         category = decision.get("relevance_class")
                         if category in counts:
@@ -984,7 +1105,7 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
                     self._send(200, {"paths": inventory["paths"], "reviews": local_reviews,
                                      "total": total, "classified": classified,
                                      "pending": total - classified, "categories": counts,
-                                     "counts_by_year": inventory["counts"]})
+                                     "counts_by_year": inventory["counts"], "product_reviews": {p: v for p, v in product_reviews.list_latest().items() if local_reviews.get(p, {}).get("relevance_class") == "UM_DOIS_LAB_PRODUTOS"}})
                 elif route == "/v1/reviews":
                     self._send(200, reviews.list_latest())
                 elif route == "/v1/tinder":
@@ -1024,6 +1145,46 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
             route, allowed = self._route()
             if not allowed or route is None:
                 self._send(403, {"error": "forbidden"})
+                return
+            if route in ("/v1/products", "/v1/cleanup/pending-plan", "/v1/cleanup/mark-pending", "/v1/cleanup/prepare", "/v1/cleanup/step"):
+                # A destructive browser operation is allowed only via actual Supervisor Ingress,
+                # not the HA-MCP diagnostic proxy. Internal key auth remains supported.
+                if not self._authorized() and (not self._same_origin() or
+                        (route.startswith("/v1/cleanup/") and self.client_address[0] not in ("172.30.32.2", "::ffff:172.30.32.2"))):
+                    self._send(403, {"error": "same_origin_required"})
+                    return
+                try:
+                    length = int(self.headers.get("Content-Length", "0"))
+                    if not 0 < length <= 16384:
+                        raise BridgeError("Corpo inválido")
+                    body = json.loads(self.rfile.read(length).decode("utf-8"))
+                    if not isinstance(body, dict):
+                        raise BridgeError("JSON deve ser objeto")
+                    if bridge is None:
+                        raise BridgeError("Ponte não configurada", 503)
+                    with reviews.lock:
+                        if route == "/v1/products":
+                            path = safe_relative_path(body.get("path"))
+                            if reviews.list_latest().get(path, {}).get("relevance_class") != "UM_DOIS_LAB_PRODUTOS":
+                                raise BridgeError("Apenas fotos de produtos", 409)
+                            SelectiveCleanup.image_metadata(bridge, path)
+                            category = body.get("decision")
+                            if not isinstance(category, str) or category not in ProductReviewStore.ALLOWED:
+                                raise BridgeError("Categoria inválida")
+                            result = product_reviews.save(path, category)
+                        elif route == "/v1/cleanup/pending-plan":
+                            result = cleanup.pending_plan()
+                        elif route == "/v1/cleanup/mark-pending":
+                            result = cleanup.mark_pending(body)
+                        elif route == "/v1/cleanup/prepare":
+                            result = cleanup.prepare()
+                        else:
+                            result = cleanup.step(body)
+                    self._send(200, result)
+                except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
+                    self._send(400, {"error": "JSON inválido"})
+                except BridgeError as exc:
+                    self._send(exc.status, {"error": str(exc)})
                 return
             if route == "/v1/tinder/reset":
                 if not self._authorized() and not self._same_origin():

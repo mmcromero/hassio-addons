@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 from http.server import ThreadingHTTPServer
 
-from service import AuditLog, BridgeError, DecisionQueue, FileBrowserClient, LocalInventoryStore, ManifestSnapshotStore, MediaBridge, N8nManifestClient, ReviewStore, build_handler, safe_relative_path
+from service import AuditLog, BridgeError, DecisionQueue, FileBrowserClient, LocalInventoryStore, ManifestSnapshotStore, MediaBridge, N8nManifestClient, ReviewStore, ProductReviewStore, SelectiveCleanup, build_handler, safe_relative_path
 
 
 class FakeClient:
@@ -506,7 +506,7 @@ class GalleryStaticTests(unittest.TestCase):
                     self.assertIn('tinderPaths.slice(1,TINDER_LOOKAHEAD+1)', body)
                     self.assertIn('reviews[path]=d;tinderPaths.shift();counters()', body)
                     self.assertNotIn('refreshCounters', body)
-                    save = body.split('async function tinderSave(decision){', 1)[1].split('$("tinderNo").onclick=', 1)[0]
+                    save = body.split('async function tinderSave(decision){', 1)[1].split('async function productSave', 1)[0]
                     self.assertNotIn('v1/media', save)
                     self.assertLess(save.index('Gravação não confirmada'), save.index('tinderPaths.shift()'))
                     self.assertIn('id="tinderSkip"', body)
@@ -515,7 +515,7 @@ class GalleryStaticTests(unittest.TestCase):
                     self.assertIn('&&!tinderSkipped.has(path)', body)
                     self.assertIn('puladas nesta sessão', body)
                     self.assertIn('catch{/* Continuar antecipando as outras fotos. */}', body)
-                    skip = body.split('async function tinderSkip(){', 1)[1].split('$("tinderNo").onclick=', 1)[0]
+                    skip = body.split('async function tinderSkip(){', 1)[1].split('async function productSave', 1)[0]
                     self.assertNotIn('request(', skip)
                     self.assertNotIn('reviews[', skip)
                     self.assertIn('await tinderShow()', skip)
@@ -807,3 +807,77 @@ class TinderTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class PostTriageTests(unittest.TestCase):
+    def test_product_categories_do_not_replace_triage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = ReviewStore(os.path.join(tmp, "reviews.jsonl"))
+            p = ProductReviewStore(os.path.join(tmp, "product_reviews.jsonl"))
+            path = "Fotos de 2023/a.jpg"
+            r.save(path, "UM_DOIS_LAB_PRODUTOS")
+            for category in p.ALLOWED:
+                p.save(path, category)
+                self.assertEqual(p.list_latest()[path]["relevance_class"], category)
+            self.assertEqual(r.list_latest()[path]["relevance_class"], "UM_DOIS_LAB_PRODUTOS")
+            with self.assertRaises(BridgeError):
+                p.save(path, "NAO_INTERESSA")
+
+    def test_twenty_pending_exact_count_and_digest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = ReviewStore(os.path.join(tmp, "reviews.jsonl"))
+            inv = LocalInventoryStore(os.path.join(tmp, "inventory.json"))
+            paths = ["Fotos de 2023/%d.dng" % i for i in range(20)]
+            class Client(FakeClient):
+                def list_items(self, path):
+                    return {"files": [p.split("/")[-1] for p in paths if p.startswith(path + "/")]}
+            b = MediaBridge(Client(), AuditLog(os.path.join(tmp, "audit.jsonl")), "/MIDIAS2/copia", "catalogo")
+            clean = SelectiveCleanup(b, r, inv)
+            plan = clean.pending_plan()
+            with self.assertRaises(BridgeError):
+                clean.mark_pending({"digest": "bad", "confirmation": "MARCAR 20"})
+            self.assertEqual(r.list_latest(), {})
+            self.assertEqual(clean.mark_pending({"digest": plan["digest"], "confirmation": "MARCAR 20"})["marked"], 20)
+            self.assertEqual(len(r.list_latest()), 20)
+            with self.assertRaises(BridgeError):
+                clean.mark_pending({"digest": plan["digest"], "confirmation": "MARCAR 20"})
+
+    def test_cleanup_uses_only_latest_rejected_and_stops_if_changed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = ReviewStore(os.path.join(tmp, "reviews.jsonl"))
+            inv = LocalInventoryStore(os.path.join(tmp, "inventory.json"))
+            class Client(FakeClient):
+                def list_items(self, path):
+                    return {"files": ["a.jpg", "b.jpg", "c.jpg"] if path == "Fotos de 2023" else []}
+                def move(self, source, destination):
+                    self.deleted.add(source)
+                    return super().move(source, destination)
+            client = Client()
+            b = MediaBridge(client, AuditLog(os.path.join(tmp, "audit.jsonl")), "/MIDIAS2/copia", "catalogo")
+            clean = SelectiveCleanup(b, r, inv)
+            a, bpath, c = ("Fotos de 2023/" + name for name in ("a.jpg", "b.jpg", "c.jpg"))
+            r.save(a, "NAO_INTERESSA")
+            r.save(bpath, "NAO_INTERESSA")
+            r.save(c, "UM_DOIS_LAB_INSTITUCIONAL")
+            plan = clean.prepare()
+            self.assertEqual(plan["paths"], [a, bpath])
+            with self.assertRaises(BridgeError):
+                clean.step({"id": plan["id"], "index": 0, "confirmation": "wrong"})
+            receipt = clean.step({"id": plan["id"], "index": 0, "confirmation": "EXCLUIR"})
+            self.assertEqual(receipt["done"], 1)
+            r.save(bpath, "UM_DOIS_LAB_PRODUTOS")
+            with self.assertRaises(BridgeError):
+                clean.step({"id": plan["id"], "index": 1, "confirmation": "EXCLUIR"})
+            self.assertNotIn(bpath, client.deleted)
+            self.assertNotIn(c, client.deleted)
+
+
+class PurgeHashProtectionTests(unittest.TestCase):
+    def test_purge_rejects_changed_quarantine_content(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            client = FakeClient()
+            bridge = MediaBridge(client, AuditLog(os.path.join(tmp, "audit.jsonl")), "/MIDIAS2/copia", "catalogo")
+            path = "_QUARENTENA/" + "1" * 32 + "/a.jpg"
+            with self.assertRaises(BridgeError):
+                bridge.purge_quarantined_file(path, apply=True, confirmation="PURGAR_QUARENTENA", expected_sha256="b" * 64)
+            self.assertNotIn(path, client.deleted)

@@ -1,5 +1,22 @@
 # Proveniência — Media Bridge (histórico de releases)
 
+## Candidata 0.1.32 — limpeza e categorias (01/12/2026)
+
+- Fonte: mmcromero/gerenciador-de-midias, release-candidate, SHA `7cd86e4e79fa3fa32c5b8ff6709a0ac9142523f3` (PR #30).
+- `addon/service.py` blob `dd814c4554c7848d75e6cd5f987bab145b6e0ad4`.
+- `addon/web/index.html` blob `6ad9e686aab0dd26621ad6c53275b1221c8c2232`.
+- `addon/test_service.py` blob `6fd78a06dc9b4a5ecbe19477e99e8e3d99c66529`.
+- `addon/config.yaml` blob `b1b5ed359306ce463ae3f3ef3d604a87cb7d3b80`.
+- `addon/CHANGELOG.md` blob `90fde50df088e977b6ef66fa8472e613d1614add`.
+- `addon/README.md` blob `d1c13f408ac68a0dc3f95dfaeefdddc3517b9ebd`.
+- `addon/DOCS.md` blob `41b16237fdd13e1918b3c40b1c2d3d1e7111a575`.
+- `addon/Dockerfile` blob `a94d47da829587d5163372cb27d026581389a588`.
+- Assets de distribuição oficiais preservados: icon.png a0fdd10938db1b6a65aa60469e83ed1c7c9bd33a; logo.png 7e500016222b0a5bf395be8ed17447edeb3e2af9. Não existem no diretório addon/ da fonte privada; o catálogo mantém os assets canônicos.
+- Espelhos bridge conferidos; entrypoint e assets inalterados. JS syntax PASS. Build ARM64 de contingência no Supervisor: Forja retornou oci_bases_broker_unavailable; Factory Runner HA não homologado para esta missão; Actions não autorizadas. Python/testes pendentes do build. Sem reset ou remoção de mídia na instalação.
+
+---
+
+
 ## Candidata 0.1.31 — Pular foto (29/11/2026)
 
 - Fonte: mmcromero/gerenciador-de-midias, release-candidate, SHA `65f59aa42b64a3f1391bb3f8b303d57bc2a08d7e` (PR #29).

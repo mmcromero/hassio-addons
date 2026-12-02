@@ -34,6 +34,7 @@ main{max-width:1600px;margin:auto;padding:22px clamp(12px,2vw,28px) 60px}
 @media(max-width:760px){.toolbar{grid-template-columns:1fr 1fr}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.top{padding:14px}.stats{width:100%;justify-content:space-between}.viewer{grid-template-columns:1fr}.viewerimg{min-height:260px}.viewerimg img{max-height:55vh}main{padding:14px 10px 45px}}
 @media(max-width:390px){.actions{grid-template-columns:1fr}.groups{grid-template-columns:1fr}.toolbar{grid-template-columns:1fr}}
 body.tinder-view .top{display:none}#tinderPanel{max-width:900px;margin:auto;text-align:center;padding:8px 12px 20px!important}#tinderStage{position:relative;width:100%;}#tinderPhoto{height:min(68vh,720px);width:100%;object-fit:contain;background:#17191d;border-radius:12px;display:block}#tinderActions{position:absolute;top:12px;left:12px;right:12px;display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0;align-items:stretch}#tinderActions button{min-height:68px;font-weight:800;font-size:16px;border:0;color:#fff;box-shadow:0 2px 10px #0006}#tinderActions .tinderNo{background:#a93226;height:100%}.tinderRight{display:grid;grid-template-rows:1fr 1fr;gap:10px}.tinderProducts{background:#176b42}.tinderInstitutional{background:#245b91}#tinderActions button:disabled{opacity:.55}#tinderHeading{margin:12px 0 4px;font-size:20px}#tinderProgress{margin:0 0 8px;color:#626b77;font-size:14px;font-weight:650;font-variant-numeric:tabular-nums}#tinderName{margin:0 0 8px;color:#626b77;font-size:12px;overflow-wrap:anywhere}#tinderRetry,#tinderSkip{margin-top:8px}#tinderControls{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}[hidden]{display:none!important}@media(max-width:520px){#tinderPhoto{height:min(66vh,680px)}#tinderActions{top:8px;left:8px;right:8px;gap:8px}#tinderActions button{min-height:58px;font-size:13px}.tinderRight{gap:8px}}
+nav{flex-wrap:wrap}nav button.control{width:auto;flex:1;min-width:96px}#productActions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 8px}#productActions button{background:#176b42;color:white;font-weight:700;padding:7px 5px;min-height:42px;font-size:14px}#productActions button:disabled{opacity:.55}body.product-view #tinderPhoto{height:min(48vh,560px)}#cleanupBox{border:1px solid #d9dde3;border-radius:10px;padding:12px;margin:10px 0;background:white}#cleanupBox button{width:auto;margin:4px 4px 4px 0}#cleanupStart{background:#a93226;color:white}#cleanupFiles{white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;font-size:12px}#cleanupStatus{overflow-wrap:anywhere}body.product-view #tinderControls button{width:auto;flex:1}
 </style>
 </head>
 <body>
@@ -41,16 +42,16 @@ body.tinder-view .top{display:none}#tinderPanel{max-width:900px;margin:auto;text
  <div class="brand"><div class="mark">M</div><div><h1>Gerenciador de Mídias · Acervo de Fotografias</h1><div class="sub">Galeria completa e classificação manual · Fotos de 2023 a 2026</div></div></div>
  <div class="stats"><div class="stat">Total de fotos<b id="total">—</b></div><div class="stat">Classificadas<b id="classified">—</b></div><div class="stat">Sem classificação<b id="pending">—</b></div><div class="stat">Não interessa<b id="no">—</b></div><div class="stat">Um Dois Lab Produtos<b id="products">—</b></div><div class="stat">Um Dois Lab Institucional<b id="institutional">—</b></div></div>
 </header>
-<nav style="padding:12px;display:flex;gap:10px"><button class="control" id="tinderTab">Tinder manual</button><button class="control" id="galleryTab">Galeria</button></nav><section id="tinderPanel"><div id="tinderStage"><img id="tinderPhoto" alt="Fotografia atual" hidden><div id="tinderActions" hidden><button class="control tinderNo" id="tinderNo" disabled>Não interessa</button><div class="tinderRight"><button class="control tinderProducts" id="tinderProducts" disabled>Um Dois Lab Produtos</button><button class="control tinderInstitutional" id="tinderInstitutional" disabled>Um Dois Lab Institucional</button></div></div></div><h2 id="tinderHeading">Tinder de Fotos</h2><p id="tinderProgress" role="status">Carregando acervo…</p><p id="tinderName"></p><div id="tinderControls"><button class="control" id="tinderSkip" disabled>Pular foto</button><button class="control" id="tinderRetry">Atualizar / tentar novamente</button></div><p id="tinderMessage" role="status"></p></section><main id="galleryMain" hidden>
+<nav style="padding:12px;display:flex;gap:10px"><button class="control" id="tinderTab">Tinder manual</button><button class="control" id="productTab">Tinder de Produtos</button><button class="control" id="galleryTab">Galeria</button></nav><section id="tinderPanel"><div id="productActions" hidden><button class="control" data-product-category="KITS" disabled>Kits</button><button class="control" data-product-category="DICHAVADORES" disabled>Dichavadores</button><button class="control" data-product-category="CAPAS_ISQUEIROS" disabled>Capas para isqueiros</button><button class="control" data-product-category="CASES_MOCOS" disabled>Cases e Mocós</button><button class="control" data-product-category="PORTA_BECK_SLICK" disabled>Porta beck e Slick</button><button class="control" data-product-category="OUTROS_PRODUTOS" disabled>Outros produtos</button></div><div id="tinderStage"><img id="tinderPhoto" alt="Fotografia atual" hidden><div id="tinderActions" hidden><button class="control tinderNo" id="tinderNo" disabled>Não interessa</button><div class="tinderRight"><button class="control tinderProducts" id="tinderProducts" disabled>Um Dois Lab Produtos</button><button class="control tinderInstitutional" id="tinderInstitutional" disabled>Um Dois Lab Institucional</button></div></div></div><h2 id="tinderHeading">Tinder de Fotos</h2><p id="tinderProgress" role="status">Carregando acervo…</p><p id="tinderName"></p><div id="tinderControls"><button class="control" id="tinderSkip" disabled>Pular foto</button><button class="control" id="tinderRetry">Atualizar / tentar novamente</button></div><p id="tinderMessage" role="status"></p></section><main id="galleryMain" hidden>
  <section class="toolbar">
   <select class="control" id="folder">
    <option value="">Todos os anos</option><option>Fotos de 2023</option><option>Fotos de 2024</option><option>Fotos de 2025</option><option>Fotos de 2026</option>
   </select>
   <input class="control" id="search" type="search" placeholder="Buscar pelo nome do arquivo…">
   <select class="control" id="filter"><option value="all">Todas as fotos</option><option value="pending">Sem classificação</option><option value="NAO_INTERESSA">Não interessa</option><option value="UM_DOIS_LAB_PRODUTOS">Um Dois Lab Produtos</option><option value="UM_DOIS_LAB_INSTITUCIONAL">Um Dois Lab Institucional</option></select>
-  <button class="control" id="reload">Atualizar</button>
+  <select class="control" id="productFilter" aria-label="Categoria de produto"><option value="all">Todas as categorias de produto</option><option value="pending">Produtos sem categoria</option><option value="KITS">Kits</option><option value="DICHAVADORES">Dichavadores</option><option value="CAPAS_ISQUEIROS">Capas para isqueiros</option><option value="CASES_MOCOS">Cases e Mocós</option><option value="PORTA_BECK_SLICK">Porta beck e Slick</option><option value="OUTROS_PRODUTOS">Outros produtos</option></select><button class="control" id="reload">Atualizar</button>
  </section>
- <div class="statusline"><span id="message">Carregando acervo…</span><span>Acervo completo · classificações manuais locais</span></div>
+ <details id="cleanupBox"><summary>Limpeza de arquivos — Não interessa</summary><p>Exclusão física definitiva da cópia de trabalho. Apenas fotos classificadas como Não interessa nas quatro pastas anuais.</p><button class="control" id="markPending">Marcar as 20 fotos pendentes</button><button class="control" id="cleanupPrepare">Conferir arquivos para excluir</button><p id="cleanupStatus" role="status"></p><details id="cleanupList" hidden><summary>Conferir lista de arquivos</summary><pre id="cleanupFiles"></pre></details><button class="control" id="cleanupStart" hidden>Excluir definitivamente</button><p class="notice">Mantenha esta tela aberta durante a limpeza. Se houver falha, a operação para e os arquivos em quarentena ficam disponíveis para inspeção.</p></details><div class="statusline"><span id="message">Carregando acervo…</span><span>Acervo completo · classificações manuais locais</span></div>
  <section class="grid" id="grid"></section>
  <div id="empty" class="empty" hidden>Nenhuma foto corresponde a este filtro.</div>
  <button id="more" class="more" hidden>Carregar mais fotos</button>
@@ -64,20 +65,63 @@ body.tinder-view .top{display:none}#tinderPanel{max-width:900px;margin:auto;text
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const labels={NAO_INTERESSA:"Não interessa",UM_DOIS_LAB_PRODUTOS:"Um Dois Lab Produtos",UM_DOIS_LAB_INSTITUCIONAL:"Um Dois Lab Institucional"};
  const roots=["Fotos de 2023","Fotos de 2024","Fotos de 2025","Fotos de 2026"];
+ const productLabels={"KITS":"Kits","DICHAVADORES":"Dichavadores","CAPAS_ISQUEIROS":"Capas para isqueiros","CASES_MOCOS":"Cases e Mocós","PORTA_BECK_SLICK":"Porta beck e Slick","OUTROS_PRODUTOS":"Outros produtos"};
+ let productReviews={},productMode=false,cleanupBusy=false,cleanupPlan=null;
  let items=[],reviews={},shown=60,thumbObserver=null,tinderPaths=[],tinderBusy=false,tinderGeneration=0;
+ const post=(path,body)=>request(path,{method:"POST",body:JSON.stringify(body)});
+ const productButtons=()=>document.querySelectorAll("[data-product-category]");
+ const isProduct=p=>reviews[p]?.relevance_class==="UM_DOIS_LAB_PRODUTOS";
+ function productTag(p){return productReviews[p]&&isProduct(p)?'<span class="tag lab">'+esc(productLabels[productReviews[p].relevance_class]||"")+'</span>':""}
+ function cleanupControls(busy){cleanupBusy=busy;for(const id of ["markPending","cleanupPrepare","cleanupStart","reload","tinderTab","productTab","galleryTab"])$(id).disabled=busy}
+ async function markPending(){
+   cleanupControls(true);cleanupPlan=null;$("cleanupStart").hidden=true;
+   try{
+     const p=await post("v1/cleanup/pending-plan",{});
+     $("cleanupFiles").textContent=p.paths.join("\n");$("cleanupList").hidden=false;
+     if(p.count!==20)throw new Error("Esperadas 20 fotos; encontradas "+p.count+". Nenhuma alteração.");
+     if(!confirm("Marcar as 20 fotos pendentes da lista como Não interessa?"))return;
+     const r=await post("v1/cleanup/mark-pending",{digest:p.digest,confirmation:"MARCAR 20"});
+     $("cleanupStatus").textContent=r.marked+" fotos classificadas como Não interessa.";await load();
+   }catch(e){$("cleanupStatus").textContent=e.message}
+   finally{cleanupControls(false)}
+ }
+ async function prepareCleanup(){
+   cleanupControls(true);cleanupPlan=null;$("cleanupStart").hidden=true;
+   try{
+     const p=await post("v1/cleanup/prepare",{});cleanupPlan=p;
+     $("cleanupFiles").textContent=p.paths.join("\n");$("cleanupList").hidden=false;
+     $("cleanupStatus").textContent=p.count+" fotos selecionadas para exclusão física.";
+     $("cleanupStart").hidden=p.count===0;
+   }catch(e){$("cleanupStatus").textContent=e.message}
+   finally{cleanupControls(false)}
+ }
+ async function runCleanup(){
+   const p=cleanupPlan;if(!p||cleanupBusy)return;
+   if(prompt("Digite EXCLUIR para apagar definitivamente "+p.count+" arquivos.")!=="EXCLUIR")return;
+   cleanupControls(true);$("cleanupStart").hidden=true;
+   try{
+     for(let index=0;index<p.count;index++){
+       const r=await post("v1/cleanup/step",{id:p.id,index,confirmation:"EXCLUIR"});
+       if(r.done!==index+1)throw new Error("Recibo divergente; operação interrompida.");
+       $("cleanupStatus").textContent=r.done+" de "+r.total+" arquivos excluídos.";
+       if(r.complete)$("cleanupStatus").textContent+=" Soma dos tamanhos informados: "+(r.bytes/1048576).toFixed(1)+" MiB.";
+     }
+   }catch(e){$("cleanupStatus").textContent+=" Interrompido: "+e.message}
+   finally{cleanupPlan=null;await load();cleanupControls(false)}
+ }
  async function request(path,opts={}){const r=await fetch(api(path),{cache:"no-store",...opts,headers:{"Content-Type":"application/json",...(opts.headers||{})}});if(!r.ok){let m="HTTP "+r.status;try{m=(await r.json()).error||m}catch{}throw new Error(m)}return r.json()}
  const relPath=x=>String(x.path||"").replace(/^\/+/, "");
  function categoryCounts(){const c={NAO_INTERESSA:0,UM_DOIS_LAB_PRODUTOS:0,UM_DOIS_LAB_INSTITUCIONAL:0};for(const r of Object.values(reviews)){if(c[r.relevance_class]!==undefined)c[r.relevance_class]++}return c}
  function counters(){const c=categoryCounts(),total=items.length,known=new Set(items.map(relPath)),classified=Object.keys(reviews).filter(p=>known.has(p)).length;$("total").textContent=total.toLocaleString("pt-BR");$("classified").textContent=classified.toLocaleString("pt-BR");$("pending").textContent=Math.max(0,total-classified).toLocaleString("pt-BR");$("no").textContent=c.NAO_INTERESSA.toLocaleString("pt-BR");$("products").textContent=c.UM_DOIS_LAB_PRODUTOS.toLocaleString("pt-BR");$("institutional").textContent=c.UM_DOIS_LAB_INSTITUCIONAL.toLocaleString("pt-BR")}
  function badge(path){const r=reviews[path];return r?'<span class="tag '+(r.relevance_class==="NAO_INTERESSA"?"no":"lab")+'">'+esc(labels[r.relevance_class]||r.relevance_class)+'</span>':'<span class="tag review">Sem classificação</span>'}
- function current(){const term=$("search").value.trim().toLocaleLowerCase("pt-BR"),filter=$("filter").value,folder=$("folder").value;return items.filter(x=>{const p=relPath(x),r=reviews[p];if(folder&&!p.startsWith(folder+"/"))return false;if(term&&!p.toLocaleLowerCase("pt-BR").includes(term))return false;if(filter==="pending"&&r)return false;if(filter!=="all"&&filter!=="pending"&&r?.relevance_class!==filter)return false;return true})}
- function card(x){const p=relPath(x);return '<article class="card"><div class="thumb" data-preview="'+esc(p)+'"><span class="placeholder">Carregando miniatura…</span></div><div class="info"><div class="filename">'+esc(p.split("/").pop())+'</div><div class="filepath">'+esc(p)+'</div>'+badge(p)+'</div></article>'}
+ function current(){const term=$("search").value.trim().toLocaleLowerCase("pt-BR"),filter=$("filter").value,folder=$("folder").value;return items.filter(x=>{const p=relPath(x),r=reviews[p];if(folder&&!p.startsWith(folder+"/"))return false;if(term&&!p.toLocaleLowerCase("pt-BR").includes(term))return false;if(filter==="pending"&&r)return false;if(filter!=="all"&&filter!=="pending"&&r?.relevance_class!==filter)return false;const pf=$("productFilter").value;if(pf!=="all"&&(!isProduct(p)||(pf==="pending"?!!productReviews[p]:productReviews[p]?.relevance_class!==pf)))return false;return true})}
+ function card(x){const p=relPath(x);return '<article class="card"><div class="thumb" data-preview="'+esc(p)+'"><span class="placeholder">Carregando miniatura…</span></div><div class="info"><div class="filename">'+esc(p.split("/").pop())+'</div><div class="filepath">'+esc(p)+'</div>'+badge(p)+productTag(p)+'</div></article>'}
  function observeThumbs(){if(thumbObserver)thumbObserver.disconnect();thumbObserver=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){thumbObserver.unobserve(e.target);loadThumb(e.target)}},{rootMargin:"250px"});document.querySelectorAll("[data-preview]").forEach(el=>thumbObserver.observe(el))}
  async function openViewer(path){$("modal").classList.add("open");$("viewname").textContent=path.split("/").pop();$("viewpath").textContent=path;$("viewstatus").outerHTML=badge(path).replace('<span class="tag','<span id="viewstatus" class="tag');$("viewsuggestion").innerHTML="";$("viewactions").innerHTML="";$("large").src="";try{const d=await request("v1/preview?size=large&path="+encodeURIComponent(path));$("large").src="data:"+d.mime+";base64,"+d.base64}catch(e){$("large").alt="Pré-visualização indisponível: "+e.message}}
  async function loadThumb(el){const p=el.dataset.preview;try{const d=await request("v1/preview?size=small&path="+encodeURIComponent(p));const img=document.createElement("img");img.alt="Miniatura de "+p.split("/").pop();img.src="data:"+d.mime+";base64,"+d.base64;el.replaceChildren(img)}catch(e){el.innerHTML='<span class="placeholder">Prévia indisponível</span>'}el.onclick=()=>openViewer(p)}
  function render(){const list=current();$("grid").innerHTML=list.slice(0,shown).map(card).join("");$("empty").hidden=list.length!==0;$("more").hidden=list.length<=shown;$("message").textContent=list.length.toLocaleString("pt-BR")+" fotos nesta visualização · "+Math.min(shown,list.length).toLocaleString("pt-BR")+" exibidas";observeThumbs();counters()}
- async function load(){shown=60;$("reload").disabled=true;$("message").textContent="Lendo acervo local…";try{const d=await request("v1/media");items=d.paths.map(path=>({path}));reviews=d.reviews||{};render()}catch(e){$("grid").innerHTML='<div class="error">Não foi possível carregar o acervo: '+esc(e.message)+'</div>';$("message").textContent="Falha ao carregar"}finally{$("reload").disabled=false}}
- function tinderEnable(v){$("tinderNo").disabled=!v;$("tinderProducts").disabled=!v;$("tinderInstitutional").disabled=!v}
+ async function load(){shown=60;$("reload").disabled=true;$("message").textContent="Lendo acervo local…";try{const d=await request("v1/media");items=d.paths.map(path=>({path}));reviews=d.reviews||{};productReviews=d.product_reviews||{};render()}catch(e){$("grid").innerHTML='<div class="error">Não foi possível carregar o acervo: '+esc(e.message)+'</div>';$("message").textContent="Falha ao carregar"}finally{$("reload").disabled=false}}
+ function tinderEnable(v){$("tinderNo").disabled=!v;$("tinderProducts").disabled=!v;$("tinderInstitutional").disabled=!v;for(const b of productButtons())b.disabled=!v}
  // Cache privado, temporário e limitado à foto atual + três próximas.
  const TINDER_LOOKAHEAD=3;
  const tinderBuffer=new Map();
@@ -123,8 +167,8 @@ body.tinder-view .top{display:none}#tinderPanel{max-width:900px;margin:auto;text
    }finally{if(epoch===tinderWarmEpoch)tinderWarming=false}
  }
  function tinderProgress(){
-   const classified=items.filter(x=>Object.prototype.hasOwnProperty.call(reviews,relPath(x))).length;
-   $("tinderProgress").textContent=classified+" de "+items.length+" classificadas"+(tinderSkipped.size?" · "+tinderSkipped.size+" puladas nesta sessão":"");
+   const relevant=productMode?items.filter(x=>isProduct(relPath(x))):items;const classified=relevant.filter(x=>Object.prototype.hasOwnProperty.call(productMode?productReviews:reviews,relPath(x))).length;
+   $("tinderProgress").textContent=classified+" de "+relevant.length+" classificadas"+(tinderSkipped.size?" · "+tinderSkipped.size+" puladas nesta sessão":"");
  }
  function tinderFinishBusy(){
    tinderBusy=false;$("tinderRetry").disabled=false;$("tinderSkip").disabled=!tinderPaths.length;
@@ -134,20 +178,20 @@ body.tinder-view .top{display:none}#tinderPanel{max-width:900px;margin:auto;text
    tinderEnable(false);tinderTrim();tinderProgress();
    $("tinderName").textContent=path||"";
    $("tinderMessage").textContent=path?"":(tinderSkipped.size?"Fotos puladas continuam sem classificação. Atualize para revê-las.":"Todas as fotografias já têm classificação.");
-   if(!path){$("tinderActions").hidden=true;$("tinderPhoto").hidden=true;$("tinderPhoto").removeAttribute("src");return}
+   if(!path){$("tinderActions").hidden=true;$("productActions").hidden=true;$("tinderPhoto").hidden=true;$("tinderPhoto").removeAttribute("src");return}
    if($("tinderPanel").hidden)return;
    if(!tinderBuffer.get(path)?.ready){
-     $("tinderPhoto").hidden=true;$("tinderActions").hidden=true;$("tinderMessage").textContent="Carregando foto…";
+     $("tinderPhoto").hidden=true;$("tinderActions").hidden=true;$("productActions").hidden=true;$("tinderMessage").textContent="Carregando foto…";
    }
    try{
      const img=await tinderPreview(path);
      if(generation!==tinderGeneration||$("tinderPanel").hidden)return;
      img.id="tinderPhoto";img.hidden=false;
      const previous=$("tinderPhoto");if(previous!==img)previous.replaceWith(img);
-     $("tinderActions").hidden=false;$("tinderMessage").textContent="";tinderEnable(true);
+     $("tinderActions").hidden=productMode;$("productActions").hidden=!productMode;$("tinderMessage").textContent="";tinderEnable(true);
    }catch(e){
      if(generation===tinderGeneration){
-       $("tinderPhoto").hidden=true;$("tinderActions").hidden=true;
+       $("tinderPhoto").hidden=true;$("tinderActions").hidden=true;$("productActions").hidden=true;
        $("tinderMessage").textContent="Prévia indisponível: "+e.message+". Você pode pular esta foto sem classificá-la.";
      }
    }
@@ -157,14 +201,14 @@ body.tinder-view .top{display:none}#tinderPanel{max-width:900px;margin:auto;text
    if(tinderBusy)return;
    tinderBusy=true;++tinderGeneration;tinderClearBuffer();tinderEnable(false);
    $("tinderRetry").disabled=true;$("tinderSkip").disabled=true;
-   $("tinderPhoto").hidden=true;$("tinderActions").hidden=true;
+   $("tinderPhoto").hidden=true;$("tinderActions").hidden=true;$("productActions").hidden=true;
    $("tinderMessage").textContent="Lendo fotografias sem classificação…";
    try{
      const d=await request("v1/media");
-     items=d.paths.map(path=>({path}));reviews=d.reviews||{};
+     items=d.paths.map(path=>({path}));reviews=d.reviews||{};productReviews=d.product_reviews||{};
      if(revisit)tinderSkipped.clear();
-     for(const path of tinderSkipped)if(!d.paths.includes(path)||Object.prototype.hasOwnProperty.call(reviews,path))tinderSkipped.delete(path);
-     tinderPaths=d.paths.filter(path=>!Object.prototype.hasOwnProperty.call(reviews,path)&&!tinderSkipped.has(path));
+     for(const path of tinderSkipped)if(!d.paths.includes(path)||Object.prototype.hasOwnProperty.call(productMode?productReviews:reviews,path))tinderSkipped.delete(path);
+     tinderPaths=productMode?d.paths.filter(path=>isProduct(path)&&!productReviews[path]&&!tinderSkipped.has(path)):d.paths.filter(path=>!Object.prototype.hasOwnProperty.call(reviews,path)&&!tinderSkipped.has(path));
      counters();await tinderShow();
    }catch(e){tinderPaths=[];$("tinderMessage").textContent="Falha ao carregar: "+e.message}
    finally{tinderFinishBusy()}
@@ -188,9 +232,23 @@ body.tinder-view .top{display:none}#tinderPanel{max-width:900px;margin:auto;text
      await tinderShow();
    }finally{tinderFinishBusy()}
  }
+ async function productSave(decision){
+   if(tinderBusy||!productMode||!tinderPaths.length)return;
+   const path=tinderPaths[0];tinderBusy=true;tinderEnable(false);$("tinderRetry").disabled=true;$("tinderSkip").disabled=true;
+   try{
+     const d=await post("v1/products",{path,decision});
+     if(d.path!==path||d.relevance_class!==decision)throw new Error("Gravação não confirmada");
+     productReviews[path]=d;tinderPaths.shift();await tinderShow();
+   }catch(e){$("tinderMessage").textContent="Falha: "+e.message;tinderEnable(true)}
+   finally{tinderFinishBusy()}
+ }
+ for(const b of productButtons())b.onclick=()=>productSave(b.dataset.productCategory);
+ $("markPending").onclick=markPending;$("cleanupPrepare").onclick=prepareCleanup;$("cleanupStart").onclick=runCleanup;
+ $("productFilter").onchange=()=>{shown=60;render()};
  $("tinderNo").onclick=()=>tinderSave("NAO_INTERESSA");$("tinderProducts").onclick=()=>tinderSave("UM_DOIS_LAB_PRODUTOS");$("tinderInstitutional").onclick=()=>tinderSave("UM_DOIS_LAB_INSTITUCIONAL");$("tinderRetry").onclick=()=>tinderLoad(!tinderPaths.length);$("tinderSkip").onclick=tinderSkip;
- $("tinderTab").onclick=()=>{if(tinderBusy)return;document.body.classList.add("tinder-view");$("galleryMain").hidden=true;$("tinderPanel").hidden=false;tinderLoad()};
- $("galleryTab").onclick=()=>{if(tinderBusy)return;++tinderGeneration;tinderClearBuffer();document.body.classList.remove("tinder-view");$("tinderPanel").hidden=true;$("galleryMain").hidden=false;load()};
+ function openTinder(mode){if(tinderBusy||cleanupBusy)return;productMode=mode;tinderSkipped.clear();document.body.classList.add("tinder-view");document.body.classList.toggle("product-view",mode);$("tinderHeading").textContent=mode?"Tinder de Produtos":"Tinder de Fotos";$("galleryMain").hidden=true;$("tinderPanel").hidden=false;tinderLoad()}
+ $("tinderTab").onclick=()=>openTinder(false);$("productTab").onclick=()=>openTinder(true);
+ $("galleryTab").onclick=()=>{if(tinderBusy||cleanupBusy)return;++tinderGeneration;tinderClearBuffer();document.body.classList.remove("tinder-view","product-view");$("tinderPanel").hidden=true;$("galleryMain").hidden=false;load()};
  $("folder").onchange=()=>{shown=60;render()};$("reload").onclick=load;$("search").oninput=()=>{shown=60;render()};$("filter").onchange=()=>{shown=60;render()};$("more").onclick=()=>{shown+=60;render()};
  $("close").onclick=()=>$("modal").classList.remove("open");$("modal").onclick=e=>{if(e.target===$("modal"))$("modal").classList.remove("open")};document.onkeydown=e=>{if(e.key==="Escape")$("modal").classList.remove("open")};
  document.body.classList.add("tinder-view");

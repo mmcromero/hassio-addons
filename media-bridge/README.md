@@ -1,32 +1,11 @@
 # Fábrica de Ideias - Gerenciador de Mídias
 
-Galeria visual e painel de revisão humana do acervo UmDoisLab no MIDIAS2, integrado à ponte autenticada do FileBrowser Quantum.
+## Operação vigente — Tinder manual e organização pós-triagem
 
-## Segurança
+O acervo de trabalho fica em MIDIAS2/UMDOISLAB-ACERVO. O Tinder e a Galeria usam exclusivamente o inventário das quatro pastas anuais (2023–2026) e decisões locais em /data/reviews.jsonl. A segunda triagem usa /data/product_reviews.jsonl e não substitui a primeira. Categorias: Kits, Dichavadores, Capas para isqueiros, Cases e Mocós, Porta beck e Slick, Outros produtos. Nenhuma dependência de n8n ou IA.
 
-- Não monta `/media`, não recebe acesso direto ao filesystem do host e não solicita privilégios.
-- Não publica porta no host; a porta 8090/tcp fica disponível somente na rede interna do Home Assistant.
-- Interface acessível pelo Ingress do Home Assistant na porta interna 8090; peer do Supervisor e cabeçalho dinâmico de sessão são validados.\n- Operações de arquivo continuam restritas à chave privada da ponte; a galeria não expõe movimentação, quarentena ou purga.
-- Sem credenciais, inicia em modo seguro: health responde `configured=false`; operações respondem 503.
-- Usa conta técnica não administradora do FileBrowser, com escopo único limitado à pasta final da cópia de trabalho.
-- Não existe exclusão genérica: a purga definitiva é restrita a arquivos individuais previamente movidos para `_QUARENTENA/<operation-id>/`, com SHA-256 e auditoria.
-- Movimentações aceitam apenas arquivos individuais e verificam SHA-256 antes/depois.
-- A pasta dos originais no Windows permanece fora do escopo.
+Na Galeria, a área Limpeza permite conferir a lista das 20 pendentes, marcar apenas o lote exato e preparar a exclusão dos arquivos classificados como Não interessa. A exclusão requer confirmação literal e verifica o estado de cada arquivo, a identidade técnica, a movimentação para quarentena e a ausência após a purga. Falha interrompe a sequência. A pasta original no Windows fica fora do escopo. As decisões persistentes permanecem no histórico; os contadores refletem apenas arquivos presentes.
 
-## Galeria 0.1.7\n\n- Navegação pelas pastas do acervo, miniaturas sob demanda, busca local e visualização ampliada.\n- Revisão humana: 1-2_LAB, NAO_INTERESSA e REVISAR.\n- Para 1-2_LAB, exige grupo MINIATURAS_3D, BRINCOS ou INSTITUCIONAL.\n- Decisões append-only em /data/reviews.jsonl, com permissão 0600.\n- A galeria não move, renomeia, coloca em quarentena ou exclui arquivos.\n\n## Galeria integrada ao manifesto n8n — 0.1.15+
+O navegador usa Ingress autenticado, sem acesso a tokens. As operações genéricas de arquivo exigem chave privada; apenas a limpeza seletiva, limitada ao plano gerado pelo servidor, pode ser acionada pelo Ingress real com confirmação. O proxy diagnóstico não executa essa operação sem chave. Não monta /media e não publica porta no host.
 
-- O n8n permanece como fonte oficial das classificações e decisões humanas.
-- O workflow ativo envia periodicamente um snapshot agrupado do manifesto para o Media Bridge por HTTP interno autenticado com X-Bridge-Key.
-- O Media Bridge mantém o snapshot em /data/manifest.json, escrita atômica e permissão 0600. A cópia local é cache de leitura; não substitui o manifesto.
-- A galeria lê o cache local, exibe sugestão da IA, justificativa, confiança, miniaturas e estado real da sincronização.
-- Decisões humanas entram em /data/decisions.jsonl, fila append-only persistente com permissão 0600.
-- O n8n consulta a fila, atualiza cada linha do manifesto pelo ID, relê os registros e só então envia ACK. A interface distingue decisão aguardando sincronização de decisão confirmada.
-- O navegador nunca recebe a chave. Não há webhooks experimentais expostos nem chamadas do Media Bridge para o n8n.
-- O workflow de classificação automática permanece desativado; sincronizar o manifesto não dispara IA nem reclassificação em massa.
-- O acervo de brincos permanece fora da galeria nesta etapa.
-
-## Estado inicial
-
-O add-on pode ser instalado antes da conclusão da cópia. Deixe token, escopo e chave da ponte vazios. Nesse estado, o serviço não chama o FileBrowser e não altera nenhum arquivo.
-
-Consulte [DOCS.md](DOCS.md) para configurar a identidade técnica depois que a transferência terminar e a pasta final estiver definida.
+Consulte DOCS.md para configuração e operação. A documentação de integração n8n anterior permanece no histórico Git e não rege o fluxo manual atual.
