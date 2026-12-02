@@ -46,6 +46,22 @@ if [ -e "$CACHE_FILE" ]; then
   chown portal:portal "$CACHE_FILE"
   chmod 0600 "$CACHE_FILE"
 fi
+# MCP Kanban: opt-in explícito, sem novos ports e sem reutilizar tokens existentes.
+KANBAN_MCP_ENABLED="$(jq -r '.kanban_mcp_enabled == true' "$OPTIONS_FILE")"
+KANBAN_MCP_ALLOW_N8N="$(jq -r '.kanban_mcp_allow_n8n == true' "$OPTIONS_FILE")"
+KANBAN_MCP_GRANTS_JSON=""
+KANBAN_MCP_JOURNAL_DIR="/data/kanban-agent-journal"
+if [ "$KANBAN_MCP_ENABLED" = true ]; then
+  if [ -L "$KANBAN_MCP_JOURNAL_DIR" ] || { [ -e "$KANBAN_MCP_JOURNAL_DIR" ] && [ ! -d "$KANBAN_MCP_JOURNAL_DIR" ]; }; then
+    echo "[WARN] MCP Kanban desativado: diretório de journal inválido" >&2
+    KANBAN_MCP_ENABLED=false
+  elif mkdir -p "$KANBAN_MCP_JOURNAL_DIR" && chown portal:portal "$KANBAN_MCP_JOURNAL_DIR" && chmod 0700 "$KANBAN_MCP_JOURNAL_DIR"; then
+    KANBAN_MCP_GRANTS_JSON="$(jq -r '.kanban_mcp_grants_json // empty' "$OPTIONS_FILE")"
+  else
+    echo "[WARN] MCP Kanban desativado: journal indisponível" >&2
+    KANBAN_MCP_ENABLED=false
+  fi
+fi
 SUPERVISOR_READ_TOKEN="${SUPERVISOR_TOKEN:-}"
 # A credencial do Supervisor é entregue somente ao bridge dedicado.
 # O papel "default" autoriza leitura de status/info, sem privilégios manager.
@@ -77,4 +93,8 @@ exec su-exec portal:portal env -i \
   N8N_INTERNAL_PEER="$N8N_INTERNAL_PEER" \
   FACTORY_RUNNER_DISPATCH_TOKEN="$FACTORY_RUNNER_DISPATCH_TOKEN" \
   PORTAL_GITHUB_CACHE_PATH="$CACHE_FILE" \
+  PORTAL_KANBAN_MCP_ENABLED="$KANBAN_MCP_ENABLED" \
+  PORTAL_KANBAN_MCP_ALLOW_N8N="$KANBAN_MCP_ALLOW_N8N" \
+  PORTAL_KANBAN_MCP_GRANTS_JSON="$KANBAN_MCP_GRANTS_JSON" \
+  PORTAL_KANBAN_MCP_JOURNAL_DIR="$KANBAN_MCP_JOURNAL_DIR" \
   node /app/server/index.mjs

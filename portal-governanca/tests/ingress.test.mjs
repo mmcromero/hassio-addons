@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {getIngressBasePath,isAllowedPostPath,isIngressPeer,isLoopbackPeer,isN8nPeer,normalizePeerAddress,stripIngressPath} from "../server/ingress.mjs";
+import {getIngressBasePath,isAllowedPostPath,isIngressPeer,isLoopbackPeer,isN8nPeer,isKanbanMcpPeer,normalizePeerAddress,stripIngressPath} from "../server/ingress.mjs";
 describe("fronteira de confiança do Home Assistant Ingress",()=>{
  it("normaliza IPv4 mapeado em IPv6 e valida o peer real",()=>{
   expect(normalizePeerAddress("::ffff:172.30.32.2")).toBe("172.30.32.2");
@@ -49,3 +49,12 @@ describe("fronteira de confiança do Home Assistant Ingress",()=>{
  });
 
 });
+ it("mantém MCP restrito ao loopback ou peer n8n autorizado, nunca Ingress",()=>{
+  expect(isKanbanMcpPeer("127.0.0.1")).toBe(true);
+  expect(isKanbanMcpPeer("172.30.33.13",{n8nPeer:"172.30.33.13"})).toBe(false);
+  expect(isKanbanMcpPeer("::ffff:172.30.33.13",{allowN8n:true,n8nPeer:"172.30.33.13"})).toBe(true);
+  expect(isKanbanMcpPeer("172.30.33.14",{allowN8n:true,n8nPeer:"172.30.33.13"})).toBe(false);
+  expect(isKanbanMcpPeer("172.30.32.2",{allowN8n:true,n8nPeer:"172.30.32.2"})).toBe(false);
+  expect(isKanbanMcpPeer("192.168.1.2",{allowN8n:true,n8nPeer:"192.168.1.2"})).toBe(false);
+  expect(isAllowedPostPath("/internal/kanban-mcp")).toBe(false);
+ });

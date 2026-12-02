@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {mkdtemp,readFile,rm,writeFile,chmod} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {createKanbanMcpHandler,readKanbanGrants} from '../server/kanban-mcp.mjs';
+import {createKanbanMcpHandler,readKanbanGrants,parseKanbanGrants} from '../server/kanban-mcp.mjs';
 import {createAgentJournal} from '../server/kanban-agent.mjs';
 it('authenticates grants, isolates sessions, and checks revocation per request',async()=>{
  let now=1000,calls=0;
@@ -50,4 +50,13 @@ it('persists intent and rejects concurrent journals; validates grant file permis
   const file=join(dir,'grants.json');await writeFile(file,JSON.stringify({version:1,grants:[]}),{mode:0o600});expect(await readKanbanGrants(file)).toEqual([]);
   await chmod(file,0o644);await expect(readKanbanGrants(file)).rejects.toThrow('GRANT_FILE_INVALID');
  }finally{await rm(dir,{recursive:true,force:true});}
+});
+
+it('accepts only hashed scoped grant settings and rejects bearer material',()=>{
+ const g={actor:'synthetic-agent',projectId:'demo',repository:'mmcromero/demo',repositoryId:'REPO',expiresAt:2000,tokenHash:'a'.repeat(64),operations:['get_board']};
+ expect(parseKanbanGrants(JSON.stringify({version:1,grants:[g]}))).toEqual([g]);
+ expect(()=>parseKanbanGrants(JSON.stringify({version:1,grants:[{...g,token:'synthetic-not-allowed'}]}))).toThrow();
+ expect(()=>parseKanbanGrants(JSON.stringify({version:1,grants:[g,g]}))).toThrow();
+ expect(()=>parseKanbanGrants(JSON.stringify({version:1,grants:[{...g,operations:['graphql']}]}))).toThrow();
+ expect(()=>parseKanbanGrants(" ".repeat(65537))).toThrow();
 });

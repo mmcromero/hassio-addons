@@ -1,3 +1,7 @@
+## 0.1.0-dev.97 — 02/12/2026
+
+- Issue #17: disponibiliza configuração opt-in de grants por hash no Supervisor e acesso interno restrito ao peer n8n já configurado, desligado por padrão. Preserva Ingress, tokens e quadros. Journal dedicado com permissões restritas. Não habilita grants de produção.
+
 ## 0.1.0-dev.96 — 02/12/2026
 
 - Corrige o teste obsoleto do catálogo de credenciais após a transição para OpenBao (Issue #12), mantendo a proibição de armazenamento de segredos no Portal. DEV.95: 263/264 testes aprovados no Supervisor, incluindo todos os novos testes Kanban da Issue #17.

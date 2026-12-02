@@ -18,8 +18,13 @@ const validGrant=g=>g&&typeof g.actor==='string'&&/^[A-Za-z0-9_.-]{1,100}$/.test
 export async function readKanbanGrants(path){
  const info=await lstat(path);
  if(!info.isFile()||info.isSymbolicLink()||(info.mode&0o077)!==0||info.size>65536)throw Error('GRANT_FILE_INVALID');
- const value=JSON.parse(await readFile(path,'utf8'));
- if(value.version!==1||!Array.isArray(value.grants)||value.grants.length>100||!value.grants.every(validGrant)||new Set(value.grants.map(g=>g.tokenHash)).size!==value.grants.length)throw Error('GRANT_FILE_INVALID');
+ return parseKanbanGrants(await readFile(path,'utf8'));
+}
+// Supervisor options contain only grant hashes, never bearer values.
+export function parseKanbanGrants(text){
+ if(typeof text!=="string"||Buffer.byteLength(text,"utf8")>65536)throw Error("GRANT_FILE_INVALID");
+ const value=JSON.parse(text);
+ if(value.version!==1||!Array.isArray(value.grants)||value.grants.length>100||!value.grants.every(g=>validGrant(g)&&Object.keys(g).every(k=>["actor","projectId","repository","repositoryId","tokenHash","expiresAt","operations"].includes(k)))||new Set(value.grants.map(g=>g.tokenHash)).size!==value.grants.length)throw Error('GRANT_FILE_INVALID');
  return value.grants;
 }
 export function createKanbanMcpHandler({domain,loadGrants,readJson,sendJson,now=()=>Date.now()}){
@@ -29,7 +34,7 @@ export function createKanbanMcpHandler({domain,loadGrants,readJson,sendJson,now=
   const send=(status,value,extra={})=>sendJson(res,status,value,{'Cache-Control':'no-store',...extra});
   const deny=status=>send(status,{error:{code:'MCP_ACCESS_DENIED'}});
   try{
-   // The outer HTTP router enforces an exact loopback peer and path. Never accept Origin.
+   // The outer router enforces an explicitly authorized internal peer and exact path. Never accept Origin.
    if(req.method!=='POST'||req.headers.origin!==undefined)return deny(403);
    const header=req.headers.authorization;
    if(typeof header!=='string'||!/^Bearer [a-f0-9]{64}$/.test(header))return deny(401);

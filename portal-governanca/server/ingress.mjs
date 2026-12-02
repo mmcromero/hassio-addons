@@ -43,6 +43,12 @@ export function isN8nPeer(value,allowedPeer){
  return Boolean(expected&&normalizePeerAddress(value)===expected);
 }
 
+// Dedicated MCP route is independent of browser Ingress; only loopback or explicit n8n peer.
+export function isKanbanMcpPeer(value,{allowN8n=false,n8nPeer=""}={}){
+ if(isLoopbackPeer(value))return true;
+ const expected=normalizePeerAddress(n8nPeer);
+ return allowN8n===true&&/^172\.30\.(?:32|33)\.(?:[0-9]{1,3})$/.test(expected)&&!isIngressPeer(expected)&&isN8nPeer(value,expected);
+}
 const POST_API_PATHS = new Set([
   "/api/v1/projects/register",
   "/api/v1/projects/quick-register",
