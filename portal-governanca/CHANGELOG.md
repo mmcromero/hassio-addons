@@ -1,3 +1,8 @@
+## 0.1.0-dev.91 — 01/12/2026
+
+- Remove somente a seção redundante Repositórios de origem da Visão geral (Issue #12). Preserva indicadores e cards, bem como os recursos dos projetos.
+- Adiciona teste de regressão dirigido.
+
 ## 0.1.0-dev.90 — 01/12/2026
 
 - Corrige as duas falhas identificadas no build Supervisor da DEV.89: um teste de UI ainda esperava o endpoint antigo e a fixture do limite global de Issues usava datas repetidas, tornando incorreta a expectativa de ordenação.

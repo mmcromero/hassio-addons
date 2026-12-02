@@ -632,9 +632,7 @@ function overview() {
         snapshot.discovery.warnings.map(w => esc(w.repository + ': ' + w.message)).join('<br>') +
         '</ds-alert>'
       : '') +
-    '<div class="section-head"><div><h2>Repositórios de origem</h2><p>Resumo da última leitura, sem executar workflows.</p></div></div><div class="repo-list">' +
-    all.map(n => repoMarkup({ fullName: n, role: 'Fonte cadastrada' })).join('') +
-    '</div></section>'
+    '</section>'
   );
 }
 

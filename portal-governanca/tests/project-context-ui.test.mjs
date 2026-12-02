@@ -10,6 +10,17 @@ const styles=fs.readFileSync(new URL("../src/styles.css",import.meta.url),"utf8"
 const kanbanCss=fs.readFileSync(new URL("../src/project-kanban.css",import.meta.url),"utf8");
 
 describe("central de projeto e contexto universal",()=>{
+ it("não repete os repositórios de origem na Visão geral",()=>{
+  const overview=main.slice(main.indexOf("function overview()"),main.indexOf("function missionStatusInfo"));
+  expect(overview).toContain("Projetos acompanhados");
+  expect(overview).toContain("Repositórios consultados");
+  expect(overview).toContain("currentProjects.map(projectCard)");
+  expect(overview).not.toContain("Repositórios de origem");
+  expect(overview).not.toContain("Resumo da última leitura, sem executar workflows.");
+  expect(overview).not.toContain("repoMarkup(");
+  expect(main).toContain("function repoMarkup(");
+ });
+
  it("mantém apenas operações globais no menu principal",()=>{
   const nav=main.slice(main.indexOf("const nav:"),main.indexOf("const app ="));
   expect(nav).toContain("Visão geral");
