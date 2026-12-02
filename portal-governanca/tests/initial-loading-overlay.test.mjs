@@ -5,13 +5,19 @@ const main=readFileSync(new URL("../src/main.ts",import.meta.url),"utf8");
 const styles=readFileSync(new URL("../src/styles.css",import.meta.url),"utf8");
 
 describe("bloqueio da carga inicial do GitHub",()=>{
-  it("bloqueia o App Shell até a primeira consulta terminar",()=>{
-    expect(main).toContain("const initialLoading = loading && !snapshot;");
+  it("bloqueia as telas de governança até a primeira consulta terminar",()=>{
+    expect(main).toContain("const initialLoading = loading && !snapshot && view !== 'tools';");
     expect(main).toContain("document.body.classList.toggle('portal-initial-loading', initialLoading);");
     expect(main).toContain("shell.inert = initialLoading;");
     expect(main).toContain("shell.setAttribute('aria-busy', initialLoading ? 'true' : 'false');");
     expect(main).toContain("if (skipLink) skipLink.inert = initialLoading;");
     expect(main).toContain("syncInitialLoadingOverlay(shell);");
+  });
+
+  it("mantém Ferramentas acessível sem depender do GitHub",()=>{
+    expect(main).toContain("const initialLoading = loading && !snapshot && view !== 'tools';");
+    expect(main).toContain("if(view==='tools'){");
+    expect(main).toContain("toolsMount={id:selectedToolId,dispose:mountTools");
   });
 
   it("mostra uma mensagem central acessível durante a carga",()=>{
@@ -23,7 +29,7 @@ describe("bloqueio da carga inicial do GitHub",()=>{
   });
 
   it("não bloqueia o Portal durante uma atualização após a primeira carga",()=>{
-    expect(main).toContain("const initialLoading = loading && !snapshot;");
+    expect(main).toContain("const initialLoading = loading && !snapshot && view !== 'tools';");
     expect(main).toContain("snapshot = await getPortfolio(force);");
     expect(main).toContain("if (loading) return;");
   });

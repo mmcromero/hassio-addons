@@ -1,3 +1,7 @@
+## 0.1.0-dev.94 — 02/12/2026
+
+- Preserva o seletor universal no cabeçalho; explicita em testes que Ferramentas não depende da carga inicial do GitHub. Correção dos dois gates DEV.93.
+
 ## 0.1.0-dev.93 — 02/12/2026
 
 - Seção Ferramentas, registro declarativo e piloto Central de Mídias com handshake Ingress e frame restrito; acesso independente preservado. Homologação real pendente.
