@@ -1,8 +1,10 @@
 # Changelog
 
-## 0.1.33-test.1 — 2026-12-02
-- Ensaio de distribuição da mesma aplicação 0.1.32 por pull de imagem OCI previamente construída na Forja 01 (AMD64/ARM64).
-- Sem alterações de funcionalidade, permissões, dados ou código. O manifesto usa a versão de ensaio e modo legacy para a imagem existente sem labels HA.
+## 0.1.33 — 2026-12-02
+- Bibliotecas por pasta mapeada em /media ou /share, sem copiar mídias; montagem somente leitura.
+- Tinder de Categorias único com cadastro, renomeação e arquivamento de categorias, Voltar e destaque da decisão anterior.
+- Catálogo SQLite independente e compatível com decisões existentes; Galeria e limpeza original preservadas.
+- Fotos e vídeos em novas bibliotecas, com reprodução conforme suporte do navegador.
 
 ## 0.1.32 — 2026-12-01
 - Tinder de Produtos com seis categorias persistidas separadamente da triagem original e filtros na Galeria.

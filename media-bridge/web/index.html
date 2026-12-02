@@ -1,258 +1,69 @@
 <!doctype html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark light">
-<title>Gerenciador de Mídias · Galeria e Tinder</title>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gerenciador de Mídias</title>
 <style>
-:root{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#20242b;background:#f4f5f7;font-synthesis:none}
-*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button{cursor:pointer}
-.top{background:#20242b;color:#fff;padding:18px clamp(16px,3vw,36px);display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:12px}.mark{width:38px;height:38px;border-radius:11px;background:#f0b44b;color:#20242b;display:grid;place-items:center;font-weight:900;font-size:19px}
-h1{font-size:19px;margin:0;font-weight:750}.sub{color:#b9c0ca;font-size:12px;margin-top:3px}.stats{display:flex;gap:18px;flex-wrap:wrap}.stat{font-size:12px;color:#cbd1d9}.stat b{display:block;color:#fff;font-size:18px;font-variant-numeric:tabular-nums}
-main{max-width:1600px;margin:auto;padding:22px clamp(12px,2vw,28px) 60px}
-.toolbar{display:grid;grid-template-columns:minmax(180px,1.2fr) minmax(160px,2fr) minmax(140px,1fr) auto;gap:10px;margin-bottom:16px}
-.control{width:100%;border:1px solid #d9dde3;background:#fff;color:#20242b;border-radius:10px;padding:11px 12px;min-height:43px}
-.statusline{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 16px;color:#626b77;font-size:13px;flex-wrap:wrap}
-.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
-.card{background:#fff;border:1px solid #e1e4e9;border-radius:13px;overflow:hidden;min-width:0;display:flex;flex-direction:column}
-.thumb{background:#e9ebef;aspect-ratio:1/1;display:grid;place-items:center;overflow:hidden;cursor:zoom-in}
-.thumb img{width:100%;height:100%;object-fit:contain;display:block}.thumb .placeholder{color:#87909c;font-size:12px}
-.info{padding:11px 11px 8px;min-width:0}.filename{font-size:12px;font-weight:650;line-height:1.35;overflow-wrap:anywhere;min-height:32px}.filepath{font-size:10px;color:#7a8490;margin-top:4px;overflow-wrap:anywhere}
-.tag{display:inline-block;font-size:10px;border-radius:20px;padding:4px 7px;background:#eef0f3;color:#59616d;margin-top:7px}
-.tag.lab{background:#e3f3e9;color:#24623c}.tag.no{background:#fce9e7;color:#9a3429}.tag.review{background:#fff1d8;color:#855400}
-.actions{padding:7px 9px 10px;display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:auto}
-.actions button,.groups button{border:1px solid #d8dde4;background:#fff;border-radius:8px;padding:8px 6px;font-size:11px;color:#303741}
-.actions button.primary{background:#20242b;color:#fff;border-color:#20242b}.actions button.warn{background:#fff5e4;border-color:#f0d49d;color:#704a0a}.actions button:disabled{opacity:.55;cursor:wait}
-.groups{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:5px;padding-top:3px}.groups button{background:#edf4ff;border-color:#cbdaf1;color:#264c7a}
-.empty,.error{padding:42px 16px;text-align:center;background:#fff;border:1px dashed #d5dbe3;border-radius:14px;color:#66707c}
-.more{display:block;margin:22px auto 0;padding:11px 22px;border:1px solid #cfd5dd;border-radius:10px;background:#fff;color:#28313b}
-.modal{position:fixed;inset:0;background:#111d;z-index:10;display:none;align-items:center;justify-content:center;padding:16px}.modal.open{display:flex}.viewer{background:#fff;border-radius:14px;max-width:1100px;width:100%;max-height:94vh;overflow:auto;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(250px,.8fr)}
-.viewerimg{background:#17191d;min-height:350px;display:grid;place-items:center}.viewerimg img{max-width:100%;max-height:88vh;object-fit:contain}.viewerinfo{padding:22px}.viewerinfo h2{font-size:16px;overflow-wrap:anywhere}.close{float:right;border:0;background:#eceff2;border-radius:50%;width:34px;height:34px;font-size:18px}
-.suggestion{margin-top:9px;padding:9px;border:1px solid #dfe5ed;border-radius:9px;background:#f7f9fc;font-size:11px;line-height:1.45;color:#46505c}.suggestionTitle{font-weight:700;color:#28313b}.suggestionReason{margin-top:5px}.suggestionNotes,.suggestionMeta{margin-top:5px;color:#737d89}.decisionDone{padding:9px 10px;font-size:10px;color:#647080;background:#f1f3f6;border-radius:8px;line-height:1.4}.notice{font-size:12px;color:#697381;line-height:1.5;margin:14px 0}.busy{opacity:.65;pointer-events:none}
-@media(max-width:1100px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media(max-width:760px){.toolbar{grid-template-columns:1fr 1fr}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.top{padding:14px}.stats{width:100%;justify-content:space-between}.viewer{grid-template-columns:1fr}.viewerimg{min-height:260px}.viewerimg img{max-height:55vh}main{padding:14px 10px 45px}}
-@media(max-width:390px){.actions{grid-template-columns:1fr}.groups{grid-template-columns:1fr}.toolbar{grid-template-columns:1fr}}
-body.tinder-view .top{display:none}#tinderPanel{max-width:900px;margin:auto;text-align:center;padding:8px 12px 20px!important}#tinderStage{position:relative;width:100%;}#tinderPhoto{height:min(68vh,720px);width:100%;object-fit:contain;background:#17191d;border-radius:12px;display:block}#tinderActions{position:absolute;top:12px;left:12px;right:12px;display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0;align-items:stretch}#tinderActions button{min-height:68px;font-weight:800;font-size:16px;border:0;color:#fff;box-shadow:0 2px 10px #0006}#tinderActions .tinderNo{background:#a93226;height:100%}.tinderRight{display:grid;grid-template-rows:1fr 1fr;gap:10px}.tinderProducts{background:#176b42}.tinderInstitutional{background:#245b91}#tinderActions button:disabled{opacity:.55}#tinderHeading{margin:12px 0 4px;font-size:20px}#tinderProgress{margin:0 0 8px;color:#626b77;font-size:14px;font-weight:650;font-variant-numeric:tabular-nums}#tinderName{margin:0 0 8px;color:#626b77;font-size:12px;overflow-wrap:anywhere}#tinderRetry,#tinderSkip{margin-top:8px}#tinderControls{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}[hidden]{display:none!important}@media(max-width:520px){#tinderPhoto{height:min(66vh,680px)}#tinderActions{top:8px;left:8px;right:8px;gap:8px}#tinderActions button{min-height:58px;font-size:13px}.tinderRight{gap:8px}}
-nav{flex-wrap:wrap}nav button.control{width:auto;flex:1;min-width:96px}#productActions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 8px}#productActions button{background:#176b42;color:white;font-weight:700;padding:7px 5px;min-height:42px;font-size:14px}#productActions button:disabled{opacity:.55}body.product-view #tinderPhoto{height:min(48vh,560px)}#cleanupBox{border:1px solid #d9dde3;border-radius:10px;padding:12px;margin:10px 0;background:white}#cleanupBox button{width:auto;margin:4px 4px 4px 0}#cleanupStart{background:#a93226;color:white}#cleanupFiles{white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;font-size:12px}#cleanupStatus{overflow-wrap:anywhere}body.product-view #tinderControls button{width:auto;flex:1}
-</style>
-</head>
-<body>
-<header class="top">
- <div class="brand"><div class="mark">M</div><div><h1>Gerenciador de Mídias · Acervo de Fotografias</h1><div class="sub">Galeria completa e classificação manual · Fotos de 2023 a 2026</div></div></div>
- <div class="stats"><div class="stat">Total de fotos<b id="total">—</b></div><div class="stat">Classificadas<b id="classified">—</b></div><div class="stat">Sem classificação<b id="pending">—</b></div><div class="stat">Não interessa<b id="no">—</b></div><div class="stat">Um Dois Lab Produtos<b id="products">—</b></div><div class="stat">Um Dois Lab Institucional<b id="institutional">—</b></div></div>
-</header>
-<nav style="padding:12px;display:flex;gap:10px"><button class="control" id="tinderTab">Tinder manual</button><button class="control" id="productTab">Tinder de Produtos</button><button class="control" id="galleryTab">Galeria</button></nav><section id="tinderPanel"><div id="productActions" hidden><button class="control" data-product-category="KITS" disabled>Kits</button><button class="control" data-product-category="DICHAVADORES" disabled>Dichavadores</button><button class="control" data-product-category="CAPAS_ISQUEIROS" disabled>Capas para isqueiros</button><button class="control" data-product-category="CASES_MOCOS" disabled>Cases e Mocós</button><button class="control" data-product-category="PORTA_BECK_SLICK" disabled>Porta beck e Slick</button><button class="control" data-product-category="OUTROS_PRODUTOS" disabled>Outros produtos</button></div><div id="tinderStage"><img id="tinderPhoto" alt="Fotografia atual" hidden><div id="tinderActions" hidden><button class="control tinderNo" id="tinderNo" disabled>Não interessa</button><div class="tinderRight"><button class="control tinderProducts" id="tinderProducts" disabled>Um Dois Lab Produtos</button><button class="control tinderInstitutional" id="tinderInstitutional" disabled>Um Dois Lab Institucional</button></div></div></div><h2 id="tinderHeading">Tinder de Fotos</h2><p id="tinderProgress" role="status">Carregando acervo…</p><p id="tinderName"></p><div id="tinderControls"><button class="control" id="tinderSkip" disabled>Pular foto</button><button class="control" id="tinderRetry">Atualizar / tentar novamente</button></div><p id="tinderMessage" role="status"></p></section><main id="galleryMain" hidden>
- <section class="toolbar">
-  <select class="control" id="folder">
-   <option value="">Todos os anos</option><option>Fotos de 2023</option><option>Fotos de 2024</option><option>Fotos de 2025</option><option>Fotos de 2026</option>
-  </select>
-  <input class="control" id="search" type="search" placeholder="Buscar pelo nome do arquivo…">
-  <select class="control" id="filter"><option value="all">Todas as fotos</option><option value="pending">Sem classificação</option><option value="NAO_INTERESSA">Não interessa</option><option value="UM_DOIS_LAB_PRODUTOS">Um Dois Lab Produtos</option><option value="UM_DOIS_LAB_INSTITUCIONAL">Um Dois Lab Institucional</option></select>
-  <select class="control" id="productFilter" aria-label="Categoria de produto"><option value="all">Todas as categorias de produto</option><option value="pending">Produtos sem categoria</option><option value="KITS">Kits</option><option value="DICHAVADORES">Dichavadores</option><option value="CAPAS_ISQUEIROS">Capas para isqueiros</option><option value="CASES_MOCOS">Cases e Mocós</option><option value="PORTA_BECK_SLICK">Porta beck e Slick</option><option value="OUTROS_PRODUTOS">Outros produtos</option></select><button class="control" id="reload">Atualizar</button>
- </section>
- <details id="cleanupBox"><summary>Limpeza de arquivos — Não interessa</summary><p>Exclusão física definitiva da cópia de trabalho. Apenas fotos classificadas como Não interessa nas quatro pastas anuais.</p><button class="control" id="markPending">Marcar as 20 fotos pendentes</button><button class="control" id="cleanupPrepare">Conferir arquivos para excluir</button><p id="cleanupStatus" role="status"></p><details id="cleanupList" hidden><summary>Conferir lista de arquivos</summary><pre id="cleanupFiles"></pre></details><button class="control" id="cleanupStart" hidden>Excluir definitivamente</button><p class="notice">Mantenha esta tela aberta durante a limpeza. Se houver falha, a operação para e os arquivos em quarentena ficam disponíveis para inspeção.</p></details><div class="statusline"><span id="message">Carregando acervo…</span><span>Acervo completo · classificações manuais locais</span></div>
- <section class="grid" id="grid"></section>
- <div id="empty" class="empty" hidden>Nenhuma foto corresponde a este filtro.</div>
- <button id="more" class="more" hidden>Carregar mais fotos</button>
-</main>
-<div class="modal" id="modal"><div class="viewer"><div class="viewerimg"><img id="large" alt="Pré-visualização da foto"></div><div class="viewerinfo"><button class="close" id="close" aria-label="Fechar">×</button><h2 id="viewname"></h2><div id="viewpath" class="filepath"></div><div id="viewstatus" class="tag"></div><div id="viewsuggestion"></div><p class="notice">Classificação manual local. A fotografia original permanece no acervo e não é movida nem apagada.</p><div id="viewactions"></div></div></div></div>
+:root{color-scheme:light;font:16px system-ui,sans-serif;--bg:#f5f6f8;--ink:#242933;--muted:#626a76;--line:#d5dbe2;--green:#176b42;--orange:#a96200}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}[hidden]{display:none!important}button,input,select{font:inherit}button,select,input{border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink);padding:9px 12px;min-height:40px}button{cursor:pointer;font-weight:600}button:disabled{opacity:.5;cursor:default}button.active{background:#263341;color:white}header{position:sticky;top:0;z-index:3;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 10px}nav,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}nav button{flex:1}.library-row{margin-top:8px;display:flex;gap:8px;align-items:center}.library-row select{flex:1;min-width:0;width:100%}main{max-width:1160px;margin:auto;padding:10px 12px 48px}h1{font-size:17px;margin:0}h2{font-size:19px;margin:10px 0}p{margin:8px 0}.muted{color:var(--muted);font-size:13px}.panel{background:white;border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.tile{min-width:0;background:white;border:1px solid var(--line);border-radius:10px;overflow:hidden}.tile img,.tile .thumb{width:100%;height:140px;object-fit:contain;background:#20242b}.tile .thumb{display:grid;place-items:center;color:white;cursor:pointer}.tile p{padding:0 8px;font-size:12px;overflow-wrap:anywhere}.tag{display:inline-block;border-radius:10px;background:#dceee4;color:#174d32;padding:4px 7px;margin:4px;font-size:12px}.tag.reject{background:#f8dfdb;color:#8f2d21}.category-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}.category-grid button{background:var(--green);color:white;min-height:45px;padding:6px;font-size:14px;overflow-wrap:anywhere}.category-grid button.selected{background:var(--orange);outline:2px solid #ffcc80;outline-offset:-3px}.stage{background:#1b1d20;border-radius:10px;display:grid;place-items:center;overflow:hidden;min-height:120px;height:clamp(120px,45dvh,550px);color:#fff}.stage img,.stage video{height:100%;width:100%;object-fit:contain;min-height:0}.stage span{padding:10px;text-align:center}.controlbar{display:flex;gap:8px;margin:8px 0}.controlbar button{flex:1}#tinderName{overflow-wrap:anywhere}#tinderProgress{font-weight:700}.filterbar{display:flex;gap:8px;flex-wrap:wrap}.filterbar>*{flex:1;min-width:140px}.folders{display:grid;gap:5px;max-height:40vh;overflow:auto}.folders button{text-align:left;overflow-wrap:anywhere}.category-row{display:flex;gap:6px;align-items:center;margin:8px 0}.category-row input{flex:1;width:0;min-width:0}.danger{background:#a93226;color:white}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:200px;overflow:auto;font-size:12px}.viewer{position:fixed;inset:0;background:#000d;z-index:10;display:grid;place-items:center;padding:12px}.viewer .panel{max-width:900px;width:100%;max-height:94dvh;overflow:auto}.viewer img,.viewer video{max-width:100%;max-height:65dvh;display:block;margin:auto}.library-entry{display:flex;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.library-entry button{flex:1;text-align:left}.error{color:#a93226;font-weight:600}.sticky-actions{position:sticky;top:102px;background:var(--bg);z-index:2;padding:2px 0}@media(max-width:600px){.category-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.stage{height:clamp(100px,38dvh,460px)}nav button{font-size:13px;padding:6px}main{padding:6px 8px 28px}.library-row button{font-size:13px;padding:7px}.category-grid button{font-size:13px;min-height:40px}.controlbar button{font-size:14px}.sticky-actions{top:100px}}
+</style></head><body>
+<header><nav><button id="libraryTab">Bibliotecas</button><button id="tinderTab">Tinder de Categorias</button><button id="galleryTab">Galeria</button></nav><div class="library-row"><select id="librarySelect" aria-label="Biblioteca atual"></select><button id="refresh">Atualizar</button></div></header>
+<main>
+<section id="librariesPanel" hidden><h2>Bibliotecas</h2><p class="muted">Cada biblioteca tem suas categorias. Os arquivos de pastas mapeadas ficam no lugar, em somente leitura.</p><div id="libraryList"></div>
+<div class="panel"><h2>Adicionar biblioteca</h2><div class="row"><select id="mount"><option value="media">Mídias (/media)</option><option value="share">Compartilhamentos (/share)</option></select><button id="folderUp">Voltar pasta</button></div><p id="folderPath" class="muted"></p><div id="folderList" class="folders"></div><p class="muted">Abra a pasta que deseja cadastrar, depois informe o nome.</p><div class="row"><input id="libraryName" placeholder="Nome da biblioteca" maxlength="80"><button id="addLibrary">Cadastrar pasta atual</button></div><p id="libraryStatus" role="status"></p></div></section>
+<section id="tinderPanel"><div class="row"><span id="tinderProgress" role="status"></span><button id="editToggle">Editar categorias</button><label class="muted"><input type="checkbox" id="reviewAll"> Revisar classificadas</label></div>
+<div id="editor" class="panel" hidden><h2>Categorias da biblioteca</h2><p class="muted">Renomear mantém as decisões. Arquivar oculta o botão, sem apagar classificações.</p><div id="categoryList"></div><div class="row"><input id="categoryName" maxlength="80" placeholder="Nova categoria"><button id="addCategory">Adicionar</button></div><button id="closeEditor">Fechar</button><p id="editorStatus" role="status"></p></div>
+<div class="sticky-actions"><div id="categoryButtons" class="category-grid"></div><div class="controlbar"><button id="tinderBack">← Voltar</button><button id="tinderSkip">Pular →</button></div></div>
+<div id="tinderStage" class="stage"><span>Carregando biblioteca…</span></div><p id="tinderName" class="muted"></p><p id="tinderMessage" role="status"></p></section>
+<section id="galleryPanel" hidden><h2>Galeria</h2><div id="galleryStats" class="muted"></div><div class="filterbar"><input id="search" type="search" placeholder="Buscar arquivo"><select id="categoryFilter" aria-label="Filtrar categoria"></select><select id="folderFilter" aria-label="Filtrar pasta"></select><select id="triageFilter" aria-label="Triagem original" hidden><option value="">Todas as decisões originais</option><option value="NAO_INTERESSA">Não interessa</option><option value="UM_DOIS_LAB_PRODUTOS">um dois lab — Produtos</option><option value="UM_DOIS_LAB_INSTITUCIONAL">um dois lab — Institucional</option><option value="pending">Sem triagem</option></select></div>
+<details id="cleanupBox" class="panel" hidden><summary>Limpeza de arquivos — Não interessa</summary><p>Somente acervo anual original. A exclusão é definitiva e não se aplica às bibliotecas cadastradas.</p><div class="row"><button id="markPending">Marcar as 20 fotos pendentes</button><button id="cleanupPrepare">Conferir arquivos para excluir</button></div><p id="cleanupStatus" role="status"></p><details id="cleanupList" hidden><summary>Conferir lista de arquivos</summary><pre id="cleanupFiles"></pre></details><button id="cleanupStart" class="danger" hidden>Excluir definitivamente</button></details>
+<div id="grid" class="grid"></div><p id="galleryMessage" role="status"></p><button id="more" hidden>Carregar mais</button></section>
+</main><div id="viewer" class="viewer" hidden><div class="panel"><button id="closeViewer">Fechar</button><div id="viewerMedia"></div><p id="viewerName"></p></div></div>
 <script>
-(()=> {
- const base=location.pathname.endsWith("/")?location.pathname:location.pathname+"/";
- const api=p=>base+p.replace(/^\//,"");
- const $=id=>document.getElementById(id);
- const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
- const labels={NAO_INTERESSA:"Não interessa",UM_DOIS_LAB_PRODUTOS:"Um Dois Lab Produtos",UM_DOIS_LAB_INSTITUCIONAL:"Um Dois Lab Institucional"};
- const roots=["Fotos de 2023","Fotos de 2024","Fotos de 2025","Fotos de 2026"];
- const productLabels={"KITS":"Kits","DICHAVADORES":"Dichavadores","CAPAS_ISQUEIROS":"Capas para isqueiros","CASES_MOCOS":"Cases e Mocós","PORTA_BECK_SLICK":"Porta beck e Slick","OUTROS_PRODUTOS":"Outros produtos"};
- let productReviews={},productMode=false,cleanupBusy=false,cleanupPlan=null;
- let items=[],reviews={},shown=60,thumbObserver=null,tinderPaths=[],tinderBusy=false,tinderGeneration=0;
- const post=(path,body)=>request(path,{method:"POST",body:JSON.stringify(body)});
- const productButtons=()=>document.querySelectorAll("[data-product-category]");
- const isProduct=p=>reviews[p]?.relevance_class==="UM_DOIS_LAB_PRODUTOS";
- function productTag(p){return productReviews[p]&&isProduct(p)?'<span class="tag lab">'+esc(productLabels[productReviews[p].relevance_class]||"")+'</span>':""}
- function cleanupControls(busy){cleanupBusy=busy;for(const id of ["markPending","cleanupPrepare","cleanupStart","reload","tinderTab","productTab","galleryTab"])$(id).disabled=busy}
- async function markPending(){
-   cleanupControls(true);cleanupPlan=null;$("cleanupStart").hidden=true;
-   try{
-     const p=await post("v1/cleanup/pending-plan",{});
-     $("cleanupFiles").textContent=p.paths.join("\n");$("cleanupList").hidden=false;
-     if(p.count!==20)throw new Error("Esperadas 20 fotos; encontradas "+p.count+". Nenhuma alteração.");
-     if(!confirm("Marcar as 20 fotos pendentes da lista como Não interessa?"))return;
-     const r=await post("v1/cleanup/mark-pending",{digest:p.digest,confirmation:"MARCAR 20"});
-     $("cleanupStatus").textContent=r.marked+" fotos classificadas como Não interessa.";await load();
-   }catch(e){$("cleanupStatus").textContent=e.message}
-   finally{cleanupControls(false)}
- }
- async function prepareCleanup(){
-   cleanupControls(true);cleanupPlan=null;$("cleanupStart").hidden=true;
-   try{
-     const p=await post("v1/cleanup/prepare",{});cleanupPlan=p;
-     $("cleanupFiles").textContent=p.paths.join("\n");$("cleanupList").hidden=false;
-     $("cleanupStatus").textContent=p.count+" fotos selecionadas para exclusão física.";
-     $("cleanupStart").hidden=p.count===0;
-   }catch(e){$("cleanupStatus").textContent=e.message}
-   finally{cleanupControls(false)}
- }
- async function runCleanup(){
-   const p=cleanupPlan;if(!p||cleanupBusy)return;
-   if(prompt("Digite EXCLUIR para apagar definitivamente "+p.count+" arquivos.")!=="EXCLUIR")return;
-   cleanupControls(true);$("cleanupStart").hidden=true;
-   try{
-     for(let index=0;index<p.count;index++){
-       const r=await post("v1/cleanup/step",{id:p.id,index,confirmation:"EXCLUIR"});
-       if(r.done!==index+1)throw new Error("Recibo divergente; operação interrompida.");
-       $("cleanupStatus").textContent=r.done+" de "+r.total+" arquivos excluídos.";
-       if(r.complete)$("cleanupStatus").textContent+=" Soma dos tamanhos informados: "+(r.bytes/1048576).toFixed(1)+" MiB.";
-     }
-   }catch(e){$("cleanupStatus").textContent+=" Interrompido: "+e.message}
-   finally{cleanupPlan=null;await load();cleanupControls(false)}
- }
- async function request(path,opts={}){const r=await fetch(api(path),{cache:"no-store",...opts,headers:{"Content-Type":"application/json",...(opts.headers||{})}});if(!r.ok){let m="HTTP "+r.status;try{m=(await r.json()).error||m}catch{}throw new Error(m)}return r.json()}
- const relPath=x=>String(x.path||"").replace(/^\/+/, "");
- function categoryCounts(){const c={NAO_INTERESSA:0,UM_DOIS_LAB_PRODUTOS:0,UM_DOIS_LAB_INSTITUCIONAL:0};for(const r of Object.values(reviews)){if(c[r.relevance_class]!==undefined)c[r.relevance_class]++}return c}
- function counters(){const c=categoryCounts(),total=items.length,known=new Set(items.map(relPath)),classified=Object.keys(reviews).filter(p=>known.has(p)).length;$("total").textContent=total.toLocaleString("pt-BR");$("classified").textContent=classified.toLocaleString("pt-BR");$("pending").textContent=Math.max(0,total-classified).toLocaleString("pt-BR");$("no").textContent=c.NAO_INTERESSA.toLocaleString("pt-BR");$("products").textContent=c.UM_DOIS_LAB_PRODUTOS.toLocaleString("pt-BR");$("institutional").textContent=c.UM_DOIS_LAB_INSTITUCIONAL.toLocaleString("pt-BR")}
- function badge(path){const r=reviews[path];return r?'<span class="tag '+(r.relevance_class==="NAO_INTERESSA"?"no":"lab")+'">'+esc(labels[r.relevance_class]||r.relevance_class)+'</span>':'<span class="tag review">Sem classificação</span>'}
- function current(){const term=$("search").value.trim().toLocaleLowerCase("pt-BR"),filter=$("filter").value,folder=$("folder").value;return items.filter(x=>{const p=relPath(x),r=reviews[p];if(folder&&!p.startsWith(folder+"/"))return false;if(term&&!p.toLocaleLowerCase("pt-BR").includes(term))return false;if(filter==="pending"&&r)return false;if(filter!=="all"&&filter!=="pending"&&r?.relevance_class!==filter)return false;const pf=$("productFilter").value;if(pf!=="all"&&(!isProduct(p)||(pf==="pending"?!!productReviews[p]:productReviews[p]?.relevance_class!==pf)))return false;return true})}
- function card(x){const p=relPath(x);return '<article class="card"><div class="thumb" data-preview="'+esc(p)+'"><span class="placeholder">Carregando miniatura…</span></div><div class="info"><div class="filename">'+esc(p.split("/").pop())+'</div><div class="filepath">'+esc(p)+'</div>'+badge(p)+productTag(p)+'</div></article>'}
- function observeThumbs(){if(thumbObserver)thumbObserver.disconnect();thumbObserver=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){thumbObserver.unobserve(e.target);loadThumb(e.target)}},{rootMargin:"250px"});document.querySelectorAll("[data-preview]").forEach(el=>thumbObserver.observe(el))}
- async function openViewer(path){$("modal").classList.add("open");$("viewname").textContent=path.split("/").pop();$("viewpath").textContent=path;$("viewstatus").outerHTML=badge(path).replace('<span class="tag','<span id="viewstatus" class="tag');$("viewsuggestion").innerHTML="";$("viewactions").innerHTML="";$("large").src="";try{const d=await request("v1/preview?size=large&path="+encodeURIComponent(path));$("large").src="data:"+d.mime+";base64,"+d.base64}catch(e){$("large").alt="Pré-visualização indisponível: "+e.message}}
- async function loadThumb(el){const p=el.dataset.preview;try{const d=await request("v1/preview?size=small&path="+encodeURIComponent(p));const img=document.createElement("img");img.alt="Miniatura de "+p.split("/").pop();img.src="data:"+d.mime+";base64,"+d.base64;el.replaceChildren(img)}catch(e){el.innerHTML='<span class="placeholder">Prévia indisponível</span>'}el.onclick=()=>openViewer(p)}
- function render(){const list=current();$("grid").innerHTML=list.slice(0,shown).map(card).join("");$("empty").hidden=list.length!==0;$("more").hidden=list.length<=shown;$("message").textContent=list.length.toLocaleString("pt-BR")+" fotos nesta visualização · "+Math.min(shown,list.length).toLocaleString("pt-BR")+" exibidas";observeThumbs();counters()}
- async function load(){shown=60;$("reload").disabled=true;$("message").textContent="Lendo acervo local…";try{const d=await request("v1/media");items=d.paths.map(path=>({path}));reviews=d.reviews||{};productReviews=d.product_reviews||{};render()}catch(e){$("grid").innerHTML='<div class="error">Não foi possível carregar o acervo: '+esc(e.message)+'</div>';$("message").textContent="Falha ao carregar"}finally{$("reload").disabled=false}}
- function tinderEnable(v){$("tinderNo").disabled=!v;$("tinderProducts").disabled=!v;$("tinderInstitutional").disabled=!v;for(const b of productButtons())b.disabled=!v}
- // Cache privado, temporário e limitado à foto atual + três próximas.
- const TINDER_LOOKAHEAD=3;
- const tinderBuffer=new Map();
- const tinderSkipped=new Set(); // Apenas nesta sessão; não grava classificação.
- let tinderWarmEpoch=0,tinderWarming=false;
- function tinderClearBuffer(){
-   ++tinderWarmEpoch;tinderWarming=false;
-   for(const entry of tinderBuffer.values())entry.controller.abort();
-   tinderBuffer.clear();
- }
- function tinderPreview(path){
-   const cached=tinderBuffer.get(path);
-   if(cached)return cached.promise;
-   const controller=new AbortController();
-   const entry={controller,promise:null,ready:false};
-   entry.promise=(async()=>{
-     const d=await request("v1/preview?size=small&path="+encodeURIComponent(path),{signal:controller.signal});
-     const img=new Image();
-     img.alt="Fotografia atual";
-     img.src="data:"+d.mime+";base64,"+d.base64;
-     await img.decode();
-     entry.ready=true;
-     return img;
-   })(); // Conservar falhas no buffer até avançar ou tentar novamente.
-   tinderBuffer.set(path,entry);
-   return entry.promise;
- }
- function tinderTrim(){
-   const keep=new Set(tinderPaths.slice(0,TINDER_LOOKAHEAD+1));
-   for(const [path,entry] of tinderBuffer)if(!keep.has(path)){entry.controller.abort();tinderBuffer.delete(path)}
- }
- async function tinderWarm(){
-   if(tinderWarming||$("tinderPanel").hidden)return;
-   tinderWarming=true;
-   const epoch=tinderWarmEpoch;
-   try{
-     // Uma requisição antecipada por vez, sem sobrecarregar o Raspberry Pi.
-     while(epoch===tinderWarmEpoch&&!$("tinderPanel").hidden){
-       const next=tinderPaths.slice(1,TINDER_LOOKAHEAD+1).find(path=>!tinderBuffer.has(path));
-       if(!next)break;
-       try{await tinderPreview(next)}catch{/* Continuar antecipando as outras fotos. */}
-     }
-   }finally{if(epoch===tinderWarmEpoch)tinderWarming=false}
- }
- function tinderProgress(){
-   const relevant=productMode?items.filter(x=>isProduct(relPath(x))):items;const classified=relevant.filter(x=>Object.prototype.hasOwnProperty.call(productMode?productReviews:reviews,relPath(x))).length;
-   $("tinderProgress").textContent=classified+" de "+relevant.length+" classificadas"+(tinderSkipped.size?" · "+tinderSkipped.size+" puladas nesta sessão":"");
- }
- function tinderFinishBusy(){
-   tinderBusy=false;$("tinderRetry").disabled=false;$("tinderSkip").disabled=!tinderPaths.length;
- }
- async function tinderShow(){
-   const generation=++tinderGeneration,path=tinderPaths[0];
-   tinderEnable(false);tinderTrim();tinderProgress();
-   $("tinderName").textContent=path||"";
-   $("tinderMessage").textContent=path?"":(tinderSkipped.size?"Fotos puladas continuam sem classificação. Atualize para revê-las.":"Todas as fotografias já têm classificação.");
-   if(!path){$("tinderActions").hidden=true;$("productActions").hidden=true;$("tinderPhoto").hidden=true;$("tinderPhoto").removeAttribute("src");return}
-   if($("tinderPanel").hidden)return;
-   if(!tinderBuffer.get(path)?.ready){
-     $("tinderPhoto").hidden=true;$("tinderActions").hidden=true;$("productActions").hidden=true;$("tinderMessage").textContent="Carregando foto…";
-   }
-   try{
-     const img=await tinderPreview(path);
-     if(generation!==tinderGeneration||$("tinderPanel").hidden)return;
-     img.id="tinderPhoto";img.hidden=false;
-     const previous=$("tinderPhoto");if(previous!==img)previous.replaceWith(img);
-     $("tinderActions").hidden=productMode;$("productActions").hidden=!productMode;$("tinderMessage").textContent="";tinderEnable(true);
-   }catch(e){
-     if(generation===tinderGeneration){
-       $("tinderPhoto").hidden=true;$("tinderActions").hidden=true;$("productActions").hidden=true;
-       $("tinderMessage").textContent="Prévia indisponível: "+e.message+". Você pode pular esta foto sem classificá-la.";
-     }
-   }
-   if(generation===tinderGeneration)void tinderWarm();
- }
- async function tinderLoad(revisit=false){
-   if(tinderBusy)return;
-   tinderBusy=true;++tinderGeneration;tinderClearBuffer();tinderEnable(false);
-   $("tinderRetry").disabled=true;$("tinderSkip").disabled=true;
-   $("tinderPhoto").hidden=true;$("tinderActions").hidden=true;$("productActions").hidden=true;
-   $("tinderMessage").textContent="Lendo fotografias sem classificação…";
-   try{
-     const d=await request("v1/media");
-     items=d.paths.map(path=>({path}));reviews=d.reviews||{};productReviews=d.product_reviews||{};
-     if(revisit)tinderSkipped.clear();
-     for(const path of tinderSkipped)if(!d.paths.includes(path)||Object.prototype.hasOwnProperty.call(productMode?productReviews:reviews,path))tinderSkipped.delete(path);
-     tinderPaths=productMode?d.paths.filter(path=>isProduct(path)&&!productReviews[path]&&!tinderSkipped.has(path)):d.paths.filter(path=>!Object.prototype.hasOwnProperty.call(reviews,path)&&!tinderSkipped.has(path));
-     counters();await tinderShow();
-   }catch(e){tinderPaths=[];$("tinderMessage").textContent="Falha ao carregar: "+e.message}
-   finally{tinderFinishBusy()}
- }
- async function tinderSave(decision){
-   if(tinderBusy||!tinderPaths.length||$("tinderNo").disabled)return;
-   const path=tinderPaths[0];tinderBusy=true;tinderEnable(false);$("tinderRetry").disabled=true;$("tinderSkip").disabled=true;
-   try{
-     const d=await request("v1/tinder",{method:"POST",body:JSON.stringify({path,decision})});
-     if(d.path!==path||d.relevance_class!==decision)throw new Error("Gravação não confirmada");
-     reviews[path]=d;tinderPaths.shift();counters();
-     await tinderShow();
-   }catch(e){$("tinderMessage").textContent="Não foi possível confirmar a classificação: "+e.message;tinderEnable(true)}
-   finally{tinderFinishBusy()}
- }
- async function tinderSkip(){
-   if(tinderBusy||!tinderPaths.length)return;
-   tinderBusy=true;tinderEnable(false);$("tinderRetry").disabled=true;$("tinderSkip").disabled=true;
-   try{
-     tinderSkipped.add(tinderPaths.shift());
-     await tinderShow();
-   }finally{tinderFinishBusy()}
- }
- async function productSave(decision){
-   if(tinderBusy||!productMode||!tinderPaths.length)return;
-   const path=tinderPaths[0];tinderBusy=true;tinderEnable(false);$("tinderRetry").disabled=true;$("tinderSkip").disabled=true;
-   try{
-     const d=await post("v1/products",{path,decision});
-     if(d.path!==path||d.relevance_class!==decision)throw new Error("Gravação não confirmada");
-     productReviews[path]=d;tinderPaths.shift();await tinderShow();
-   }catch(e){$("tinderMessage").textContent="Falha: "+e.message;tinderEnable(true)}
-   finally{tinderFinishBusy()}
- }
- for(const b of productButtons())b.onclick=()=>productSave(b.dataset.productCategory);
- $("markPending").onclick=markPending;$("cleanupPrepare").onclick=prepareCleanup;$("cleanupStart").onclick=runCleanup;
- $("productFilter").onchange=()=>{shown=60;render()};
- $("tinderNo").onclick=()=>tinderSave("NAO_INTERESSA");$("tinderProducts").onclick=()=>tinderSave("UM_DOIS_LAB_PRODUTOS");$("tinderInstitutional").onclick=()=>tinderSave("UM_DOIS_LAB_INSTITUCIONAL");$("tinderRetry").onclick=()=>tinderLoad(!tinderPaths.length);$("tinderSkip").onclick=tinderSkip;
- function openTinder(mode){if(tinderBusy||cleanupBusy)return;productMode=mode;tinderSkipped.clear();document.body.classList.add("tinder-view");document.body.classList.toggle("product-view",mode);$("tinderHeading").textContent=mode?"Tinder de Produtos":"Tinder de Fotos";$("galleryMain").hidden=true;$("tinderPanel").hidden=false;tinderLoad()}
- $("tinderTab").onclick=()=>openTinder(false);$("productTab").onclick=()=>openTinder(true);
- $("galleryTab").onclick=()=>{if(tinderBusy||cleanupBusy)return;++tinderGeneration;tinderClearBuffer();document.body.classList.remove("tinder-view","product-view");$("tinderPanel").hidden=true;$("galleryMain").hidden=false;load()};
- $("folder").onchange=()=>{shown=60;render()};$("reload").onclick=load;$("search").oninput=()=>{shown=60;render()};$("filter").onchange=()=>{shown=60;render()};$("more").onclick=()=>{shown+=60;render()};
- $("close").onclick=()=>$("modal").classList.remove("open");$("modal").onclick=e=>{if(e.target===$("modal"))$("modal").classList.remove("open")};document.onkeydown=e=>{if(e.key==="Escape")$("modal").classList.remove("open")};
- document.body.classList.add("tinder-view");
- tinderLoad();
+(()=>{"use strict";
+const $=id=>document.getElementById(id);
+const base=location.pathname.endsWith("/")?location.pathname:location.pathname+"/";
+const api=p=>base+p.replace(/^\//,"");
+const triageLabels={NAO_INTERESSA:"Não interessa",UM_DOIS_LAB_PRODUTOS:"um dois lab — Produtos",UM_DOIS_LAB_INSTITUCIONAL:"um dois lab — Institucional"};
+const TINDER_LOOKAHEAD=3;
+let libraries=[],lib=null,items=[],byPath=new Map(),view="tinder",busy=false,loading=false,cleanupBusy=false,cleanupPlan=null,folder="",cursor=0,timeline=[],shown=24,epoch=0,prefetchEpoch=0,buffer=new Map();
+function node(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}
+function option(value,name){const e=node("option",name);e.value=value;return e}
+function button(name,fn,cls){const e=node("button",name,cls);e.onclick=fn;return e}
+function message(id,text,err=false){$(id).textContent=text;$(id).classList.toggle("error",err)}
+async function request(path,opts={}){const r=await fetch(api(path),{cache:"no-store",...opts,headers:{"Content-Type":"application/json",...(opts.headers||{})}});if(!r.ok){let m="HTTP "+r.status;try{m=(await r.json()).error||m}catch{}throw new Error(m)}return r.json()}
+const post=(p,b)=>request(p,{method:"POST",body:JSON.stringify(b)});
+const catName=id=>lib?.categories.find(c=>c.id===id)?.name||"Categoria preservada";
+const asset=(item,size="small")=>api("v2/asset?library="+encodeURIComponent(lib.id)+"&path="+encodeURIComponent(item.path)+"&size="+size);
+function setBusy(v){busy=v;for(const id of ["libraryTab","tinderTab","galleryTab","librarySelect","refresh","editToggle","reviewAll","addCategory","closeEditor"])$(id).disabled=v||cleanupBusy;for(const b of $("categoryButtons").querySelectorAll("button"))b.disabled=v||cleanupBusy;$("tinderBack").disabled=v||cursor===0;$("tinderSkip").disabled=v||cursor>=timeline.length}
+function clearBuffer(){prefetchEpoch++;for(const p of buffer.values())p.img.src="";buffer.clear()}
+function toggleView(next){if(busy||cleanupBusy||loading)return;view=next;epoch++;clearBuffer();$("editor").hidden=true;for(const [name,panel] of [["libraries","librariesPanel"],["tinder","tinderPanel"],["gallery","galleryPanel"]])$(panel).hidden=name!==view;for(const [name,tab] of [["libraries","libraryTab"],["tinder","tinderTab"],["gallery","galleryTab"]])$(tab).classList.toggle("active",name===view);
+if(view==="libraries"){renderLibraries();void browse()}else if(view==="gallery")renderGallery();else if(lib?.kind==="legacy"){message("tinderMessage","Selecione uma biblioteca de categorias. O acervo original permanece na Galeria.");$("categoryButtons").replaceChildren();$("tinderStage").replaceChildren(node("span","Escolha uma biblioteca"));$("tinderProgress").textContent="";$("tinderName").textContent="";$("tinderBack").disabled=true;$("tinderSkip").disabled=true;$("editToggle").disabled=true}else{resetTimeline();showPhoto()}}
+function renderLibraries(){$("libraryList").replaceChildren();for(const l of libraries){const row=node("div",undefined,"library-entry");row.append(button(l.name,()=>selectLibrary(l.id,"gallery")),node("span",l.kind==="mounted"?"/"+l.mount+"/"+l.folder:"Acervo existente","muted"));$("libraryList").append(row)}}
+async function listLibraries(){const d=await request("v2/libraries");libraries=d.libraries;const current=lib?.id||$("librarySelect").value||"products";$("librarySelect").replaceChildren(...libraries.map(l=>option(l.id,l.name)));$("librarySelect").value=libraries.some(l=>l.id===current)?current:"products";renderLibraries()}
+async function selectLibrary(id,next=view){if(busy||cleanupBusy||loading)return;loading=true;setBusy(true);epoch++;clearBuffer();$("tinderStage").replaceChildren(node("span","Carregando biblioteca…"));message("galleryMessage","Carregando…");message("tinderMessage","");try{const d=await request("v2/items?library="+encodeURIComponent(id));lib=d.library;items=d.items;byPath=new Map(items.map(i=>[i.path,i]));$("librarySelect").value=id;cursor=0;timeline=[];shown=24;setupFilters();if(next==="tinder"&&lib.kind==="legacy")next="gallery";message("galleryMessage","")}catch(e){lib=null;items=[];byPath.clear();message("tinderMessage",e.message,true);message("galleryMessage",e.message,true);$("tinderStage").replaceChildren(node("span",e.message));$("grid").replaceChildren();$("categoryButtons").replaceChildren();next="libraries";message("libraryStatus",e.message,true)}finally{loading=false;setBusy(false);toggleView(next)}}
+async function browse(){const mount=$("mount").value;try{const d=await request("v2/folders?mount="+encodeURIComponent(mount)+"&path="+encodeURIComponent(folder));$("folderPath").textContent="/"+mount+(folder?"/"+folder:"");$("folderList").replaceChildren();for(const name of d.folders)$("folderList").append(button("📁 "+name,()=>{folder+=(folder?"/":"")+name;void browse()}));if(!d.folders.length)$("folderList").append(node("span","Sem subpastas.","muted"));$("folderUp").disabled=!folder;$("addLibrary").disabled=!folder;message("libraryStatus",d.truncated?"Lista limitada a 1.000 pastas.":"")}catch(e){$("folderList").replaceChildren();$("addLibrary").disabled=true;message("libraryStatus",e.message,true)}}
+$("mount").onchange=()=>{folder="";void browse()};$("folderUp").onclick=()=>{folder=folder.split("/").slice(0,-1).join("/");void browse()};
+$("addLibrary").onclick=async()=>{if(busy||!folder)return;const selectedFolder=folder;setBusy(true);try{const l=await post("v2/libraries",{name:$("libraryName").value||selectedFolder.split("/").pop(),mount:$("mount").value,folder:selectedFolder});await listLibraries();$("libraryName").value="";setBusy(false);await selectLibrary(l.id,"tinder");$("editor").hidden=false;renderEditor()}catch(e){message("libraryStatus",e.message,true)}finally{setBusy(false)}};
+function renderEditor(){const list=$("categoryList");list.replaceChildren();for(const c of lib.categories){const row=node("div",undefined,"category-row"),input=node("input");input.value=c.name;input.maxLength=80;row.append(input,button("Salvar",()=>changeCategory("rename",c.id,input.value)),button(c.active?"Arquivar":"Restaurar",()=>changeCategory(c.active?"archive":"restore",c.id)));list.append(row)}}
+async function changeCategory(action,id,name){if(busy||!lib)return;setBusy(true);try{const l=await post("v2/categories",{library:lib.id,action,id,name});lib=l;libraries=libraries.map(x=>x.id===l.id?l:x);$("categoryName").value="";renderEditor();setupFilters();renderButtons();message("editorStatus","Alteração salva.")}catch(e){message("editorStatus",e.message,true)}finally{setBusy(false)}}
+$("editToggle").onclick=()=>{if(!lib||lib.kind==="legacy")return;$("editor").hidden=!$("editor").hidden;renderEditor()};$("closeEditor").onclick=()=>{$("editor").hidden=true};$("addCategory").onclick=()=>changeCategory("add",null,$("categoryName").value);
+function resetTimeline(){cursor=0;timeline=items.filter(i=>$("reviewAll").checked||!i.category).map(i=>i.path)}
+function renderButtons(){const item=byPath.get(timeline[cursor]);$("categoryButtons").replaceChildren();if(!lib||lib.kind==="legacy")return;for(const c of lib.categories.filter(c=>c.active)){const b=button((item?.category===c.id?"✓ ":"")+c.name,()=>saveCategory(c.id),item?.category===c.id?"selected":"");b.disabled=busy||!item;$("categoryButtons").append(b)}if(!lib.categories.some(c=>c.active))$("categoryButtons").append(node("p","Crie as categorias para começar.","muted"))}
+function getPreview(item){const cached=buffer.get(item.path);if(cached)return cached.promise;const img=new Image();img.alt="Fotografia";img.src=asset(item);const promise=img.decode().then(()=>img);promise.catch(()=>{});buffer.set(item.path,{img,promise});return promise}
+async function warm(){const generation=++prefetchEpoch;if(!lib||view!=="tinder")return;const count=lib.kind==="mounted"?1:TINDER_LOOKAHEAD;const keep=new Set(timeline.slice(Math.max(0,cursor-1),cursor+count+1));for(const [path,entry] of buffer)if(!keep.has(path)){entry.img.src="";buffer.delete(path)}for(const path of timeline.slice(cursor+1,cursor+count+1)){if(generation!==prefetchEpoch||view!=="tinder")break;const i=byPath.get(path);if(i?.kind==="image"&&(lib.kind!=="mounted"||i.size<=4*1024*1024)){try{await getPreview(i)}catch{}}}}
+function progress(){const n=items.filter(i=>i.category).length;$("tinderProgress").textContent=n+" de "+items.length+" classificadas";$("tinderBack").disabled=busy||cursor===0;$("tinderSkip").disabled=busy||cursor>=timeline.length}
+async function showPhoto(){const generation=++epoch,item=byPath.get(timeline[cursor]);progress();renderButtons();$("tinderName").textContent=item?.path||"";message("tinderMessage",item?.category?"Categoria atual: "+catName(item.category):"");const stage=$("tinderStage");stage.replaceChildren(node("span",item?"Carregando…":"Fila concluída. Use Voltar para corrigir ou ative Revisar classificadas."));if(!item){clearBuffer();return}if(item.kind==="video"){const v=node("video");v.controls=true;v.preload="metadata";v.playsInline=true;v.src=asset(item,"large");v.onerror=()=>{if(generation===epoch)message("tinderMessage","Vídeo sem prévia neste navegador. Você pode classificar pelo nome ou pular.",true)};stage.replaceChildren(v);void warm();return}try{const img=await getPreview(item);if(generation!==epoch||view!=="tinder")return;stage.replaceChildren(img)}catch(e){if(generation===epoch){stage.replaceChildren(node("span","Prévia indisponível"));message("tinderMessage","Formato sem prévia. Você pode classificar pelo nome ou pular.",true)}}if(generation===epoch)void warm()}
+async function saveCategory(category){const item=byPath.get(timeline[cursor]);if(!item||busy||!lib)return;setBusy(true);try{const receipt=await post("v2/decision",{library:lib.id,path:item.path,category});if(receipt.library!==lib.id||receipt.path!==item.path||receipt.category!==category)throw new Error("Gravação não confirmada");item.category=receipt.category;cursor++;setBusy(false);await showPhoto()}catch(e){message("tinderMessage",e.message,true)}finally{setBusy(false)}}
+$("tinderBack").onclick=()=>{if(busy||cursor===0)return;cursor--;void showPhoto()};$("tinderSkip").onclick=()=>{if(busy||cursor>=timeline.length)return;cursor++;void showPhoto()};$("reviewAll").onchange=()=>{clearBuffer();resetTimeline();void showPhoto()};
+function setupFilters(){const old=$("categoryFilter").value;const folders=[...new Set(items.map(i=>i.path.split("/").slice(0,-1).join("/")).filter(Boolean))].sort();$("folderFilter").replaceChildren(option("","Todas as pastas"),...folders.map(f=>option(f,f)));$("categoryFilter").replaceChildren(option("","Todas as categorias"),option("pending","Sem categoria"),...(lib?.categories||[]).map(c=>option(c.id,c.name+(c.active?"":" (arquivada)"))));if([...$("categoryFilter").options].some(o=>o.value===old))$("categoryFilter").value=old;$("triageFilter").hidden=lib?.kind!=="legacy";$("cleanupBox").hidden=lib?.kind!=="legacy"}
+function galleryFilter(i){const q=$("search").value.trim().toLocaleLowerCase("pt-BR"),c=$("categoryFilter").value,f=$("folderFilter").value,t=lib?.kind==="legacy"?$("triageFilter").value:"";return (!q||i.path.toLocaleLowerCase("pt-BR").includes(q))&&(!f||i.path.startsWith(f+"/"))&&(!c||(c==="pending"?!i.category:i.category===c))&&(!t||(t==="pending"?!i.triage:i.triage===t))}
+function openViewer(item){const media=node(item.kind==="video"?"video":"img");if(item.kind==="video"){media.controls=true;media.playsInline=true;media.preload="metadata"}media.src=asset(item,"large");media.onerror=()=>{$("viewerMedia").replaceChildren(node("p","Prévia indisponível."))};$("viewerMedia").replaceChildren(media);$("viewerName").textContent=item.path;$("viewer").hidden=false}
+$("closeViewer").onclick=()=>{$("viewer").hidden=true;$("viewerMedia").replaceChildren()};
+function renderGallery(){if(!lib)return;const list=items.filter(galleryFilter);const count=items.filter(i=>i.category).length;$("galleryStats").textContent=lib.kind==="legacy"?items.length+" fotos · "+items.filter(i=>i.triage).length+" triadas · "+items.filter(i=>!i.triage).length+" sem triagem · "+items.filter(i=>i.triage==="NAO_INTERESSA").length+" Não interessa":items.length+" mídias · "+count+" com categoria · "+(items.length-count)+" sem categoria";const grid=$("grid");grid.replaceChildren();for(const i of list.slice(0,shown)){const tile=node("article",undefined,"tile");const media=i.kind==="video"?node("div","▶ Vídeo","thumb"):node("img");if(i.kind!=="video"){media.loading="lazy";media.alt="Prévia";media.src=asset(i);media.onerror=()=>media.replaceWith(button("Prévia indisponível",()=>openViewer(i),"thumb"))}media.onclick=()=>openViewer(i);tile.append(media,node("p",i.path));if(i.triage)tile.append(node("span",triageLabels[i.triage]||i.triage,"tag"+(i.triage==="NAO_INTERESSA"?" reject":"")));if(i.category)tile.append(node("span",catName(i.category),"tag"));grid.append(tile)}$("more").hidden=list.length<=shown;message("galleryMessage",list.length+" mídias neste filtro")}
+for(const id of ["search","categoryFilter","folderFilter","triageFilter"])$(id).oninput=()=>{shown=24;renderGallery()};$("more").onclick=()=>{shown+=24;renderGallery()};
+function cleanupControls(v){cleanupBusy=v;setBusy(v);for(const id of ["markPending","cleanupPrepare","cleanupStart"])$(id).disabled=v}
+async function markPending(){if(lib?.kind!=="legacy")return;cleanupControls(true);cleanupPlan=null;$("cleanupStart").hidden=true;try{const p=await post("v1/cleanup/pending-plan",{});$("cleanupFiles").textContent=p.paths.join("\n");$("cleanupList").hidden=false;if(p.count!==20)throw new Error("Esperadas 20 fotos; encontradas "+p.count+". Nenhuma alteração.");if(!confirm("Marcar as 20 fotos pendentes da lista como Não interessa?"))return;const r=await post("v1/cleanup/mark-pending",{digest:p.digest,confirmation:"MARCAR 20"});message("cleanupStatus",r.marked+" fotos classificadas como Não interessa.")}catch(e){message("cleanupStatus",e.message,true)}finally{cleanupControls(false);await selectLibrary("legacy","gallery")}}
+async function prepareCleanup(){if(lib?.kind!=="legacy")return;cleanupControls(true);cleanupPlan=null;$("cleanupStart").hidden=true;try{const p=await post("v1/cleanup/prepare",{});cleanupPlan=p;$("cleanupFiles").textContent=p.paths.join("\n");$("cleanupList").hidden=false;message("cleanupStatus",p.count+" fotos selecionadas para exclusão física.");$("cleanupStart").hidden=p.count===0}catch(e){message("cleanupStatus",e.message,true)}finally{cleanupControls(false)}}
+async function runCleanup(){const p=cleanupPlan;if(!p||cleanupBusy||lib?.kind!=="legacy")return;if(prompt("Digite EXCLUIR para apagar definitivamente "+p.count+" arquivos.")!=="EXCLUIR")return;cleanupControls(true);$("cleanupStart").hidden=true;try{for(let index=0;index<p.count;index++){const r=await post("v1/cleanup/step",{id:p.id,index,confirmation:"EXCLUIR"});if(r.done!==index+1)throw new Error("Recibo divergente; operação interrompida.");message("cleanupStatus",r.done+" de "+r.total+" arquivos excluídos.")}}catch(e){message("cleanupStatus",$("cleanupStatus").textContent+" Interrompido: "+e.message,true)}finally{cleanupPlan=null;cleanupControls(false);await selectLibrary("legacy","gallery")}}
+$("markPending").onclick=markPending;$("cleanupPrepare").onclick=prepareCleanup;$("cleanupStart").onclick=runCleanup;
+$("libraryTab").onclick=()=>toggleView("libraries");$("galleryTab").onclick=()=>toggleView("gallery");$("tinderTab").onclick=()=>toggleView("tinder");$("librarySelect").onchange=()=>{cleanupPlan=null;$("cleanupStart").hidden=true;$("cleanupList").hidden=true;void selectLibrary($("librarySelect").value,view==="libraries"?"tinder":view)};$("refresh").onclick=()=>selectLibrary($("librarySelect").value,view);
+(async()=>{try{await listLibraries();await selectLibrary("products","tinder")}catch(e){message("tinderMessage",e.message,true);$("tinderStage").replaceChildren(node("span","Bibliotecas indisponíveis"))}})();
 })();
-</script>
-</body></html>
+</script></body></html>

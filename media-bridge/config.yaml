@@ -1,9 +1,7 @@
 name: "Fábrica de Ideias - Gerenciador de Mídias"
 slug: umdoislab_media_bridge
-version: "0.1.33-test.1"
-image: ghcr.io/mmcromero/gerenciador-de-midias
-legacy: true
-description: "Ponte interna autenticada para organizar a cópia do acervo da Umdoislab no MIDIAS2."
+version: "0.1.33"
+description: "Bibliotecas de mídia e classificação manual por categorias."
 url: https://github.com/mmcromero/hassio-addons/tree/main/media-bridge
 arch:
   - aarch64
@@ -15,6 +13,12 @@ stage: experimental
 ingress: true
 ingress_port: 8090
 backup: cold
+panel_admin: true
+map:
+  - type: media
+    read_only: true
+  - type: share
+    read_only: true
 ports:
   8090/tcp: null
 ports_description:

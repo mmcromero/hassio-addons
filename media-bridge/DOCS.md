@@ -1,3 +1,7 @@
+# Operação vigente — 0.1.33
+
+Bibliotecas: escolha uma pasta acessível em /media ou /share, sem copiar. O app monta somente leitura; não monta configurações, backups ou discos inteiros. O catálogo privado /data/libraries.sqlite3 registra bibliotecas, categorias com IDs estáveis e eventos de classificação. Os arquivos JSONL anteriores não são apagados; Produtos usa as decisões antigas como base, com correções em SQLite. A biblioteca Institucional inicia sem categorias personalizadas. Acervo original — Galeria e limpeza preserva a triagem e o procedimento de limpeza anterior. Não há exclusão física nas novas bibliotecas. O editor arquiva em vez de apagar categorias. Voltar usa o histórico da sessão; Revisar classificadas permite corrigir decisões de sessões anteriores. Para categorias diferentes em uma subpasta, cadastre essa pasta como biblioteca. Novas bibliotecas usam imagens e vídeos suportados pelo navegador; RAW e codecs incompatíveis podem não ter prévia. Prévia de arquivos mapeados usa o arquivo original, não gera cópia nem miniatura no servidor. A interface limita antecipação; o acervo anterior mantém miniaturas FileBrowser e buffer de três.
+
 # Configuração e operação — versão 0.1.32
 
 ## Fluxo vigente

@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 from http.server import ThreadingHTTPServer
 
-from service import AuditLog, BridgeError, DecisionQueue, FileBrowserClient, LocalInventoryStore, ManifestSnapshotStore, MediaBridge, N8nManifestClient, ReviewStore, ProductReviewStore, SelectiveCleanup, build_handler, safe_relative_path
+from service import AuditLog, BridgeError, DecisionQueue, FileBrowserClient, LocalInventoryStore, ManifestSnapshotStore, MediaBridge, N8nManifestClient, ReviewStore, ProductReviewStore, SelectiveCleanup, LibraryCatalog, build_handler, safe_relative_path
 
 
 class FakeClient:
@@ -489,36 +489,19 @@ class GalleryStaticTests(unittest.TestCase):
                 with urlopen(request, timeout=3) as response:
                     body = response.read().decode('utf-8')
                     self.assertEqual(response.status, 200)
+                    self.assertIn('Tinder de Categorias', body)
+                    self.assertIn('Bibliotecas', body)
                     self.assertIn('Galeria', body)
-                    self.assertIn('Um Dois Lab Produtos', body)
-                    self.assertIn('Um Dois Lab Institucional', body)
-                    self.assertIn('Não interessa', body)
-                    self.assertNotIn('MINIATURAS_3D', body)
-                    self.assertIn('tinderLoad();', body)
-                    self.assertIn('id="tinderStage"', body)
-                    self.assertIn('position:absolute;top:12px', body)
-                    self.assertIn('body.tinder-view .top{display:none}', body)
-                    self.assertLess(body.index('id="tinderStage"'), body.index('id="tinderHeading"'))
-                    self.assertNotIn('<h2>Tinder de Fotos</h2>', body)
+                    self.assertIn('id="tinderBack"', body)
+                    self.assertIn('cursor--;void showPhoto()', body)
+                    self.assertIn('item?.category===c.id', body)
+                    self.assertIn('item.category=receipt.category;cursor++', body)
                     self.assertIn('const TINDER_LOOKAHEAD=3;', body)
-                    self.assertIn('await img.decode()', body)
-                    self.assertIn('v1/preview?size=small&path=', body)
-                    self.assertIn('tinderPaths.slice(1,TINDER_LOOKAHEAD+1)', body)
-                    self.assertIn('reviews[path]=d;tinderPaths.shift();counters()', body)
-                    self.assertNotIn('refreshCounters', body)
-                    save = body.split('async function tinderSave(decision){', 1)[1].split('async function productSave', 1)[0]
-                    self.assertNotIn('v1/media', save)
-                    self.assertLess(save.index('Gravação não confirmada'), save.index('tinderPaths.shift()'))
-                    self.assertIn('id="tinderSkip"', body)
-                    self.assertIn('id="tinderActions" hidden', body)
-                    self.assertIn('tinderSkipped.add(tinderPaths.shift())', body)
-                    self.assertIn('&&!tinderSkipped.has(path)', body)
-                    self.assertIn('puladas nesta sessão', body)
-                    self.assertIn('catch{/* Continuar antecipando as outras fotos. */}', body)
-                    skip = body.split('async function tinderSkip(){', 1)[1].split('async function productSave', 1)[0]
-                    self.assertNotIn('request(', skip)
-                    self.assertNotIn('reviews[', skip)
-                    self.assertIn('await tinderShow()', skip)
+                    self.assertIn('img.decode()', body)
+                    self.assertIn('id="cleanupBox"', body)
+                    self.assertNotIn('>Tinder manual<', body)
+                    self.assertNotIn('>Tinder de Produtos<', body)
+                    self.assertIn('v2/decision', body)
             finally:
                 server.shutdown(); server.server_close(); thread.join(timeout=3)
 
@@ -881,3 +864,123 @@ class PurgeHashProtectionTests(unittest.TestCase):
             with self.assertRaises(BridgeError):
                 bridge.purge_quarantined_file(path, apply=True, confirmation="PURGAR_QUARENTENA", expected_sha256="b" * 64)
             self.assertNotIn(path, client.deleted)
+
+
+class LibraryCatalogTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = self.tmp.name
+        self.media = os.path.join(self.root, "media")
+        os.makedirs(os.path.join(self.media, "a"))
+        os.makedirs(os.path.join(self.media, "b"))
+        for folder in ("a", "b"):
+            with open(os.path.join(self.media, folder, "same.jpg"), "wb") as out:
+                out.write(b"image")
+        self.reviews = ReviewStore(os.path.join(self.root, "reviews.jsonl"))
+        self.products = ProductReviewStore(os.path.join(self.root, "product_reviews.jsonl"))
+        self.inv = LocalInventoryStore(os.path.join(self.root, "inventory.json"))
+        self.catalog = LibraryCatalog(os.path.join(self.root, "libraries.sqlite3"), None,
+                                      self.reviews, self.products, self.inv, {"media": self.media})
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def create(self, folder):
+        return self.catalog.create({"name": folder, "mount": "media", "folder": folder})["id"]
+
+    def category(self, lid, name):
+        return self.catalog.edit_category({"library": lid, "action": "add", "name": name})["categories"][-1]["id"]
+
+    def test_same_path_in_two_libraries_is_independent_and_correction_persists(self):
+        a, b = self.create("a"), self.create("b")
+        first, second, other = self.category(a, "One"), self.category(a, "Two"), self.category(b, "Other")
+        self.catalog.items(a)
+        self.catalog.items(b)
+        self.catalog.save({"library": a, "path": "same.jpg", "category": first})
+        self.catalog.save({"library": a, "path": "same.jpg", "category": second})
+        self.assertEqual(self.catalog.items(a)["items"][0]["category"], second)
+        self.assertIsNone(self.catalog.items(b)["items"][0]["category"])
+        self.catalog.save({"library": b, "path": "same.jpg", "category": other})
+        self.catalog.edit_category({"library": a, "id": second, "action": "rename", "name": "Renamed"})
+        self.catalog.edit_category({"library": a, "id": second, "action": "archive"})
+        reloaded = LibraryCatalog(self.catalog.db_path, None, self.reviews, self.products, self.inv, {"media": self.media})
+        self.assertEqual(reloaded.items(a)["items"][0]["category"], second)
+        self.assertEqual(reloaded.items(b)["items"][0]["category"], other)
+        self.assertEqual(reloaded.get(a)["categories"][1]["name"], "Renamed")
+        self.assertFalse(reloaded.get(a)["categories"][1]["active"])
+        with self.assertRaises(BridgeError):
+            reloaded.save({"library": a, "path": "same.jpg", "category": second})
+        with open(os.path.join(self.media, "a", "same.jpg"), "rb") as f:
+            self.assertEqual(f.read(), b"image")
+
+    def test_rejects_symlink_traversal_and_non_media(self):
+        os.symlink(os.path.join(self.media, "b"), os.path.join(self.media, "alias"))
+        with self.assertRaises(BridgeError):
+            self.create("alias")
+        with self.assertRaises(BridgeError):
+            self.create("../media")
+        a = self.create("a")
+        os.symlink(os.path.join(self.media, "b", "same.jpg"), os.path.join(self.media, "a", "linked.jpg"))
+        self.assertEqual([i["path"] for i in self.catalog.items(a)["items"]], ["same.jpg"])
+        with self.assertRaises(BridgeError):
+            with self.catalog.open_mounted(self.catalog.get(a), "linked.jpg"):
+                pass
+
+    def test_existing_product_classification_is_visible_and_preserved(self):
+        path = "Fotos de 2023/a.jpg"
+        self.reviews.save(path, "UM_DOIS_LAB_PRODUTOS")
+        self.products.save(path, "KITS")
+        self.assertEqual(self.catalog.latest("products")[path], "KITS")
+        self.assertEqual(self.catalog.latest("legacy")[path], "KITS")
+        self.assertEqual(len(self.catalog.get("products")["categories"]), 6)
+        self.catalog.edit_category({"library": "products", "id": "KITS", "action": "rename", "name": "Kits novos"})
+        self.assertEqual(self.catalog.latest("products")[path], "KITS")
+        self.assertEqual(self.products.list_latest()[path]["relevance_class"], "KITS")
+        self.assertEqual(self.reviews.list_latest()[path]["relevance_class"], "UM_DOIS_LAB_PRODUTOS")
+
+
+class LibraryHttpTests(unittest.TestCase):
+    def test_v2_catalog_auth_and_range_and_persisted_correction(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            media = os.path.join(tmp, "media")
+            os.makedirs(os.path.join(media, "photos"))
+            with open(os.path.join(media, "photos", "a.jpg"), "wb") as f:
+                f.write(b"0123456789")
+            reviews = ReviewStore(os.path.join(tmp, "reviews.jsonl"))
+            inventory = LocalInventoryStore(os.path.join(tmp, "inventory.json"))
+            server = ThreadingHTTPServer(("127.0.0.1", 0), build_handler(None, "k"*40, reviews,
+                              inventory_store=inventory, library_roots={"media": media}))
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            base = "http://127.0.0.1:%d" % server.server_address[1]
+            headers = {"X-Bridge-Key": "k"*40, "Content-Type": "application/json"}
+            def get(path, extra=None):
+                return urlopen(Request(base+path, headers={**headers, **(extra or {})}), timeout=5)
+            def post(path, body):
+                with urlopen(Request(base+path, headers=headers, data=json.dumps(body).encode()), timeout=5) as response:
+                    return json.loads(response.read())
+            try:
+                with self.assertRaises(HTTPError) as exc:
+                    urlopen(base+"/v2/libraries", timeout=5)
+                self.assertEqual(exc.exception.code, 403)
+                with get("/v2/folders?mount=media") as response:
+                    self.assertEqual(json.loads(response.read())["folders"], ["photos"])
+                lib = post("/v2/libraries", {"name":"Photos","mount":"media","folder":"photos"})
+                lid = lib["id"]
+                one = post("/v2/categories", {"library":lid,"action":"add","name":"First"})["categories"][0]["id"]
+                two = post("/v2/categories", {"library":lid,"action":"add","name":"Second"})["categories"][1]["id"]
+                with get("/v2/items?library="+lid) as response:
+                    self.assertEqual(json.loads(response.read())["total"], 1)
+                path = "/v2/asset?library="+lid+"&path=a.jpg"
+                with get(path, {"Range":"bytes=2-5"}) as response:
+                    self.assertEqual(response.status, 206)
+                    self.assertEqual(response.read(), b"2345")
+                for cat in (one,two):
+                    self.assertEqual(post("/v2/decision", {"library":lid,"path":"a.jpg","category":cat})["category"], cat)
+                with get("/v2/items?library="+lid) as response:
+                    self.assertEqual(json.loads(response.read())["items"][0]["category"], two)
+                with self.assertRaises(HTTPError):
+                    get("/v2/asset?library="+lid+"&path=../a.jpg")
+                self.assertEqual(reviews.list_latest(), {})
+            finally:
+                server.shutdown();server.server_close();thread.join(timeout=3)

@@ -1,5 +1,25 @@
 # Proveniência — Media Bridge (histórico de releases)
 
+## 0.1.33 — bibliotecas e Tinder de Categorias (02/12/2026)
+
+- Fonte testada: `24e6b9a0e781447b34fa9a54b6e68970c3ecb7da`; RC PR #31 `57462d58319eec8ac51e6abc28eba466c8dd716e`. Arquivos de execução idênticos.
+- Forja 01: candidato 9532e3f028c6825a2206c89cdda4495d; build offline amd64/arm64 job ede0c97e9ef84cfbb869f9e9e7b049e9, result=passed, provenance SHA 68b2aa556381f00a5da876b7dfb08a41666a34cd5398f9d13a465bb9884b4cdf; artefatos importados.
+- Publicador OCI bloqueou prepare (publisher_guard_or_operation_failed); nenhuma publicação GHCR para a nova versão. Plano B e Actions indisponíveis para esta missão; contingência C no Supervisor registrada na Issue #1 antes da publicação. A evidência do piloto OCI 0.1.33-test.1 permanece abaixo.
+- Configuração: /media e /share somente leitura, sem portas novas ou privilégios. Snapshot anterior 85b39328 confirmado no HA. Contagem imediatamente antes: 3.934 imagens, 617 categorias de produto, 20 pendentes. Nenhuma mídia alterada.
+- service.py: blob ef725d2115ef32b5321d4c59b9c833ceb180b9ac
+- web/index.html: blob 95dc47af68c3c2127cc0c5e4ec19dc6054c5f311
+- test_service.py: blob 0c9a9c2676af88753884bd730d7e7566938b8919
+- config.yaml: blob 2a94e2feb5195261ec1d5777eca9beeb0246a874
+- CHANGELOG.md: blob bfc7ebc4b85de5d08ab32b98146ca0c98a75a4ab
+- README.md: blob 09b209f3e8a17eb9e3fb7a3888952b08974f3ddd
+- DOCS.md: blob 22fd5469bf9a19772ad5febb8e1b7a1d2619ec34
+- Dockerfile: blob a94d47da829587d5163372cb27d026581389a588
+- entrypoint.py: blob 41764e3dd66c9d7d4339ead187542a954c08986f
+- Assets oficiais mantidos; JS syntax PASS; publicação/instalação/homologação runtime a conferir.
+
+---
+
+
 ## Candidata 0.1.33-test.1 — homologação OCI (02/12/2026)
 
 - Fonte: mmcromero/gerenciador-de-midias, desenvolvimento, `2b5701cf51acf13d97fb75a8d69eb3aea6b059c6`, arquivos do add-on idênticos à RC `7cd86e4e79fa3fa32c5b8ff6709a0ac9142523f3` da versão 0.1.32. Código, testes, Dockerfile e assets preservados.

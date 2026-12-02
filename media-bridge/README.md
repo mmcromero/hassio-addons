@@ -1,5 +1,9 @@
 # Fábrica de Ideias - Gerenciador de Mídias
 
+## 0.1.33 — Bibliotecas e Tinder de Categorias
+
+Cadastre pastas de mídia ou compartilhamentos do Home Assistant em somente leitura, configure categorias por biblioteca e corrija decisões com Voltar. As classificações existentes continuam disponíveis; o acervo original mantém sua Galeria e limpeza restrita. Consulte DOCS.md para os limites operacionais.
+
 ## Operação vigente — Tinder manual e organização pós-triagem
 
 O acervo de trabalho fica em MIDIAS2/UMDOISLAB-ACERVO. O Tinder e a Galeria usam exclusivamente o inventário das quatro pastas anuais (2023–2026) e decisões locais em /data/reviews.jsonl. A segunda triagem usa /data/product_reviews.jsonl e não substitui a primeira. Categorias: Kits, Dichavadores, Capas para isqueiros, Cases e Mocós, Porta beck e Slick, Outros produtos. Nenhuma dependência de n8n ou IA.

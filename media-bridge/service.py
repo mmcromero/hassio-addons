@@ -10,6 +10,9 @@ import hmac
 import json
 import os
 import threading
+import sqlite3
+import stat
+import contextlib
 import uuid
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -971,7 +974,282 @@ class DecisionQueue:
         return {"ok": True, "confirmed": len(confirmed), "items": confirmed}
 
 
-def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None = None, manifest: N8nManifestClient | None = None, manifest_store: ManifestSnapshotStore | None = None, decision_queue: DecisionQueue | None = None, inventory_store: LocalInventoryStore | None = None):
+# Version 2 catalogue. Existing JSONL files remain the immutable compatibility
+# source for pre-existing decisions; corrections are persisted independently.
+PRODUCT_CATEGORIES = [
+    ("KITS", "Kits"), ("DICHAVADORES", "Dichavadores"),
+    ("CAPAS_ISQUEIROS", "Capas para isqueiros"), ("CASES_MOCOS", "Cases e Mocós"),
+    ("PORTA_BECK_SLICK", "Porta beck e Slick"), ("OUTROS_PRODUTOS", "Outros produtos")
+]
+TRIAGE_LABELS = {"NAO_INTERESSA": "Não interessa",
+                 "UM_DOIS_LAB_PRODUTOS": "um dois lab — Produtos",
+                 "UM_DOIS_LAB_INSTITUCIONAL": "um dois lab — Institucional"}
+VIDEO_TYPES = {".mp4": "video/mp4", ".m4v": "video/mp4", ".webm": "video/webm",
+               ".mov": "video/quicktime", ".mkv": "video/x-matroska", ".avi": "video/x-msvideo"}
+BROWSER_IMAGES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
+                  ".webp": "image/webp", ".gif": "image/gif", ".bmp": "image/bmp",
+                  ".avif": "image/avif"}
+
+
+class LibraryCatalog:
+    """Read-only media origins; only the private catalogue is writable."""
+    BUILTINS = (
+        ("products", "um dois lab — Produtos", "products"),
+        ("institutional", "um dois lab — Institucional", "institutional"),
+        ("legacy", "Acervo original — Galeria e limpeza", "legacy"),
+    )
+
+    def __init__(self, db_path, bridge, reviews, product_reviews, inventory, roots=None):
+        self.db_path = db_path
+        self.bridge, self.reviews, self.product_reviews, self.inventory = bridge, reviews, product_reviews, inventory
+        self.roots = roots if roots is not None else {"media": "/media", "share": "/share"}
+        self.lock = threading.RLock()
+        self.snapshots = {}
+
+    @contextlib.contextmanager
+    def db(self):
+        os.makedirs(os.path.dirname(self.db_path) or ".", exist_ok=True)
+        conn = sqlite3.connect(self.db_path, timeout=15)
+        try:
+            os.chmod(self.db_path, 0o600)
+            conn.execute("PRAGMA foreign_keys=ON")
+            conn.execute("CREATE TABLE IF NOT EXISTS libraries (id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, mount TEXT, folder TEXT, categories TEXT NOT NULL, UNIQUE(mount, folder))")
+            conn.execute("CREATE TABLE IF NOT EXISTS category_events (seq INTEGER PRIMARY KEY AUTOINCREMENT, library TEXT NOT NULL REFERENCES libraries(id), path TEXT NOT NULL, category TEXT NOT NULL, updated_at TEXT NOT NULL)")
+            conn.execute("CREATE INDEX IF NOT EXISTS category_latest ON category_events(library,path,seq)")
+            for lid, name, kind in self.BUILTINS:
+                cats = [{"id": i, "name": n, "active": True} for i, n in PRODUCT_CATEGORIES] if lid == "products" else []
+                conn.execute("INSERT OR IGNORE INTO libraries VALUES (?,?,?,NULL,NULL,?)",
+                             (lid, name, kind, json.dumps(cats, ensure_ascii=False)))
+            conn.commit()
+            yield conn
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+    @staticmethod
+    def record(row):
+        if row is None:
+            raise BridgeError("Biblioteca não encontrada", 404)
+        return {"id": row[0], "name": row[1], "kind": row[2], "mount": row[3],
+                "folder": row[4], "categories": json.loads(row[5]),
+                "read_only": True}
+
+    def get(self, lid):
+        if not isinstance(lid, str):
+            raise BridgeError("Biblioteca inválida")
+        with self.lock, self.db() as conn:
+            return self.record(conn.execute("SELECT * FROM libraries WHERE id=?", (lid,)).fetchone())
+
+    def libraries(self):
+        with self.lock, self.db() as conn:
+            return [self.record(r) for r in conn.execute("SELECT * FROM libraries ORDER BY CASE id WHEN 'products' THEN 0 WHEN 'institutional' THEN 1 WHEN 'legacy' THEN 2 ELSE 3 END, name")]
+
+    @staticmethod
+    def name(value):
+        if not isinstance(value, str) or not value.strip() or len(value.strip()) > 80 or any(ord(c) < 32 for c in value):
+            raise BridgeError("Nome obrigatório (até 80 caracteres)")
+        return value.strip()
+
+    @contextlib.contextmanager
+    def directory(self, mount, relative=""):
+        if not isinstance(mount, str) or mount not in self.roots:
+            raise BridgeError("Origem não permitida")
+        parts = safe_relative_path(relative).split("/") if relative else []
+        flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+        fd = None
+        try:
+            fd = os.open(self.roots[mount], flags)
+            for part in parts:
+                nxt = os.open(part, flags, dir_fd=fd)
+                os.close(fd)
+                fd = nxt
+        except OSError:
+            if fd is not None:
+                os.close(fd)
+            raise BridgeError("Pasta indisponível ou não permitida", 404) from None
+        try:
+            yield fd
+        finally:
+            os.close(fd)
+
+    def folders(self, mount, path=""):
+        with self.directory(mount, path) as fd:
+            try:
+                with os.scandir(fd) as entries:
+                    names = sorted(e.name for e in entries if not e.name.startswith(".") and
+                                   e.is_dir(follow_symlinks=False))
+            except OSError:
+                raise BridgeError("Não foi possível listar a pasta", 503) from None
+        return {"mount": mount, "path": path, "folders": names[:1000], "truncated": len(names) > 1000}
+
+    def create(self, body):
+        name = self.name(body.get("name"))
+        mount = body.get("mount")
+        folder = safe_relative_path(body.get("folder"))
+        if mount == "media" and (folder == "MIDIAS2/UMDOISLAB-ACERVO" or
+                any(folder.startswith("MIDIAS2/UMDOISLAB-ACERVO/" + root) or
+                    ("MIDIAS2/UMDOISLAB-ACERVO/" + root).startswith(folder + "/")
+                    for root in LocalInventoryStore.ROOTS)):
+            raise BridgeError("Use as bibliotecas existentes para o acervo anual", 409)
+        with self.directory(mount, folder):
+            pass
+        lid = uuid.uuid4().hex
+        with self.lock, self.db() as conn:
+            if conn.execute("SELECT 1 FROM libraries WHERE mount=? AND folder=?", (mount, folder)).fetchone():
+                raise BridgeError("Pasta já cadastrada", 409)
+            conn.execute("INSERT INTO libraries VALUES (?,?,?,?,?,?)",
+                         (lid, name, "mounted", mount, folder, "[]"))
+        return self.get(lid)
+
+    def edit_category(self, body):
+        lid = body.get("library")
+        action = body.get("action")
+        with self.lock, self.db() as conn:
+            lib = self.record(conn.execute("SELECT * FROM libraries WHERE id=?", (lid,)).fetchone())
+            if lib["kind"] == "legacy":
+                raise BridgeError("Histórico original não editável")
+            cats = lib["categories"]
+            if action == "add":
+                if len(cats) >= 100:
+                    raise BridgeError("Limite de 100 categorias")
+                entry = {"id": uuid.uuid4().hex, "name": self.name(body.get("name")), "active": True}
+                cats.append(entry)
+            else:
+                entry = next((c for c in cats if c["id"] == body.get("id")), None)
+                if entry is None:
+                    raise BridgeError("Categoria não encontrada", 404)
+                if action == "rename":
+                    entry["name"] = self.name(body.get("name"))
+                elif action == "archive":
+                    entry["active"] = False
+                elif action == "restore":
+                    entry["active"] = True
+                else:
+                    raise BridgeError("Ação inválida")
+            names = [c["name"].casefold() for c in cats if c["active"]]
+            if len(names) != len(set(names)):
+                raise BridgeError("Já existe uma categoria ativa com esse nome", 409)
+            conn.execute("UPDATE libraries SET categories=? WHERE id=?", (json.dumps(cats, ensure_ascii=False), lid))
+        return self.get(lid)
+
+    def mounted_items(self, lib):
+        result = []
+        def walk(fd, prefix="", depth=0):
+            if depth > 32:
+                raise BridgeError("Profundidade máxima de pastas excedida", 409)
+            with os.scandir(fd) as entries:
+                for entry in entries:
+                    if entry.name.startswith("."):
+                        continue
+                    path = prefix + entry.name
+                    safe_relative_path(path)
+                    if entry.is_dir(follow_symlinks=False):
+                        child = os.open(entry.name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+                        try:
+                            walk(child, path + "/", depth+1)
+                        finally:
+                            os.close(child)
+                    elif entry.is_file(follow_symlinks=False):
+                        ext = os.path.splitext(path)[1].lower()
+                        if is_image_path(path) or ext in VIDEO_TYPES:
+                            result.append({"path": path, "kind": "video" if ext in VIDEO_TYPES else "image",
+                                           "size": entry.stat(follow_symlinks=False).st_size})
+                            if len(result) > 50000:
+                                raise BridgeError("Acervo excede 50.000 mídias; cadastre subpastas", 409)
+        with self.directory(lib["mount"], lib["folder"]) as fd:
+            try:
+                walk(fd)
+            except OSError:
+                raise BridgeError("Origem indisponível durante a leitura; nenhum dado descartado", 503) from None
+        return sorted(result, key=lambda e: e["path"])
+
+    def legacy_items(self, lib):
+        if self.bridge is None:
+            raise BridgeError("Acervo original indisponível", 503)
+        inv = self.inventory.refresh(self.bridge)
+        triage = self.reviews.list_latest()
+        wanted = {"products": "UM_DOIS_LAB_PRODUTOS", "institutional": "UM_DOIS_LAB_INSTITUCIONAL"}.get(lib["kind"])
+        return [{"path": p, "kind": "image", "triage": triage.get(p, {}).get("relevance_class")}
+                for p in inv["paths"] if wanted is None or triage.get(p, {}).get("relevance_class") == wanted]
+
+    def latest(self, lid):
+        result = {}
+        if lid in ("products", "legacy"):
+            result.update({p: v["relevance_class"] for p, v in self.product_reviews.list_latest().items()
+                           if v.get("relevance_class") in ProductReviewStore.ALLOWED})
+        with self.lock, self.db() as conn:
+            source = "products" if lid == "legacy" else lid
+            for path, cat in conn.execute("SELECT e.path,e.category FROM category_events e JOIN (SELECT path,MAX(seq) seq FROM category_events WHERE library=? GROUP BY path) m ON e.seq=m.seq", (source,)):
+                result[path] = cat
+        return result
+
+    def items(self, lid):
+        with self.lock:
+            lib = self.get(lid)
+            items = self.mounted_items(lib) if lib["kind"] == "mounted" else self.legacy_items(lib)
+            latest = self.latest(lid)
+            for item in items:
+                item["category"] = latest.get(item["path"])
+            self.snapshots[lid] = {item["path"] for item in items}
+            if lid == "legacy":
+                lib["categories"] = self.get("products")["categories"]
+            return {"library": lib, "items": items,
+                    "total": len(items), "classified": sum(item["category"] is not None for item in items)}
+
+    @contextlib.contextmanager
+    def open_mounted(self, lib, path):
+        path = safe_relative_path(path)
+        parts = path.split("/")
+        rel = lib["folder"] + ("/" + "/".join(parts[:-1]) if len(parts) > 1 else "")
+        ext = os.path.splitext(path)[1].lower()
+        if not is_image_path(path) and ext not in VIDEO_TYPES:
+            raise BridgeError("Tipo de mídia não permitido", 415)
+        with self.directory(lib["mount"], rel) as fd:
+            try:
+                filefd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
+            except OSError:
+                raise BridgeError("Mídia indisponível", 404) from None
+            try:
+                info = os.fstat(filefd)
+                if not stat.S_ISREG(info.st_mode):
+                    raise BridgeError("Apenas arquivos regulares", 415)
+                with os.fdopen(filefd, "rb") as stream:
+                    filefd = None
+                    yield stream, info.st_size, BROWSER_IMAGES.get(ext) or VIDEO_TYPES.get(ext)
+            finally:
+                if filefd is not None:
+                    os.close(filefd)
+
+    def save(self, body):
+        lid = body.get("library")
+        path = safe_relative_path(body.get("path"))
+        cat = body.get("category")
+        with self.lock:
+            lib = self.get(lid)
+            if lib["kind"] == "legacy" or not isinstance(cat, str) or not any(c["id"] == cat and c["active"] for c in lib["categories"]):
+                raise BridgeError("Categoria não disponível", 409)
+            if lib["kind"] == "mounted":
+                with self.open_mounted(lib, path):
+                    pass
+            else:
+                if self.bridge is None:
+                    raise BridgeError("Acervo original indisponível", 503)
+                expected = "UM_DOIS_LAB_PRODUTOS" if lid == "products" else "UM_DOIS_LAB_INSTITUCIONAL"
+                if self.reviews.list_latest().get(path, {}).get("relevance_class") != expected:
+                    raise BridgeError("Foto não pertence à biblioteca", 409)
+                SelectiveCleanup.image_metadata(self.bridge, path)
+            if path not in self.snapshots.get(lid, set()):
+                raise BridgeError("Atualize a biblioteca antes de classificar", 409)
+            with self.db() as conn:
+                conn.execute("INSERT INTO category_events(library,path,category,updated_at) VALUES (?,?,?,?)",
+                             (lid, path, cat, datetime.now(timezone.utc).isoformat()))
+            return {"library": lid, "path": path, "category": cat}
+
+
+def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None = None, manifest: N8nManifestClient | None = None, manifest_store: ManifestSnapshotStore | None = None, decision_queue: DecisionQueue | None = None, inventory_store: LocalInventoryStore | None = None, library_roots=None):
     reviews = reviews or ReviewStore("/tmp/media-bridge-reviews-test.jsonl")
     manifest_store = manifest_store or ManifestSnapshotStore("/tmp/media-bridge-manifest-test.json")
     decision_queue = decision_queue or DecisionQueue("/tmp/media-bridge-decisions-test.jsonl")
@@ -979,6 +1257,7 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
     reviews.lock = threading.RLock()
     product_reviews = ProductReviewStore(os.path.join(os.path.dirname(reviews.path), "product_reviews.jsonl"))
     cleanup = SelectiveCleanup(bridge, reviews, inventory_store)
+    catalog = LibraryCatalog(os.path.join(os.path.dirname(reviews.path), "libraries.sqlite3"), bridge, reviews, product_reviews, inventory_store, roots=library_roots)
     class Handler(BaseHTTPRequestHandler):
         server_version = "UmdoislabMediaBridge/0.1"
 
@@ -1061,6 +1340,26 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
                 except OSError:
                     self._send(503, {"error": "gallery_not_built"})
                 return
+            if route.startswith("/v2/"):
+                from urllib.parse import parse_qs, urlsplit
+                params = parse_qs(urlsplit(self.path).query)
+                value = lambda k, default="": params.get(k, [default])[0]
+                try:
+                    if route == "/v2/libraries":
+                        self._send(200, {"libraries": catalog.libraries(), "mounts": list(catalog.roots)})
+                    elif route == "/v2/folders":
+                        self._send(200, catalog.folders(value("mount"), value("path")))
+                    elif route == "/v2/items":
+                        self._send(200, catalog.items(value("library")))
+                    elif route == "/v2/asset":
+                        self._asset(catalog, value("library"), value("path"), value("size", "small"))
+                    else:
+                        self._send(404, {"error": "not_found"})
+                except BridgeError as exc:
+                    self._send(exc.status, {"error": str(exc)})
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
+                return
             if bridge is None:
                 self._send(503, {"error": "not_configured"})
                 return
@@ -1105,7 +1404,7 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
                     self._send(200, {"paths": inventory["paths"], "reviews": local_reviews,
                                      "total": total, "classified": classified,
                                      "pending": total - classified, "categories": counts,
-                                     "counts_by_year": inventory["counts"], "product_reviews": {p: v for p, v in product_reviews.list_latest().items() if local_reviews.get(p, {}).get("relevance_class") == "UM_DOIS_LAB_PRODUTOS"}})
+                                     "counts_by_year": inventory["counts"], "product_reviews": {p: {"path": p, "relevance_class": cat} for p, cat in catalog.latest("products").items() if local_reviews.get(p, {}).get("relevance_class") == "UM_DOIS_LAB_PRODUTOS"}})
                 elif route == "/v1/reviews":
                     self._send(200, reviews.list_latest())
                 elif route == "/v1/tinder":
@@ -1141,10 +1440,98 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
             except BridgeError as exc:
                 self._send(exc.status, {"error": str(exc)})
 
+        def _asset(self, catalog, lid, path, size):
+            lib = catalog.get(lid)
+            path = safe_relative_path(path)
+            if path not in catalog.snapshots.get(lid, set()):
+                raise BridgeError("Mídia não pertence ao inventário atual", 404)
+            if lib["kind"] != "mounted":
+                if catalog.bridge is None:
+                    raise BridgeError("Acervo original indisponível", 503)
+                mime, raw = catalog.bridge.client.preview(path, size)
+                self.send_response(200)
+                self.send_header("Content-Type", mime)
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Cache-Control", "private, no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.end_headers()
+                self.wfile.write(raw)
+                return
+            with catalog.open_mounted(lib, path) as (stream, length, mime):
+                if mime is None:
+                    raise BridgeError("Formato sem prévia no navegador", 415)
+                start, end = 0, length - 1
+                range_value = self.headers.get("Range")
+                status = 200
+                if range_value:
+                    import re
+                    match = re.fullmatch(r"bytes=(\d*)-(\d*)", range_value)
+                    if not match or not any(match.groups()) or length == 0:
+                        self.send_response(416)
+                        self.send_header("Content-Range", "bytes */%d" % length)
+                        self.end_headers()
+                        return
+                    first, last = match.groups()
+                    if first:
+                        start, end = int(first), min(int(last), length-1) if last else length-1
+                    else:
+                        start = max(0, length-int(last))
+                    if start >= length or end < start:
+                        self.send_response(416)
+                        self.send_header("Content-Range", "bytes */%d" % length)
+                        self.end_headers()
+                        return
+                    status = 206
+                amount = max(0, end-start+1)
+                self.send_response(status)
+                self.send_header("Content-Type", mime)
+                self.send_header("Content-Length", str(amount))
+                self.send_header("Cache-Control", "private, no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Accept-Ranges", "bytes")
+                if status == 206:
+                    self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, length))
+                self.end_headers()
+                stream.seek(start)
+                while amount:
+                    chunk = stream.read(min(amount, 262144))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    amount -= len(chunk)
+
         def do_POST(self):
             route, allowed = self._route()
             if not allowed or route is None:
                 self._send(403, {"error": "forbidden"})
+                return
+            if route.startswith("/v2/"):
+                if not self._authorized() and (not self._same_origin() or
+                        self.client_address[0] not in ("172.30.32.2", "::ffff:172.30.32.2")):
+                    self._send(403, {"error": "same_origin_required"})
+                    return
+                try:
+                    length = int(self.headers.get("Content-Length", "0"))
+                    if not 0 < length <= 16384:
+                        raise BridgeError("Corpo inválido")
+                    body = json.loads(self.rfile.read(length).decode("utf-8"))
+                    if not isinstance(body, dict):
+                        raise BridgeError("JSON deve ser objeto")
+                    if route == "/v2/libraries":
+                        result = catalog.create(body)
+                    elif route == "/v2/categories":
+                        result = catalog.edit_category(body)
+                    elif route == "/v2/decision":
+                        with reviews.lock:
+                            result = catalog.save(body)
+                    else:
+                        self._send(404, {"error": "not_found"})
+                        return
+                    self._send(200, result)
+                except (UnicodeDecodeError, json.JSONDecodeError, ValueError, TypeError):
+                    self._send(400, {"error": "JSON inválido"})
+                except BridgeError as exc:
+                    self._send(exc.status, {"error": str(exc)})
                 return
             if route in ("/v1/products", "/v1/cleanup/pending-plan", "/v1/cleanup/mark-pending", "/v1/cleanup/prepare", "/v1/cleanup/step"):
                 # A destructive browser operation is allowed only via actual Supervisor Ingress,
