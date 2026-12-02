@@ -13,7 +13,7 @@ import time
 import urllib.error
 import urllib.request
 
-VERSION = "0.1.0-test.2"
+VERSION = "0.1.0-test.3"
 ROOT = Path("/data/openbao")
 class Failure(Exception):
     pass
@@ -68,7 +68,14 @@ def configure(path, cert, port):
         f'  tls_key_file = "{cert}/key.pem"\n'
         '  tls_min_version = "tls12"\n'
         '  max_request_size = 8388608\n'
-        '  max_request_duration = "30s"\n}\n')
+        '  max_request_duration = "30s"\n}\n'
+        'audit "file" "file" {\n'
+        '  description = "Mandatory local HMAC audit"\n'
+        '  options {\n'
+        f'    file_path = "{path.parent}/audit.jsonl"\n'
+        '    log_raw = "false"\n'
+        '    mode = "0600"\n'
+        '  }\n}\n')
     cfg.chmod(0o600)
     return cfg
 
@@ -151,7 +158,9 @@ def unseal(client, keys):
     raise Failure("UNSEAL_TIMEOUT")
 
 def setup(client, root, audit):
-    client.put("sys/audit/file",root,{"type":"file","options":{"file_path":str(audit),"log_raw":"false","mode":"0600"}})
+    devices = client.request("sys/audit",root)["data"]
+    require(devices.get("file/",{}).get("type") == "file", "AUDIT_DECLARATIVE")
+    require(devices["file/"]["options"].get("file_path") == str(audit), "AUDIT_PATH_CONFIG")
     client.put("sys/mounts/technical",root,{"type":"kv","options":{"version":"2"}})
     client.put("technical/config",root,{"cas_required":True,"max_versions":10})
     client.put("sys/auth/approle",root,{"type":"approle"})

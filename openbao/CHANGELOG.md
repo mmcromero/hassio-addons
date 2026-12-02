@@ -1,3 +1,7 @@
+# 0.1.0-test.3
+- Corrige falha HTTP 400 de auditoria da test.2: configura dispositivo local declarativo no HCL, mantém criação via API desabilitada, verifica dispositivo e caminho após unseal. Mesma base OpenBao 2.7.3 e proteções.
+- test.2: ARM64, TLS e Shamir aprovados no Raspberry Pi; falha fechada antes do serviço persistente.
+
 # 0.1.0-test.2
 - Usa GHCR oficial com o mesmo digest ARM64 após timeout TLS no Docker Hub; sem alteração funcional.
 

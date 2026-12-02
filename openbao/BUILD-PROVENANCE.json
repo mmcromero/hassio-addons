@@ -1,20 +1,20 @@
 {
   "source_repository": "mmcromero/portal-governanca",
   "source_branch": "desenvolvimento",
-  "source_commit": "2db557017672eb589ff355c00cc5e6fe6fe09995",
+  "source_commit": "c1a8f8a648e501a9ed2c3c6e45d5d86b11cd421f",
   "source_path": "addon-openbao/",
   "method": "Git Data API export; pinned source; official assets reused",
   "upstream_version": "2.7.3",
   "upstream_registry": "ghcr.io/openbao/openbao",
   "upstream_arm64_manifest": "sha256:6a68ede0364092d8b93c12f8ea3b8ff1305925a8024511354a0d79a7cca68f23",
   "architecture": "aarch64",
-  "candidate": "0.1.0-test.2",
-  "validation": "test.1 build failed before tests: Docker Hub TLS handshake timeout; test.2 not built or executed",
+  "candidate": "0.1.0-test.3",
+  "validation": "test.2 build/install PASS; runtime ARM64/TLS/Shamir PASS; HTTP 400 audit API; test.3 pending build and synthetic QA",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "git_blob_sha": "19f7a2c7cf04f760b89ee0f734e98c62b7d6e472",
-      "size": 407
+      "git_blob_sha": "106010425236c23fc4766aba3661a6c56c00c84b",
+      "size": 747
     },
     {
       "path": "Dockerfile",
@@ -23,18 +23,18 @@
     },
     {
       "path": "README.md",
-      "git_blob_sha": "30a385bb8a8234d74fd7e0a216c8389e474835cd",
-      "size": 2677
+      "git_blob_sha": "dbe9eb0a6eb3a95a5a9c269436bd76a7ffc36c4c",
+      "size": 2759
     },
     {
       "path": "config.yaml",
-      "git_blob_sha": "59128dbe541b2e855ddec291e2ea1c80453795c7",
+      "git_blob_sha": "b21425bdf4c3b3fdbdee6735ab78c4c87f7b13fc",
       "size": 428
     },
     {
       "path": "contract_test.py",
-      "git_blob_sha": "286fdf18e3f59651dd6e164ebb5cc2955e25b89a",
-      "size": 462
+      "git_blob_sha": "d1d84ea8905fb3ab7d319e3cd9da2659f81835ae",
+      "size": 643
     },
     {
       "path": "icon.png",
@@ -53,8 +53,8 @@
     },
     {
       "path": "runtime.py",
-      "git_blob_sha": "2dd88203215004f6df2032cdf9180a6ae03d1f88",
-      "size": 13570
+      "git_blob_sha": "1c91fc930efb1d5e5be968f2da8b84dbd9b68736",
+      "size": 13932
     }
   ]
 }

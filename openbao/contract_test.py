@@ -7,3 +7,8 @@ assert m["ingress"] is False and not m["options"] and not m["schema"]
 for k in ("ports", "host_network", "privileged", "docker_api", "hassio_api", "homeassistant_api", "full_access", "map"):
     assert k not in m, k
 print("OPENBAO_MANIFEST_CONTRACT=PASS", flush=True)
+
+source = Path("runtime.py").read_text()
+assert 'audit "file" "file"' in source
+assert "unsafe_allow_api_audit_creation" not in source
+assert 'client.put("sys/audit/' not in source
