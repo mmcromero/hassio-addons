@@ -1003,24 +1003,48 @@ class VideoInventoryTests(unittest.TestCase):
             self.assertEqual(cat.items("legacy")["total"], 4)
             self.assertEqual(inv.refresh(b)["paths"], ["Fotos de 2023/a.jpg"])
 
-    def test_annual_video_mount_must_match_metadata_and_scope(self):
+    def test_annual_video_metadata_and_scope(self):
         class Client(FakeClient):
             def metadata(self, path):
                 return {"type":"video/mp4","size":4}
         with tempfile.TemporaryDirectory() as tmp:
-            folder = os.path.join(tmp,"MIDIAS2","UMDOISLAB-ACERVO","Fotos de 2023")
-            os.makedirs(folder)
-            with open(os.path.join(folder,"a.mp4"),"wb") as f:
-                f.write(b"1234")
             b = MediaBridge(Client(), AuditLog(os.path.join(tmp,"audit.jsonl")), "/MIDIAS2/UMDOISLAB-ACERVO", "catalogo")
             cat = LibraryCatalog(os.path.join(tmp,"catalog.sqlite3"), b, ReviewStore(os.path.join(tmp,"reviews.jsonl")), ProductReviewStore(os.path.join(tmp,"products.jsonl")), LocalInventoryStore(os.path.join(tmp,"inv.json")), {"media":tmp})
-            with cat.open_annual_video("Fotos de 2023/a.mp4") as (stream,size,mime):
-                self.assertEqual((stream.read(),size,mime),(b"1234",4,"video/mp4"))
-            with open(os.path.join(folder,"a.mp4"),"ab") as f:
-                f.write(b"5")
+            self.assertEqual(cat.annual_video_metadata("Fotos de 2023/a.mp4"), (4,"video/mp4"))
             with self.assertRaises(BridgeError):
-                with cat.open_annual_video("Fotos de 2023/a.mp4"):
-                    pass
-            with self.assertRaises(BridgeError):
-                with cat.open_annual_video("other/a.mp4"):
-                    pass
+                cat.annual_video_metadata("other/a.mp4")
+
+    def test_upstream_video_range_and_fallback(self):
+        import io
+        from email.message import Message
+        class Response(io.BytesIO):
+            def __init__(self, status, raw, content_range=None):
+                super().__init__(raw)
+                self.status = status
+                self.headers = Message()
+                self.headers["Content-Type"] = "video/mp4"
+                self.headers["Content-Length"] = str(len(raw))
+                if content_range:
+                    self.headers["Content-Range"] = content_range
+        client = FileBrowserClient("http://db21ed7f-filebrowser-quantum:8072", "k"*40, "Default")
+        client.base_path = "/api/hassio_ingress/test"
+        class Opener:
+            def __init__(self, response):
+                self.response = response
+            def open(self, request, timeout):
+                assert request.get_header("Range") == "bytes=2-4"
+                return self.response
+        client.opener = Opener(Response(206,b"234","bytes 2-4/6"))
+        with client.video_stream("Fotos de 2023/a.mp4",2,4,6) as f:
+            self.assertEqual(f.read(3),b"234")
+        client.opener = Opener(Response(200,b"012345"))
+        with client.video_stream("Fotos de 2023/a.mp4",2,4,6) as f:
+            self.assertEqual(f.read(3),b"234")
+        client.opener = Opener(Response(206,b"234","bytes 1-3/6"))
+        with self.assertRaises(BridgeError):
+            with client.video_stream("Fotos de 2023/a.mp4",2,4,6):
+                pass
+        client.opener = Opener(Response(200,b"01234"))
+        with self.assertRaises(BridgeError):
+            with client.video_stream("Fotos de 2023/a.mp4",2,4,6):
+                pass

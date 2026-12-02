@@ -1,5 +1,15 @@
 # Proveniência — Media Bridge (histórico de releases)
 
+## 0.1.35-rc.1 — streaming corrigido (02/12/2026)
+
+- Fonte testada `dbb67f944ff1701b01f356e1d69b9fd857364b4c`; RC PR #33 `9a6aa4168667bcaeb05f0ab683d56f4cd4b6bbe3`. Delta posterior de documentação apenas. Manifesto de distribuição aponta para imagem pré-construída.
+- Forja offline AMD64/ARM64 PASS job cf179e785a8440c4b2d72802819218a1, candidato ab6331478739c4e0c8fc4787b922b580, plano 7565509c7dd83058268ac2accb1ab7724a55725e68548a958cd54aa1c9e43246, provenance SHA 4bdaab018a1397a7ee4f141a4edd1db49e4c5f7fc681ff72c9abb2957e5807bf. Export/import local e publicação GHCR PASS. Store já importado por job anterior confirmado; não substituir store.
+- Imagem ghcr.io/mmcromero/gerenciador-de-midias:0.1.35-rc.1, índice sha256:5da10d83d3dcc49428ba10bcfd0daebf63d9146c326824ec555e8ab866bde4ea, AMD64 sha256:597f31573c3ef5efb1b834a298a9b208594ff5e897edb0fd7f3fa6365b638eb2, ARM64 sha256:d363ff47e51a6e63e61912bae64bff46146a3df88a22860ef71c585ddeb70fe4. Não compilar no Supervisor.
+- Corrige divergência de tamanho entre montagem e FileBrowser usando download autenticado canônico e Range validado. Sem alterações de arquivos ou classificações. Runtime a conferir.
+
+---
+
+
 ## 0.1.34-rc.1 — vídeos (02/12/2026)
 
 - Fonte testada `b6d97ca816113697af3a03c87f66e931a2f2bf99`; RC PR #32 `7f552aa2b24510f77f22ef57eb7a62307404f121`. Arquivos executáveis idênticos; manifesto de distribuição ajustado apenas para tag e imagem OCI.

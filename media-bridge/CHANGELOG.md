@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.35 — 2026-12-02
+- Vídeos anuais lidos na mesma API FileBrowser autenticada dos metadados, com Range verificado e fallback de leitura sequencial sem cópia; não usar a montagem divergente.
+
 ## 0.1.34 — 2026-12-02
 - Vídeos do acervo anual em biblioteca própria e Galeria original, sem alterar a limpeza de fotos.
 - Filtros por tipo, player com duração e tela cheia, miniaturas de vídeo sob demanda no navegador.

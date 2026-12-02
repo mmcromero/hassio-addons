@@ -232,6 +232,49 @@ class FileBrowserClient:
         except (URLError, TimeoutError, OSError):
             raise BridgeError("FileBrowser indisponível para preview", 502) from None
 
+    @contextlib.contextmanager
+    def video_stream(self, path, start, end, length):
+        """Read exactly the same authenticated resource used by FileBrowser metadata."""
+        url = self._api_url("/api/resources/download", {"source": self.source, "file": api_path(path)})
+        req = Request(url, headers={"Authorization": "Bearer " + self.token,
+                                    "Accept": "application/octet-stream",
+                                    "Accept-Encoding": "identity",
+                                    "Range": "bytes=%d-%d" % (start, end)}, method="GET")
+        try:
+            response = self.opener.open(req, timeout=self.timeout)
+        except HTTPError as exc:
+            status = exc.code
+            exc.close()
+            raise BridgeError("Download FileBrowser recusado (HTTP %d)" % status, 404 if status == 404 else 502) from None
+        except (URLError, TimeoutError, OSError):
+            raise BridgeError("FileBrowser indisponível para reprodução", 502) from None
+        with response:
+            mime = response.headers.get_content_type()
+            if not (mime.startswith("video/") or mime == "application/octet-stream"):
+                raise BridgeError("Resposta não é um arquivo de vídeo", 502)
+            if response.headers.get("Content-Encoding", "identity").lower() != "identity":
+                raise BridgeError("Codificação inesperada no download", 502)
+            expected = end - start + 1
+            if response.status == 206:
+                if response.headers.get("Content-Range") != "bytes %d-%d/%d" % (start, end, length):
+                    raise BridgeError("Intervalo divergente na origem", 502)
+                if response.headers.get("Content-Length") != str(expected):
+                    raise BridgeError("Comprimento parcial divergente", 502)
+            elif response.status == 200:
+                if response.headers.get("Content-Length") != str(length):
+                    raise BridgeError("Comprimento do download divergente dos metadados", 409)
+                # Some versions ignore Range. Stream and discard the prefix without
+                # writing to disk, never send incorrect bytes as a partial response.
+                remaining = start
+                while remaining:
+                    chunk = response.read(min(remaining, 262144))
+                    if not chunk:
+                        raise BridgeError("Download incompleto antes do intervalo", 502)
+                    remaining -= len(chunk)
+            else:
+                raise BridgeError("Status de download inesperado", 502)
+            yield response
+
     def sha256(self, path: str):
         """Stream a file through FileBrowser's authenticated download API and hash it."""
         url = self._api_url("/api/resources/download", {
@@ -1237,21 +1280,16 @@ class LibraryCatalog:
                 if filefd is not None:
                     os.close(filefd)
 
-    @contextlib.contextmanager
-    def open_annual_video(self, path):
+    def annual_video_metadata(self, path):
         path = safe_relative_path(path)
         if not is_video_path(path) or path.split("/", 1)[0] not in LocalInventoryStore.ROOTS:
             raise BridgeError("Vídeo fora do acervo anual", 403)
         if self.bridge is None or self.bridge.expected_scope != "/MIDIAS2/UMDOISLAB-ACERVO":
-            raise BridgeError("Origem física do acervo não confirmada", 503)
+            raise BridgeError("Origem do acervo não confirmada", 503)
         meta = self.bridge.inspect(path)
-        if not isinstance(meta, dict) or meta.get("type") == "directory" or type(meta.get("size")) is not int:
+        if not isinstance(meta, dict) or meta.get("type") == "directory" or type(meta.get("size")) is not int or meta["size"] <= 0:
             raise BridgeError("Metadados do vídeo não confirmados", 409)
-        source = {"mount": "media", "folder": "MIDIAS2/UMDOISLAB-ACERVO"}
-        with self.open_mounted(source, path) as opened:
-            if opened[1] != meta["size"]:
-                raise BridgeError("Tamanho do vídeo diverge entre origem e montagem", 409)
-            yield opened
+        return meta["size"], VIDEO_TYPES[os.path.splitext(path)[1].lower()]
 
     def save(self, body):
         lid = body.get("library")
@@ -1265,8 +1303,7 @@ class LibraryCatalog:
                 with self.open_mounted(lib, path):
                     pass
             elif lib["kind"] == "videos":
-                with self.open_annual_video(path):
-                    pass
+                self.annual_video_metadata(path)
             else:
                 if self.bridge is None:
                     raise BridgeError("Acervo original indisponível", 503)
@@ -1493,52 +1530,67 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
                 self.end_headers()
                 self.wfile.write(raw)
                 return
-            source = catalog.open_annual_video(path) if annual_video else catalog.open_mounted(lib, path)
-            with source as (stream, length, mime):
+            if annual_video:
+                length, mime = catalog.annual_video_metadata(path)
+                interval = self._range(length)
+                if interval is None:
+                    return
+                start, end, status = interval
+                with catalog.bridge.client.video_stream(path, start, end, length) as stream:
+                    self._send_asset(stream, length, mime, path, download, start, end, status)
+                return
+            with catalog.open_mounted(lib, path) as (stream, length, mime):
                 if mime is None:
                     raise BridgeError("Formato sem prévia no navegador", 415)
-                start, end = 0, length - 1
-                range_value = self.headers.get("Range")
-                status = 200
-                if range_value:
-                    import re
-                    match = re.fullmatch(r"bytes=(\d*)-(\d*)", range_value)
-                    if not match or not any(match.groups()) or length == 0:
-                        self.send_response(416)
-                        self.send_header("Content-Range", "bytes */%d" % length)
-                        self.end_headers()
-                        return
-                    first, last = match.groups()
-                    if first:
-                        start, end = int(first), min(int(last), length-1) if last else length-1
-                    else:
-                        start = max(0, length-int(last))
-                    if start >= length or end < start:
-                        self.send_response(416)
-                        self.send_header("Content-Range", "bytes */%d" % length)
-                        self.end_headers()
-                        return
-                    status = 206
-                amount = max(0, end-start+1)
-                self.send_response(status)
-                self.send_header("Content-Type", "application/octet-stream" if download else mime)
-                if download:
-                    from urllib.parse import quote
-                    self.send_header("Content-Disposition", "attachment; filename*=UTF-8\x27\x27" + quote(path.split("/")[-1], safe=""))
-                self.send_header("Content-Length", str(amount))
-                self.send_header("Cache-Control", "private, no-store")
-                self.send_header("X-Content-Type-Options", "nosniff")
-                self.send_header("Accept-Ranges", "bytes")
-                if status == 206:
-                    self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, length))
-                self.end_headers()
+                interval = self._range(length)
+                if interval is None:
+                    return
+                start, end, status = interval
                 stream.seek(start)
-                while amount:
-                    chunk = stream.read(min(amount, 262144))
-                    if not chunk:
-                        break
-                    self.wfile.write(chunk)
-                    amount -= len(chunk)
+                self._send_asset(stream, length, mime, path, download, start, end, status)
+
+        def _range(self, length):
+            start, end = 0, length - 1
+            range_value = self.headers.get("Range")
+            if not range_value:
+                return start, end, 200
+            import re
+            match = re.fullmatch(r"bytes=(\d{0,20})-(\d{0,20})", range_value)
+            if match and any(match.groups()) and length:
+                first, last = match.groups()
+                if first:
+                    start, end = int(first), min(int(last), length-1) if last else length-1
+                else:
+                    start = max(0, length-int(last))
+                if start < length and end >= start:
+                    return start, end, 206
+            self.send_response(416)
+            self.send_header("Content-Range", "bytes */%d" % length)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return None
+
+        def _send_asset(self, stream, length, mime, path, download, start, end, status):
+            amount = max(0, end-start+1)
+            self.send_response(status)
+            self.send_header("Content-Type", "application/octet-stream" if download else mime)
+            if download:
+                from urllib.parse import quote
+                self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + quote(path.split("/")[-1], safe=""))
+            self.send_header("Content-Length", str(amount))
+            self.send_header("Cache-Control", "private, no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Accept-Ranges", "bytes")
+            if status == 206:
+                self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, length))
+            self.end_headers()
+            while amount:
+                chunk = stream.read(min(amount, 262144))
+                if not chunk:
+                    self.close_connection = True
+                    break
+                self.wfile.write(chunk)
+                amount -= len(chunk)
 
         def do_POST(self):
             route, allowed = self._route()
