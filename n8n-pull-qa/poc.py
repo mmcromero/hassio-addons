@@ -17,7 +17,8 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 browser=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect(),urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 base='http://127.0.0.1:45678'
 def api(path,body=None,method=None,key=None,expected=(200,201)):
-    hdr={'Content-Type':'application/json','Origin':base}
+    hdr={'Content-Type':'application/json'}
+    if path.startswith('/rest/'):hdr['Origin']=base
     if key:hdr['X-N8N-API-KEY']=key
     req=urllib.request.Request(base+path,data=json.dumps(body).encode() if body is not None else None,headers=hdr,method=method)
     try:
@@ -96,7 +97,7 @@ def main():
                 nroot=root/'n8n';nroot.mkdir();extensions=root/'extensions';extensions.mkdir()
                 for name in ('PullQa.node.js','PullQaApi.credentials.js'):(extensions/name).write_bytes((HERE/name).read_bytes())
                 # QA only: no imported HA options, volumes, community packages or keys.
-                env={'PATH':os.environ['PATH'],'HOME':str(nroot),'N8N_USER_FOLDER':str(nroot),'N8N_HOST':'localhost','N8N_LISTEN_ADDRESS':'127.0.0.1','N8N_PORT':'45678','N8N_PROTOCOL':'http','N8N_SECURE_COOKIE':'false','N8N_CUSTOM_EXTENSIONS':str(extensions),'N8N_ENCRYPTION_KEY':secrets.token_hex(32),'NODE_ENV':'production','NODE_EXTRA_CA_CERTS':str(root/'ca.pem'),'N8N_DIAGNOSTICS_ENABLED':'false','N8N_VERSION_NOTIFICATIONS_ENABLED':'false','N8N_TEMPLATES_ENABLED':'false','N8N_PERSONALIZATION_ENABLED':'false','N8N_COMMUNITY_PACKAGES_ENABLED':'false','N8N_LOG_LEVEL':'warn','N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS':'true','N8N_RUNNERS_ENABLED':'false','EXECUTIONS_DATA_SAVE_ON_ERROR':'all','EXECUTIONS_DATA_SAVE_ON_SUCCESS':'all','EXECUTIONS_DATA_SAVE_ON_PROGRESS':'true','EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS':'true','NODE_OPTIONS':'--max-old-space-size=768'}
+                env={'PATH':os.environ['PATH'],'HOME':str(nroot),'N8N_USER_FOLDER':str(nroot),'N8N_HOST':'127.0.0.1','N8N_LISTEN_ADDRESS':'127.0.0.1','N8N_PORT':'45678','N8N_PROTOCOL':'http','N8N_SECURE_COOKIE':'false','N8N_CUSTOM_EXTENSIONS':str(extensions),'N8N_ENCRYPTION_KEY':secrets.token_hex(32),'NODE_ENV':'production','NODE_EXTRA_CA_CERTS':str(root/'ca.pem'),'N8N_DIAGNOSTICS_ENABLED':'false','N8N_VERSION_NOTIFICATIONS_ENABLED':'false','N8N_TEMPLATES_ENABLED':'false','N8N_PERSONALIZATION_ENABLED':'false','N8N_COMMUNITY_PACKAGES_ENABLED':'false','N8N_LOG_LEVEL':'debug','N8N_LOG_OUTPUT':'console','N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS':'true','N8N_RUNNERS_ENABLED':'false','EXECUTIONS_DATA_SAVE_ON_ERROR':'all','EXECUTIONS_DATA_SAVE_ON_SUCCESS':'all','EXECUTIONS_DATA_SAVE_ON_PROGRESS':'true','EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS':'true','NODE_OPTIONS':'--max-old-space-size=768'}
                 # Public cert and synthetic data accessible only inside this temporary fixture.
                 uid=int(cmd(['id','-u','qa']).decode());gid=int(cmd(['id','-g','qa']).decode());os.chown(root,uid,gid)
                 for path in [nroot,extensions,*extensions.iterdir(),root/'ca.pem']:os.chown(path,uid,gid)
@@ -131,6 +132,8 @@ def main():
                     created=api('/api/v1/workflows',graph,key=wk);wid=created['id'];mark('WORKFLOW_CREATE=PASS')
                     published=api('/api/v1/workflows/'+wid+'/publish',{},key=wk);gate(bool(published.get('activeVersionId')),'WORKFLOW_PUBLISH');mark('WORKFLOW_PUBLISH=PASS')
                     workflows.append(wid);time.sleep(1);return hook
+                baseline=workflow({'parameters':{},'type':'n8n-nodes-base.noOp','typeVersion':1},{})
+                api('/webhook/'+baseline,{});mark('STANDARD_WEBHOOK=PASS')
                 hook=workflow({'parameters':{},'type':'CUSTOM.pullQa','typeVersion':1},{'pullQaApi':{'id':identmeta['id'],'name':identmeta['name']}})
                 def node(ident_unused=None):return api('/webhook/'+hook,{})
             else:
@@ -174,8 +177,23 @@ def main():
             monstop.set()
             if REAL and log and log.exists():
                 raw=log.read_bytes().lower()
-                hints=[name for name,term in [('CUSTOM_NODE_SKIPPED',b'skipping custom node'),('UNKNOWN_NODE',b'unknown node'),('UNRECOGNIZED_NODE',b'unrecognized node'),('SQLITE_LOCKED',b'database is locked'),('ORIGIN',b'origin'),('CREDENTIAL',b'credential'),('WORKFLOW',b'workflow'),('TYPEERROR',b'typeerror'),('REFERENCEERROR',b'referenceerror'),('TLS_ERROR',b'certificate')] if term in raw]
+                hints=[name for name,term in [('CUSTOM_NODE_SKIPPED',b'skipping custom node'),('UNKNOWN_NODE',b'unknown node'),('UNRECOGNIZED_NODE',b'unrecognized node'),('SQLITE_LOCKED',b'database is locked'),('ORIGIN',b'origin'),('CREDENTIAL',b'credential'),('WORKFLOW',b'workflow'),('TYPEERROR',b'typeerror'),('REFERENCEERROR',b'referenceerror'),('TLS_ERROR',b'certificate'),('CORS',b'cors'),('WEBHOOK_ERROR',b'error in handling webhook request'),('EXECUTION_ERROR',b'error with webhook-response'),('RUNNER',b'runner'),('SHARING',b'shared'),('WORKFLOW_NOT_ACTIVE',b'not active'),('UNEXPECTED_ERROR',b'unexpectederror'),('UNDEFINED',b'undefined')] if term in raw]
                 mark('RUNTIME_DIAGNOSTIC hints='+','.join(hints))
+                # Synthetic test errors only: map common errors to fixed categories, no raw dump.
+                import sqlite3
+                dbpath=nroot/'.n8n'/'database.sqlite'
+                try:
+                    con=sqlite3.connect('file:'+str(dbpath)+'?mode=ro',uri=True)
+                    names=[x[0] for x in con.execute("select name from sqlite_master where type='table' and name like '%execution%'")]
+                    mark('EXECUTION_TABLES='+str(len(names)))
+                    if 'execution_entity' in names:
+                        mark('EXECUTIONS='+str(con.execute('select count(*) from execution_entity').fetchone()[0]))
+                    if 'execution_data' in names:
+                        raw2=b' '.join(str(x).encode() for x in con.execute('select data from execution_data limit 20')).lower()
+                        cats=[name for name,term in [('UNKNOWN_NODE',b'unknown node'),('UNRECOGNIZED_NODE',b'unrecognized node'),('CREDENTIAL',b'credential'),('ERROR',b'error'),('TYPEERROR',b'typeerror'),('UNDEFINED',b'undefined'),('PERMISSION',b'permission'),('WEBHOOK',b'webhook'),('NOT_FOUND',b'not found')] if term in raw2]
+                        mark('EXECUTION_DIAGNOSTIC hints='+','.join(cats))
+                    con.close()
+                except Exception:mark('EXECUTION_DIAGNOSTIC=UNAVAILABLE')
             if p and p.poll() is None:os.killpg(p.pid,signal.SIGTERM);p.wait(timeout=30)
             for s in servers:
                 try:s.shutdown();s.server_close()
