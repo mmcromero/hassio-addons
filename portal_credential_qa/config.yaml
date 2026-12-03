@@ -1,5 +1,5 @@
 name: "Fábrica de Ideias - Portal de Governança QA"
-version: "0.1.0-dev.98"
+version: "0.1.0-dev.99"
 slug: portal_credential_qa
 description: "Painel central de portfólio, evidências e homologações do ecossistema mmcromero"
 url: "https://github.com/mmcromero/portal-governanca"
