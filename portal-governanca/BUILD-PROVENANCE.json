@@ -1,12 +1,12 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.103",
+  "addon_version": "0.1.0-dev.104",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "d9ac9657946d00b0ca6b36f80da0578323104129",
+  "source_commit": "082c60e222f22c86817d50907302d9ee3e563c5f",
   "source_worktree": {
     "state": "not_applicable_git_tree",
     "status_entries": [],
-    "fingerprint_sha256": "96d3cd8e2dd9b79f4ee0f5f1a3f777cc4f67b3c01b8086709de24035b4967cf6"
+    "fingerprint_sha256": "1ad102b59f2ffeb055de3e82285207040e23cf5d2505ac302c5e3915c79fc167"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -17,7 +17,7 @@
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
   "npm_lockfile_sha256": "2c718fdc36e7e124b0685de51fd8171559f0b6ac5a5b1a906fd1ed677a25193c",
-  "package_manifest_sha256": "e3985459a7141965bfa4dff795829ea1aef880a3b7dcf892bb1a25725dae964b",
+  "package_manifest_sha256": "79c4e9efb007e44f64a57e600d0d8e06142e1979f82aebf30aa96559d1a9e0e9",
   "build_strategy": "Supervisor Docker multi-stage ARM64 contingency; npm ci + npm test + build; PORTAL-TOOLS-001 #14 documented Forja GHCR 403",
   "files": [
     {
@@ -26,7 +26,7 @@
     },
     {
       "path": "config.yaml",
-      "sha256": "081d84798b9a585f11085d5ab2e79cc975f38a59fa60a5689f3dd0f32399b84a"
+      "sha256": "5ed75b09c08501981fcc1034b6119287af4fe9a6d4652570fd2be876a14d8723"
     },
     {
       "path": "config/design-system.lock.json",
@@ -134,7 +134,7 @@
     },
     {
       "path": "server/kanban-agent.mjs",
-      "sha256": "e437073dcb70d3e1829a72aa1f3dd786e9e7678ce29b0ef6b1f60a192d90bb3c"
+      "sha256": "ea35f3d57913fcc6ff57d8b6a88c8dd0e952df2680cc62a9f0a81e9f95d353ec"
     },
     {
       "path": "server/kanban-mcp.mjs",
@@ -150,7 +150,7 @@
     },
     {
       "path": "server/live-direct-qa.mjs",
-      "sha256": "c6e8105d4dae8ed067648877dc3f57a889e5b21df691afca5f10ac3a3f9819a2"
+      "sha256": "05cdf82cbc671ab06ce8dbc83d4acad3ddfd8529c39cea9212b24045ec49c7b3"
     },
     {
       "path": "server/n8n.mjs",
@@ -513,7 +513,7 @@
     },
     {
       "path": "config.yaml",
-      "git_blob_sha": "90f1c25c54ca989d73e1c856d2261896eadd2435",
+      "git_blob_sha": "2e85e72e113d299be652bcd0656c36ba78ef5590",
       "size": 1619
     },
     {
@@ -648,8 +648,8 @@
     },
     {
       "path": "server/kanban-agent.mjs",
-      "git_blob_sha": "de7d234df6f961c29e3b3786fa01f664ab4944a0",
-      "size": 17289
+      "git_blob_sha": "aa532af5cf776c22d6feb727ccfb6435122d482b",
+      "size": 17392
     },
     {
       "path": "server/kanban-mcp.mjs",
@@ -668,8 +668,8 @@
     },
     {
       "path": "server/live-direct-qa.mjs",
-      "git_blob_sha": "c92c5aff3ad969275663dc03a28ff1529173c018",
-      "size": 7216
+      "git_blob_sha": "7717356dc219deb63fa566466ac786b5c4afc39a",
+      "size": 7329
     },
     {
       "path": "server/n8n.mjs",
@@ -1114,6 +1114,6 @@
   ],
   "generated_by": "Git Data API exact source blob transfer",
   "security_review": {
-    "method": "Source comparison; complete new scan pending; synthetic QA only"
+    "method": "Exact source comparison; synthetic G6 only, full scan pending"
   }
 }

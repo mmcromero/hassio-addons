@@ -52,6 +52,7 @@ export function createKanbanAgentDomain({resolveScope,readInventory,readBoard,re
      const linked=i.boards.filter(b=>b.repositories.some(r=>r.nodeId===target.repoId));
      guard(linked.length<=1,'MULTIPLE_BOARDS');
      const b=linked[0];
+     if(scope.expectedBoardId!==undefined)guard(b?.id===scope.expectedBoardId,'BOARD_SCOPE_CONFLICT');
      if(b)guard(b.public===false&&b.closed===false&&b.repositories.length===1&&b.repositories[0].nodeId===target.repoId,'BOARD_SCOPE_CONFLICT');
      return {all:i.boards,linked:b||null};
     };

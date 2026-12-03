@@ -1,5 +1,5 @@
 // Explicit bounded synthetic QA. Uses the installed Kanban domain, never copies its GitHub credentials.
-// No write operations, no administrative UI, no host ports, no production grant store.
+// G6: only pre-existing private fixture #21, no host ports or production grant store.
 import https from "node:https";
 import {X509Certificate,createHash,createPrivateKey,createPublicKey} from "node:crypto";
 import {execFileSync} from "node:child_process";
@@ -11,7 +11,7 @@ import {createCredentialProof} from "./credential-proof.mjs";
 import {createAgentJournal} from "./kanban-agent.mjs";
 const root="/data/credential-live-qa",host="45c28620-portal-governanca",baoHost="45c28620-direct-live-qa";
 const expectedBoard="PVT_kwHOAINYaM4BuQbZ",repo="mmcromero/poc-kanban-mcp-001",repoId="R_kgDOWD-y9Q",project="poc-kanban-mcp-001";
-const ops=["discover","get_board","get_card","verify"];
+const ops=["discover","get_board","get_card","verify","ensure_board","add_issue","edit_draft","move","reorder","configure_columns"];
 const need=v=>{if(!v)throw Error("LIVE_QA_CONFIGURATION")};
 const digest=v=>createHash("sha256").update(v).digest("hex");
 const pem=async name=>readPrivate(path.join(root,name),65536);
@@ -61,14 +61,14 @@ export async function runLiveDirectQa(env,projectKanban,readJson,sendJson){
   const req=https.request("https://"+baoHost+":18447/v1/credential-grants",{method:"POST",ca:bao,cert:client.cert,key:client.key,minVersion:"TLSv1.2",agent:false,headers:{"Content-Type":"application/json","Content-Length":2}},res=>{
    const chunks=[];let size=0;res.on("data",c=>{size+=c.length;if(size>65536)res.destroy(Error("SIZE"));else chunks.push(c)});res.on("error",reject);
    res.on("end",()=>{try{need(res.statusCode===200);const grants=parseKanbanGrants(Buffer.concat(chunks).toString("utf8"));
-    need(grants.length<=2&&grants.every(g=>g.actor==="homologacao-17"&&g.projectId===project&&g.repository===repo&&g.repositoryId===repoId&&g.operations.length===4&&g.operations.every(o=>ops.includes(o))&&g.expiresAt<=Date.now()+900000));resolve(grants)
+    need(grants.length<=2&&grants.every(g=>g.actor==="homologacao-17"&&g.projectId===project&&g.repository===repo&&g.repositoryId===repoId&&g.operations.length===ops.length&&g.operations.every(o=>ops.includes(o))&&g.expiresAt<=Date.now()+900000));resolve(grants)
    }catch(e){reject(e)}});
   });req.setTimeout(10000,()=>req.destroy(Error("TIMEOUT")));req.on("error",reject);req.end("{}");
  });
  const proof=createCredentialProof(),actual=projectKanban.agentDomain(createAgentJournal(path.join(root,"journal")));
  const domain={async dispatch(scope,op,args){
   need(scope.projectId===project&&scope.repository===repo&&scope.repositoryId===repoId&&ops.includes(op));
-  const value=await actual.dispatch(scope,op,args);
+  const value=await actual.dispatch({...scope,expectedBoardId:expectedBoard},op,args);
   if(value.status==="confirmed"){
    if(op==="discover")need(value.boardId===expectedBoard);
    if(op==="get_board")need(value.board?.id===expectedBoard);
@@ -88,6 +88,6 @@ export async function runLiveDirectQa(env,projectKanban,readJson,sendJson){
  });
  listener.requestTimeout=25000;listener.headersTimeout=10000;
  listener.on("error",()=>console.warn("LIVE_QA_PORTAL=LISTENER_FAILED"));
- listener.listen(8444,"0.0.0.0",()=>console.log("LIVE_QA_PORTAL=READY scope=fixture_21_read_only"));
+ listener.listen(8444,"0.0.0.0",()=>console.log("LIVE_QA_PORTAL=READY scope=fixture_21_g6"));
  const timeout=setTimeout(()=>{listener.close();listener.closeAllConnections();console.log("LIVE_QA_PORTAL=EXPIRED")},900000);timeout.unref();
 }
