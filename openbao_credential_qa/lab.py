@@ -263,7 +263,7 @@ def prepare_backup(admin):
     else:raise RuntimeError("BACKUP_WRONG_SOURCE_ACCEPTED")
     return destination,recipient,key,events,server
 
-def qualify_backup(context,process,admin):
+def qualify_backup(context,process,admin,*,recover_single_node=False):
     import tempfile
     from backup_delivery import verify
     from runtime import Client,configure,tls,start,stop as stop_bao,init,unseal
@@ -285,9 +285,14 @@ def qualify_backup(context,process,admin):
         plain=cmd(["openssl","cms","-decrypt","-binary","-inform","DER","-recip",str(recipient),"-inkey",str(key)],enc)
         check(hashlib.sha256(plain).hexdigest()==manifest["snapshot_sha256"] and plain[:2]==b"\x1f\x8b","BACKUP_CIPHERTEXT")
         mark("SCHEDULE_MOUNT_CMS_READBACK=PASS")
+        if recover_single_node:
+            check(server is None,"RECOVERY_REQUIRES_SCHEDULER_OFF")
+            stop(process)
+            check(process.poll() is not None,"QA_SOURCE_STOP")
+            mark("QA_SOURCE_STOPPED=PASS")
         # Run independent restore with the same unprivileged identity as the launcher.
         restore_code="""
-import sys, json, base64, time, tempfile
+import sys, json, base64, time, tempfile, os
 from pathlib import Path
 sys.path.insert(0, "/opt/openbao-ha")
 from runtime import Client,configure,tls,start,stop,init,unseal,wait_restore_sealed
@@ -295,7 +300,8 @@ v=json.load(sys.stdin)
 with tempfile.TemporaryDirectory(prefix="restore-",dir="/data/openbao") as tmp:
     path=Path(tmp);cert=path/"tls";tls(cert)
     print("RESTORE_STAGE=TLS",flush=True)
-    c=Client(18550,cert);cfg=configure(path/"raft",cert,18550);other=start(cfg,c)
+    store=path/"restored"
+    c=Client(18550,cert);cfg=configure(store,cert,18550);other=start(cfg,c)
     print("RESTORE_STAGE=START",flush=True)
     try:
         root,shares=init(c);unseal(c,shares)
@@ -305,6 +311,15 @@ with tempfile.TemporaryDirectory(prefix="restore-",dir="/data/openbao") as tmp:
         wait_restore_sealed(c,other)
         print("RESTORE_STAGE=SEALED",flush=True)
         stop(other);other=None
+        peers=store/"raft"/"raft"/"peers.json"
+        if v["recover_single_node"]:
+            # OpenBao 2.7.3 manual recovery, exclusively the stopped synthetic copy.
+            assert peers.parent.is_dir() and not peers.parent.is_symlink() and not peers.exists() and not peers.is_symlink()
+            fd=os.open(peers,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
+            with os.fdopen(fd,"w") as out:
+                json.dump([{"id":"openbao-single","address":"127.0.0.1:18551","non_voter":False}],out)
+                out.flush();os.fsync(out.fileno())
+            print("RESTORE_STAGE=SINGLE_NODE_RECOVERY",flush=True)
         other=start(cfg,c)
         assert c.request("sys/seal-status")["sealed"] is True
         try:unseal(c,v["shares"])
@@ -313,6 +328,9 @@ with tempfile.TemporaryDirectory(prefix="restore-",dir="/data/openbao") as tmp:
             print("RESTORE_STAGE="+("SEALED_AFTER_QUORUM" if status.get("sealed") else "UNSEALED_NO_LEADER"),flush=True)
             raise
         print("RESTORE_STAGE=UNSEAL",flush=True)
+        if v["recover_single_node"]:
+            assert not peers.exists() and not peers.is_symlink()
+            print("RESTORE_STAGE=RECOVERY_CONSUMED",flush=True)
         auth=c.put("auth/credential-backup/login",None,{"role_id":v["role"],"secret_id":v["secret"]})["auth"]
         token=auth["client_token"]
         assert 0<auth["lease_duration"]<=180
@@ -325,7 +343,8 @@ print("RESTORE_PASS")
 """
         payload=json.dumps({"snapshot":base64.b64encode(plain).decode(),"shares":unseal_shares(),
                     "role":(admin/"snapshot-role").read_text().strip(),
-                    "secret":(admin/"snapshot-secret").read_text().strip()}).encode()
+                    "secret":(admin/"snapshot-secret").read_text().strip(),
+                    "recover_single_node":recover_single_node}).encode()
         driver="try:\n exec(compile("+repr(restore_code)+", \"restore_qa.py\", \"exec\"))\nexcept BaseException as e:\n import re, traceback\n print(\"RESTORE_FAIL=\"+type(e).__name__,flush=True)\n if type(e).__name__==\"Failure\" and re.fullmatch(r\"[A-Za-z0-9_]{1,120}\",str(e)):print(\"RESTORE_CODE=\"+str(e),flush=True)\n for f in traceback.extract_tb(e.__traceback__): print(\"RESTORE_FRAME=\"+f.name+\":\"+str(f.lineno),flush=True)\n raise SystemExit(1)"
         restored=subprocess.run(["su-exec","openbao:openbao","python3","-c",driver],input=payload,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=180)
         for line in restored.stdout.decode("ascii",errors="replace").splitlines():
@@ -418,7 +437,13 @@ def bao(options):
         check(c.request("sys/seal-status")["sealed"] is True,"SEALED_RESTART")
         unseal(c,unseal_shares())
         mark("RESTART_QUORUM=PASS")
-        if backup is not None:qualify_backup(backup,p,admin)
+        if backup is not None:
+            recover=options.get("qa_recover_single_node") is True
+            check(not recover or (options.get("qa_restore_only") is True and options.get("backup_schedule_enabled") is False),"RECOVERY_QA_ONLY")
+            qualify_backup(backup,p,admin,recover_single_node=recover)
+            if recover:
+                mark("QA_RECOVERY_SHUTDOWN=PASS")
+                return
         wait_alive(p)
 def gpg(home,*args,data=None):
     return cmd(["gpg","--homedir",str(home),"--batch","--pinentry-mode","loopback","--passphrase","",*args],data)
