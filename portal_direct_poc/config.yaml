@@ -1,0 +1,16 @@
+{
+  "name": "Fábrica de Ideias - Direct Credential QA",
+  "version": "0.1.0-test.1",
+  "slug": "portal_direct_poc",
+  "description": "Disposable synthetic direct credential QA, no production access",
+  "url": "https://github.com/mmcromero/portal-governanca/issues/12",
+  "arch": [
+    "aarch64"
+  ],
+  "startup": "application",
+  "boot": "manual",
+  "init": false,
+  "ingress": false,
+  "options": {},
+  "schema": {}
+}
