@@ -5,6 +5,8 @@ import os
 from pathlib import Path
 import platform
 import secrets
+import sys
+import re
 import shutil
 import ssl
 import subprocess
@@ -352,10 +354,13 @@ def main():
             stop(scheduler)
 
 if __name__=="__main__":
+    # Tests import runtime helpers; share the Failure class with the entry point.
+    sys.modules["runtime"] = sys.modules[__name__]
     try:
         main()
     except Failure as e:
-        print("OPENBAO_QA RESULT=FAIL stage="+str(e),flush=True)
+        stage = re.sub(r"(?<![a-f0-9])[a-f0-9]{32}(?![a-f0-9])", "LEASE", str(e))
+        print("OPENBAO_QA RESULT=FAIL stage="+(stage if re.fullmatch(r"[A-Za-z0-9_]{1,200}",stage) else "UNCLASSIFIED"),flush=True)
         raise SystemExit(1)
     except SystemExit:
         raise

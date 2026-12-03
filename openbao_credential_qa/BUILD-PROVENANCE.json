@@ -3,10 +3,10 @@
   "source_repository": "mmcromero/portal-governanca",
   "source_branch": "desenvolvimento",
   "source_commit": "6ea47266fd50b96dc90e332f1d77abed59d9a4d4",
-  "fixture_source_commit": "a5ae66473960b13b0bb084feb27c1cef4968e48e",
-  "addon_version": "0.1.0-test.5",
+  "fixture_source_commit": "8a237491f1ee3294c049f3750a39a2650b65105b",
+  "addon_version": "0.1.0-test.6",
   "build_strategy": "Supervisor ARM64; separate QA slug and volume; original launcher preserved; QA manifest and wrapper tracked separately",
-  "validation": "156 package source blobs verified; runtime pending",
+  "validation": "prior build/startup evidence retained; candidate requires revalidation; diagnostic and QA PATH fix",
   "files": [
     {
       "path": "admin_runtime.py",
@@ -59,10 +59,9 @@
     },
     {
       "path": "config.yaml",
-      "git_blob_sha": "2da5bdf5ee62fb14e8264ed7dff81ea4e37bb3af",
-      "size": 747,
+      "git_blob_sha": "074730537131ede2709db5d829e6dc0662d74065",
       "source_path": "qa/credential-package/bao/config.yaml",
-      "source_commit": "a5ae66473960b13b0bb084feb27c1cef4968e48e"
+      "source_commit": "8a237491f1ee3294c049f3750a39a2650b65105b"
     },
     {
       "path": "contract_test.py",
@@ -136,10 +135,9 @@
     },
     {
       "path": "lab.py",
-      "git_blob_sha": "0144776cb6c71eebe6a5dd95c238ff52823c8293",
-      "size": 22984,
+      "git_blob_sha": "4ebe134c424cdf711d196d337373a718fe80b04c",
       "source_path": "qa/credential-package/lab.py",
-      "source_commit": "a5ae66473960b13b0bb084feb27c1cef4968e48e"
+      "source_commit": "8a237491f1ee3294c049f3750a39a2650b65105b"
     },
     {
       "path": "lease_identity_test.py",
@@ -234,10 +232,9 @@
     },
     {
       "path": "runtime.py",
-      "git_blob_sha": "5ce5324811548959c3c875965747e2f7aeebf166",
-      "size": 16349,
+      "git_blob_sha": "7a2cc30c74314af14e864f18051a91fa907c9d57",
       "source_path": "addon-openbao/runtime.py",
-      "source_commit": "6ea47266fd50b96dc90e332f1d77abed59d9a4d4"
+      "source_commit": "8a237491f1ee3294c049f3750a39a2650b65105b"
     },
     {
       "path": "snapshot_backup.py",

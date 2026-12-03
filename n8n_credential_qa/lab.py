@@ -142,7 +142,7 @@ def n8n(options):
         write(nroot/name,source.read_bytes(),"qa")
     encryption=ROOT/"n8n-encryption"
     if not encryption.exists():write(encryption,secrets.token_hex(32))
-    env={"PATH":"/usr/local/bin:/usr/bin:/bin:/opt/node_modules/.bin","HOME":str(nroot),
+    env={"PATH":"/usr/local/bin:/usr/bin:/bin:/sbin:/usr/sbin:/opt/node_modules/.bin","HOME":str(nroot),
          "N8N_USER_FOLDER":str(nroot),"N8N_HOST":HOSTS["n8n"],"N8N_LISTEN_ADDRESS":"0.0.0.0",
          "N8N_PORT":"15678","N8N_PROTOCOL":"https","N8N_SSL_CERT":str(nroot/"tls.pem"),
          "N8N_SSL_KEY":str(nroot/"tls-key.pem"),"N8N_ENCRYPTION_KEY":encryption.read_text(),
@@ -307,7 +307,7 @@ def portal(options):
           "kanban_mcp_managed_grants","kanban_mcp_enabled","kanban_mcp_allow_n8n")),"PORTAL_FLAGS")
     expected=socket.gethostbyname(HOSTS["n8n"])
     check(options.get("n8n_internal_peer")==expected and re.fullmatch(r"172\.30\.(32|33)\.\d{1,3}",expected),"N8N_PEER")
-    p=launch(["/app/run.sh"],env={"PATH":"/usr/local/bin:/usr/bin:/bin","TZ":"America/Sao_Paulo"})
+    p=launch(["/app/run.sh"],env={"PATH":"/usr/local/bin:/usr/bin:/bin:/sbin:/usr/sbin","TZ":"America/Sao_Paulo"})
     # The actual BFF loads the private files and handles TLS MCP/grants.
     wait_http(http(CERT),"https://localhost:8444/healthz",p,expected=(404,))
     mark("PORTAL_LAUNCHER_TLS=PASS")
@@ -372,7 +372,7 @@ def main():
             wait_alive(launch(["/usr/bin/dumb-init","--","/usr/local/bin/openbao-ha"]))
         elif ROLE=="portal":
             check(not any(options.get(k) for k in ("github_token","github_write_token","github_projects_token","n8n_api_key","factory_runner_dispatch_token")),"NO_REAL_CREDENTIALS")
-            wait_alive(launch(["/app/run.sh"],env={"PATH":"/usr/local/bin:/usr/bin:/bin","TZ":"America/Sao_Paulo"}))
+            wait_alive(launch(["/app/run.sh"],env={"PATH":"/usr/local/bin:/usr/bin:/bin:/sbin:/usr/sbin","TZ":"America/Sao_Paulo"}))
         else: mark("WAITING_PUBLIC_TRUST")
         return
     {"portal":portal,"bao":bao,"n8n":n8n}[ROLE](options)

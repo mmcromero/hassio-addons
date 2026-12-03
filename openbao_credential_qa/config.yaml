@@ -1,6 +1,6 @@
 {
   "name": "Fábrica de Ideias - OpenBao QA Integrado",
-  "version": "0.1.0-test.5",
+  "version": "0.1.0-test.6",
   "slug": "openbao_credential_qa",
   "description": "Instância temporária sintética da Issue #12; sem credenciais reais",
   "url": "https://github.com/mmcromero/portal-governanca/issues/12",
