@@ -1,5 +1,5 @@
 # Fábrica de Ideias - OpenBao
-Candidata 0.1.0-test.4 (núcleo e QA test.3 preservados) para a Entrega 1 da Issue #12 do Portal. Não utilizar credenciais reais. Raspberry Pi / HA ARM64 exclusivamente. Sem Ingress, portas publicadas, acesso Supervisor, docker API ou volumes compartilhados. O servidor persistente inicia em loopback TLS e não é inicializado automaticamente.
+Candidata 0.1.0-test.14 (núcleo e QA test.3 preservados) para a Entrega 3 da Issue #12 do Portal. Não utilizar credenciais reais. Raspberry Pi / HA ARM64 exclusivamente. Sem Ingress, portas publicadas, acesso Supervisor, docker API ou volumes compartilhados. O servidor persistente inicia em loopback TLS e não é inicializado automaticamente.
 
 O script de qualificação cria dois Rafts isolados sob um diretório temporário exclusivo no volume do add-on. Usa Shamir 2/3, valores sintéticos aleatórios, TLS verificado, KV v2 CAS, AppRoles individuais, ACLs de escrita/leitura, TTL, renovação, revogação, audit HMAC e snapshot/restauração em outro Raft. As chaves e tokens da QA ficam em memória; nenhuma saída de API é impressa. O resultado PASS só é emitido após os testes. Se falhar, o serviço persistente não inicia. A cópia do snapshot usada na QA permanece em RAM e não comprova backup Google Drive.
 
@@ -15,3 +15,7 @@ Monitor lê somente cgroup v2 do próprio contêiner e VmSwap do processo Bao a 
 
 ## Provisionamento universal (test.5)
 Módulo provision.py usa KV v2 com CAS, credencial temporária de 32 bytes, recibos sem bearer, leitura por identidade de consumidor e destruição após confirmação de revogação no destino. Adaptador n8n exige API de gestão autorizada sobre HTTPS validado e consulta schema; não imprime valor. Adaptador DEV.97 entrega somente hash/escopo/validade. Não há endpoint público nem entrega real habilitada; prova test.5 usa Raft isolado e adaptadores simulados. Contrato: docs/especificacoes/PORTAL-CREDENTIAL-PROVISION-001.md.
+
+## Preparação sintética do canal de credenciais
+
+`credential_qa_prepare` é opt-in, desativado por padrão. Gera identidades descartáveis no volume exclusivo de QA. Aceita somente o certificado público do cliente Portal e SHA-256 nas opções `credential_qa_peer_cert` e `credential_qa_peer_sha`. O listener interno de teste 18446, sem publicação no host, responde apenas ao nonce autenticado por mTLS. Não expõe bootstrap, dados ou administração. A sondagem HTTPS direta do n8n não usa chave nem segue redirects; resposta 401/403 não prova identidade da API ou escopos. A preparação não habilita emissão, backup, grants ou uso real. Desativar e reiniciar encerra o listener.

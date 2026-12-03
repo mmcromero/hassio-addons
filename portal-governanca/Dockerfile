@@ -23,7 +23,7 @@ RUN node -e 'console.log("[Build environment] "+JSON.stringify({architecture:pro
 RUN node server/build-evidence.mjs
 
 FROM node:22-alpine@sha256:286344ef340c151df65af44a8c8cf2996c1783073d49b88fabcf90a56ea82023 AS runtime
-RUN apk add --no-cache bash su-exec jq \
+RUN apk add --no-cache bash su-exec jq openssl \
  && addgroup -S portal \
  && adduser -S -D -H -G portal -s /sbin/nologin portal
 WORKDIR /app
@@ -41,6 +41,7 @@ RUN chmod 0755 /app /app/config /app/run.sh \
  && node --check /app/server/index.mjs \
  && node --check /app/server/kanban.mjs \
  && node --check /app/server/credential-catalog.mjs \
+ && node --check /app/server/qa-channel-probe.mjs \
  && node --check /app/server/github.mjs \
  && node --check /app/server/ingress.mjs \
  && node --check /app/server/supervisor-data.mjs \

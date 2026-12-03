@@ -1,3 +1,7 @@
+## 0.1.0-dev.101 — Entrega 3
+
+- Preparação opt-in de identidade sintética local e probe mTLS estritamente autenticado, sem operações administrativas. Opt-ins anteriores, Ingress e credenciais existentes preservados.
+
 ## 0.1.0-dev.100 — 02/12/2026
 
 - Issue #12: candidata ARM64 definitiva da Entrega 2, baseada na qualificação integrada QA DEV.99 / OpenBao test.12 / n8n 2.47.3. Admin de credenciais, TLS MCP gerenciado e novos grants permanecem opt-in desativados. Corrige permissões de leitura da configuração pelo usuário do runtime. Preserva os dados e opções anteriores. Sem ativação de credenciais reais.

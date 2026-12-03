@@ -346,6 +346,19 @@ def main():
     from memory_monitor import supervise
     scheduler = None
     administrative = None
+    qa_channel = None
+    if os.environ.get("OPENBAO_CREDENTIAL_QA_PREPARE") == "true":
+        if os.environ.get("OPENBAO_CREDENTIAL_ADMIN_ENABLED") == "true" or os.environ.get("OPENBAO_BACKUP_SCHEDULE_ENABLED") == "true":
+            print("CREDENTIAL_QA_CHANNEL=DISABLED_CONFLICT", flush=True)
+        else:
+            from qa_channel import prepare
+            from n8n_tls_probe import probe
+            qa_channel = prepare(ROOT / "credential-qa", True, os.environ.get("OPENBAO_CREDENTIAL_QA_PEER_CERT", ""), os.environ.get("OPENBAO_CREDENTIAL_QA_PEER_SHA", ""))
+            try:
+                result = probe("https://a0d7b954-n8n:80")
+                print("CREDENTIAL_QA_N8N_TLS=" + json.dumps(result, sort_keys=True), flush=True)
+            except Exception:
+                print("CREDENTIAL_QA_N8N_TLS=PROBE_FAILED", flush=True)
     if os.environ.get("OPENBAO_BACKUP_SCHEDULE_ENABLED") == "true":
         from backup_scheduler import open_private
         scheduler_config = ROOT / "backup-schedule.json"
@@ -363,6 +376,8 @@ def main():
             )
         raise SystemExit(supervise(["/usr/bin/bao","server","-config",str(cfg)],ROOT,required_child=administrative))
     finally:
+        if qa_channel is not None:
+            stop(qa_channel)
         if administrative is not None:
             stop(administrative)
         if scheduler is not None:

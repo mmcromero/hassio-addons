@@ -1,6 +1,6 @@
 # Portal de Governança — add-on Home Assistant
 
-**Candidata:** 0.1.0-dev.90.
+**Candidata:** 0.1.0-dev.101.
 
 Add-on independente para Home Assistant OS, acessado exclusivamente pelo Ingress. Esta pasta é o pacote de distribuição gerado a partir do repositório-fonte mmcromero/portal-governanca; não é uma segunda fonte de código.
 
@@ -31,3 +31,7 @@ Add-on independente para Home Assistant OS, acessado exclusivamente pelo Ingress
 ## Instalação e homologação
 
 O build multi-stage ocorre no próprio Home Assistant aarch64: npm ci, build do Design System vendorizado, suíte Vitest e build TypeScript/Vite. A homologação funcional deve ocorrer pelo botão Abrir interface, com inspeção de assets, APIs, navegação, Ingress e logs do app/Supervisor. Publicação no catálogo não equivale a instalação nem homologação.
+
+## Preparação sintética do canal de credenciais (Entrega 3)
+
+`credential_qa_prepare` é opt-in, desativado por padrão, incompatível com os opt-ins de administração e MCP. Gera certificados descartáveis em diretório exclusivo e publica somente os certificados públicos/fingerprints no log. As opções `credential_qa_peer_cert` e `credential_qa_peer_sha` aceitam exclusivamente o certificado público do servidor OpenBao e seu SHA-256; nunca inserir segredos. O probe mTLS usa um nonce, não executa operações administrativas e não altera o Ingress. Desativar e reiniciar encerra a preparação. A validade é de dois dias; não é mecanismo de custódia definitiva.

@@ -70,6 +70,29 @@ if [ "$KANBAN_MCP_ENABLED" = true ]; then
     KANBAN_MCP_ENABLED=false
   fi
 fi
+# Synthetic identity preparation, independent of credential administration.
+# Only public peer certificates/fingerprints are accepted in options.
+if [ "$(jq -r '.credential_qa_prepare == true' "$OPTIONS_FILE")" = true ]; then
+  if jq -e '(.credential_admin_enabled == true) or (.kanban_mcp_managed_grants == true) or (.kanban_mcp_tls_enabled == true) or (.kanban_mcp_enabled == true) or (.kanban_mcp_allow_n8n == true)' "$OPTIONS_FILE" >/dev/null; then
+    echo "CREDENTIAL_QA_CHANNEL=DISABLED_CONFLICT"
+  else
+    QA_ROOT=/data/credential-qa
+    QA_READY=true
+    if [ ! -e "$QA_ROOT" ] && [ ! -L "$QA_ROOT" ]; then
+      if ! (mkdir -m 0700 "$QA_ROOT" && chown portal:portal "$QA_ROOT"); then QA_READY=false; fi
+    fi
+    if [ "$QA_READY" = true ] && su-exec portal:portal env -i PATH=/usr/local/bin:/usr/bin:/bin sh /app/server/credential-identity-prepare.sh "$QA_ROOT" portal; then
+      QA_PEER_CERT="$(jq -r '.credential_qa_peer_cert | if type=="string" then . else "" end' "$OPTIONS_FILE")"
+      QA_PEER_SHA="$(jq -r '.credential_qa_peer_sha | if type=="string" then . else "" end' "$OPTIONS_FILE")"
+      if ! su-exec portal:portal env -i PATH=/usr/local/bin:/usr/bin:/bin PORTAL_CREDENTIAL_QA_PREPARE=true PORTAL_CREDENTIAL_QA_PEER_CERT="$QA_PEER_CERT" PORTAL_CREDENTIAL_QA_PEER_SHA="$QA_PEER_SHA" node --input-type=module -e 'import {runQaChannelProbe} from "/app/server/qa-channel-probe.mjs"; await runQaChannelProbe(process.env)'; then
+        echo "CREDENTIAL_QA_CHANNEL=PROBE_START_FAILED"
+      fi
+      unset QA_PEER_CERT QA_PEER_SHA
+    else
+      echo "CREDENTIAL_QA_CHANNEL=PREPARE_FAILED"
+    fi
+  fi
+fi
 SUPERVISOR_READ_TOKEN="${SUPERVISOR_TOKEN:-}"
 # A credencial do Supervisor é entregue somente ao bridge dedicado.
 # O papel "default" autoriza leitura de status/info, sem privilégios manager.
