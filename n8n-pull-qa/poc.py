@@ -63,7 +63,7 @@ def certs(root):
 def main():
     os.umask(0o077)
     with tempfile.TemporaryDirectory(prefix='pull-poc-',dir='/tmp') as t:
-        root=pathlib.Path(t); cert=certs(root); job={'action':'idle'}; grants=set(); db={}; posted=0; authkey=secrets.token_hex(24); workflows=[]; p=None; servers=[]; samples=[]; log=None; monstop=threading.Event()
+        root=pathlib.Path(t); cert=certs(root); job={'action':'idle'}; grants=set(); db={}; posted=0; authkey=secrets.token_hex(24); workflows=[]; p=None; servers=[]; samples=[]; cpu_samples=[]; log=None; monstop=threading.Event()
         def pull(h,b):
             fp=hashlib.sha256(h.connection.getpeercert(binary_form=True)).hexdigest()
             if h.path!='/pull' or h.command!='POST' or b!={} or fp!=hashlib.sha256(ssl.PEM_cert_to_DER_cert(cert['client.pem'])).hexdigest():return 403,{}
@@ -117,9 +117,16 @@ def main():
                         except subprocess.TimeoutExpired:os.killpg(p.pid,signal.SIGKILL);p.wait(timeout=5)
                 start_n8n()
                 def monitor():
+                    prev=None
                     while not monstop.wait(.5):
                         try:
-                            status=pathlib.Path('/proc')/str(p.pid)/'status';s=status.read_text();samples.append(int(next(x.split()[1] for x in s.splitlines() if x.startswith('VmRSS:'))))
+                            proc=pathlib.Path('/proc')/str(p.pid)
+                            s=(proc/'status').read_text();samples.append(int(next(x.split()[1] for x in s.splitlines() if x.startswith('VmRSS:'))))
+                            fields=(proc/'stat').read_text().rsplit(')',1)[1].split()
+                            now=time.monotonic();ticks=int(fields[11])+int(fields[12])
+                            if prev and prev[0]==p.pid and ticks>=prev[2] and now>prev[1]:
+                                cpu_samples.append(100*(ticks-prev[2])/os.sysconf('SC_CLK_TCK')/(now-prev[1]))
+                            prev=(p.pid,now,ticks)
                         except Exception:pass
                 threading.Thread(target=monitor,daemon=True).start()
                 api('/rest/owner/setup',{'email':'qa@example.invalid','firstName':'QA','lastName':'Disposable','password':secrets.token_urlsafe(24)+'Z9a'})
@@ -159,6 +166,11 @@ def main():
                 once(baseline);mark('STANDARD_SCHEDULE=PASS')
                 hook=workflow({'parameters':{},'type':'CUSTOM.pullQa','typeVersion':1},{'pullQaApi':{'id':identmeta['id'],'name':identmeta['name']}})
                 def node(ident_unused=None):return once(hook)
+                for bad in [dict(ident,cert=cert['other.pem'],key=cert['other.key']),dict(ident,ca=cert['other.pem'])]:
+                    badmeta=api('/api/v1/credentials',{'name':'Disposable negative identity '+secrets.token_hex(4),'type':'pullQaApi','data':bad},key=authkey)
+                    badhook=workflow({'parameters':{},'type':'CUSTOM.pullQa','typeVersion':1},{'pullQaApi':{'id':badmeta['id'],'name':badmeta['name']}})
+                    gate(once(badhook)=={'state':'rejected'},'REAL_TLS_NEGATIVE')
+                mark('REAL_TLS_NEGATIVE=PASS')
             else:
                 servers.append(start_server(45678,mock));ident=identity(authkey);node=local_node
             gate(node(ident)=={'state':'idle'},'CUSTOM_NODE_IDLE');mark('CUSTOM_NODE_IDLE=PASS')
@@ -167,6 +179,11 @@ def main():
                 token=secrets.token_hex(32);lease=secrets.token_hex(16);job={'action':'issue','lease_id':lease,'expires_at':int(time.time()*1000)+600000,'token':token,'token_hash':digest(token)};grants.add('Bearer '+token);return token,lease[:16],lease
             token,cid,lease=create();before=time.monotonic();gate(node(ident)=={'state':'created_unproven','credential_id':cid},'CREATE');mark('CREATE=PASS duration_ms='+str(round((time.monotonic()-before)*1000)))
             gate(node(ident)=={'state':'existing_unproven','credential_id':cid},'RECONCILE');mark('RECONCILE_NO_DUPLICATE=PASS')
+            if REAL:
+                bad=dict(ident,apiKey='synthetic-invalid')
+                badmeta=api('/api/v1/credentials',{'name':'Disposable invalid key','type':'pullQaApi','data':bad},key=authkey)
+                badhook=workflow({'parameters':{},'type':'CUSTOM.pullQa','typeVersion':1},{'pullQaApi':{'id':badmeta['id'],'name':badmeta['name']}})
+                gate(once(badhook)=={'state':'rejected'},'REAL_INVALID_API_KEY');mark('REAL_INVALID_API_KEY=PASS')
             if not REAL:
                 gate(posted==1,'ONE_POST');gate(db[cid]['data']['value']=='Bearer '+token,'MOCK_USE')
                 for bad in [dict(ident,cert=cert['other.pem'],key=cert['other.key']),dict(ident,ca=cert['other.pem']),dict(ident,apiKey='wrong')]:gate(node(bad)=={'state':'rejected'},'NEGATIVE_IDENTITY')
@@ -188,12 +205,45 @@ def main():
             servers[0].shutdown();servers[0].server_close();gate(node(ident)=={'state':'rejected'},'PEER_OFFLINE');mark('PEER_OFFLINE_FAIL_CLOSED=PASS')
             if REAL:
                 stop_n8n();monstop.set()
-                needles=[token.encode(),token2.encode(),authkey.encode(),cert['client.key'].encode()]
+                import sqlite3
+                # Report actual raw matches by category only, never the bytes.
+                # The server's own API key table is checked separately, not confused
+                # with the managed credential store or execution/workflow/log data.
+                values={'LEASE_1':token,'LEASE_2':token2,'MANAGEMENT_KEY':authkey,'WORKFLOW_KEY':wk,'CLIENT_PRIVATE_KEY':cert['client.key'],'OTHER_PRIVATE_KEY':cert['other.key']}
+                needles={name:{val.encode(),json.dumps(val)[1:-1].encode()} for name,val in values.items()}
+                def matches(data):return [name for name,variants in needles.items() if any(x in data for x in variants)]
+                dbpath=nroot/'.n8n'/'database.sqlite'
+                gate(dbpath.is_file(),'DATABASE_PATH')
+                con=sqlite3.connect('file:'+str(dbpath)+'?mode=ro',uri=True)
+                tables=[x[0] for x in con.execute("select name from sqlite_master where type='table' and name not like 'sqlite_%'")]
+                known=[];leaks=[]
+                for table in tables:
+                    q='"'+table.replace('"','""')+'"'
+                    for row in con.execute('select * from '+q):
+                        for value in row:
+                            if not isinstance(value,(str,bytes)):continue
+                            hit=matches(value.encode() if isinstance(value,str) else value)
+                            if table=='user_api_keys':
+                                known.extend(x for x in hit if x in ('MANAGEMENT_KEY','WORKFLOW_KEY'))
+                                leaks.extend((table,x) for x in hit if x not in ('MANAGEMENT_KEY','WORKFLOW_KEY'))
+                            else:leaks.extend((table,x) for x in hit)
+                con.close()
+                mark('NATIVE_API_KEY_TABLE_MATCH='+','.join(sorted(set(known))))
+                raw_db=dbpath.read_bytes();raw_hits=matches(raw_db)
+                mark('DATABASE_RAW_MATCH='+','.join(raw_hits))
                 for path in [log,*nroot.rglob('*')]:
-                    if path.is_file() and not path.is_symlink():
-                        # Scan all persisted runtime data, including execution data and SQLite/WAL.
-                        data=path.read_bytes();gate(not any(x in data for x in needles),'PLAINTEXT_PERSISTENCE')
-                mark('PERSISTENCE_SCAN=PASS');mark('RSS_SAMPLE_MAX_KIB='+str(max(samples,default=0)))
+                    if path.is_file() and not path.is_symlink() and path not in (dbpath,dbpath.with_name(dbpath.name+'-wal'),dbpath.with_name(dbpath.name+'-shm')):
+                        leaks.extend(('runtime_log' if path==log else 'runtime_file',x) for x in matches(path.read_bytes()))
+                # Native DB raw API keys are a documented product property. Any other
+                # raw marker is still a failure even if it was in a deleted DB page.
+                leaks.extend(('database_raw',x) for x in raw_hits if x not in ('MANAGEMENT_KEY','WORKFLOW_KEY'))
+                mark('LEAK_CATEGORIES='+','.join(sorted(set(t+':'+x for t,x in leaks))))
+                mark('RSS_SAMPLE_MAX_KIB='+str(max(samples,default=0)))
+                mark('CPU_SAMPLE_MAX_ONE_CORE_PCT='+str(round(max(cpu_samples,default=0),1)))
+                gate(not leaks,'UNEXPECTED_PLAINTEXT')
+                mark('LOGS_WORKFLOWS_EXECUTION_AND_MANAGED_SECRETS_SCAN=PASS')
+                if known:mark('NATIVE_API_KEY_AT_REST=PLAINTEXT_LIMITATION')
+
             mark('RESULT=PASS scope='+('real_n8n_arm64_synthetic_tls_peer' if REAL else 'mock_api_synthetic_tls_peer'))
         finally:
             monstop.set()
