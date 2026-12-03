@@ -3,9 +3,9 @@ from pathlib import Path
 m = json.loads(Path("config.yaml").read_text())
 assert m["name"] == "Fábrica de Ideias - OpenBao"
 assert m["arch"] == ["aarch64"] and m["boot"] == "manual"
-assert m["ingress"] is False
-assert m["options"] == {"backup_schedule_enabled": False, "credential_admin_enabled": False, "credential_qa_prepare": False, "credential_qa_peer_cert": "", "credential_qa_peer_sha": ""}
-assert m["schema"] == {"backup_schedule_enabled": "bool", "credential_admin_enabled": "bool", "credential_qa_prepare": "bool", "credential_qa_peer_cert": "str?", "credential_qa_peer_sha": "str?"}
+assert m["ingress"] is True and m["ingress_port"] == 8099 and m["panel_admin"] is True
+assert m["options"] == {"backup_schedule_enabled": False, "credential_admin_enabled": False, "credential_qa_prepare": False, "credential_qa_peer_cert": "", "credential_qa_peer_sha": "", "owner_setup_enabled": False, "owner_peers_json": "{}"}
+assert m["schema"] == {"backup_schedule_enabled": "bool", "credential_admin_enabled": "bool", "credential_qa_prepare": "bool", "credential_qa_peer_cert": "str?", "credential_qa_peer_sha": "str?", "owner_setup_enabled": "bool", "owner_peers_json": "str?"}
 for k in ("ports", "host_network", "privileged", "docker_api", "hassio_api", "homeassistant_api", "full_access", "map"):
     assert k not in m, k
 print("OPENBAO_MANIFEST_CONTRACT=PASS", flush=True)

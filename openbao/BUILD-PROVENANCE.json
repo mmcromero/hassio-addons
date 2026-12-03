@@ -1,10 +1,10 @@
 {
   "source_repository": "mmcromero/portal-governanca",
   "source_branch": "desenvolvimento",
-  "source_commit": "3e603d1dc601ecee9e2cfde784038109090cf7d7",
+  "source_commit": "f4edc051ea100a1168c17e04bbc544904153cf04",
   "source_path": "addon-openbao",
-  "candidate": "0.1.0-test.20",
-  "validation": "Owner setup and scoped pilot gate qualification pending",
+  "candidate": "0.1.0-test.21",
+  "validation": "Owner setup QA test.7 PASS; only manifest version and admin ingress contract test changed since scan of 188 files; build gate pending",
   "security_review": {
     "method": "Git blob source comparison; no new complete secret scanner receipt",
     "baseline_commit": "739c40d8b14baf6861528b39dae08b920624d1c1"
@@ -57,13 +57,13 @@
     },
     {
       "path": "config.yaml",
-      "git_blob_sha": "8c52b6f29be1b00e4b3c51701cadf11c8fe0d0f8",
+      "git_blob_sha": "b430f35c8e7aa898cab1a55aa6ad8d772b9df09e",
       "size": 1048
     },
     {
       "path": "contract_test.py",
-      "git_blob_sha": "b32b9a8ad253d67b99a5d8a6d10c67a27487cf20",
-      "size": 1085
+      "git_blob_sha": "d454dcb6296ca44786a5da9df79d0fe4a8d66f46",
+      "size": 1258
     },
     {
       "path": "credential_admin_test.py",
