@@ -1,3 +1,6 @@
+# 0.1.0-test.23
+- Corrige substituição de marcador CSRF no JavaScript do painel administrativo. Teste do HTML renderizado executa o script em Node, verifica HTTPS e cabeçalho CSRF. Sem alteração de armazenamento, identidade ou política de memória.
+
 # 0.1.0-test.14
 - Entrega 3: preparação opt-in de identidade sintética, prova de canal mTLS exclusivamente nonce e diagnóstico HTTPS n8n sem credenciais. Sem bootstrap, emissão ou backup real.
 

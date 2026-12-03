@@ -162,7 +162,8 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                 const out=document.getElementById("result");
                 const form=document.getElementById("download");
                 const button=document.getElementById("submit");
-                const base=BASE;
+                const base=__OWNER_BASE_JSON__;
+                const csrf=__OWNER_CSRF_JSON__;
                 if(window.isSecureContext && location.protocol==="https:"){
                   if(form) form.querySelector("button").disabled=false;
                   if(button){
@@ -175,7 +176,7 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                       try{
                         const response=await fetch(base+"/"+button.dataset.action,{
                           method:"POST",credentials:"same-origin",body:file,
-                          headers:{"Content-Type":"application/octet-stream","X-Owner-CSRF":CSRF}});
+                          headers:{"Content-Type":"application/octet-stream","X-Owner-CSRF":csrf}});
                         out.textContent=await response.text();
                       }catch{
                         out.textContent="Conexão interrompida. Consulte o estado atualizado.";
@@ -183,7 +184,7 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                     };
                   }
                 }else out.textContent="Abra o Home Assistant por HTTPS.";
-            """.replace("BASE", json.dumps(base)).replace("CSRF", json.dumps(csrf))
+            """.replace("__OWNER_BASE_JSON__", json.dumps(base)).replace("__OWNER_CSRF_JSON__", json.dumps(csrf))
             data = ('<!doctype html><html lang="pt-BR"><meta charset="utf-8">'
                     '<meta name="viewport" content="width=device-width,initial-scale=1">'
                     '<title>OpenBao</title><style>body{font:16px system-ui;margin:24px;max-width:700px}'
