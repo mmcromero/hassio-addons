@@ -103,6 +103,23 @@ class Lifecycle:
         self.journal.record(meta, "consumer_created", receipt)
         return self._publish(contract, meta, receipt)
 
+    def restore_direct_consumer(self, contract, authenticated_consumer, lease_id):
+        """Re-deliver the same still-active lease to its pinned consumer after restart.
+        Never publish a new grant or revive a revoked lease."""
+        with self.journal.operation():
+            meta, phase, receipt = self.journal.read(lease_id)
+            self._authorize(contract, authenticated_consumer, meta)
+            check(meta["consumer"] == "portal-direct" and phase == "grant_published")
+            check(meta["expires_at"] > int(time.time() * 1000))
+            identity = self.consumer_identity(meta)
+            try:
+                token = retrieve(self.vault, identity, meta, authenticated_consumer)
+                check(contract.delivery.provision(meta, token) == receipt)
+            finally:
+                if self.retire_reader is not None:
+                    check(self.retire_reader(meta) is True)
+            return receipt
+
     def reconcile_absent(self, contract, authenticated_consumer, lease_id, prove_absent):
         """Outside the write path, require authoritative proof that no version exists."""
         with self.journal.operation():

@@ -1,5 +1,5 @@
 name: "Fábrica de Ideias - Portal de Governança"
-version: "0.1.0-dev.101"
+version: "0.1.0-dev.102"
 slug: portal_governanca
 description: "Painel central de portfólio, evidências e homologações do ecossistema mmcromero"
 url: "https://github.com/mmcromero/portal-governanca"
@@ -23,6 +23,7 @@ options:
   credential_admin_enabled: false
   kanban_mcp_tls_enabled: false
   kanban_mcp_managed_grants: false
+  kanban_direct_enabled: false
   github_token: ""
   github_write_token: ""
   github_projects_token: ""
@@ -40,6 +41,7 @@ schema:
   credential_admin_enabled: bool
   kanban_mcp_tls_enabled: bool
   kanban_mcp_managed_grants: bool
+  kanban_direct_enabled: bool
   github_token: "password?"
   github_write_token: "password?"
   github_projects_token: "password?"

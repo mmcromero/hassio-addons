@@ -34,6 +34,7 @@ const credentialAdmin=await configureCredentialAdmin(process.env).catch(()=>{
  console.warn("[credential-admin] disabled: invalid private transport configuration");
  return null;
 });
+const directMode=process.env.PORTAL_KANBAN_DIRECT_ENABLED==="true";
 const kanbanTlsRequested=process.env.PORTAL_KANBAN_MCP_TLS_ENABLED==="true";
 const managedGrants=process.env.PORTAL_KANBAN_MCP_MANAGED_GRANTS==="true";
 // Off by default. HA startup accepts only hash grants from Supervisor options.
@@ -45,6 +46,7 @@ if(process.env.PORTAL_KANBAN_MCP_ENABLED==="true"||(!ingressMode&&kanbanGrantPat
  try{
   const grantText=process.env.PORTAL_KANBAN_MCP_GRANTS_JSON||(managedGrants?'{"version":1,"grants":[]}':"");
   const staticGrants=ingressMode?async()=>parseKanbanGrants(grantText):kanbanGrantPath?()=>readKanbanGrants(kanbanGrantPath):async()=>parseKanbanGrants(grantText);
+  if(directMode&&(!managedGrants||!kanbanTlsRequested||!credentialAdmin||process.env.PORTAL_KANBAN_MCP_ALLOW_N8N==="true"))throw Error("DIRECT_MODE_CONFIGURATION");
   if(managedGrants&&(!kanbanTlsRequested||!credentialAdmin))throw Error("MANAGED_GRANTS_TRANSPORT");
   const loadGrants=managedGrants?async()=>{
    const dynamic=parseKanbanGrants(JSON.stringify(await credentialAdmin.readGrants()));
@@ -67,12 +69,19 @@ if(kanbanTlsRequested&&kanbanMcp){
    name=>readPrivate(path.join(directory,name),65536)));
   let proofOptions={};
   let proofFingerprint=null;
+  let directFingerprint=null;
   if(kanbanProof){
    // The proof client uses the same authority as the OpenBao admin service.
    const proofCA=await readPrivate(path.join(directory,"proof-ca.pem"),65536);
    proofFingerprint=(await readPrivate(path.join(directory,"proof-fingerprint"),128)).toString("ascii").trim();
    if(!/^[a-f0-9]{64}$/.test(proofFingerprint))throw Error("MCP_PROOF_CERT");
    proofOptions={ca:proofCA,requestCert:true,rejectUnauthorized:false};
+   if(process.env.PORTAL_KANBAN_DIRECT_ENABLED==="true"){
+    const directCA=await readPrivate(path.join(directory,"direct-consumer-ca.pem"),65536);
+    directFingerprint=(await readPrivate(path.join(directory,"direct-consumer-fingerprint"),128)).toString("ascii").trim();
+    if(!/^[a-f0-9]{64}$/.test(directFingerprint)||directFingerprint===proofFingerprint)throw Error("DIRECT_CONSUMER_CERT");
+    proofOptions.ca=[proofCA,directCA];
+   }
   }
   const tlsMcp=https.createServer({cert,key,minVersion:"TLSv1.2",...proofOptions},async(req,res)=>{
    if(kanbanProof&&req.url==="/v1/credential-proof"){
@@ -89,9 +98,11 @@ if(kanbanTlsRequested&&kanbanMcp){
     return;
    }
    const peer=req.socket.remoteAddress||"";
+   const consumerCert=directFingerprint?req.socket.getPeerCertificate()?.raw:null;
+   const directPeer=directFingerprint&&req.socket.authorized&&consumerCert&&createHash("sha256").update(consumerCert).digest("hex")===directFingerprint;
    if(req.url!=="/internal/kanban-mcp"||req.headers["x-ingress-path"]!==undefined||
-      !isKanbanMcpPeer(peer,{allowN8n:ingressMode&&process.env.PORTAL_KANBAN_MCP_ALLOW_N8N==="true",
-       n8nPeer:process.env.N8N_INTERNAL_PEER||""})){
+      (directMode?!directPeer:!isKanbanMcpPeer(peer,{allowN8n:ingressMode&&process.env.PORTAL_KANBAN_MCP_ALLOW_N8N==="true",
+       n8nPeer:process.env.N8N_INTERNAL_PEER||""}))){
     text(res,404,"Not found");
     return;
    }

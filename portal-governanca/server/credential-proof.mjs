@@ -2,7 +2,7 @@ import {createHash} from "node:crypto";
 
 const leasePattern=/^[a-f0-9]{32}$/;
 const hashPattern=/^[a-f0-9]{64}$/;
-const modes=new Set(["used","delivered","denied"]);
+const modes=new Set(["used","delivered","denied","grant_absent"]);
 const observationLifetime=60_000;
 const maxObservations=512;
 
@@ -26,11 +26,13 @@ export function createCredentialProof(now=Date.now){
   if(typeof nonce!=="string"||typeof lease_id!=="string"||typeof token_hash!=="string"||
      !leasePattern.test(nonce)||!leasePattern.test(lease_id)||credential_id!==lease_id.slice(0,16)||
      !hashPattern.test(token_hash)||!modes.has(mode))return null;
+  const time=now();
+  const active=(await loadGrants()).some(grant=>grant.tokenHash===token_hash&&grant.expiresAt>time);
+  // Independent destination readback; distinct from an observed HTTP 401.
+  if(mode==="grant_absent")return !active?{nonce,lease_id,credential_id,observation:mode}:null;
   const observation=seen.get(token_hash);
   if(!observation)return null;
-  const time=now();
   const fresh=stamp=>Number.isInteger(stamp)&&stamp<=time&&time-stamp<=observationLifetime;
-  const active=(await loadGrants()).some(grant=>grant.tokenHash===token_hash&&grant.expiresAt>time);
   const accepted=fresh(observation.accepted);
   const denied=fresh(observation.denied)&&observation.denied>=(observation.accepted??0);
   if(!(mode==="used"?active&&accepted:mode==="delivered"?accepted||denied:!active&&denied))return null;

@@ -13,7 +13,9 @@ from provision import HEX, Request, check, kanban_grant
 
 
 class PortalGrants:
-    def __init__(self, directory, project_id, probe_denial):
+    def __init__(self, directory, project_id, probe_denial, *, consumer="n8n"):
+        check(consumer in ("n8n", "portal-direct"))
+        self.consumer = consumer
         self.directory = Path(directory)
         status = self.directory.lstat()
         check(stat.S_ISDIR(status.st_mode) and status.st_uid == os.getuid()
@@ -32,11 +34,11 @@ class PortalGrants:
         }
 
     def contract(self, delivery, ttl):
-        request = Request("portal-kanban-mcp", "n8n", "portal-governanca", ttl)
+        request = Request("portal-kanban-mcp", self.consumer, "portal-governanca", ttl)
         scope = self._scope()
         binding = (scope["actor"], scope["projectId"], scope["repository"],
                    scope["repositoryId"], "/internal/kanban-mcp", *scope["operations"])
-        return Contract(request, self, delivery, "kanban-fixture-21", binding)
+        return Contract(request, self, delivery, "kanban-fixture-21" if self.consumer == "n8n" else "kanban-direct-21", binding)
 
     def _grant(self, meta):
         ttl = (meta["expires_at"] - meta["issued_at"]) // 1000

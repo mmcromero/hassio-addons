@@ -124,7 +124,9 @@ class CredentialAdmin:
         if operation in ("status", "resume", "revoke"):
             check(set(request) == common | {"lease_id"})
             if operation == "resume":
-                if self.reconcile and self._status(contract, lease)["phase"] == "delivery_pending":
+                if consumer == "portal-direct" and self._status(contract, lease)["phase"] == "grant_published":
+                    self.lifecycle.restore_direct_consumer(contract, consumer, lease)
+                elif self.reconcile and self._status(contract, lease)["phase"] == "delivery_pending":
                     self.lifecycle.reconcile_delivery(contract, consumer, lease, self.reconcile)
                 else:
                     self._deliver_if_pending(contract, consumer, lease)

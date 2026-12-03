@@ -208,6 +208,10 @@ class CredentialJournal:
         lease = meta["lease_id"]
         if receipt == {"credential_id": lease}:
             return receipt
+        if meta["consumer"] == "portal-direct":
+            expected = {"lease_id": lease, "credential_id": lease[:16], "state": "direct_consumer_verified"}
+            check(receipt == expected)
+            return expected
         # n8n receipts bind the deterministic credential ID, name and type to this lease.
         expected = {
             "lease_id": lease,

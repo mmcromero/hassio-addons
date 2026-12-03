@@ -1,12 +1,12 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.101",
+  "addon_version": "0.1.0-dev.102",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "6fdcd76f7286e3ae7114a0d4eb6f8f1023d9e717",
+  "source_commit": "e0faf2b470d7e24cafd1ad2ed3381023f880c221",
   "source_worktree": {
     "state": "not_applicable_git_tree",
     "status_entries": [],
-    "fingerprint_sha256": "f6d99b3214a16d73ecf22477eb1d570155f15e5fd28b1e8d4cf1f5ea5d486154"
+    "fingerprint_sha256": "8d9eaa7b761bb59ca57495847052375222a5f518df6d2c7b9081b228b0a16f48"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -17,7 +17,7 @@
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
   "npm_lockfile_sha256": "2c718fdc36e7e124b0685de51fd8171559f0b6ac5a5b1a906fd1ed677a25193c",
-  "package_manifest_sha256": "c575bf0428e02710e6c7b22511813c17ee88e572b4902158f73a2abdc9018372",
+  "package_manifest_sha256": "5149e40825185339f73cae2b9ef2cb4524b92b23118013c1f18cf3c3c9489458",
   "build_strategy": "Supervisor Docker multi-stage ARM64 contingency; npm ci + npm test + build; PORTAL-TOOLS-001 #14 documented Forja GHCR 403",
   "files": [
     {
@@ -26,7 +26,7 @@
     },
     {
       "path": "config.yaml",
-      "sha256": "2370415a4623b917833ad139d7772a0ce8904608c311d3a37550419cf62c1bf7"
+      "sha256": "c2cbd3ad7ae391272221dc5c05ad1ee4dfbc5f549fc44cd37711a848693087a9"
     },
     {
       "path": "config/design-system.lock.json",
@@ -74,7 +74,7 @@
     },
     {
       "path": "run.sh",
-      "sha256": "75ffc65f2e08881d140cc20d90309b1b2065a0de178400cb509892232885473e"
+      "sha256": "e1be00a05513d79d149b08dd2ac3cc3bed3cd3a4c5279e9e79c934e930a2060f"
     },
     {
       "path": "scripts/package-addon.mjs",
@@ -106,7 +106,19 @@
     },
     {
       "path": "server/credential-proof.mjs",
-      "sha256": "48eaf904978cf2498f07d83dce68fc5ea361cb11f2b2040ab1895aff67b26fa2"
+      "sha256": "38132f2a269a2f2629808704d37367bc29a1024a0cacd660ce9a0b38a0f79ca6"
+    },
+    {
+      "path": "server/direct-consumer-launcher.mjs",
+      "sha256": "e8c427fda5699b6d6f15e47e6a907ce9a0fcdd70b70496c8469a7321136f007a"
+    },
+    {
+      "path": "server/direct-consumer-service.mjs",
+      "sha256": "1fee056be7790f176f89c86399dca875108027039fa53838b5779e9b825da69b"
+    },
+    {
+      "path": "server/direct-consumer.mjs",
+      "sha256": "a72c9ea30341243cc76b02e7d1e8b81e0c2040cd04648476679e040f5867fe06"
     },
     {
       "path": "server/github.mjs",
@@ -114,7 +126,7 @@
     },
     {
       "path": "server/index.mjs",
-      "sha256": "99929c6d8679e09eee77997c332fb8cc451fb02e56e1b708ee2f8944456fba1a"
+      "sha256": "ebc263b0cb1e061da4d93b00d78ce492448e464d93e11d56487e512646037449"
     },
     {
       "path": "server/ingress.mjs",
@@ -261,6 +273,10 @@
       "sha256": "55c451b381822ec1d180d5d9664b9faaa4b418f994182045d952097b5530273c"
     },
     {
+      "path": "tests/direct-consumer.test.mjs",
+      "sha256": "95b311c7140d073ffa68fa5759bf18d6ab81a5ca30071e498360e631abc415cd"
+    },
+    {
       "path": "tests/github-timeline.test.mjs",
       "sha256": "623904358599606bb3df8fd99cf334b546619786e46fc4c7eafd9f4486bead41"
     },
@@ -307,6 +323,10 @@
     {
       "path": "tests/n8n.test.mjs",
       "sha256": "0f9999db5df50bd6106daca15e81c321a582a728e49f749ef738de8e930b3c8d"
+    },
+    {
+      "path": "tests/p0-kanban-credential.test.mjs",
+      "sha256": "3ce04c358baa2ee3c0c8f2c15f8875de9a31fd965eaea5602b83bba177fa89cb"
     },
     {
       "path": "tests/portfolio-cache.test.mjs",
@@ -489,8 +509,8 @@
     },
     {
       "path": "config.yaml",
-      "git_blob_sha": "5db39fd0b0814ab34f56ca10246e8efcf27d8993",
-      "size": 1512
+      "git_blob_sha": "81a7303cf98274016cdfe3dc1734c69b93481f99",
+      "size": 1573
     },
     {
       "path": "config/design-system.lock.json",
@@ -549,8 +569,8 @@
     },
     {
       "path": "run.sh",
-      "git_blob_sha": "30f96f2e74b885c592236e242ff7dd02ba8b49b6",
-      "size": 7042
+      "git_blob_sha": "18c98fa2d9dfa3d097becbf2d90e3dc95e09d88e",
+      "size": 7182
     },
     {
       "path": "scripts/package-addon.mjs",
@@ -589,8 +609,23 @@
     },
     {
       "path": "server/credential-proof.mjs",
-      "git_blob_sha": "fafe733e846b9d67aaa18f66401089a1a0514088",
-      "size": 1997
+      "git_blob_sha": "b144e71f4f0115463b934dfcb20eab9b3853f9d6",
+      "size": 2183
+    },
+    {
+      "path": "server/direct-consumer-launcher.mjs",
+      "git_blob_sha": "14fe3ea513678ced07b0e55ee2d341372f9e7eb3",
+      "size": 4382
+    },
+    {
+      "path": "server/direct-consumer-service.mjs",
+      "git_blob_sha": "e057dc21967c85f93940065be6220dab35a21e25",
+      "size": 4110
+    },
+    {
+      "path": "server/direct-consumer.mjs",
+      "git_blob_sha": "e2438e3ef9a4f3d30bd469619beb08a9ce170324",
+      "size": 2595
     },
     {
       "path": "server/github.mjs",
@@ -599,8 +634,8 @@
     },
     {
       "path": "server/index.mjs",
-      "git_blob_sha": "c398d7c2d6ee681ad6b3cb8a610b4bc28a1984b9",
-      "size": 43856
+      "git_blob_sha": "78bcceab2f2ae754a5afad15453890697bd30af7",
+      "size": 44822
     },
     {
       "path": "server/ingress.mjs",
@@ -783,6 +818,11 @@
       "size": 1584
     },
     {
+      "path": "tests/direct-consumer.test.mjs",
+      "git_blob_sha": "749f62279a256513b3a82b232cb4a65f7764cae8",
+      "size": 1681
+    },
+    {
       "path": "tests/github-timeline.test.mjs",
       "git_blob_sha": "fbb2e8b3941b595210d80a290178b52dcb1d828f",
       "size": 8410
@@ -841,6 +881,11 @@
       "path": "tests/n8n.test.mjs",
       "git_blob_sha": "7a87478b9218986be063d4f0e8eaf56926f60ede",
       "size": 3517
+    },
+    {
+      "path": "tests/p0-kanban-credential.test.mjs",
+      "git_blob_sha": "b8129d77f98311fd81c95353a601598d61a3a3af",
+      "size": 6078
     },
     {
       "path": "tests/portfolio-cache.test.mjs",
@@ -1058,11 +1103,9 @@
       "size": 170
     }
   ],
-  "generated_by": "Git Data API; export source selection verified",
+  "generated_by": "Git Data API exact source blob transfer",
   "security_review": {
-    "baseline_commit": "7158d7e8d6ed22e04f494ae240abd02160b3105b",
-    "baseline_scanner_receipt": "Gitleaks 8.24.3 previous package only",
-    "changed_files": 9,
-    "method": "Exact source comparison and credential-pattern inspection of changed text; no matches; full new Gitleaks scan not performed"
+    "method": "Exact Git blob comparison; no new full secret scanner receipt",
+    "changed_files": 9
   }
 }

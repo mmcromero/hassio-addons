@@ -1,21 +1,19 @@
 {
   "source_repository": "mmcromero/portal-governanca",
   "source_branch": "desenvolvimento",
-  "source_commit": "6fdcd76f7286e3ae7114a0d4eb6f8f1023d9e717",
+  "source_commit": "e0faf2b470d7e24cafd1ad2ed3381023f880c221",
   "source_path": "addon-openbao",
-  "candidate": "0.1.0-test.14",
-  "validation": "Local directed Python/Node synthetic channel PASS; ARM64 build and installed runtime qualification pending",
+  "candidate": "0.1.0-test.15",
+  "validation": "Direct physical laboratory PASS in prior revision; package build and operational qualification pending",
   "security_review": {
-    "baseline_commit": "7158d7e8d6ed22e04f494ae240abd02160b3105b",
-    "baseline_scanner_receipt": "Gitleaks 8.24.3 previous package only",
-    "changed_files": 11,
-    "method": "Exact source comparison and credential-pattern inspection of changed text; no matches; full new Gitleaks scan not performed"
+    "method": "Git blob source comparison; no new complete secret scanner receipt",
+    "baseline_commit": "739c40d8b14baf6861528b39dae08b920624d1c1"
   },
   "files": [
     {
       "path": "admin_runtime.py",
-      "git_blob_sha": "1ab1beade2f060a70ab464897e75386fed6ccb70",
-      "size": 5670
+      "git_blob_sha": "f6a3e67ba715536e5e7998e2a93e649aa450ce82",
+      "size": 7207
     },
     {
       "path": "backup_delivery.py",
@@ -54,7 +52,7 @@
     },
     {
       "path": "config.yaml",
-      "git_blob_sha": "07626fecd687e990795c96ef4a46a4cb4e63a655",
+      "git_blob_sha": "c8ba67b9adad739331d1619247f828802c177ee6",
       "size": 808
     },
     {
@@ -69,13 +67,13 @@
     },
     {
       "path": "credential_admin.py",
-      "git_blob_sha": "2d32e975e8b212f2cf5d990ed9b98d8a756edb75",
-      "size": 11683
+      "git_blob_sha": "892f30d97f33534166cfdd8f10bde933f0225096",
+      "size": 11883
     },
     {
       "path": "credential_journal.py",
-      "git_blob_sha": "9640657e065abf60d62282ae61e87c4a486e1e11",
-      "size": 10605
+      "git_blob_sha": "8044c1cbb55c1d1b3453e080865e1710ffc98809",
+      "size": 10829
     },
     {
       "path": "credential_lifecycle_test.py",
@@ -84,8 +82,8 @@
     },
     {
       "path": "credential_lifecycle.py",
-      "git_blob_sha": "917c0a3f2e2f3e7ff987cfb63a9b4ef5f3d7b1b6",
-      "size": 9647
+      "git_blob_sha": "742e8bbee661e4a5a4c9a0fed15fb999778a3bf9",
+      "size": 10591
     },
     {
       "path": "credential-identity-prepare.sh",
@@ -93,9 +91,19 @@
       "size": 2962
     },
     {
+      "path": "direct_delivery_test.py",
+      "git_blob_sha": "ce85cebd934ef71b6641b7d92332bafec4398577",
+      "size": 3101
+    },
+    {
+      "path": "direct_delivery.py",
+      "git_blob_sha": "ce9ce9492dfff10fb36ad9733679e368d0f96e65",
+      "size": 2614
+    },
+    {
       "path": "Dockerfile",
-      "git_blob_sha": "625b07824a4c70b5e2125ff38139b822ca685340",
-      "size": 1254
+      "git_blob_sha": "25dd02f8d3928f0fd48429c78fc04a77ae8b6146",
+      "size": 1332
     },
     {
       "path": "icon.png",
@@ -158,9 +166,19 @@
       "size": 1915
     },
     {
+      "path": "p0_credential_flow_test.py",
+      "git_blob_sha": "c953b545be5655af5c59f6379944d935c03421d9",
+      "size": 12779
+    },
+    {
+      "path": "p0_credential_flow.py",
+      "git_blob_sha": "21edc9b9fb51b077fc259cecfa25fe7719658a46",
+      "size": 9867
+    },
+    {
       "path": "portal_grants.py",
-      "git_blob_sha": "d6fb32bc5edbaffbb106bbc38ee282856a4b163a",
-      "size": 4445
+      "git_blob_sha": "e508b455175caba04670290574cf3e443eb56e98",
+      "size": 4607
     },
     {
       "path": "provision_test.py",
@@ -169,8 +187,8 @@
     },
     {
       "path": "provision.py",
-      "git_blob_sha": "f23094ef62e6700e1128f5298d00aef822130474",
-      "size": 6672
+      "git_blob_sha": "476f7600e8fe21fda550230df5f24b825ccdf5dd",
+      "size": 6692
     },
     {
       "path": "qa_channel.py",
