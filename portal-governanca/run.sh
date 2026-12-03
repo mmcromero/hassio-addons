@@ -49,6 +49,18 @@ fi
 # MCP Kanban: opt-in explícito, sem novos ports e sem reutilizar tokens existentes.
 CREDENTIAL_ADMIN_ENABLED="$(jq -r '.credential_admin_enabled == true' "$OPTIONS_FILE")"
 CREDENTIAL_ADMIN_DIRECTORY="/data/credential-admin"
+if [ "$(jq -r '.owner_pilot_prepare == true' "$OPTIONS_FILE")" = true ]; then
+  if jq -e '(.credential_admin_enabled == true) or (.kanban_mcp_enabled == true) or (.credential_qa_prepare == true) or ((.live_direct_qa // "") != "")' "$OPTIONS_FILE" >/dev/null; then
+    echo "OWNER_PORTAL_IDENTITIES=DISABLED_CONFLICT"
+  else
+    if [ ! -e "$CREDENTIAL_ADMIN_DIRECTORY" ] && [ ! -L "$CREDENTIAL_ADMIN_DIRECTORY" ]; then
+      mkdir -m 0700 "$CREDENTIAL_ADMIN_DIRECTORY" && chown portal:portal "$CREDENTIAL_ADMIN_DIRECTORY"
+    fi
+    if ! su-exec portal:portal env -i PATH=/usr/local/bin:/usr/bin:/bin PORTAL_OWNER_PEERS="$(jq -r '.owner_peers_json // "{}"' "$OPTIONS_FILE")" node /app/server/owner-pilot-prepare.mjs; then
+      echo "OWNER_PORTAL_IDENTITIES=PREPARE_FAILED"
+    fi
+  fi
+fi
 if [ "$CREDENTIAL_ADMIN_ENABLED" = true ] && { [ -L "$CREDENTIAL_ADMIN_DIRECTORY" ] || [ ! -d "$CREDENTIAL_ADMIN_DIRECTORY" ]; }; then
   echo "[WARN] Administração de credenciais desativada: configuração protegida indisponível" >&2
   CREDENTIAL_ADMIN_ENABLED=false

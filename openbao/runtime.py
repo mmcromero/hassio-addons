@@ -347,6 +347,7 @@ def main():
     scheduler = None
     administrative = None
     qa_channel = None
+    owner_panel = None
     if os.environ.get("OPENBAO_CREDENTIAL_QA_PREPARE") == "true":
         if os.environ.get("OPENBAO_CREDENTIAL_ADMIN_ENABLED") == "true" or os.environ.get("OPENBAO_BACKUP_SCHEDULE_ENABLED") == "true":
             print("CREDENTIAL_QA_CHANNEL=DISABLED_CONFLICT", flush=True)
@@ -369,12 +370,15 @@ def main():
             stdout=None, stderr=subprocess.DEVNULL,
         )
     try:
+        if os.environ.get("OPENBAO_OWNER_SETUP_ENABLED") == "true":
+            require(os.environ.get("OPENBAO_BACKUP_SCHEDULE_ENABLED") != "true" and os.environ.get("OPENBAO_CREDENTIAL_QA_PREPARE") != "true","OWNER_SETUP_CONFLICT")
+            owner_panel = subprocess.Popen(["python3",str(Path(__file__).with_name("owner_panel.py"))],stderr=subprocess.DEVNULL)
         if os.environ.get("OPENBAO_CREDENTIAL_ADMIN_ENABLED") == "true":
             administrative = subprocess.Popen(
                 ["python3", str(Path(__file__).with_name("admin_runtime.py")), str(ROOT / "credential-admin")],
                 stdout=None, stderr=subprocess.DEVNULL,
             )
-        raise SystemExit(supervise(["/usr/bin/bao","server","-config",str(cfg)],ROOT,required_child=administrative))
+        raise SystemExit(supervise(["/usr/bin/bao","server","-config",str(cfg)],ROOT,required_child=tuple(p for p in (administrative,owner_panel) if p is not None)))
     finally:
         if qa_channel is not None:
             stop(qa_channel)
@@ -382,6 +386,8 @@ def main():
             stop(administrative)
         if scheduler is not None:
             stop(scheduler)
+        if owner_panel is not None:
+            stop(owner_panel)
 
 if __name__=="__main__":
     # Tests import runtime helpers; share the Failure class with the entry point.

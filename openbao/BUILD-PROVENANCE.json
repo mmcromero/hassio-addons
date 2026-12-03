@@ -1,10 +1,10 @@
 {
   "source_repository": "mmcromero/portal-governanca",
   "source_branch": "desenvolvimento",
-  "source_commit": "829070e04f0644ae4baac258b200f9022c815120",
+  "source_commit": "3e603d1dc601ecee9e2cfde784038109090cf7d7",
   "source_path": "addon-openbao",
-  "candidate": "0.1.0-test.19",
-  "validation": "Single owner explicit opt-in; QA required",
+  "candidate": "0.1.0-test.20",
+  "validation": "Owner setup and scoped pilot gate qualification pending",
   "security_review": {
     "method": "Git blob source comparison; no new complete secret scanner receipt",
     "baseline_commit": "739c40d8b14baf6861528b39dae08b920624d1c1"
@@ -12,8 +12,8 @@
   "files": [
     {
       "path": "admin_runtime.py",
-      "git_blob_sha": "7510745a2590cc5712bcfbbbce69a08bc8d8c251",
-      "size": 9331
+      "git_blob_sha": "20a6f81097940971e4348c6ffc6fa94e694d01cb",
+      "size": 11948
     },
     {
       "path": "backup_delivery.py",
@@ -57,8 +57,8 @@
     },
     {
       "path": "config.yaml",
-      "git_blob_sha": "edf4beabced332ab4da3a59fd442a7737addb758",
-      "size": 808
+      "git_blob_sha": "8c52b6f29be1b00e4b3c51701cadf11c8fe0d0f8",
+      "size": 1048
     },
     {
       "path": "contract_test.py",
@@ -127,8 +127,8 @@
     },
     {
       "path": "Dockerfile",
-      "git_blob_sha": "83590d5ab8fceb7b449c2d9208391b89d7277f4d",
-      "size": 1552
+      "git_blob_sha": "f69d3858900e90d97cc8d309a515357259b3f33b",
+      "size": 1680
     },
     {
       "path": "icon.png",
@@ -162,8 +162,8 @@
     },
     {
       "path": "memory_monitor.py",
-      "git_blob_sha": "732cfc8740da8a96862f56648cf78888c76e74f8",
-      "size": 5203
+      "git_blob_sha": "f6f5c53bda38919749895b412a146cef835cbba0",
+      "size": 5321
     },
     {
       "path": "memory_test.py",
@@ -189,6 +189,26 @@
       "path": "n8n_tls_probe.py",
       "git_blob_sha": "2acd404f03a034c9d57349f9ea6a13b31a7a70fd",
       "size": 1915
+    },
+    {
+      "path": "owner_identity.py",
+      "git_blob_sha": "6387ab70585acddc2f77e2636e30597285b37bfc",
+      "size": 3698
+    },
+    {
+      "path": "owner_panel.py",
+      "git_blob_sha": "afd1f66746da74d066a7341496f6ff40f35d4da4",
+      "size": 7027
+    },
+    {
+      "path": "owner_pilot_gate.py",
+      "git_blob_sha": "512b45d3c831f77a823f77fe1f2ea9a6ae42ea79",
+      "size": 3205
+    },
+    {
+      "path": "owner_recovery.py",
+      "git_blob_sha": "7a1b6e7517a1798efac9fa85646fedbaced3132d",
+      "size": 5636
     },
     {
       "path": "p0_credential_flow_test.py",
@@ -227,13 +247,13 @@
     },
     {
       "path": "run.sh",
-      "git_blob_sha": "b6ad91de8a79a2fd5a7333af9dc8c6abe06255b1",
-      "size": 1647
+      "git_blob_sha": "e2884d3ad7431b195b20816c7a6cad03ee1a9f4f",
+      "size": 2152
     },
     {
       "path": "runtime.py",
-      "git_blob_sha": "4cffa987b932339a5ef8643f89e65c25bd28e647",
-      "size": 18173
+      "git_blob_sha": "428b3eab7732f313f126bc4c3d31b8ad8e33f172",
+      "size": 18675
     },
     {
       "path": "service_identity.py",

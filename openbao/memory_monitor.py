@@ -93,7 +93,8 @@ def supervise(command,root,*,required_child=None):
     previous=None;last=None;last_emit=0
     try:
         while proc.poll() is None:
-            if required_child is not None and required_child.poll() is not None and not stopping:
+            children=required_child if isinstance(required_child,tuple) else (() if required_child is None else (required_child,))
+            if any(child.poll() is not None for child in children) and not stopping:
                 print("OPENBAO_CREDENTIAL_ADMIN=UNAVAILABLE", flush=True)
                 return 1
             try:

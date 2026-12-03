@@ -1,12 +1,12 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.105",
+  "addon_version": "0.1.0-dev.106",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "ecefe479612d1c3ea443462e8a73bae12c6628a1",
+  "source_commit": "b81f528d137e0b1778e556f90623456d33eee8a6",
   "source_worktree": {
     "state": "not_applicable_git_tree",
     "status_entries": [],
-    "fingerprint_sha256": "39180ede697cedb138fa74ac8b661516d12d6feeb4adceb556bbd964ba8f82aa"
+    "fingerprint_sha256": "25ae7da82c66c43eda0c73d4921a4db434fa9d150ee2cae28f1850c1eaec532c"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -17,7 +17,7 @@
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
   "npm_lockfile_sha256": "2c718fdc36e7e124b0685de51fd8171559f0b6ac5a5b1a906fd1ed677a25193c",
-  "package_manifest_sha256": "3a94d00cef07a9f2a6d83287294272ceac2eaada7946d2c7b3045db7332545c8",
+  "package_manifest_sha256": "cb86dc7016668476c2f9639d2bc425068d0d1894a927a30e3602262373f5bc4e",
   "build_strategy": "Supervisor Docker multi-stage ARM64 contingency; npm ci + npm test + build; PORTAL-TOOLS-001 #14 documented Forja GHCR 403",
   "files": [
     {
@@ -26,7 +26,7 @@
     },
     {
       "path": "config.yaml",
-      "sha256": "9275e9c4d476ee647dac1d61889ce56671cb565c44b757d61ca2153a5937a2c2"
+      "sha256": "51154853bec32ff5573b9aedae0e69ef1625869aca611e874ef3145fa4668cc4"
     },
     {
       "path": "config/design-system.lock.json",
@@ -74,7 +74,7 @@
     },
     {
       "path": "run.sh",
-      "sha256": "2b900c998bc0c1afb01cdad4493eb84ce579c72a243d1b11af805bfafd1d9d1e"
+      "sha256": "9ae4f19fa79533b132976687f33532b70969a40466d2a20b8610b580e20de30e"
     },
     {
       "path": "scripts/direct-kanban-stdio.mjs",
@@ -163,6 +163,10 @@
     {
       "path": "server/n8n.mjs",
       "sha256": "d7965b72a1d5166ed5c9128092839383c91557694b6b224edfe6a0dee3239ad7"
+    },
+    {
+      "path": "server/owner-pilot-prepare.mjs",
+      "sha256": "d36f63b0fd5bbc9194a09e0a17727db52dde590364795415662f930fd5dbbcad"
     },
     {
       "path": "server/portfolio-cache.mjs",
@@ -525,8 +529,8 @@
     },
     {
       "path": "config.yaml",
-      "git_blob_sha": "134eb3cc2d92b87f9b53c34e3b466aaddab35f9a",
-      "size": 1619
+      "git_blob_sha": "7a99ad17877d3338ea9e793d360af2066dde0965",
+      "size": 1728
     },
     {
       "path": "config/design-system.lock.json",
@@ -585,8 +589,8 @@
     },
     {
       "path": "run.sh",
-      "git_blob_sha": "5350de19989ce3d55e9f3470b7a4a739591ca9a6",
-      "size": 7688
+      "git_blob_sha": "fe86b199a03f93b0b5978c2f730810a62de07bc1",
+      "size": 8476
     },
     {
       "path": "scripts/direct-kanban-stdio.mjs",
@@ -697,6 +701,11 @@
       "path": "server/n8n.mjs",
       "git_blob_sha": "dadbfc112ffe17809262dcd427d2a8b32c72b33a",
       "size": 5130
+    },
+    {
+      "path": "server/owner-pilot-prepare.mjs",
+      "git_blob_sha": "af16f7728862411e1967f42cf80468e8884d62e1",
+      "size": 4207
     },
     {
       "path": "server/portfolio-cache.mjs",
@@ -1141,6 +1150,6 @@
   ],
   "generated_by": "Git Data API exact source blob transfer",
   "security_review": {
-    "method": "Final candidate scan planned; prior exact code review 177 files PASS"
+    "method": "exact candidate scan planned"
   }
 }

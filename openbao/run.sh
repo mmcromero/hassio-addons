@@ -15,4 +15,7 @@ OPENBAO_CREDENTIAL_QA_PREPARE="$(python3 -c 'import json,pathlib; p=pathlib.Path
 OPENBAO_CREDENTIAL_QA_PEER_CERT="$(python3 -c 'import json,pathlib; p=pathlib.Path("/data/options.json"); v=json.loads(p.read_text()).get("credential_qa_peer_cert","") if p.is_file() else ""; print(v if isinstance(v,str) and len(v)<=8192 else "")')"
 OPENBAO_CREDENTIAL_QA_PEER_SHA="$(python3 -c 'import json,pathlib; p=pathlib.Path("/data/options.json"); v=json.loads(p.read_text()).get("credential_qa_peer_sha","") if p.is_file() else ""; print(v if isinstance(v,str) and len(v)<=64 else "")')"
 export OPENBAO_CREDENTIAL_QA_PREPARE OPENBAO_CREDENTIAL_QA_PEER_CERT OPENBAO_CREDENTIAL_QA_PEER_SHA
+OPENBAO_OWNER_SETUP_ENABLED="$(python3 -c 'import json,pathlib; p=pathlib.Path("/data/options.json"); print("true" if p.is_file() and json.loads(p.read_text()).get("owner_setup_enabled") is True else "false")')"
+OPENBAO_OWNER_PEERS="$(python3 -c 'import json,pathlib; p=pathlib.Path("/data/options.json"); v=json.loads(p.read_text()).get("owner_peers_json","{}") if p.is_file() else "{}"; print(v if isinstance(v,str) and len(v)<=32768 else "{}")')"
+export OPENBAO_OWNER_SETUP_ENABLED OPENBAO_OWNER_PEERS
 exec su-exec openbao:openbao python3 /opt/openbao-ha/runtime.py

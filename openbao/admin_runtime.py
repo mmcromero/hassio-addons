@@ -18,6 +18,8 @@ from credential_lifecycle import Lifecycle
 from lease_identity import LeaseIdentity
 from service_identity import ServiceIdentity
 from direct_risk_gate import DirectRiskGate
+from owner_pilot_gate import OwnerPilotGate
+import hashlib
 from n8n_lifecycle import SecureN8n
 from direct_delivery import DirectDelivery
 from direct_maintenance import DirectMaintenance
@@ -75,6 +77,9 @@ def run(directory, bao_port=8200):
     if "service_identity_mode" in settings:
         check(direct and service_jwt)
         optional.add("service_identity_mode")
+    owner_pilot = settings.get("owner_pilot",False)
+    check(type(owner_pilot) is bool and (not owner_pilot or direct and service_jwt and fixture_writes and not maintain))
+    if "owner_pilot" in settings:optional.add("owner_pilot")
     check(set(settings) == expected | optional)
     check(settings["bind"] in ("0.0.0.0", "127.0.0.1"))
     check(type(settings["port"]) is int and 1024 <= settings["port"] <= 65535)
@@ -127,13 +132,21 @@ def run(directory, bao_port=8200):
     contract = grants.contract(delivery, settings["ttl"])
     lifecycle = Lifecycle(client, issuer, revoker, identities.reader, identities.revoke,
                           CredentialJournal(directory), retire_reader=identities.retire)
+    access={settings["portal_fingerprint"]: {contract.contract_id}}
+    owner_fp=None
+    risk=DirectRiskGate(directory.parent,directory) if service_jwt else None
+    if owner_pilot:
+        check(settings["project"]=="poc-kanban-mcp-001" and read_private(directory/"owner-pilot-marker")=="fixture-21")
+        risk=OwnerPilotGate(directory.parent,directory)
+        owner_fp=hashlib.sha256(ssl.PEM_cert_to_DER_cert((directory/"server.pem").read_text())).hexdigest()
+        check(owner_fp not in access);access[owner_fp]={contract.contract_id}
     admin = CredentialAdmin(
         lifecycle, {contract.contract_id: contract},
-        {settings["portal_fingerprint"]: {contract.contract_id}},
+        access,
         lambda _, meta, receipt: observe("used", meta, receipt["credential_id"]),
         reconcile=reconcile, projects={contract.contract_id: settings["project"]},
         grant_readers={contract.contract_id: grants.read_active}, prove_legacy=legacy,
-        risk_gate=DirectRiskGate(directory.parent, directory) if service_jwt else None,
+        risk_gate=risk,
     )
     tls = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH, cafile=directory / "portal-ca.pem")
     tls.load_cert_chain(directory / "server.pem", directory / "server-key.pem")
@@ -159,6 +172,34 @@ def run(directory, bao_port=8200):
                     if stopped.wait(30):
                         return
             maintenance_thread = threading.Thread(target=maintain_loop, daemon=True)
+        if owner_pilot:
+            def pilot_loop():
+                last=None
+                while not stopped.is_set():
+                    state="WAITING_OWNER"
+                    try:
+                        op=risk.seed_id()
+                        if op and risk.allowed():
+                            cid=contract.contract_id;binding=contract.binding()
+                            def ac(operation,**args):return admin.execute(owner_fp,{"contract":cid,"operation":operation,**args})
+                            e=lifecycle.journal.enrollment(binding)
+                            if e is None:ac("register_consumer",project=settings["project"]);e=lifecycle.journal.enrollment(binding)
+                            if e["state"]=="pending":ac("authorize_consumer");e=lifecycle.journal.enrollment(binding)
+                            if e["state"]=="active":
+                                lid=lifecycle.journal.issuance(binding,op)
+                                if lid is None:ac("issue",operation_id=op)
+                                else:
+                                    phase=ac("status",lease_id=lid)["phase"]
+                                    if phase in ("issuing","issued","consumer_created"):ac("issue",operation_id=op)
+                                    elif phase=="delivery_pending":ac("resume",lease_id=lid)
+                                m=DirectMaintenance(admin,owner_fp,contract,directory,op,lead_seconds=min(240,settings["ttl"]-30))
+                                state=m.tick()
+                            else:state="SUSPENDED"
+                        elif op:state="RISK_BLOCKED"
+                    except Exception:state="RECONCILE"
+                    if state!=last:print("OWNER_PILOT_STATE="+state,flush=True);last=state
+                    if stopped.wait(30):return
+            maintenance_thread=threading.Thread(target=pilot_loop,daemon=True)
         worker.start()
         if maintenance_thread:
             maintenance_thread.start()
