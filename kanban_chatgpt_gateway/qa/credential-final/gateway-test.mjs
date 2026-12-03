@@ -49,7 +49,29 @@ try{
  const denial=await call("/mcp",m("initialize",1,{protocolVersion:"2025-11-25"}),null);
  assert.equal(denial.status,401);assert.match(denial.headers["www-authenticate"],/resource_metadata/);
  assert.equal((await call("/.well-known/oauth-protected-resource/mcp",undefined,null)).status,200);
- assert.equal((await call("/oauth/authorize?"+new URLSearchParams(auth),undefined,null)).status,200);
+ const consentPage=await call("/oauth/authorize?"+new URLSearchParams(auth),undefined,null);
+ assert.equal(consentPage.status,200);
+ // Form navigation under no-referrer serializes Origin as null in browsers.
+ // Origin-only policy preserves the required origin without leaking OAuth query data.
+ assert.equal(consentPage.headers["referrer-policy"],"origin");
+ assert.match(consentPage.headers["content-security-policy"],/form-action 'self' https:\/\/chatgpt\.com\/connector_platform_oauth_redirect;/);
+ const consentForm=consentPage.body.match(/name="form" value="([A-Za-z0-9_-]{43})"/)[1];
+ const freshPair=oauth.makePair();
+ const formBody=new URLSearchParams({form:consentForm,pair:freshPair,action:"allow"}).toString();
+ const post=(originHeader)=>call("/oauth/authorize",formBody,null,undefined,{"Content-Type":"application/x-www-form-urlencoded",Origin:originHeader});
+ assert.equal((await post("null")).status,400);
+ assert.equal((await post("https://wrong.invalid")).status,400);
+ const consentReply=await post(origin);
+ assert.equal(consentReply.status,303);
+ assert.equal(consentReply.headers["referrer-policy"],"no-referrer");
+ const callback=new URL(consentReply.headers.location);
+ assert.equal(callback.origin,"https://chatgpt.com");
+ assert.equal(callback.pathname,"/connector_platform_oauth_redirect");
+ assert.equal(callback.searchParams.get("state"),auth.state);
+ assert.equal(callback.searchParams.get("iss"),origin);
+ assert.match(callback.searchParams.get("code"),/^[A-Za-z0-9_-]{43}$/);
+ assert.equal((await post(origin)).status,400);
+ console.log("OAUTH_CONSENT_HTTP_CONTRACT=PASS");
  assert.equal(JSON.parse((await call("/oauth/token","client_id="+encodeURIComponent(client)+"&grant_type=unknown",null,undefined,
   {"Content-Type":"application/x-www-form-urlencoded"})).body).error,"unsupported_grant_type");
  const init=await call("/mcp",m("initialize",1,{protocolVersion:"2025-11-25"}));assert.equal(init.status,200);

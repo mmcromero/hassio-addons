@@ -1,74 +1,50 @@
 {
   "source_repository": "mmcromero/portal-governanca",
   "source_branch": "desenvolvimento",
-  "source_commit": "c733f1e3f23401c87476124dbc1ac453ea972707",
-  "candidate": "0.1.0-test.3",
-  "export_method": "Git Data API; source blob identity",
-  "validation": "Codex laboratory evidence at b1a10fa1; manifest identity only changed in c733f1e3; ARM64 build and physical validation pending",
-  "security_review": {
-    "baseline_commit": "b1a10fa1faaaeb8374331dd5d795565c6131c7ee",
-    "method": "reported Gitleaks zero findings on baseline; subsequent manifest changes limited to panel_title; no new full scan claimed"
-  },
+  "source_commit": "86f08dc770b872d6b52804dc690d8b63cb05ede7",
+  "candidate": "0.1.0-test.4",
+  "export_method": "Git Data API; source blob identity; unchanged files retained from prior distribution",
+  "validation": "OAuth consent response header and HTTP regression; ARM64 build pending",
   "files": [
     {
       "path": "Dockerfile",
-      "source_path": "addon-kanban-chatgpt/Dockerfile",
-      "git_blob_sha": "83c4b5f422fd1a11a57d2b24c97236da60a6d3ff",
-      "size": 747
+      "git_blob_sha": "83c4b5f422fd1a11a57d2b24c97236da60a6d3ff"
     },
     {
       "path": "config.yaml",
-      "source_path": "addon-kanban-chatgpt/config.yaml",
-      "git_blob_sha": "2972728106dfad619b8aa418e2835d010f4e10b1",
-      "size": 788
-    },
-    {
-      "path": "launcher.mjs",
-      "source_path": "addon-kanban-chatgpt/launcher.mjs",
-      "git_blob_sha": "ec65b050b6b2eb65c91d07df948a6819874c6cb1",
-      "size": 11148
-    },
-    {
-      "path": "run.sh",
-      "source_path": "addon-kanban-chatgpt/run.sh",
-      "git_blob_sha": "caeabfa75176804f1e828272bcd8aa0a677ab1ad",
-      "size": 681
-    },
-    {
-      "path": "tailnet-test.mjs",
-      "source_path": "addon-kanban-chatgpt/tailnet-test.mjs",
-      "git_blob_sha": "7b4cff8f779f088e1b9860a09df47bd407e700cc",
-      "size": 1479
+      "git_blob_sha": "f4f90b4e5bd4046251e3bd88316d533170c856ad"
     },
     {
       "path": "icon.png",
-      "source_path": "addon/icon.png",
-      "git_blob_sha": "a0fdd10938db1b6a65aa60469e83ed1c7c9bd33a",
-      "size": 111228
+      "git_blob_sha": "a0fdd10938db1b6a65aa60469e83ed1c7c9bd33a"
+    },
+    {
+      "path": "launcher.mjs",
+      "git_blob_sha": "ec65b050b6b2eb65c91d07df948a6819874c6cb1"
     },
     {
       "path": "logo.png",
-      "source_path": "addon/logo.png",
-      "git_blob_sha": "7e500016222b0a5bf395be8ed17447edeb3e2af9",
-      "size": 194750
+      "git_blob_sha": "7e500016222b0a5bf395be8ed17447edeb3e2af9"
     },
     {
       "path": "qa/credential-final/gateway-test.mjs",
-      "source_path": "qa/credential-final/gateway-test.mjs",
-      "git_blob_sha": "ab406d45642ca03595841f8b43ed20de2d6c9206",
-      "size": 8192
+      "git_blob_sha": "1cf26350003c39e914778c7eecdb02b2b3e96783"
+    },
+    {
+      "path": "run.sh",
+      "git_blob_sha": "caeabfa75176804f1e828272bcd8aa0a677ab1ad"
     },
     {
       "path": "scripts/direct-kanban-stdio.mjs",
-      "source_path": "scripts/direct-kanban-stdio.mjs",
-      "git_blob_sha": "23d3c6a917c4255f71f3d7e5db22e879d1874aef",
-      "size": 5432
+      "git_blob_sha": "23d3c6a917c4255f71f3d7e5db22e879d1874aef"
     },
     {
       "path": "server/chatgpt-kanban-gateway.mjs",
-      "source_path": "server/chatgpt-kanban-gateway.mjs",
-      "git_blob_sha": "d2b8d068c0ada134a36facb9efe88a287b33ae82",
-      "size": 17727
+      "git_blob_sha": "7827f7e16acb815ea461c4d8d23c31511a10324e"
+    },
+    {
+      "path": "tailnet-test.mjs",
+      "git_blob_sha": "7b4cff8f779f088e1b9860a09df47bd407e700cc"
     }
   ]
 }

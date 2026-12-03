@@ -133,7 +133,7 @@ export function createPublicGateway(oauth,transport,{now=Date.now,checkClient=ve
     require(fields.client_id===CLIENT&&fields.redirect_uri===REDIRECT);
     try{await checkClient()}catch{return send(res,503,{error:"client_metadata_unavailable"})}
     const f=oauth.begin(fields);
-    return send(res,200,page("Conectar Kanban ao ChatGPT",'<p>Autorize somente o quadro de teste #21. Obtenha o código de conexão no painel privado do Home Assistant.</p><form method="post" action="/oauth/authorize"><input type="hidden" name="form" value="'+escape(f)+'"><label>Código de conexão <input type="password" name="pair" autocomplete="off" maxlength="43"></label><br><button name="action" value="allow">Autorizar</button><button name="action" value="deny">Cancelar</button></form>'),{},"text/html; charset=utf-8");
+    return send(res,200,page("Conectar Kanban ao ChatGPT",'<p>Autorize somente o quadro de teste #21. Obtenha o código de conexão no painel privado do Home Assistant.</p><form method="post" action="/oauth/authorize"><input type="hidden" name="form" value="'+escape(f)+'"><label>Código de conexão <input type="password" name="pair" autocomplete="off" maxlength="43"></label><br><button name="action" value="allow">Autorizar</button><button name="action" value="deny">Cancelar</button></form>'),{"Referrer-Policy":"origin","Content-Security-Policy":headers["Content-Security-Policy"].replace("form-action 'self'","form-action 'self' "+REDIRECT)},"text/html; charset=utf-8");
    }
    if(req.method==="POST"&&p==="/oauth/authorize"){
     require(req.headers.origin===oauth.origin&&req.headers["content-type"]?.split(";")[0]==="application/x-www-form-urlencoded");
