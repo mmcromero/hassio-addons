@@ -97,7 +97,7 @@ def main():
                 nroot=root/'n8n';nroot.mkdir();extensions=root/'extensions';extensions.mkdir()
                 for name in ('PullQa.node.js','PullQaApi.credentials.js'):(extensions/name).write_bytes((HERE/name).read_bytes())
                 # QA only: no imported HA options, volumes, community packages or keys.
-                env={'PATH':os.environ['PATH'],'HOME':str(nroot),'N8N_USER_FOLDER':str(nroot),'N8N_HOST':'127.0.0.1','N8N_LISTEN_ADDRESS':'127.0.0.1','N8N_PORT':'45678','N8N_PROTOCOL':'http','N8N_SECURE_COOKIE':'false','N8N_CUSTOM_EXTENSIONS':str(extensions),'N8N_ENCRYPTION_KEY':secrets.token_hex(32),'NODE_ENV':'production','NODE_EXTRA_CA_CERTS':str(root/'ca.pem'),'N8N_DIAGNOSTICS_ENABLED':'false','N8N_VERSION_NOTIFICATIONS_ENABLED':'false','N8N_TEMPLATES_ENABLED':'false','N8N_PERSONALIZATION_ENABLED':'false','N8N_COMMUNITY_PACKAGES_ENABLED':'false','N8N_LOG_LEVEL':'debug','N8N_LOG_OUTPUT':'console','N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS':'true','N8N_RUNNERS_ENABLED':'false','EXECUTIONS_DATA_SAVE_ON_ERROR':'all','EXECUTIONS_DATA_SAVE_ON_SUCCESS':'all','EXECUTIONS_DATA_SAVE_ON_PROGRESS':'true','EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS':'true','NODE_OPTIONS':'--max-old-space-size=768'}
+                env={'PATH':os.environ['PATH'],'HOME':str(nroot),'N8N_USER_FOLDER':str(nroot),'N8N_HOST':'127.0.0.1','N8N_LISTEN_ADDRESS':'127.0.0.1','N8N_PORT':'45678','N8N_PROTOCOL':'http','N8N_SECURE_COOKIE':'false','N8N_CUSTOM_EXTENSIONS':str(extensions),'N8N_ENCRYPTION_KEY':secrets.token_hex(32),'NODE_ENV':'production','NODE_EXTRA_CA_CERTS':str(root/'ca.pem'),'N8N_DIAGNOSTICS_ENABLED':'false','N8N_VERSION_NOTIFICATIONS_ENABLED':'false','N8N_TEMPLATES_ENABLED':'false','N8N_PERSONALIZATION_ENABLED':'false','N8N_COMMUNITY_PACKAGES_ENABLED':'false','N8N_LOG_LEVEL':'warn','N8N_LOG_OUTPUT':'console','N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS':'true','N8N_RUNNERS_ENABLED':'false','EXECUTIONS_DATA_SAVE_ON_ERROR':'all','EXECUTIONS_DATA_SAVE_ON_SUCCESS':'all','EXECUTIONS_DATA_SAVE_ON_PROGRESS':'true','EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS':'true','NODE_OPTIONS':'--max-old-space-size=768'}
                 # Public cert and synthetic data accessible only inside this temporary fixture.
                 uid=int(cmd(['id','-u','qa']).decode());gid=int(cmd(['id','-g','qa']).decode());os.chown(root,uid,gid)
                 for path in [nroot,extensions,*extensions.iterdir(),root/'ca.pem']:os.chown(path,uid,gid)
@@ -124,18 +124,34 @@ def main():
                 threading.Thread(target=monitor,daemon=True).start()
                 api('/rest/owner/setup',{'email':'qa@example.invalid','firstName':'QA','lastName':'Disposable','password':secrets.token_urlsafe(24)+'Z9a'})
                 def key(label,scopes):return api('/rest/api-keys',{'label':label,'scopes':scopes,'expiresAt':int(time.time())+3600})['data']['rawApiKey']
-                authkey=key('synthetic management',['credential:create','credential:read','credential:delete']);wk=key('synthetic workflows',['workflow:create','workflow:activate','workflow:deactivate']);ident=identity(authkey)
+                authkey=key('synthetic management',['credential:create','credential:read','credential:delete']);wk=key('synthetic workflows',['workflow:create','workflow:activate','workflow:deactivate','execution:list','execution:read']);ident=identity(authkey)
                 identmeta=api('/api/v1/credentials',{'name':'Disposable pull identity','type':'pullQaApi','data':ident},key=authkey);gate(bool(identmeta['id']),'CUSTOM_CREDENTIAL_LOAD');mark('CUSTOM_CREDENTIAL_LOAD=PASS')
                 def workflow(node,credentials):
-                    hook=secrets.token_hex(8); name='Disposable '+hook
-                    graph={'name':name,'nodes':[{'parameters':{'httpMethod':'POST','path':hook,'responseMode':'lastNode'},'id':'trigger','name':'Trigger','webhookId':hook,'type':'n8n-nodes-base.webhook','typeVersion':2,'position':[0,0]},dict(node,id='test',name='Test',position=[200,0],credentials=credentials)],'connections':{'Trigger':{'main':[[{'node':'Test','type':'main','index':0}]]}},'settings':{}}
+                    name='Disposable '+secrets.token_hex(8)
+                    graph={'name':name,'nodes':[{'parameters':{'rule':{'interval':[{'field':'seconds','secondsInterval':5}]}},'id':'trigger','name':'Trigger','type':'n8n-nodes-base.scheduleTrigger','typeVersion':1.2,'position':[0,0]},dict(node,id='test',name='Test',position=[200,0],credentials=credentials)],'connections':{'Trigger':{'main':[[{'node':'Test','type':'main','index':0}]]}},'settings':{}}
                     created=api('/api/v1/workflows',graph,key=wk);wid=created['id'];mark('WORKFLOW_CREATE=PASS')
+                    return wid
+                def once(wid):
+                    url='/api/v1/executions?limit=5&workflowId='+wid
+                    before={x['id'] for x in api(url,key=wk)['data']}
                     published=api('/api/v1/workflows/'+wid+'/publish',{},key=wk);gate(bool(published.get('activeVersionId')),'WORKFLOW_PUBLISH');mark('WORKFLOW_PUBLISH=PASS')
-                    workflows.append(wid);time.sleep(1);return hook
+                    try:
+                        until=time.monotonic()+45
+                        while time.monotonic()<until:
+                            rows=api(url,key=wk)['data']
+                            for row in rows:
+                                if row['id'] not in before and row['status'] not in ('new','running','waiting','unknown'):
+                                    gate(row['status']=='success','SCHEDULE_EXECUTION_'+row['status'])
+                                    ex=api('/api/v1/executions/'+row['id']+'?includeData=true',key=wk)
+                                    return ex['data']['resultData']['runData']['Test'][0]['data']['main'][0][0]['json']
+                            time.sleep(.5)
+                        raise RuntimeError('SCHEDULE_EXECUTION_TIMEOUT')
+                    finally:
+                        api('/api/v1/workflows/'+wid+'/unpublish',{},key=wk)
                 baseline=workflow({'parameters':{},'type':'n8n-nodes-base.noOp','typeVersion':1},{})
-                api('/webhook/'+baseline,{});mark('STANDARD_WEBHOOK=PASS')
+                once(baseline);mark('STANDARD_SCHEDULE=PASS')
                 hook=workflow({'parameters':{},'type':'CUSTOM.pullQa','typeVersion':1},{'pullQaApi':{'id':identmeta['id'],'name':identmeta['name']}})
-                def node(ident_unused=None):return api('/webhook/'+hook,{})
+                def node(ident_unused=None):return once(hook)
             else:
                 servers.append(start_server(45678,mock));ident=identity(authkey);node=local_node
             gate(node(ident)=={'state':'idle'},'CUSTOM_NODE_IDLE');mark('CUSTOM_NODE_IDLE=PASS')
@@ -152,7 +168,7 @@ def main():
                 if REAL:
                     meta=api('/api/v1/credentials/'+credential_id,key=authkey)
                     h=workflow({'type':'n8n-nodes-base.httpRequest','typeVersion':4.2,'parameters':{'url':'https://localhost:18448/use','authentication':'genericCredentialType','genericAuthType':'httpHeaderAuth','options':{'response':{'response':{'neverError':True,'fullResponse':True}}}}},{'httpHeaderAuth':{'id':credential_id,'name':meta['name']}})
-                    gate(api('/webhook/'+h,{})['statusCode']==expected,'REAL_USE_STATUS');return h
+                    gate(once(h)['statusCode']==expected,'REAL_USE_STATUS');return h
                 gate(('Bearer '+token in grants)==(expected==200),'MOCK_USE_STATUS');return None
             probe(cid,token,200);mark('USE=PASS')
             if REAL:
@@ -164,7 +180,6 @@ def main():
             grants.remove('Bearer '+token2);probe(cid2,token2,401);job={'action':'remove','lease_id':lease2,'destination_denied':True};gate(node(ident)=={'state':'removed','credential_id':cid2},'FINAL_REMOVE')
             servers[0].shutdown();servers[0].server_close();gate(node(ident)=={'state':'rejected'},'PEER_OFFLINE');mark('PEER_OFFLINE_FAIL_CLOSED=PASS')
             if REAL:
-                for wid in workflows:api('/api/v1/workflows/'+wid+'/unpublish',{},key=wk)
                 stop_n8n();monstop.set()
                 needles=[token.encode(),token2.encode(),authkey.encode(),cert['client.key'].encode()]
                 for path in [log,*nroot.rglob('*')]:
