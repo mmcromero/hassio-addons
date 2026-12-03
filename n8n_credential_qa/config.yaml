@@ -1,0 +1,25 @@
+{
+  "name": "Fábrica de Ideias - n8n QA Integrado",
+  "version": "0.1.0-test.1",
+  "slug": "n8n_credential_qa",
+  "description": "n8n 2.47.3 descartável para a Issue #12, sem acesso aos serviços ou dados reais",
+  "url": "https://github.com/mmcromero/portal-governanca/issues/12",
+  "arch": [
+    "aarch64"
+  ],
+  "startup": "application",
+  "boot": "manual",
+  "init": false,
+  "stage": "experimental",
+  "ingress": false,
+  "options": {
+    "qa_enabled": false,
+    "qa_bao_cert": "",
+    "qa_portal_cert": ""
+  },
+  "schema": {
+    "qa_enabled": "bool",
+    "qa_bao_cert": "str?",
+    "qa_portal_cert": "str?"
+  }
+}

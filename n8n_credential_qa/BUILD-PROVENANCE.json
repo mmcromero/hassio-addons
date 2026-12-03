@@ -1,0 +1,47 @@
+{
+  "product": "CREDENTIAL-MANAGER-FINAL-001 QA n8n",
+  "source_repository": "mmcromero/portal-governanca",
+  "source_branch": "desenvolvimento",
+  "source_commit": "6ea47266fd50b96dc90e332f1d77abed59d9a4d4",
+  "fixture_source_commit": "a5ae66473960b13b0bb084feb27c1cef4968e48e",
+  "addon_version": "0.1.0-test.1",
+  "build_strategy": "Supervisor ARM64; separate QA slug and volume; original launcher preserved; QA manifest and wrapper tracked separately",
+  "validation": "156 package source blobs verified; runtime pending",
+  "files": [
+    {
+      "path": "config.yaml",
+      "git_blob_sha": "50037b0608b5841d4062b44ddbfdcc085f452c4a",
+      "size": 622,
+      "source_path": "qa/credential-package/n8n/config.yaml",
+      "source_commit": "a5ae66473960b13b0bb084feb27c1cef4968e48e"
+    },
+    {
+      "path": "Dockerfile",
+      "git_blob_sha": "5d20c85ecc29b50705780c460e6ff33970d6803d",
+      "size": 609,
+      "source_path": "qa/credential-package/n8n/Dockerfile",
+      "source_commit": "a5ae66473960b13b0bb084feb27c1cef4968e48e"
+    },
+    {
+      "path": "icon.png",
+      "git_blob_sha": "a0fdd10938db1b6a65aa60469e83ed1c7c9bd33a",
+      "size": 111228,
+      "source_path": "addon/icon.png",
+      "source_commit": "6ea47266fd50b96dc90e332f1d77abed59d9a4d4"
+    },
+    {
+      "path": "lab.py",
+      "git_blob_sha": "0144776cb6c71eebe6a5dd95c238ff52823c8293",
+      "size": 22984,
+      "source_path": "qa/credential-package/lab.py",
+      "source_commit": "a5ae66473960b13b0bb084feb27c1cef4968e48e"
+    },
+    {
+      "path": "logo.png",
+      "git_blob_sha": "7e500016222b0a5bf395be8ed17447edeb3e2af9",
+      "size": 194750,
+      "source_path": "addon/logo.png",
+      "source_commit": "6ea47266fd50b96dc90e332f1d77abed59d9a4d4"
+    }
+  ]
+}
