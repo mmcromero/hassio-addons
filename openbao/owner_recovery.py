@@ -2,13 +2,17 @@
 Private OpenPGP key is delivered only to the authenticated local owner, before init.
 Temporary GPG keyrings live on tmpfs. Never emit recovery material in logs.
 """
-import base64,contextlib,hashlib,json,os,stat,subprocess,tempfile,time
+import base64,contextlib,hashlib,json,os,stat,subprocess,tempfile
 from pathlib import Path
 from provision import check
-from init_custody import initialize,primary_key_digest
-from runtime import Client,unseal
+from init_custody import initialize,primary_key_digest,validate_ciphertext
+from runtime import Failure,unseal
 from bootstrap_credentials import configure as bootstrap_reader
-from bootstrap_service_identities import configure as bootstrap_services,ROLES
+from bootstrap_service_identities import configure as bootstrap_services,verify as verify_services,ROLES
+
+
+class RecoveryError(ValueError):
+    pass
 
 def private_dir(p):
     s=p.lstat()
@@ -19,9 +23,21 @@ def read(p,limit=131072):
         s=os.fstat(f.fileno());check(stat.S_ISREG(s.st_mode) and s.st_uid==os.getuid() and not s.st_mode&0o077 and 0<s.st_size<=limit)
         data=f.read(limit+1);check(len(data)==s.st_size);return data
 def save(p,data):
-    fd=os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
-    with os.fdopen(fd,"wb") as f:f.write(data);f.flush();os.fsync(f.fileno())
-    d=os.open(p.parent,os.O_RDONLY|os.O_DIRECTORY)
+    fd,name=tempfile.mkstemp(prefix=".owner-",dir=p.parent)
+    tmp=Path(name)
+    try:
+        with os.fdopen(fd,"wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.link(tmp,p,follow_symlinks=False)
+        sync_dir(p.parent)
+    finally:
+        tmp.unlink()
+
+
+def sync_dir(path):
+    d=os.open(path,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
     try:os.fsync(d)
     finally:os.close(d)
 @contextlib.contextmanager
@@ -36,54 +52,202 @@ class OwnerRecovery:
     def __init__(self,client,directory,admin):
         self.client=client;self.dir=Path(directory);self.admin=Path(admin)
         private_dir(self.dir);private_dir(self.admin)
-        self.public=self.dir/"owner-public.pgp";self.custody=self.dir/"custody";self.done=self.dir/"bootstrap-complete.json"
+        self.public=self.dir/"owner-public.pgp"
+        self.staged=self.dir/"owner-download-pending.pgp"
+        self.custody=self.dir/"custody"
+        self.done=self.dir/"bootstrap-complete.json"
+        self.bootstrap=self.dir/"bootstrap-intent.json"
+        self.configured=self.dir/"bootstrap-configured.json"
+        self.bundle=self.custody/"custody.json"
+        self.pending=self.custody/".custody-pending.json"
+
+    def readiness(self, *, active):
+        try:
+            health=self.client.request("sys/health",expected=(200,429,472,473,474,501,503))
+            if active:
+                leader=self.client.request("sys/leader")
+                if leader.get("is_self") is not True or health.get("standby") is not False:
+                    raise RecoveryError("RAFT_LEADER_UNAVAILABLE")
+            return health
+        except (OSError, Failure, ValueError) as exc:
+            if isinstance(exc,RecoveryError):
+                raise
+            raise RecoveryError("STORAGE_UNAVAILABLE") from None
+
     def state(self):
-        init=self.client.request("sys/init")["initialized"]
-        sealed=self.client.request("sys/seal-status")["sealed"]
-        return {"initialized":init,"sealed":sealed,"prepared":self.public.exists(),"complete":self.done.exists(),"intent":(self.custody/"initialization-intent.json").exists()}
-    def generate(self):
-        check(self.client.request("sys/init")["initialized"] is False and not self.public.exists() and not self.custody.exists())
+        if self.custody.exists():
+            private_dir(self.custody)
+        try:
+            init=self.client.request("sys/init")["initialized"]
+            sealed=self.client.request("sys/seal-status")["sealed"]
+            check(type(init) is bool and type(sealed) is bool)
+        except (OSError, Failure, KeyError, ValueError):
+            raise RecoveryError("STORAGE_UNAVAILABLE") from None
+        intent=self.custody/"initialization-intent.json"
+        prepared=self.public.exists()
+        complete=self.done.exists()
+        envelope=self.bundle.exists() or self.pending.exists()
+        ambiguous=(self.custody/"initialization-dispatched.json").exists()
+        if intent.exists() and not ambiguous:
+            try:
+                ambiguous=json.loads(read(intent)).get("version")!=2
+            except (OSError, ValueError, AttributeError):
+                ambiguous=True
+        if init and (not envelope or not prepared):
+            phase="RECOVERY_REQUIRED"
+        elif not init and (ambiguous or envelope or complete):
+            phase="INIT_UNCONFIRMED"
+        elif init and sealed:
+            phase="INITIALIZED_SEALED"
+        elif init and complete:
+            phase="BOOTSTRAP_COMPLETE"
+        elif init and self.bootstrap.exists():
+            phase="BOOTSTRAP_PARTIAL"
+        elif init:
+            phase="INITIALIZED_UNSEALED"
+        elif intent.exists():
+            phase="INIT_PREPARED"
+        elif prepared:
+            phase="RECOVERY_PREPARED"
+        elif self.staged.exists():
+            phase="DOWNLOAD_PENDING"
+        else:
+            phase="NOT_PREPARED"
+        return {"phase":phase,"initialized":init,"sealed":sealed,"prepared":prepared,
+                "complete":complete,"intent":intent.exists()}
+
+    def generate(self, *, replace=False):
+        state=self.state()
+        permitted=state["phase"]=="NOT_PREPARED" or (replace and state["phase"]=="DOWNLOAD_PENDING")
+        if not permitted:
+            raise RecoveryError("DOWNLOAD_NOT_AVAILABLE")
         with keyring() as home:
             name="OpenBao Owner <owner@example.invalid>"
             gpg(home,"--quick-generate-key",name,"rsa3072","encr","0")
             public=gpg(home,"--export",name)
             private=gpg(home,"--armor","--export-secret-keys",name)
             check(0<len(private)<=65536 and gpg(home,"--list-secret-keys","--with-colons").count(b"sec:")==1)
-            save(self.public,public)
+            if replace:
+                with tempfile.TemporaryDirectory(prefix=".download-",dir=self.dir) as stage:
+                    path=Path(stage)/"public.pgp"
+                    save(path,public)
+                    os.replace(path,self.staged)
+                    sync_dir(self.dir)
+            else:
+                save(self.staged,public)
             return private
-    def open_key(self,home,raw):
-        check(isinstance(raw,bytes) and 0<len(raw)<=65536)
+
+    def open_key(self,home,raw,expected):
         try:
+            check(isinstance(raw,bytes) and 0<len(raw)<=65536)
             gpg(home,"--import",data=raw)
-        except subprocess.CalledProcessError:
-            raise ValueError("RECOVERY_FILE_INVALID") from None
-        public=gpg(home,"--export")
-        check(primary_key_digest(public)==primary_key_digest(read(self.public)))
-        check(gpg(home,"--list-secret-keys","--with-colons").count(b"sec:")==1)
-    def activate(self,raw):
-        # Proof of possession of the file received before any irreversible init.
+            public=gpg(home,"--export")
+            digest=primary_key_digest(public)
+            check(gpg(home,"--list-keys","--with-colons").count(b"pub:")==1)
+            check(gpg(home,"--list-secret-keys","--with-colons").count(b"sec:")==1)
+        except (subprocess.SubprocessError, ValueError):
+            raise RecoveryError("RECOVERY_FILE_INVALID") from None
+        if digest!=primary_key_digest(read(expected)):
+            raise RecoveryError("RECOVERY_IDENTITY_MISMATCH")
+        try:
+            probe=os.urandom(32)
+            encrypted=gpg(home,"--trust-model","always","--recipient","owner@example.invalid",
+                          "--encrypt",data=probe)
+            check(gpg(home,"--decrypt",data=encrypted)==probe)
+        except (subprocess.SubprocessError, ValueError):
+            raise RecoveryError("RECOVERY_FILE_INVALID") from None
+
+    def confirm(self,raw):
+        if self.state()["phase"]!="DOWNLOAD_PENDING":
+            raise RecoveryError("DOWNLOAD_NOT_AVAILABLE")
         with keyring() as home:
-            self.open_key(home,raw)
+            self.open_key(home,raw,self.staged)
+            save(self.public,read(self.staged))
+            self.staged.unlink()
+            sync_dir(self.dir)
+
+    def custody_material(self,home):
+        path=self.bundle if self.bundle.exists() else self.pending
+        try:
+            env=json.loads(read(path))
+            check(set(env)=={"shares","initial_root_token"} and len(env["shares"])==1)
+            share=gpg(home,"--decrypt",data=base64.b64decode(validate_ciphertext(env["shares"][0]))).decode("ascii")
+            root=gpg(home,"--decrypt",data=base64.b64decode(validate_ciphertext(env["initial_root_token"]))).decode("ascii")
+            check(bool(share) and bool(root))
+        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+            raise RecoveryError("CUSTODY_UNAVAILABLE") from None
+        if path==self.pending:
+            os.replace(self.pending,self.bundle)
+            sync_dir(self.custody)
+        return share,root
+
+    def root_active(self,token):
+        # A healthy active node may return 403 for a retired token. Transport,
+        # redirect, sealed or standby replies are never proof of revocation.
+        self.readiness(active=True)
+        status,value=self.client.request("auth/token/lookup-self",token,expected=(200,403),
+                                         with_status=True)
+        if status==403:
+            return False
+        check(isinstance(value.get("data"),dict) and "root" in value["data"].get("policies",[]))
+        return True
+
+    def activate(self,raw,*,preflight=None):
+        with keyring() as home:
             state=self.state()
+            if state["phase"] in ("RECOVERY_REQUIRED","INIT_UNCONFIRMED"):
+                raise RecoveryError(state["phase"])
+            if not state["prepared"]:
+                raise RecoveryError("DOWNLOAD_NOT_CONFIRMED")
+            self.open_key(home,raw,self.public)
             if not state["initialized"]:
-                check(not state["intent"] and not self.done.exists())
-                self.custody.mkdir(mode=0o700)
-                initialize(self.client,self.custody,[self.public],self.public,1,single_owner=True)
-            env=json.loads(read(self.custody/"custody.json"))
-            share=gpg(home,"--decrypt",data=base64.b64decode(env["shares"][0],validate=True)).decode("ascii")
-            if self.client.request("sys/seal-status")["sealed"]:unseal(self.client,[share])
+                if preflight is not None:
+                    preflight()
+                self.readiness(active=False)
+                self.custody.mkdir(mode=0o700,exist_ok=True)
+                sync_dir(self.dir)
+                try:
+                    initialize(self.client,self.custody,[self.public],self.public,1,single_owner=True)
+                except (OSError, Failure, ValueError, KeyError):
+                    raise RecoveryError("INIT_INTERRUPTED") from None
+            share,token=self.custody_material(home)
+            if self.client.request("sys/seal-status")["sealed"]:
+                try:
+                    unseal(self.client,[share])
+                except (OSError, Failure, ValueError):
+                    if self.client.request("sys/seal-status")["sealed"] is False:
+                        self.readiness(active=True)
+                    raise RecoveryError("UNSEAL_INCOMPLETE") from None
+            self.readiness(active=True)
             if self.done.exists():return "UNSEALED"
-            # Only once, against the fresh initialized service; never overwrite
-            # a previous partially applied bootstrap without reconciliation.
-            intent=self.dir/"bootstrap-intent.json"
-            check(not intent.exists())
-            token=gpg(home,"--decrypt",data=base64.b64decode(env["initial_root_token"],validate=True)).decode("ascii")
-            save(intent,b'{"scope":"fixture-21","state":"started"}')
             def pub(role):
                 return subprocess.run(["openssl","pkey","-in",str(self.admin/(role+"-signing.pem")),"-pubout"],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=10,check=True).stdout.decode("ascii")
-            bootstrap_reader(self.client,token,pub("lease"),"portal-credential-pilot","portal-credential-pilot")
-            bootstrap_services(self.client,token,{r:pub(r) for r in ROLES})
-            self.client.put("auth/token/revoke-self",token,{})
-            self.client.request("sys/mounts",token,expected=(403,))
+            keys={r:pub(r) for r in ("lease",*ROLES)}
+            receipt={"scope":"fixture-21","identity_sha256":{r:hashlib.sha256(k.encode("ascii")).hexdigest() for r,k in keys.items()}}
+            if not self.bootstrap.exists():
+                save(self.bootstrap,json.dumps(receipt).encode("ascii"))
+            else:
+                prior=json.loads(read(self.bootstrap))
+                if prior not in (receipt,{"scope":"fixture-21","state":"started"}):
+                    raise RecoveryError("BOOTSTRAP_IDENTITY_MISMATCH")
+            active=self.root_active(token)
+            if self.configured.exists():
+                check(json.loads(read(self.configured))==receipt)
+            elif active:
+                lease=keys.pop("lease")
+                bootstrap_reader(self.client,token,lease,"portal-credential-pilot","portal-credential-pilot")
+                bootstrap_services(self.client,token,keys,resume=True)
+                verify_services(self.client,token,keys)
+                save(self.configured,json.dumps(receipt).encode("ascii"))
+            else:
+                raise RecoveryError("ROOT_RETIRED_WITHOUT_RECEIPT")
+            if active:
+                try:
+                    self.client.put("auth/token/revoke-self",token,{})
+                except (OSError, Failure, ValueError):
+                    # The operation can succeed even if its response is lost.
+                    pass
+                if self.root_active(token):
+                    raise RecoveryError("BOOTSTRAP_ROOT_ACTIVE")
             save(self.done,b'{"scope":"fixture-21","bootstrap":"complete","root":"retired"}')
             return "INITIALIZED"

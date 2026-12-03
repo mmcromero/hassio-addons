@@ -91,7 +91,8 @@ class Client:
         ctx = ssl.create_default_context(cafile=str(ca_file) if ca_file else str(cert/"cert.pem") if cert else None)
         self.http = urllib.request.build_opener(urllib.request.ProxyHandler({}),
             NoRedirect(), urllib.request.HTTPSHandler(context=ctx))
-    def request(self, path, token=None, data=None, method=None, expected=(200,204), raw=False):
+    def request(self, path, token=None, data=None, method=None, expected=(200,204), raw=False,
+                with_status=False):
         require(not path.startswith("/") and ".." not in path, "API_PATH")
         headers = {}
         if token:
@@ -111,9 +112,8 @@ class Client:
             body = b""
             exc.close()
         require(status in expected, "HTTP_"+str(status)+"_"+path.replace("/","_").replace("-","_"))
-        if raw:
-            return body
-        return json.loads(body) if body else {}
+        value = body if raw else (json.loads(body) if body else {})
+        return (status, value) if with_status else value
     def put(self, path, token, data, **kw):
         return self.request(path, token, data, method="POST", **kw)
 
@@ -343,7 +343,8 @@ def main():
     tls(cert)
     cfg=configure(ROOT/"service",cert,8200)
     print("OPENBAO_RUNTIME LOCAL_TLS_ONLY; manual bootstrap; no real secrets",flush=True)
-    from memory_monitor import supervise
+    from memory_monitor import record, supervise
+    record(ROOT,"MONITOR_STARTING",None,int(time.time()),emit=False)
     scheduler = None
     administrative = None
     qa_channel = None

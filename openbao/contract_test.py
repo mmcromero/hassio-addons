@@ -15,5 +15,5 @@ assert 'audit "file" "file"' in source
 assert "unsafe_allow_api_audit_creation" not in source
 assert 'client.put("sys/audit/' not in source
 
-assert 'from memory_monitor import supervise' in source
+assert 'from memory_monitor import record, supervise' in source
 assert 'VERSION = "0.1.0-test.3"' in source

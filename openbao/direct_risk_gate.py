@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 from provision import check, HEX
 
-MAX_AGE=330
+MAX_AGE=45
 
 def read_private(path, optional=False):
     try:fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
@@ -81,6 +81,8 @@ class DirectRiskGate:
             value=checked_json(read_private(self.root/"memory-status.json"))
             observed=value["observed_at"];metrics=value["metrics"]
             check(type(observed) is int and self.clock()-MAX_AGE<=observed<=self.clock()+5)
+            if value["state"]=="MONITOR_STARTING" and metrics is None:
+                return False
             check(value["state"]=="NO_SWAP_OBSERVED" and isinstance(metrics,dict) and
                   type(metrics["swap_bytes"]) is int and metrics["swap_bytes"]==0 and
                   type(metrics["bao_swap_bytes"]) is int and metrics["bao_swap_bytes"]==0)

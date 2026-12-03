@@ -1,84 +1,263 @@
-"""Admin-only Home Assistant Ingress, no public route. No logging of key/body."""
-import html,json,os,re,secrets,subprocess,threading,time
-from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+"""Owner ceremony through the administrative Home Assistant Ingress."""
+import html
+import json
+import os
+import re
+import secrets
+import subprocess
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
-from owner_recovery import OwnerRecovery
+from urllib.parse import parse_qs, urlsplit
+
+from owner_recovery import OwnerRecovery, RecoveryError
 from owner_identity import prepare
 from owner_pilot_gate import OwnerPilotGate
 from provision import check
-from runtime import Client
-ROOT=Path("/data/openbao")
-def make_server(recovery,configured,peer="172.30.32.2",gate=None):
-    nonces={};lock=threading.Lock()
+from runtime import Client, Failure
+
+ROOT = Path("/data/openbao")
+MESSAGES = {
+    "NOT_PREPARED": "Prepare o arquivo de recuperação.",
+    "DOWNLOAD_PENDING": "Confirme o recebimento selecionando o arquivo que salvou. Se o download foi interrompido, gere outro arquivo.",
+    "RECOVERY_PREPARED": "O material de recuperação está preparado. O cofre ainda não foi inicializado.",
+    "INIT_PREPARED": "A preparação foi gravada antes do envio. O pedido pode ser retomado com o mesmo arquivo.",
+    "OPERATION_IN_PROGRESS": "Uma operação do cofre está em andamento. Consulte o estado atualizado após a resposta.",
+    "INIT_UNCONFIRMED": "Inicialização não confirmada. Preserve o arquivo e o armazenamento e siga o procedimento de diagnóstico.",
+    "INIT_INTERRUPTED": "A resposta de inicialização foi interrompida. Consulte o estado atualizado antes de agir.",
+    "INITIALIZED_SEALED": "Cofre inicializado e selado. Use o arquivo original para desbloquear.",
+    "INITIALIZED_UNSEALED": "Cofre desbloqueado. A configuração inicial está pendente.",
+    "BOOTSTRAP_PARTIAL": "Configuração inicial incompleta. A retomada verifica a identidade e os recibos.",
+    "BOOTSTRAP_COMPLETE": "Configuração inicial concluída. O piloto aguarda autorização.",
+    "PILOT_AUTHORIZED": "Piloto #21 autorizado. Emissão do lease e conexão do Kanban são verificações separadas.",
+    "RECOVERY_REQUIRED": "Cofre inicializado sem envelope de custódia acessível. Preserve os dados e o arquivo original.",
+    "CUSTODY_UNAVAILABLE": "O envelope de custódia não pôde ser validado com este arquivo. Preserve os dados e siga o procedimento de recuperação.",
+    "DOWNLOAD_NOT_AVAILABLE": "A geração de arquivo está indisponível neste estado.",
+    "DOWNLOAD_NOT_CONFIRMED": "Confirme o arquivo recebido antes de continuar.",
+    "RECOVERY_FILE_INVALID": "Arquivo de recuperação inválido.",
+    "RECOVERY_IDENTITY_MISMATCH": "O arquivo pertence a outra identidade de recuperação.",
+    "STORAGE_UNAVAILABLE": "Não foi possível consultar o armazenamento do cofre.",
+    "RAFT_LEADER_UNAVAILABLE": "O cofre está sem líder Raft ativo. Aguarde e consulte o estado.",
+    "UNSEAL_INCOMPLETE": "O desbloqueio não foi concluído. Consulte o estado do cofre.",
+    "BOOTSTRAP_IDENTITY_MISMATCH": "As identidades de serviço divergiram. Preserve os recibos e siga o procedimento de recuperação.",
+    "ROOT_RETIRED_WITHOUT_RECEIPT": "O token inicial foi recusado e falta o recibo de configuração. É necessária reconciliação administrativa.",
+    "BOOTSTRAP_ROOT_ACTIVE": "A revogação do token inicial está pendente. Consulte o estado e retome a configuração.",
+    "MEMORY_PREFLIGHT_BLOCKED": "O pré-requisito de memória está reprovado ou sem amostra atual. Consulte o estado antes de continuar.",
+    "APPROVAL_PENDING": "O cofre está desbloqueado. Revise o estado para autorizar o piloto #21.",
+    "OPERATION_UNCONFIRMED": "A operação foi interrompida. Consulte o estado antes de continuar.",
+}
+
+
+def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0.0.0.0", 8099)):
+    nonces = {}
+    lock = threading.Lock()
+
     class Handler(BaseHTTPRequestHandler):
-        def log_message(self,*_):pass
-        def reply(self,status,data,kind="text/html; charset=utf-8",extra=None):
-            self.send_response(status);self.send_header("Cache-Control","no-store");self.send_header("Referrer-Policy","no-referrer");self.send_header("X-Content-Type-Options","nosniff");self.send_header("Content-Type",kind);self.send_header("Content-Length",str(len(data)))
-            for k,v in (extra or {}).items():self.send_header(k,v)
-            self.end_headers();self.wfile.write(data)
+        def log_message(self, *_):
+            pass
+
+        def reply(self, status, data, kind="text/plain; charset=utf-8", extra=None):
+            self.send_response(status)
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(data)))
+            for key, value in (extra or {}).items():
+                self.send_header(key, value)
+            self.end_headers()
+            self.wfile.write(data)
+
         def route(self):
-            check(self.client_address[0]==peer)
-            base=self.headers.get("X-Ingress-Path","").rstrip("/")
-            check(re.fullmatch(r"/api/hassio_ingress/[A-Za-z0-9._~=-]{1,512}",base))
-            u=urlsplit(self.path);check(not u.query and not u.fragment)
-            p=u.path
-            if p.startswith(base+"/"):p=p[len(base):]
-            check(p in ("/","/generate","/activate"));return base,p
-        def csrf(self,base):
-            now=time.monotonic()
-            for k,v in list(nonces.items()):
-                if v[1]<=now:nonces.pop(k)
-            check(len(nonces)<32);v=secrets.token_urlsafe(32);nonces[v]=(base,now+600);return v
-        def accept(self,base,token):
-            v=nonces.pop(token,None);check(v and v[0]==base and v[1]>time.monotonic())
+            check(self.client_address[0] == peer)
+            base = self.headers.get("X-Ingress-Path", "").rstrip("/")
+            check(re.fullmatch(r"/api/hassio_ingress/[A-Za-z0-9._~=-]{1,512}", base))
+            url = urlsplit(self.path)
+            check(not url.query and not url.fragment)
+            path = url.path[len(base):] if url.path.startswith(base + "/") else url.path
+            check(path in ("/", "/generate", "/regenerate", "/confirm", "/activate", "/authorize"))
+            return base, path
+
+        def csrf(self, base):
+            now = time.monotonic()
+            for key, value in list(nonces.items()):
+                if value[1] <= now:
+                    nonces.pop(key)
+            if len(nonces) >= 32:
+                nonces.pop(next(iter(nonces)))
+            token = secrets.token_urlsafe(32)
+            nonces[token] = (base, now + 600)
+            return token
+
+        def accept(self, base, token):
+            value = nonces.pop(token, None)
+            check(value and value[0] == base and value[1] > time.monotonic())
+
+        def report(self, status, code):
+            print("OWNER_RECOVERY_SETUP=" + code, flush=True)
+            self.reply(status, MESSAGES[code].encode(), extra={"X-Owner-State": code})
+
         def do_GET(self):
             try:
-                base,p=self.route();check(p=="/")
-                with lock:
-                    state=recovery.state();csrf=self.csrf(base)
-                b=html.escape(base,quote=True);n=secrets.token_urlsafe(24)
-                if not configured:
-                    ui="<p>Preparação de identidades em andamento. Nenhuma inicialização disponível.</p>"
-                elif not state["prepared"] and not state["initialized"]:
-                    ui='<p>Gere o arquivo de recuperação e salve-o no computador. O cofre ainda não será inicializado.</p><form method="post" action="'+b+'/generate"><input type="hidden" name="csrf" value="'+csrf+'"><button>Gerar arquivo de recuperação</button></form>'
-                    csrf=self.csrf(base)
-                else:ui=""
-                if configured:
-                    ui+='<p>Selecione o arquivo salvo no computador para desbloquear e autorizar o piloto #21. A autorização é limitada ao quadro de teste; o monitor bloqueia a operação em caso de risco de memória. Há histórico de swap, mas nenhuma credencial externa nova será armazenada nesta etapa.</p><input id="key" type="file" accept=".asc"><button id="go">Ativar piloto #21</button><p id="result"></p><script nonce="'+n+'">document.getElementById("go").onclick=async()=>{if(!window.isSecureContext){document.getElementById("result").textContent="Abra o Home Assistant por HTTPS.";return}const f=document.getElementById("key").files[0];if(!f||f.size>65536)return;document.getElementById("go").disabled=true;try{const r=await fetch('+json.dumps(base+"/activate")+',{method:"POST",headers:{"Content-Type":"application/octet-stream","X-Owner-CSRF":'+json.dumps(csrf)+'},body:f,credentials:"same-origin"});document.getElementById("result").textContent=await r.text()}catch{document.getElementById("result").textContent="Conexão interrompida; não repita sem verificar o estado."}};</script>'
-                msg="Inicializado" if state["initialized"] else "Não inicializado";msg+=" / "+("Selado" if state["sealed"] else "Desbloqueado")
-                data=('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OpenBao</title><style>body{font:16px system-ui;margin:24px;max-width:700px}button,input{font:inherit;margin:8px;padding:10px}</style><h1>Ativação do cofre</h1><p>'+msg+'</p>'+ui+'</html>').encode()
-                self.reply(200,data,extra={"Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-"+n+"'; connect-src 'self'; form-action 'self'; frame-ancestors 'self'"})
-            except Exception:self.reply(403,b"Painel indisponivel.", "text/plain; charset=utf-8")
+                base, path = self.route()
+                check(path == "/")
+            except ValueError:
+                return self.reply(403, b"Painel indisponivel.")
+            memory_ok = True
+            csrf = ""
+            if lock.acquire(blocking=False):
+                try:
+                    try:
+                        state = recovery.state()
+                        phase = state["phase"]
+                        if state["initialized"] and not state["sealed"]:
+                            recovery.readiness(active=True)
+                        if phase == "BOOTSTRAP_COMPLETE" and gate is not None and gate.allowed():
+                            phase = "PILOT_AUTHORIZED"
+                    except (OSError, ValueError, Failure) as exc:
+                        phase = str(exc) if isinstance(exc, RecoveryError) else "STORAGE_UNAVAILABLE"
+                    if gate is not None:
+                        try:
+                            gate.preflight()
+                        except RecoveryError:
+                            memory_ok = False
+                    csrf = self.csrf(base)
+                finally:
+                    lock.release()
+            else:
+                phase = "OPERATION_IN_PROGRESS"
+            nonce = secrets.token_urlsafe(24)
+            b = html.escape(base, quote=True)
+            forms = []
+            if not configured:
+                forms.append("<p>Aguardando as identidades do serviço.</p>")
+            if not memory_ok:
+                forms.append("<p>" + MESSAGES["MEMORY_PREFLIGHT_BLOCKED"] + "</p>")
+            action = None
+            download = None
+            if configured:
+                if phase == "NOT_PREPARED":
+                    download = ("generate", "Gerar arquivo de recuperação")
+                elif phase == "DOWNLOAD_PENDING":
+                    download = ("regenerate", "Substituir download interrompido")
+                    action = ("confirm", "Confirmar arquivo salvo")
+                elif phase in ("RECOVERY_PREPARED", "INIT_PREPARED") and memory_ok:
+                    action = ("activate", "Inicializar cofre")
+                elif phase in ("INITIALIZED_SEALED", "INITIALIZED_UNSEALED", "BOOTSTRAP_PARTIAL"):
+                    action = ("activate", "Desbloquear ou retomar configuração")
+                elif phase == "BOOTSTRAP_COMPLETE" and memory_ok and gate is not None:
+                    action = ("authorize", "Autorizar piloto #21")
+            if download:
+                route, label = download
+                forms.append(f'<form id="download" method="post" action="{b}/{route}">'
+                             f'<input type="hidden" name="csrf" value="{csrf}">'
+                             f'<button disabled>{label}</button></form>')
+            if action:
+                route, label = action
+                forms.append(f'<label for="key">Arquivo de recuperação salvo</label> '
+                             f'<input id="key" type="file" accept=".asc">'
+                             f'<button id="submit" data-action="{route}" disabled>{label}</button>')
+            script = """
+                const out=document.getElementById("result");
+                const form=document.getElementById("download");
+                const button=document.getElementById("submit");
+                const base=BASE;
+                if(window.isSecureContext && location.protocol==="https:"){
+                  if(form) form.querySelector("button").disabled=false;
+                  if(button){
+                    button.disabled=false;
+                    button.onclick=async()=>{
+                      const file=document.getElementById("key").files[0];
+                      if(!file || file.size>65536){out.textContent="Selecione o arquivo salvo (até 64 KiB).";return}
+                      button.disabled=true;
+                      if(form) form.querySelector("button").disabled=true;
+                      try{
+                        const response=await fetch(base+"/"+button.dataset.action,{
+                          method:"POST",credentials:"same-origin",body:file,
+                          headers:{"Content-Type":"application/octet-stream","X-Owner-CSRF":CSRF}});
+                        out.textContent=await response.text();
+                      }catch{
+                        out.textContent="Conexão interrompida. Consulte o estado atualizado.";
+                      }
+                    };
+                  }
+                }else out.textContent="Abra o Home Assistant por HTTPS.";
+            """.replace("BASE", json.dumps(base)).replace("CSRF", json.dumps(csrf))
+            data = ('<!doctype html><html lang="pt-BR"><meta charset="utf-8">'
+                    '<meta name="viewport" content="width=device-width,initial-scale=1">'
+                    '<title>OpenBao</title><style>body{font:16px system-ui;margin:24px;max-width:700px}'
+                    'button,input{font:inherit;margin:8px;padding:10px}</style>'
+                    '<h1>Ativação do cofre</h1><p>' + MESSAGES[phase] + '</p>' + ''.join(forms) +
+                    f'<p id="result" role="status"></p><p><a href="{b}/">Consultar estado atualizado</a></p>'
+                    '<p><a target="_top" href="/hassio/ingress/45c28620_kanban_chatgpt_gateway">'
+                    'Conectividade Tailscale no painel MCP Kanban</a></p>'
+                    f'<script nonce="{nonce}">{script}</script></html>').encode()
+            self.reply(200, data, "text/html; charset=utf-8", {
+                "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; "
+                f"script-src 'nonce-{nonce}'; connect-src 'self'; form-action 'self'; frame-ancestors 'self'"
+            })
+
         def do_POST(self):
             try:
-                base,p=self.route();check(configured)
-                sizes=self.headers.get_all("Content-Length",[]);check(len(sizes)==1 and "Transfer-Encoding" not in self.headers)
-                size=int(sizes[0]);check(0<size<=65536);raw=self.rfile.read(size);check(len(raw)==size)
+                base, path = self.route()
+                check(configured and path != "/")
+                sizes = self.headers.get_all("Content-Length", [])
+                check(len(sizes) == 1 and "Transfer-Encoding" not in self.headers)
+                size = int(sizes[0])
+                check(0 < size <= 65536)
+                self.connection.settimeout(15)
+                raw = self.rfile.read(size)
+                check(len(raw) == size)
+            except (OSError, ValueError):
+                return self.reply(403, b"Solicitacao recusada.")
+            try:
                 with lock:
-                    if p=="/generate":
-                        from urllib.parse import parse_qs
-                        check(self.headers.get_content_type()=="application/x-www-form-urlencoded")
-                        v=parse_qs(raw.decode("ascii"),strict_parsing=True,max_num_fields=2);check(set(v)=={"csrf"} and len(v["csrf"])==1);self.accept(base,v["csrf"][0])
-                        result=recovery.generate();self.reply(200,result,"application/octet-stream",{"Content-Disposition":'attachment; filename="openbao-recuperacao.asc"'});return
-                    check(p=="/activate" and self.headers.get_content_type()=="application/octet-stream")
-                    self.accept(base,self.headers.get("X-Owner-CSRF",""));check(recovery.state()["prepared"]);state=recovery.activate(raw)
-                    if gate is not None:gate.approve_from_owner_panel()
-                    print("OWNER_RECOVERY_SETUP="+state,flush=True)
-                    print("OWNER_PILOT_AUTHORIZED scope=synthetic-fixture-21",flush=True)
-                    self.reply(200,"Cofre desbloqueado e piloto #21 autorizado. Guarde o arquivo no computador. A conexao do Kanban sera confirmada pelo servico.".encode(),"text/plain; charset=utf-8")
-            except Exception:
-                print("OWNER_RECOVERY_SETUP=RECONCILE",flush=True)
-                self.reply(409,b"Operacao nao confirmada. Consulte o estado antes de repetir.","text/plain; charset=utf-8")
-    return ThreadingHTTPServer(("0.0.0.0",8099),Handler)
+                    if path in ("/generate", "/regenerate"):
+                        check(self.headers.get_content_type() == "application/x-www-form-urlencoded")
+                        fields = parse_qs(raw.decode("ascii"), strict_parsing=True, max_num_fields=1)
+                        check(set(fields) == {"csrf"} and len(fields["csrf"]) == 1)
+                        self.accept(base, fields["csrf"][0])
+                        result = recovery.generate(replace=path == "/regenerate")
+                        return self.reply(200, result, "application/octet-stream", {
+                            "Content-Disposition": 'attachment; filename="openbao-recuperacao.asc"'
+                        })
+                    check(self.headers.get_content_type() == "application/octet-stream")
+                    self.accept(base, self.headers.get("X-Owner-CSRF", ""))
+                    if path == "/confirm":
+                        recovery.confirm(raw)
+                        return self.report(200, "RECOVERY_PREPARED")
+                    if path == "/authorize":
+                        check(gate is not None and recovery.state()["phase"] == "BOOTSTRAP_COMPLETE")
+                        recovery.activate(raw)
+                        gate.approve_from_owner_panel()
+                        return self.report(200, "PILOT_AUTHORIZED")
+                    recovery.activate(raw, preflight=gate.preflight if gate is not None else None)
+                    return self.report(200, "APPROVAL_PENDING")
+            except RecoveryError as exc:
+                code = str(exc)
+                status = 503 if code in ("STORAGE_UNAVAILABLE", "RAFT_LEADER_UNAVAILABLE", "MEMORY_PREFLIGHT_BLOCKED") else 409
+                self.report(status, code)
+            except (ValueError, KeyError):
+                self.reply(403, b"Solicitacao recusada. Consulte o estado.")
+            except (OSError, Failure, subprocess.SubprocessError):
+                self.report(503, "OPERATION_UNCONFIRMED")
+
+    return ThreadingHTTPServer(bind, Handler)
+
+
 def main():
-    peers=json.loads(os.environ.get("OPENBAO_OWNER_PEERS","{}"))
-    admin,owner=prepare(ROOT,peers)
-    c=Client(8200,ROOT/"tls")
-    recovery=OwnerRecovery(c,owner,admin)
-    print("OWNER_RECOVERY_PANEL=READY",flush=True)
-    make_server(recovery,bool(peers),gate=OwnerPilotGate(ROOT,admin)).serve_forever()
-if __name__=="__main__":
-    try:main()
+    peers = json.loads(os.environ.get("OPENBAO_OWNER_PEERS", "{}"))
+    admin, owner = prepare(ROOT, peers)
+    client = Client(8200, ROOT / "tls")
+    recovery = OwnerRecovery(client, owner, admin)
+    print("OWNER_RECOVERY_PANEL=READY", flush=True)
+    make_server(recovery, bool(peers), gate=OwnerPilotGate(ROOT, admin)).serve_forever()
+
+
+if __name__ == "__main__":
+    try:
+        main()
     except Exception:
-        print("OWNER_RECOVERY_PANEL=FAIL",flush=True);raise SystemExit(1) from None
+        print("OWNER_RECOVERY_PANEL=FAIL", flush=True)
+        raise SystemExit(1) from None

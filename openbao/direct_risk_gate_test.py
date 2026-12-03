@@ -24,6 +24,13 @@ class Tests(unittest.TestCase):
         self.assertFalse(self.gate().allowed())
         self.status["observed_at"]=1400;self.save(self.root/"memory-status.json",self.status)
         self.assertFalse(self.gate().allowed());self.approve();self.assertTrue(self.gate().allowed())
+    def test_startup_blocks_old_approval_until_fresh_sample(self):
+        self.approve();self.assertTrue(self.gate().allowed())
+        self.save(self.root/"memory-status.json",{**self.status,"state":"MONITOR_STARTING","metrics":None})
+        self.assertFalse(self.gate().allowed())
+        self.assertFalse((self.admin/"risk-hold.json").exists())
+        self.save(self.root/"memory-status.json",self.status)
+        self.assertTrue(self.gate().allowed())
     def test_incident_requires_explicit_review(self):
         self.approve()
         self.save(self.root/"memory-incident.json",{"state":"SWAP_DETECTED","observed_at":1000})

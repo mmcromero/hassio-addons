@@ -1,7 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import https from "node:https";
-import {spawn,execFileSync} from "node:child_process";
+import {spawn,execFile,execFileSync} from "node:child_process";
+import {resolve4,resolve6} from "node:dns/promises";
+import {promisify} from "node:util";
+import {pathToFileURL} from "node:url";
 import {X509Certificate,createPrivateKey,createPublicKey} from "node:crypto";
 import {OwnerOAuth,createOwnerPanel,createPublicGateway} from "../server/chatgpt-kanban-gateway.mjs";
 const root="/data/kanban-gateway",host="45c28620-kanban-chatgpt-gateway",consumerHost="45c28620-direct-credential-consumer";
@@ -16,12 +19,13 @@ function identity(){
  }
  const c=privateFile("agent.pem"),k=privateFile("agent-key.pem"),x=new X509Certificate(c);
  need(x.publicKey.export({type:"spki",format:"der"}).equals(createPublicKey(createPrivateKey(k)).export({type:"spki",format:"der"}))&&x.keyUsage?.includes("1.3.6.1.5.5.7.3.2")&&Date.parse(x.validTo)>Date.now()+600000);
+ need(Date.parse(x.validFrom)<=Date.now()&&x.checkHost(host,{subject:"never",wildcards:false})===host);
  console.log("KANBAN_GATEWAY_PUBLIC sha256="+x.fingerprint256.replaceAll(":","").toLowerCase()+" cert_der_base64="+x.raw.toString("base64"));return {cert:c,key:k}
 }
 function transport(opts,id){
  need(/^[a-f0-9]{64}$/.test(opts.consumer_sha256)&&typeof opts.consumer_cert==="string"&&opts.consumer_cert.length<=8192&&/^[A-Za-z0-9+/=]+$/.test(opts.consumer_cert));
  const x=new X509Certificate(Buffer.from(opts.consumer_cert,"base64"));
- need(x.fingerprint256.replaceAll(":","").toLowerCase()===opts.consumer_sha256&&x.checkHost(consumerHost,{subject:"never",wildcards:false})===consumerHost&&x.keyUsage?.includes("1.3.6.1.5.5.7.3.1")&&Date.parse(x.validTo)>Date.now()+600000);
+ need(x.fingerprint256.replaceAll(":","").toLowerCase()===opts.consumer_sha256&&x.checkHost(consumerHost,{subject:"never",wildcards:false})===consumerHost&&x.keyUsage?.includes("1.3.6.1.5.5.7.3.1")&&Date.parse(x.validTo)>Date.now()+600000&&Date.parse(x.validFrom)<=Date.now());
  return (route,value)=>new Promise((resolve,reject)=>{
   need(["/v1/direct-agent","/v1/direct-agent/current"].includes(route));const b=JSON.stringify(value);if(Buffer.byteLength(b)>32768)return reject(Error("LIMIT"));
   const r=https.request("https://"+consumerHost+":18446"+route,{...id,ca:x.toString(),minVersion:"TLSv1.2",rejectUnauthorized:true,agent:false,method:"POST",headers:{"Content-Type":"application/json","Content-Length":Buffer.byteLength(b)}},res=>{
@@ -32,63 +36,165 @@ function transport(opts,id){
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const stateDir=file("tailscale"),socket=file("tailscaled.sock");
-let daemon,publicServer,owner,origin="",stopping=false,panel,loginURL="",login,stage="startup",tailState="Preparando a conexão privada.";
-const cli=(args,timeout=20000)=>execFileSync("tailscale",["--socket="+socket,...args],{encoding:"utf8",timeout,stdio:["ignore","pipe","pipe"]});
-function status(){try{return JSON.parse(cli(["status","--json"]))}catch{return {}}}
-function knownState(s){return ["Running","NeedsLogin","NeedsMachineAuth","Stopped","Starting","NoState","InUseOtherUser"].includes(s)?s:"Unknown"}
+const loginPattern=/^https:\/\/login\.tailscale\.com\/a\/[A-Za-z0-9_-]{6,128}$/;
+const nodeName="kanban-chatgpt-mcp";
+const capabilityPorts="https://tailscale.com/cap/funnel-ports";
+const exec=promisify(execFile);
+let daemon,publicServer,owner,origin="",stopping=false,panel,loginURL="",login,stage="startup";
+let tailState="Preparando a conexão privada.";
+let publicReady=false;
+
+const cli=async(args,timeout=12000)=>(await exec("tailscale",["--socket="+socket,...args],
+ {encoding:"utf8",timeout,maxBuffer:262144})).stdout;
+
+async function status(){
+ try{return JSON.parse(await cli(["status","--json"]))}catch{return {}}
+}
+
+export function tailnetQualification(s){
+ const states=["Running","NeedsLogin","NeedsMachineAuth","Stopped","Starting","NoState","InUseOtherUser"];
+ const state=states.includes(s.BackendState)?s.BackendState:"Unknown";
+ const dns=String(s.Self?.DNSName||"").replace(/\.$/,"").toLowerCase();
+ const correctNode=s.Self?.HostName===nodeName&&/^[a-z0-9-]+(?:\.[a-z0-9-]+)+\.ts\.net$/.test(dns);
+ const caps=s.Self?.CapMap??{};
+ const has=cap=>Object.hasOwn(caps,cap)||s.Self?.Capabilities?.includes(cap)===true;
+ const attributes=new Set([...Object.keys(caps),...(s.Self?.Capabilities??[])]);
+ const port443=[...attributes].some(attribute=>{
+  if(!attribute.startsWith(capabilityPorts+"?"))return false;
+  const ports=new URL(attribute).searchParams.get("ports");
+  return ports?.split(",").some(range=>{
+   if(!/^\d+(?:-\d+)?$/.test(range))return false;
+   const [low,high=low]=range.trim().split("-").map(Number);
+   return low<=443&&443<=high;
+  });
+ });
+ const eligible=state==="Running"&&correctNode&&s.CurrentTailnet?.MagicDNSEnabled===true&&
+  has("https")&&has("funnel")&&port443;
+ return {state,dns:correctNode?dns:"",eligible,authURL:loginPattern.test(s.AuthURL||"")?s.AuthURL:""};
+}
+
+async function removeFunnel(){
+ const config=JSON.parse(await cli(["funnel","status","--json"]));
+ if(Object.values(config.AllowFunnel||{}).some(value=>value===true))await cli(["funnel","reset"]);
+}
+
+function requestLogin(){
+ const child=spawn("tailscale",["--socket="+socket,"up","--hostname="+nodeName,"--accept-routes=false",
+  "--accept-dns=false","--ssh=false","--netfilter-mode=off","--timeout=0s"],
+  {stdio:["ignore","pipe","pipe"]});
+ login=child;
+ // Drain output without logging login links. Use only the current LocalAPI URL.
+ child.stdout.resume();child.stderr.resume();
+ child.on("error",()=>{if(login===child)login=null;console.log("KANBAN_GATEWAY=LOGIN_PROCESS_ERROR")});
+ child.on("exit",code=>{
+  if(login===child)login=null;
+  console.log("KANBAN_GATEWAY=LOGIN_PROCESS_EXIT code="+(Number.isInteger(code)?code:"signal"));
+ });
+}
+
+async function confirmed(send){
+ try{
+  const lease=await send("/v1/direct-agent/current",{});
+  return /^[a-f0-9]{32}$/.test(lease?.lease_id)&&Number.isSafeInteger(lease.expires_at)&&lease.expires_at>Date.now();
+ }catch{return false}
+}
+
 async function run(){
  const opts=JSON.parse(privateFile("options.json",32768).toString("utf8")),id=identity();
- panel=createOwnerPanel(()=>owner,()=>origin+"/mcp",{loginURL:()=>loginURL,tailState:()=>tailState});panel.listen(8099,"0.0.0.0");
- if(!opts.funnel_enabled&&!opts.prepare_tunnel){console.log("KANBAN_GATEWAY=PREPARED_NO_PUBLIC_ROUTE");return}
+ panel=createOwnerPanel(()=>publicReady?owner:undefined,()=>origin+"/mcp",
+  {loginURL:()=>loginURL,tailState:()=>tailState});panel.listen(8099,"0.0.0.0");
+ if(!opts.funnel_enabled&&!opts.prepare_tunnel){
+  tailState="Preparação da conexão desativada.";
+  console.log("KANBAN_GATEWAY=PREPARED_NO_PUBLIC_ROUTE");return;
+ }
  need(!(opts.funnel_enabled&&opts.prepare_tunnel));
  const send=opts.funnel_enabled?transport(opts,id):null;
- if(send)await send("/v1/direct-agent/current",{}); // no public route without an existing confirmed lease
  if(!fs.existsSync(stateDir))fs.mkdirSync(stateDir,{mode:0o700});
- need(fs.lstatSync(stateDir).isDirectory());
+ const st=fs.lstatSync(stateDir);
+ need(st.isDirectory()&&st.uid===process.getuid()&&!(st.mode&0o077));
  stage="daemon";
- daemon=spawn("tailscaled",["--tun=userspace-networking","--socket="+socket,"--state="+path.join(stateDir,"tailscaled.state"),"--statedir="+stateDir],{stdio:"ignore"});
- daemon.on("error",()=>stop(1));daemon.on("exit",()=>{if(!stopping)stop(1)});
- let current={},last="";
- for(let i=0;i<60;i++){need(daemon.exitCode===null);current=status();if(knownState(current.BackendState)!=="Unknown")break;await sleep(1000)}
- stage="login";
- // The CLI remains pending while owner login or machine approval is required.
- // No arbitrary ten-minute deadline, no forced relogin, and no credentials in logs.
- if(current.BackendState!=="Running"&&current.BackendState!=="NeedsMachineAuth"){
-  login=spawn("tailscale",["--socket="+socket,"up","--hostname=kanban-chatgpt-mcp","--accept-routes=false","--accept-dns=false","--ssh=false","--netfilter-mode=off","--timeout=0s"],{stdio:["ignore","pipe","pipe"]});
-  for(const stream of [login.stdout,login.stderr]){let buffer="";stream.on("data",chunk=>{buffer=(buffer+chunk.toString("utf8")).slice(-8192);const m=/https:\/\/login\.tailscale\.com\/a\/[A-Za-z0-9_-]{6,128}(?=\s|$)/.exec(buffer);if(m)loginURL=m[0]})}
-  login.on("error",()=>{console.log("KANBAN_GATEWAY=LOGIN_PROCESS_ERROR")});
-  login.on("exit",code=>{console.log("KANBAN_GATEWAY=LOGIN_PROCESS_EXIT code="+(Number.isInteger(code)?code:"signal"))});
- }
- let dns="";
+ daemon=spawn("tailscaled",["--tun=userspace-networking","--socket="+socket,
+  "--state="+path.join(stateDir,"tailscaled.state"),"--statedir="+stateDir],{stdio:"ignore"});
+ daemon.on("error",()=>stop(1));
+ daemon.on("exit",()=>{if(!stopping)stop(1)});
+ stage="readiness";
+ let last="",nextLogin=0,nextFunnel=0,routingNormalized=false;
+ const transition=(key,message)=>{
+  tailState=message;
+  if(last!==key){console.log("KANBAN_GATEWAY="+key);last=key}
+ };
+ const deactivate=async()=>{
+  publicReady=false;
+  if(publicServer){
+   publicServer.closeAllConnections();publicServer.close();publicServer=null;
+  }
+  if(routingNormalized)await removeFunnel();
+ };
  while(!stopping){
-  const s=status(),state=knownState(s.BackendState);
-  if(state!==last){console.log("KANBAN_GATEWAY=TAILNET_STATE "+state);last=state}
-  if(state==="Running"){
-   dns=String(s.Self?.DNSName||"").replace(/\.$/,"").toLowerCase();
-   if(s.Self?.HostName==="kanban-chatgpt-mcp"&&/^[a-z0-9.-]+\.ts\.net$/.test(dns))break;
-   tailState="Nó conectado; aguardando confirmação do nome DNS.";
-  }else if(state==="NeedsMachineAuth"){
-   tailState="A conta foi autenticada. O nó ainda precisa de aprovação na administração do Tailscale.";
-   loginURL="";
-  }else{
-   const url=String(s.AuthURL||"");if(/^https:\/\/login\.tailscale\.com\/a\/[A-Za-z0-9_-]{6,128}$/.test(url))loginURL=url;
-   tailState=login?.exitCode===null?"Aguardando autorização da conta.":"Autorização pendente ou interrompida. Atualize esta página; se o link não aparecer, reinicie apenas este aplicativo.";
+  const state=await status();
+  const q=tailnetQualification(state);
+  loginURL=q.state==="NeedsLogin"?q.authURL:"";
+  if(q.state!=="Unknown"&&!routingNormalized){
+   await removeFunnel();
+   routingNormalized=true;
+  }
+  if(q.state!=="Running"){
+   if(publicServer)await deactivate();
+   if(["NeedsLogin","Stopped","NoState"].includes(q.state)&&!login&&!loginURL&&Date.now()>=nextLogin){
+    nextLogin=Date.now()+60000;requestLogin();
+   }
+   const messages={
+    NeedsMachineAuth:"O nó dedicado aguarda aprovação na administração do Tailscale.",
+    NeedsLogin:loginURL?"Autorize a solicitação vigente do nó dedicado.":"Aguardando URL de autorização do nó dedicado.",
+    InUseOtherUser:"O estado dedicado pertence a outra conta Tailscale.",
+   };
+   transition("TAILNET_STATE "+q.state,messages[q.state]||"Aguardando o nó dedicado Tailscale.");
+  }else if(!send){
+   transition("TAILNET_READY_PRIVATE",q.dns?"Nó dedicado conectado. Entrada pública desativada.":
+    "O Tailscale está conectado. A identidade DNS do nó dedicado está pendente.");
+  }else if(!q.eligible||!await confirmed(send)){
+   if(publicServer)await deactivate();
+   transition(q.eligible?"WAITING_CONFIRMED_LEASE":"TAILNET_PREREQUISITES_MISSING",
+    q.eligible?"O nó está conectado. Aguardando lease confirmado pelo consumidor.":
+     "Confira identidade do nó, MagicDNS, HTTPS e permissão de Funnel na porta 443.");
+  }else if(!publicServer&&Date.now()>=nextFunnel){
+   nextFunnel=Date.now()+60000;
+   try{
+    origin="https://"+q.dns;
+    owner=new OwnerOAuth(origin,file("oauth-state.json"));
+    publicServer=createPublicGateway(owner,send);
+    await new Promise((resolve,reject)=>{
+     publicServer.once("error",reject);publicServer.listen(8765,"127.0.0.1",resolve);
+    });
+    await cli(["funnel","--bg","--https=443","8765"],30000);
+    const routes=JSON.parse(await cli(["funnel","status","--json"]));
+    need(routes.AllowFunnel?.[q.dns+":443"]===true);
+    publicReady=true;
+   }catch{
+    await deactivate();
+    transition("FUNNEL_UNCONFIRMED","A rota do nó dedicado não foi confirmada.");
+   }
+  }
+  if(publicReady){
+   const answers=await Promise.allSettled([resolve4(q.dns),resolve6(q.dns)]);
+   const dnsReady=answers.some(answer=>answer.status==="fulfilled"&&answer.value.length>0);
+   transition(dnsReady?"HTTPS_CANDIDATE":"WAITING_PUBLIC_DNS",dnsReady?
+    "Rota configurada e DNS resolvido. Verifique o HTTPS de uma rede externa.":
+    "Rota configurada. Aguardando a resolução DNS.");
   }
   await sleep(5000);
  }
- loginURL="";tailState="Nó dedicado autorizado. Entrada pública ainda desativada.";
- if(!send){
-  stage="private-reset";
-  // A fresh node has no Funnel config. Reset only this app's socket if necessary.
-  try{const info=JSON.parse(cli(["funnel","status","--json"]));if(Object.values(info.AllowFunnel||{}).some(x=>x===true))cli(["funnel","reset"])}catch{console.log("KANBAN_GATEWAY=FUNNEL_STATUS_UNVERIFIED");return}
-  console.log("KANBAN_GATEWAY=TAILNET_READY_PRIVATE");return
- }
- stage="public-listener";
- origin="https://"+dns;owner=new OwnerOAuth(origin,file("oauth-state.json"));
- publicServer=createPublicGateway(owner,send);await new Promise((resolve,reject)=>{publicServer.once("error",reject);publicServer.listen(8765,"127.0.0.1",resolve)});
- stage="funnel";cli(["funnel","--bg","--https=443","8765"],120000);
- console.log("KANBAN_GATEWAY=HTTPS_CANDIDATE "+origin+"/mcp");
 }
-function stop(code=0){if(stopping)return;stopping=true;publicServer?.close();panel?.close();login?.kill("SIGTERM");daemon?.kill("SIGTERM");process.exit(code)}
-process.on("SIGTERM",()=>stop());process.on("SIGINT",()=>stop());
-run().catch(()=>{console.error("KANBAN_GATEWAY=UNAVAILABLE stage="+stage);stop(1)});
+
+function stop(code=0){
+ if(stopping)return;
+ stopping=true;publicReady=false;
+ publicServer?.closeAllConnections();publicServer?.close();
+ panel?.close();login?.kill("SIGTERM");daemon?.kill("SIGTERM");
+ process.exit(code);
+}
+
+if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href){
+ process.on("SIGTERM",()=>stop());process.on("SIGINT",()=>stop());
+ run().catch(()=>{console.error("KANBAN_GATEWAY=UNAVAILABLE stage="+stage);stop(1)});
+}

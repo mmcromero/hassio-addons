@@ -12,10 +12,16 @@ with tempfile.TemporaryDirectory() as d:
     (cg/"memory.swap.current").write_text("4096")
     assert classify(sample(cg,pr,7))=="SWAP_DETECTED"
     record(root,"SWAP_DETECTED",sample(cg,pr,7),1)
+    incident=(root/"memory-incident.json").read_bytes()
+    record(root,"SWAP_DETECTED",sample(cg,pr,7),16,emit=False)
+    assert json.loads((root/"memory-status.json").read_text())["observed_at"]==16
+    assert (root/"memory-incident.json").read_bytes()==incident
     (cg/"memory.swap.current").write_text("0")
-    record(root,"NO_SWAP_OBSERVED",sample(cg,pr,7),2)
+    record(root,"NO_SWAP_OBSERVED",sample(cg,pr,7),31)
     assert json.loads((root/"memory-status.json").read_text())["incident_recorded"]
     assert json.loads((root/"memory-status.json").read_text())["swap_ever_observed"]
+    record(root,"SWAP_DETECTED",a,46,emit=False)
+    assert (root/"memory-incident.json").read_bytes()!=incident
     (cg/"memory.pressure").write_text(values["memory.pressure"].replace("some avg10=0.00","some avg10=10.00"))
     assert classify(sample(cg,pr,7))=="PRESSURE_HIGH"
     (cg/"memory.events").write_text(values["memory.events"].replace("oom_kill 0","oom_kill 1"))

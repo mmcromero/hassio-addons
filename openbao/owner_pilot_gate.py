@@ -5,7 +5,7 @@ Same fail-closed monitoring and persistent holds as the permanent risk gate.
 import hashlib,json,os,secrets,tempfile,time
 from provision import check,HEX
 from direct_risk_gate import DirectRiskGate,read_private,checked_json,MAX_AGE
-from owner_recovery import save
+from owner_recovery import RecoveryError,save
 SCOPE="synthetic-fixture-21"
 DECISION="39081caf6bb450b01492564b548ca4452d40475d"
 class OwnerPilotGate(DirectRiskGate):
@@ -29,17 +29,21 @@ class OwnerPilotGate(DirectRiskGate):
         v=checked_json(raw);check(set(v)=={"scope","operation_id"} and v["scope"]==SCOPE)
         check(isinstance(v["operation_id"],str) and len(v["operation_id"])==32 and all(x in "0123456789abcdef" for x in v["operation_id"]))
         return v["operation_id"]
-    def approve_from_owner_panel(self):
-        # Only called after an explicit owner action and recovery key proof.
-        # Never clear current unsafe state. Never write the production approval.
-        with self.lock:
+    def preflight(self):
+        try:
             v=checked_json(read_private(self.root/"memory-status.json"));m=v["metrics"]
             check(type(v["observed_at"]) is int and self.clock()-MAX_AGE<=v["observed_at"]<=self.clock()+5)
             check(v["state"]=="NO_SWAP_OBSERVED" and type(m["swap_bytes"]) is int and m["swap_bytes"]==0 and type(m["bao_swap_bytes"]) is int and m["bao_swap_bytes"]==0)
             raw=read_private(self.root/"memory-incident.json",True)
             check(type(v["incident_recorded"]) is bool and v["incident_recorded"]==(raw is not None))
             check(type(v["swap_ever_observed"]) is bool and (not v["swap_ever_observed"] or raw is not None))
-            incident=hashlib.sha256(raw).hexdigest() if raw is not None else "none"
+            return hashlib.sha256(raw).hexdigest() if raw is not None else "none"
+        except (OSError,ValueError,TypeError,KeyError):
+            raise RecoveryError("MEMORY_PREFLIGHT_BLOCKED") from None
+    def approve_from_owner_panel(self):
+        # Called after explicit owner action and recovery key proof.
+        with self.lock:
+            incident=self.preflight()
             if self.seed_id() is None:save(self.seed,json.dumps({"scope":SCOPE,"operation_id":secrets.token_hex(16)}).encode("ascii"))
             approval={"approved":True,"scope":SCOPE,"decision_ref":DECISION,"incident_sha256":incident,"hold_id":self._read_hold()}
             with tempfile.TemporaryDirectory(dir=self.admin) as d:

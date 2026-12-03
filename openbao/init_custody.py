@@ -57,14 +57,30 @@ def validate_ciphertext(value):
 
 
 def write_private(directory_fd, name, data):
-    fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600,
+    # Publish complete, fsynced records without replacing a previous receipt.
+    from secrets import token_hex
+    tmp = ".receipt-" + token_hex(16)
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600,
                  dir_fd=directory_fd)
-    with os.fdopen(fd, "w", encoding="ascii") as stream:
-        json.dump(data, stream, separators=(",", ":"))
-        stream.write("\n")
-        stream.flush()
-        os.fsync(stream.fileno())
-    os.fsync(directory_fd)
+    try:
+        with os.fdopen(fd, "w", encoding="ascii") as stream:
+            json.dump(data, stream, separators=(",", ":"))
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.link(tmp, name, src_dir_fd=directory_fd, dst_dir_fd=directory_fd)
+        os.fsync(directory_fd)
+    finally:
+        os.unlink(tmp, dir_fd=directory_fd)
+
+
+def read_receipt(directory_fd, name):
+    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory_fd)
+    with os.fdopen(fd, "rb") as stream:
+        s = os.fstat(stream.fileno())
+        check(stat.S_ISREG(s.st_mode) and s.st_uid == os.getuid() and not s.st_mode & 0o077)
+        check(0 < s.st_size <= 131072)
+        return json.loads(stream.read(131073))
 
 
 def initialize(client, directory, share_keys, root_key, threshold, *, single_owner=False):
@@ -88,10 +104,16 @@ def initialize(client, directory, share_keys, root_key, threshold, *, single_own
         status = os.fstat(directory_fd)
         check(stat.S_ISDIR(status.st_mode) and status.st_uid == os.getuid() and status.st_mode & 0o077 == 0)
         check(client.request("sys/init").get("initialized") is False)
-        check(os.listdir(directory_fd) == [])
-        write_private(directory_fd, "initialization-intent.json",
-                      {"shares": len(share_keys), "threshold": threshold, "primary_key_sha256": digests})
-        # A transport failure after this point is indeterminate. Never retry automatically.
+        intent = {"version": 2, "shares": len(share_keys), "threshold": threshold,
+                  "primary_key_sha256": digests}
+        records = {name for name in os.listdir(directory_fd) if not name.startswith(".receipt-")}
+        check(records <= {"initialization-intent.json"})
+        if records:
+            check(read_receipt(directory_fd, "initialization-intent.json") == intent)
+        else:
+            write_private(directory_fd, "initialization-intent.json", intent)
+        # A durable dispatch marker deliberately errs on the side of ambiguity.
+        write_private(directory_fd, "initialization-dispatched.json", {"version": 2})
         result = client.put("sys/init", None, payload)
         shares = result["keys_base64"]
         check(isinstance(shares, list) and len(shares) == len(share_keys))

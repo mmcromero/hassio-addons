@@ -57,7 +57,7 @@ def classify(value, previous=None):
         return "MEMORY_LIMIT_EVENT"
     return "NO_SWAP_OBSERVED"
 
-def record(root, status, metrics, now):
+def record(root, status, metrics, now, *, emit=True):
     # Persist only numeric operational metadata. Sticky incident receipt survives a restart.
     state=root/"memory-status.json"
     incident=root/"memory-incident.json"
@@ -69,17 +69,24 @@ def record(root, status, metrics, now):
             with os.fdopen(fd,"w") as f:
                 json.dump(obj,f,sort_keys=True);f.write("\n");f.flush();os.fsync(f.fileno())
             os.replace(name,path)
+            directory_fd=os.open(root,os.O_RDONLY|os.O_DIRECTORY)
+            try:os.fsync(directory_fd)
+            finally:os.close(directory_fd)
         finally:
             if os.path.exists(name):os.unlink(name)
     obj={"state":status,"observed_at":now,"metrics":metrics,"prevention":False}
     if incident.is_symlink():raise ValueError("unsafe incident path")
     prior=json.loads(incident.read_text()) if incident.exists() else {}
     obj["swap_ever_observed"]=status=="SWAP_DETECTED" or prior.get("swap_ever_observed",False)
-    if status!="NO_SWAP_OBSERVED":
+    if status not in ("NO_SWAP_OBSERVED","MONITOR_STARTING") and (prior.get("state")!=status or
+                                       prior.get("swap_ever_observed")!=obj["swap_ever_observed"] or
+                                       not state.exists() or
+                                       json.loads(state.read_text()).get("state")!=status):
         write(incident,obj)
     obj["incident_recorded"]=incident.exists()
     write(state,obj)
-    print("OPENBAO_MEMORY "+json.dumps(obj,sort_keys=True),flush=True)
+    if emit:
+        print("OPENBAO_MEMORY "+json.dumps(obj,sort_keys=True),flush=True)
 
 def supervise(command,root,*,required_child=None):
     # Same uid, no extra capabilities, no write to cgroups or global swap.
@@ -104,8 +111,9 @@ def supervise(command,root,*,required_child=None):
             except (OSError,ValueError):
                 value=None;status="MONITOR_UNAVAILABLE"
             now=time.monotonic()
-            if status!=last or now-last_emit>=HEARTBEAT:
-                record(root,status,value,int(time.time()))
+            emit=status!=last or now-last_emit>=HEARTBEAT
+            record(root,status,value,int(time.time()),emit=emit)
+            if emit:
                 last=status;last_emit=now
             try:proc.wait(timeout=INTERVAL)
             except subprocess.TimeoutExpired:pass
