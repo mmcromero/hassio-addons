@@ -292,7 +292,7 @@ def qualify_backup(context,process,admin,*,recover_single_node=False):
             mark("QA_SOURCE_STOPPED=PASS")
         # Run independent restore with the same unprivileged identity as the launcher.
         restore_code="""
-import sys, json, base64, time, tempfile, os, subprocess, urllib.error
+import sys, json, base64, time, tempfile, os, subprocess, urllib.error, hashlib, stat
 from pathlib import Path
 sys.path.insert(0, "/opt/openbao-ha")
 from runtime import Client,configure,tls,stop,init,unseal,wait_restore_sealed
@@ -353,6 +353,24 @@ with tempfile.TemporaryDirectory(prefix="restore-",dir="/data/openbao") as tmp:
                 json.dump([{"id":"openbao-single","address":"127.0.0.1:18551","non_voter":False}],out)
                 out.flush();os.fsync(out.fileno())
             print("RESTORE_STAGE=SINGLE_NODE_RECOVERY",flush=True)
+        # Declarative audit options are persisted in Raft and immutable in 2.7.3.
+        # The source QA process is stopped. Preserve its audit file and append only.
+        source_audit=Path("/data/openbao/audit.jsonl")
+        source_cfg=Path("/data/openbao/service/bao.hcl")
+        assert not v["recover_single_node"] and not source_cfg.is_symlink()
+        source_line='    file_path = "'+str(source_audit)+'"'
+        assert source_line in source_cfg.read_text().splitlines()
+        fd=os.open(source_audit,os.O_RDONLY|os.O_NOFOLLOW)
+        with os.fdopen(fd,"rb") as old_audit:
+            st=os.fstat(old_audit.fileno())
+            assert stat.S_ISREG(st.st_mode) and st.st_uid==os.getuid() and st.st_mode&0o077==0 and st.st_size<=64*1024*1024
+            audit_size=st.st_size
+            audit_digest=hashlib.sha256(old_audit.read()).digest()
+        prior='    file_path = "'+str(path/"audit.jsonl")+'"'
+        cfg_text=cfg.read_text()
+        assert cfg_text.count(prior)==1
+        cfg.write_text(cfg_text.replace(prior,source_line))
+        print("RESTORE_STAGE=AUDIT_OPTIONS_MATCH",flush=True)
         log.close();log=(path/"diagnostic-restart.log").open("w+b")
         other=diagnostic_start(cfg,c,log)
         assert c.request("sys/seal-status")["sealed"] is True
@@ -371,6 +389,11 @@ with tempfile.TemporaryDirectory(prefix="restore-",dir="/data/openbao") as tmp:
         c.request("sys/storage/raft/snapshot",token,raw=True)
         c.put("auth/token/revoke-self",token,{})
         c.request("sys/storage/raft/snapshot",token,expected=(403,))
+        fd=os.open(source_audit,os.O_RDONLY|os.O_NOFOLLOW)
+        with os.fdopen(fd,"rb") as audit:
+            assert hashlib.sha256(audit.read(audit_size)).digest()==audit_digest
+            assert os.fstat(audit.fileno()).st_size>audit_size
+        print("RESTORE_STAGE=AUDIT_APPEND_PRESERVED",flush=True)
     finally:
         stop(other);log.close()
 print("RESTORE_PASS")

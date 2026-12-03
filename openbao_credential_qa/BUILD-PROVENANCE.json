@@ -3,10 +3,10 @@
   "source_repository": "mmcromero/portal-governanca",
   "source_branch": "desenvolvimento",
   "source_commit": "6ea47266fd50b96dc90e332f1d77abed59d9a4d4",
-  "fixture_source_commit": "c0ea923f90c6ee0c7ccb211dfdb44374bf08f7a5",
-  "addon_version": "0.1.0-test.11",
+  "fixture_source_commit": "09cc317a0eb8cb8fe32163145b2cdb46118067d6",
+  "addon_version": "0.1.0-test.12",
   "build_strategy": "Supervisor ARM64; separate QA slug and volume; original launcher preserved; QA manifest and wrapper tracked separately",
-  "validation": "candidate: diagnostic-only isolated restore; no repeat manual recovery, preserved snapshot",
+  "validation": "candidate: preserve exact audit config of snapshot; source QA stopped, audit prefix preserved",
   "files": [
     {
       "path": "admin_runtime.py",
@@ -57,9 +57,9 @@
     },
     {
       "path": "config.yaml",
-      "git_blob_sha": "9b5131d188baa584c3231f25112a7acb74b8d4a1",
+      "git_blob_sha": "60d2053975f4a066fa79e29e1a3b6489e0e41c76",
       "source_path": "qa/credential-package/bao/config.yaml",
-      "source_commit": "c0ea923f90c6ee0c7ccb211dfdb44374bf08f7a5"
+      "source_commit": "09cc317a0eb8cb8fe32163145b2cdb46118067d6"
     },
     {
       "path": "contract_test.py",
@@ -133,9 +133,9 @@
     },
     {
       "path": "lab.py",
-      "git_blob_sha": "bfc574114fec2af219575185fb233e5064e3002b",
+      "git_blob_sha": "f437c01b88719db9c6873b61c0d199a5e3d6f683",
       "source_path": "qa/credential-package/lab.py",
-      "source_commit": "c0ea923f90c6ee0c7ccb211dfdb44374bf08f7a5"
+      "source_commit": "09cc317a0eb8cb8fe32163145b2cdb46118067d6"
     },
     {
       "path": "lease_identity_test.py",
