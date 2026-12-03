@@ -14,7 +14,7 @@ from provision import HEX, NAME, check, path_for
 class CredentialAdmin:
     """Expose only configured contracts and allowlisted lifecycle receipts."""
 
-    def __init__(self, lifecycle, contracts, access, confirm, reconcile=None, prove_absent=None, *, projects=None, grant_readers=None, prove_legacy=None):
+    def __init__(self, lifecycle, contracts, access, confirm, reconcile=None, prove_absent=None, *, projects=None, grant_readers=None, prove_legacy=None, risk_gate=None):
         self.lifecycle = lifecycle
         self.contracts = dict(contracts)
         self.access = {fingerprint: frozenset(ids) for fingerprint, ids in access.items()}
@@ -22,6 +22,7 @@ class CredentialAdmin:
         self.reconcile = reconcile
         self.prove_absent = prove_absent
         self.prove_legacy = prove_legacy
+        self.risk_gate = risk_gate
         self.projects = dict(projects) if projects is not None else None
         if self.projects is not None:
             check(self.projects.keys() == self.contracts.keys())
@@ -44,6 +45,8 @@ class CredentialAdmin:
             contract = self.contracts[key]
             if self.projects is None or contract.request.consumer != "portal-direct":
                 return True
+            if self.risk_gate is not None and not self.risk_gate.allowed():
+                return False
             enrollment = self.lifecycle.journal.enrollment(contract.binding())
             return bool(enrollment and enrollment["state"] == "active")
         grants = [grant for key in sorted(keys) if enabled(key) for grant in self.grant_readers[key]()]
@@ -72,6 +75,9 @@ class CredentialAdmin:
         contract = self.contracts[contract_id]
         consumer = contract.request.consumer
         common = {"operation", "contract"}
+        if (consumer == "portal-direct" and self.risk_gate is not None and
+                operation in ("authorize_consumer", "issue", "renew", "rotate", "resume", "verify")):
+            check(self.risk_gate.allowed())
         if self.projects is not None:
             enrollment = self.lifecycle.journal.enrollment(contract.binding())
             if operation == "register_consumer":

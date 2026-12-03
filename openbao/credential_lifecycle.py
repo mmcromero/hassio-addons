@@ -6,6 +6,7 @@ import time
 from dataclasses import dataclass
 from typing import Protocol
 
+from service_identity import service_token
 from provision import NAME, Request, check, destroy_after_destination_revoked, prepare_issue, retrieve, store_issue
 
 
@@ -74,7 +75,8 @@ class Lifecycle:
                     return meta
             meta, token = prepare_issue(request, contract_hash=binding)
             self.journal.record(meta, "issuing", None, operation_id=operation_id)
-            store_issue(self.vault, self.issuer, meta, token)
+            with service_token(self.issuer) as issuer:
+                store_issue(self.vault, issuer, meta, token)
             self.journal.record(meta, "issued", None)
         return meta
 
@@ -198,7 +200,8 @@ class Lifecycle:
         check(result["state"] in ("consumer_absent", "consumer_deleted_verified"))
         self.journal.record(meta, "consumer_removed", receipt)
         check(self.revoke_consumer_identity(meta) is True)
-        destroyed = destroy_after_destination_revoked(self.vault, self.revoker, meta, True)
+        with service_token(self.revoker) as revoker:
+            destroyed = destroy_after_destination_revoked(self.vault, revoker, meta, True)
         self.journal.record(meta, "destroyed", receipt)
         return destroyed
 

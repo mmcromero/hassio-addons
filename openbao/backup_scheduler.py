@@ -15,6 +15,7 @@ from threading import Event
 from backup_job import run_job
 from provision import check
 from runtime import Client, NoRedirect
+from service_identity import ServiceIdentity
 
 
 def open_private(path):
@@ -35,7 +36,7 @@ def attempt(config_path):
         config = json.load(source)
     required = {"recipient", "staging", "ca", "destination", "mount_source"}
     credentials = set(config) - required - {"alert_origin", "alert_ca", "interval_seconds"}
-    check(required <= set(config) and credentials in ({"token_file"}, {"role_id_file", "secret_id_file"}))
+    check(required <= set(config) and credentials in ({"token_file"}, {"role_id_file", "secret_id_file"}, {"jwt_key_file"}))
     check(("alert_origin" in config) == ("alert_ca" in config))
     args = argparse.Namespace(enable=True, address="https://localhost:8200", keep=14)
     for name in required - {"mount_source"}:
@@ -47,6 +48,12 @@ def attempt(config_path):
         if "token_file" in credentials:
             with open_private(Path(config["token_file"])) as token:
                 run_job(args, token)
+        elif "jwt_key_file" in credentials:
+            key = Path(config["jwt_key_file"])
+            check(key.is_absolute())
+            identity = ServiceIdentity(Client(8200, args.ca.parent, ca_file=args.ca), "snapshot", key)
+            with identity.token() as token:
+                run_job(args, io.StringIO(token))
         else:
             client = Client(8200, args.ca.parent, ca_file=args.ca)
             with open_private(Path(config["role_id_file"])) as role, open_private(Path(config["secret_id_file"])) as secret:

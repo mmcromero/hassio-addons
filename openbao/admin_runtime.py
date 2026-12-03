@@ -16,6 +16,8 @@ from credential_admin import CredentialAdmin, create_server
 from credential_journal import CredentialJournal
 from credential_lifecycle import Lifecycle
 from lease_identity import LeaseIdentity
+from service_identity import ServiceIdentity
+from direct_risk_gate import DirectRiskGate
 from n8n_lifecycle import SecureN8n
 from direct_delivery import DirectDelivery
 from direct_maintenance import DirectMaintenance
@@ -69,6 +71,10 @@ def run(directory, bao_port=8200):
     optional = {"maintenance_operation_id"} if maintain else set()
     if direct and "direct_fixture_writes" in settings:
         optional.add("direct_fixture_writes")
+    service_jwt = settings.get("service_identity_mode") == "jwt"
+    if "service_identity_mode" in settings:
+        check(direct and service_jwt)
+        optional.add("service_identity_mode")
     check(set(settings) == expected | optional)
     check(settings["bind"] in ("0.0.0.0", "127.0.0.1"))
     check(type(settings["port"]) is int and 1024 <= settings["port"] <= 65535)
@@ -79,8 +85,12 @@ def run(directory, bao_port=8200):
             pass
 
     client = Client(bao_port, directory.parent / "tls")
-    issuer = read_private(directory / "issuer-token")
-    revoker = read_private(directory / "revoker-token")
+    if service_jwt:
+        issuer = ServiceIdentity(client, "issuer", directory / "issuer-signing.pem")
+        revoker = ServiceIdentity(client, "revoker", directory / "revoker-signing.pem")
+    else:
+        issuer = read_private(directory / "issuer-token")
+        revoker = read_private(directory / "revoker-token")
     identities = LeaseIdentity(client, directory / "lease-signing.pem",
                                settings["jwt_issuer"], settings["jwt_audience"], service="portal-kanban-mcp")
     proof = ConsumerProof(settings["proof_origin"], directory / "proof-ca.pem",
@@ -123,6 +133,7 @@ def run(directory, bao_port=8200):
         lambda _, meta, receipt: observe("used", meta, receipt["credential_id"]),
         reconcile=reconcile, projects={contract.contract_id: settings["project"]},
         grant_readers={contract.contract_id: grants.read_active}, prove_legacy=legacy,
+        risk_gate=DirectRiskGate(directory.parent, directory) if service_jwt else None,
     )
     tls = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH, cafile=directory / "portal-ca.pem")
     tls.load_cert_chain(directory / "server.pem", directory / "server-key.pem")
