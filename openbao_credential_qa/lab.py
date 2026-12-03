@@ -285,23 +285,56 @@ def qualify_backup(context,process,admin,*,recover_single_node=False):
         plain=cmd(["openssl","cms","-decrypt","-binary","-inform","DER","-recip",str(recipient),"-inkey",str(key)],enc)
         check(hashlib.sha256(plain).hexdigest()==manifest["snapshot_sha256"] and plain[:2]==b"\x1f\x8b","BACKUP_CIPHERTEXT")
         mark("SCHEDULE_MOUNT_CMS_READBACK=PASS")
-        if recover_single_node:
-            check(server is None,"RECOVERY_REQUIRES_SCHEDULER_OFF")
+        if server is None:
+            check(not recover_single_node,"NO_REPEAT_MANUAL_RECOVERY")
             stop(process)
             check(process.poll() is not None,"QA_SOURCE_STOP")
             mark("QA_SOURCE_STOPPED=PASS")
         # Run independent restore with the same unprivileged identity as the launcher.
         restore_code="""
-import sys, json, base64, time, tempfile, os
+import sys, json, base64, time, tempfile, os, subprocess, urllib.error
 from pathlib import Path
 sys.path.insert(0, "/opt/openbao-ha")
-from runtime import Client,configure,tls,start,stop,init,unseal,wait_restore_sealed
+from runtime import Client,configure,tls,stop,init,unseal,wait_restore_sealed
 v=json.load(sys.stdin)
+def diagnostic_start(cfg,c,log):
+    proc=subprocess.Popen(["bao","server","-config",str(cfg)],stdout=log,stderr=log)
+    try:
+        for _ in range(90):
+            assert proc.poll() is None
+            try:c.request("sys/health",expected=(200,429,472,473,501,503));return proc
+            except urllib.error.URLError:time.sleep(.5)
+        raise RuntimeError("DIAGNOSTIC_START_TIMEOUT")
+    except BaseException:stop(proc);raise
+
+def report(c,log):
+    try:
+        for endpoint,label in (("sys/health","HEALTH"),("sys/leader","LEADER"),("sys/seal-status","SEAL")):
+            status=0;value={}
+            try:
+                with c.http.open(c.base+endpoint,timeout=5) as res:status=res.status;value=json.loads(res.read(65536))
+            except urllib.error.HTTPError as e:
+                status=e.code
+                try:value=json.loads(e.read(65536))
+                except ValueError:pass
+                finally:e.close()
+            print("RESTORE_DIAG="+label+"_HTTP_"+str(status),flush=True)
+            for field in ("initialized","sealed","standby","performance_standby","ha_enabled","is_self"):
+                if type(value.get(field)) is bool:print("RESTORE_DIAG="+label+"_"+field.upper()+"_"+str(value[field]).upper(),flush=True)
+            if label=="LEADER":print("RESTORE_DIAG=LEADER_ADDRESS_"+("PRESENT" if value.get("leader_address") else "ABSENT"),flush=True)
+    except Exception:print("RESTORE_DIAG=HTTP_OBSERVATION_FAILED",flush=True)
+    log.flush();log.seek(0)
+    data=log.read(2*1024*1024).decode("utf8",errors="replace").lower()
+    # Emit only predefined categories, never log messages or data from the restored process.
+    categories={"AUDIT_CONFIG":("audit device","audit backend","audit configuration","audit sink"),"AUDIT_PATH":("file_path","audit.jsonl"),"PERMISSION":("permission denied",),"FILE_MISSING":("no such file or directory",),"POST_UNSEAL":("post-unseal","post unseal","postunseal"),"POST_UNSEAL_FAILED":("failed to post-unseal","post-unseal failed","failed postunseal","post unseal setup failed"),"ACTIVE_FAILED":("failed to become active","failed to advertise","failed to setup","failed to acquire"),"RAFT_LEADER":("entering leader state","cluster leadership acquired","election won"),"RAFT_NO_PEER":("cannot find peer","no known peers","no peers"),"RAFT_ELECTION":("election","heartbeat timeout"),"RAFT_ERROR":("failed to restore","failed to initialize raft","failed to setup raft","failed to start raft"),"KEYRING":("failed to perform key upgrades","failed to reload keyring","failed to decrypt"),"ADDRESS_CONFLICT":("address already in use",),"MOUNT_ERROR":("failed to load mounts","failed to setup mount","failed to mount"),"AUTH_ERROR":("failed to setup credentials","failed to load credentials","failed to setup auth"),"ERROR_PRESENT":("[error]",)}
+    for name,patterns in categories.items():
+        if any(p in data for p in patterns):print("RESTORE_DIAG=LOG_"+name,flush=True)
 with tempfile.TemporaryDirectory(prefix="restore-",dir="/data/openbao") as tmp:
     path=Path(tmp);cert=path/"tls";tls(cert)
     print("RESTORE_STAGE=TLS",flush=True)
     store=path/"restored"
-    c=Client(18550,cert);cfg=configure(store,cert,18550);other=start(cfg,c)
+    c=Client(18550,cert);cfg=configure(store,cert,18550)
+    log=(path/"diagnostic.log").open("w+b");other=diagnostic_start(cfg,c,log)
     print("RESTORE_STAGE=START",flush=True)
     try:
         root,shares=init(c);unseal(c,shares)
@@ -320,12 +353,12 @@ with tempfile.TemporaryDirectory(prefix="restore-",dir="/data/openbao") as tmp:
                 json.dump([{"id":"openbao-single","address":"127.0.0.1:18551","non_voter":False}],out)
                 out.flush();os.fsync(out.fileno())
             print("RESTORE_STAGE=SINGLE_NODE_RECOVERY",flush=True)
-        other=start(cfg,c)
+        log.close();log=(path/"diagnostic-restart.log").open("w+b")
+        other=diagnostic_start(cfg,c,log)
         assert c.request("sys/seal-status")["sealed"] is True
         try:unseal(c,v["shares"])
         except Exception:
-            status=c.request("sys/seal-status")
-            print("RESTORE_STAGE="+("SEALED_AFTER_QUORUM" if status.get("sealed") else "UNSEALED_NO_LEADER"),flush=True)
+            report(c,log)
             raise
         print("RESTORE_STAGE=UNSEAL",flush=True)
         if v["recover_single_node"]:
@@ -338,7 +371,8 @@ with tempfile.TemporaryDirectory(prefix="restore-",dir="/data/openbao") as tmp:
         c.request("sys/storage/raft/snapshot",token,raw=True)
         c.put("auth/token/revoke-self",token,{})
         c.request("sys/storage/raft/snapshot",token,expected=(403,))
-    finally:stop(other)
+    finally:
+        stop(other);log.close()
 print("RESTORE_PASS")
 """
         payload=json.dumps({"snapshot":base64.b64encode(plain).decode(),"shares":unseal_shares(),
@@ -348,7 +382,7 @@ print("RESTORE_PASS")
         driver="try:\n exec(compile("+repr(restore_code)+", \"restore_qa.py\", \"exec\"))\nexcept BaseException as e:\n import re, traceback\n print(\"RESTORE_FAIL=\"+type(e).__name__,flush=True)\n if type(e).__name__==\"Failure\" and re.fullmatch(r\"[A-Za-z0-9_]{1,120}\",str(e)):print(\"RESTORE_CODE=\"+str(e),flush=True)\n for f in traceback.extract_tb(e.__traceback__): print(\"RESTORE_FRAME=\"+f.name+\":\"+str(f.lineno),flush=True)\n raise SystemExit(1)"
         restored=subprocess.run(["su-exec","openbao:openbao","python3","-c",driver],input=payload,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=180)
         for line in restored.stdout.decode("ascii",errors="replace").splitlines():
-            if re.fullmatch(r"RESTORE_(?:PASS|(?:FAIL|CODE|STAGE|FRAME)=[A-Za-z0-9_:<>]{1,140})",line):mark(line)
+            if re.fullmatch(r"RESTORE_(?:PASS|(?:FAIL|CODE|STAGE|FRAME|DIAG)=[A-Za-z0-9_:<>]{1,140})",line):mark(line)
         check(restored.returncode==0 and b"RESTORE_PASS" in restored.stdout.splitlines(),"RESTORE_RECEIPT")
         mark("INDEPENDENT_RESTORE_SNAPSHOT_IDENTITY=PASS")
         # Persistent journal is intentionally not part of the Raft snapshot.
@@ -441,7 +475,7 @@ def bao(options):
             recover=options.get("qa_recover_single_node") is True
             check(not recover or (options.get("qa_restore_only") is True and options.get("backup_schedule_enabled") is False),"RECOVERY_QA_ONLY")
             qualify_backup(backup,p,admin,recover_single_node=recover)
-            if recover:
+            if options.get("qa_restore_only") is True:
                 mark("QA_RECOVERY_SHUTDOWN=PASS")
                 return
         wait_alive(p)
