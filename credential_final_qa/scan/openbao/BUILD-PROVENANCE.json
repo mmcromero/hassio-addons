@@ -1,7 +1,7 @@
 {
   "source_repository": "mmcromero/portal-governanca",
   "source_branch": "desenvolvimento",
-  "source_commit": "c42edfdeebe6b446e2e738c93895e1583fbd66e6",
+  "source_commit": "3e603d1dc601ecee9e2cfde784038109090cf7d7",
   "source_path": "addon-openbao",
   "candidate": "0.1.0-test.20",
   "validation": "Owner setup and scoped pilot gate qualification pending",
@@ -207,8 +207,8 @@
     },
     {
       "path": "owner_recovery.py",
-      "git_blob_sha": "fa9d3fa39cabafdce18f2a745d133a9b208c17a8",
-      "size": 5509
+      "git_blob_sha": "7a1b6e7517a1798efac9fa85646fedbaced3132d",
+      "size": 5636
     },
     {
       "path": "p0_credential_flow_test.py",

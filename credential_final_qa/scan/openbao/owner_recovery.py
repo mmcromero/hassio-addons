@@ -53,7 +53,10 @@ class OwnerRecovery:
             return private
     def open_key(self,home,raw):
         check(isinstance(raw,bytes) and 0<len(raw)<=65536)
-        gpg(home,"--import",data=raw)
+        try:
+            gpg(home,"--import",data=raw)
+        except subprocess.CalledProcessError:
+            raise ValueError("RECOVERY_FILE_INVALID") from None
         public=gpg(home,"--export")
         check(primary_key_digest(public)==primary_key_digest(read(self.public)))
         check(gpg(home,"--list-secret-keys","--with-colons").count(b"sec:")==1)

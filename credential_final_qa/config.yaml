@@ -1,7 +1,7 @@
 {
   "name": "Fábrica de Ideias - Credential Final QA",
   "slug": "credential_final_qa",
-  "version": "0.1.0-test.6",
+  "version": "0.1.0-test.7",
   "description": "Disposable protected owner recovery and activation gate qualification",
   "url": "https://github.com/mmcromero/portal-governanca/issues/17",
   "arch": [
