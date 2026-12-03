@@ -1,0 +1,19 @@
+import json
+from pathlib import Path
+m = json.loads(Path("config.yaml").read_text())
+assert m["name"] == "Fábrica de Ideias - OpenBao"
+assert m["arch"] == ["aarch64"] and m["boot"] == "manual"
+assert m["ingress"] is False
+assert m["options"] == {"backup_schedule_enabled": False, "credential_admin_enabled": False}
+assert m["schema"] == {"backup_schedule_enabled": "bool", "credential_admin_enabled": "bool"}
+for k in ("ports", "host_network", "privileged", "docker_api", "hassio_api", "homeassistant_api", "full_access", "map"):
+    assert k not in m, k
+print("OPENBAO_MANIFEST_CONTRACT=PASS", flush=True)
+
+source = Path("runtime.py").read_text()
+assert 'audit "file" "file"' in source
+assert "unsafe_allow_api_audit_creation" not in source
+assert 'client.put("sys/audit/' not in source
+
+assert 'from memory_monitor import supervise' in source
+assert 'VERSION = "0.1.0-test.3"' in source
