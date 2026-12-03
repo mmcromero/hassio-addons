@@ -159,6 +159,21 @@ def unseal(client, keys):
         time.sleep(0.5)
     raise Failure("UNSEAL_TIMEOUT")
 
+
+def wait_restore_sealed(client, process, timeout=60):
+    """A force restore with a different Shamir key returns before Raft finishes."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        require(process.poll() is None, "RESTORE_PROCESS_EXIT")
+        try:
+            status = client.request("sys/seal-status")
+            if status.get("initialized") is True and status.get("sealed") is True:
+                return
+        except (urllib.error.URLError, Failure):
+            pass
+        time.sleep(0.5)
+    raise Failure("RESTORE_SEAL_TIMEOUT")
+
 def setup(client, root, audit):
     devices = client.request("sys/audit",root)["data"]
     require(devices.get("file/",{}).get("type") == "file", "AUDIT_DECLARATIVE")
@@ -271,7 +286,7 @@ def qa():
             dest_root,dest_keys = init(restored)
             unseal(restored,dest_keys)
             restored.put("sys/storage/raft/snapshot-force",dest_root,snapshot)
-            time.sleep(2)
+            wait_restore_sealed(restored,other)
             stop(other)
             other = start(restored_cfg,restored)
             unseal(restored,keys)

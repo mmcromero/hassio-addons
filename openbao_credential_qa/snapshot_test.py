@@ -8,7 +8,7 @@ import tempfile
 import time
 import urllib.error
 from pathlib import Path
-from runtime import Client, configure, tls, start, stop, init, unseal, require, check_value
+from runtime import Client, configure, tls, start, stop, init, unseal, require, check_value, wait_restore_sealed
 from snapshot_backup import save
 from backup_delivery import publish
 from backup_job import run_job
@@ -76,7 +76,7 @@ def qualify(root, *, mounted=None):
                 restore_admin, restore_shares = init(restored)
                 unseal(restored, restore_shares)
                 restored.put("sys/storage/raft/snapshot-force", restore_admin, plain)
-                time.sleep(2)
+                wait_restore_sealed(restored, other)
                 stop(other)
                 other = None
                 other = start(destination, restored)

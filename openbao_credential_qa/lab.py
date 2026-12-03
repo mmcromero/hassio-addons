@@ -290,7 +290,7 @@ def qualify_backup(context,process,admin):
 import sys, json, base64, time, tempfile
 from pathlib import Path
 sys.path.insert(0, "/opt/openbao-ha")
-from runtime import Client,configure,tls,start,stop,init,unseal
+from runtime import Client,configure,tls,start,stop,init,unseal,wait_restore_sealed
 v=json.load(sys.stdin)
 with tempfile.TemporaryDirectory(prefix="restore-",dir="/data/openbao") as tmp:
     path=Path(tmp);cert=path/"tls";tls(cert)
@@ -302,10 +302,16 @@ with tempfile.TemporaryDirectory(prefix="restore-",dir="/data/openbao") as tmp:
         print("RESTORE_STAGE=INIT",flush=True)
         c.put("sys/storage/raft/snapshot-force",root,base64.b64decode(v["snapshot"],validate=True))
         print("RESTORE_STAGE=IMPORT",flush=True)
-        time.sleep(2);stop(other);other=None
+        wait_restore_sealed(c,other)
+        print("RESTORE_STAGE=SEALED",flush=True)
+        stop(other);other=None
         other=start(cfg,c)
         assert c.request("sys/seal-status")["sealed"] is True
-        unseal(c,v["shares"])
+        try:unseal(c,v["shares"])
+        except Exception:
+            status=c.request("sys/seal-status")
+            print("RESTORE_STAGE="+("SEALED_AFTER_QUORUM" if status.get("sealed") else "UNSEALED_NO_LEADER"),flush=True)
+            raise
         print("RESTORE_STAGE=UNSEAL",flush=True)
         auth=c.put("auth/credential-backup/login",None,{"role_id":v["role"],"secret_id":v["secret"]})["auth"]
         token=auth["client_token"]
@@ -321,7 +327,7 @@ print("RESTORE_PASS")
                     "role":(admin/"snapshot-role").read_text().strip(),
                     "secret":(admin/"snapshot-secret").read_text().strip()}).encode()
         driver="try:\n exec(compile("+repr(restore_code)+", \"restore_qa.py\", \"exec\"))\nexcept BaseException as e:\n import re, traceback\n print(\"RESTORE_FAIL=\"+type(e).__name__,flush=True)\n if type(e).__name__==\"Failure\" and re.fullmatch(r\"[A-Za-z0-9_]{1,120}\",str(e)):print(\"RESTORE_CODE=\"+str(e),flush=True)\n for f in traceback.extract_tb(e.__traceback__): print(\"RESTORE_FRAME=\"+f.name+\":\"+str(f.lineno),flush=True)\n raise SystemExit(1)"
-        restored=subprocess.run(["su-exec","openbao:openbao","python3","-c",driver],input=payload,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=110)
+        restored=subprocess.run(["su-exec","openbao:openbao","python3","-c",driver],input=payload,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=180)
         for line in restored.stdout.decode("ascii",errors="replace").splitlines():
             if re.fullmatch(r"RESTORE_(?:PASS|(?:FAIL|CODE|STAGE|FRAME)=[A-Za-z0-9_:<>]{1,140})",line):mark(line)
         check(restored.returncode==0 and b"RESTORE_PASS" in restored.stdout.splitlines(),"RESTORE_RECEIPT")
