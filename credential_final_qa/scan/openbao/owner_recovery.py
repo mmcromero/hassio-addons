@@ -48,11 +48,11 @@ class OwnerRecovery:
             gpg(home,"--quick-generate-key",name,"rsa3072","encr","0")
             public=gpg(home,"--export",name)
             private=gpg(home,"--armor","--export-secret-keys",name)
-            check(private.startswith(b"-----BEGIN PGP PRIVATE KEY BLOCK-----") and len(private)<=65536)
+            check(0<len(private)<=65536 and gpg(home,"--list-secret-keys","--with-colons").count(b"sec:")==1)
             save(self.public,public)
             return private
     def open_key(self,home,raw):
-        check(isinstance(raw,bytes) and len(raw)<=65536 and raw.startswith(b"-----BEGIN PGP PRIVATE KEY BLOCK-----"))
+        check(isinstance(raw,bytes) and 0<len(raw)<=65536)
         gpg(home,"--import",data=raw)
         public=gpg(home,"--export")
         check(primary_key_digest(public)==primary_key_digest(read(self.public)))
