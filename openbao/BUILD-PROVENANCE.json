@@ -1,10 +1,10 @@
 {
   "source_repository": "mmcromero/portal-governanca",
   "source_branch": "desenvolvimento",
-  "source_commit": "d9ac9657946d00b0ca6b36f80da0578323104129",
+  "source_commit": "ecefe479612d1c3ea443462e8a73bae12c6628a1",
   "source_path": "addon-openbao",
-  "candidate": "0.1.0-test.16",
-  "validation": "Bounded live synthetic test; production mode remains disabled",
+  "candidate": "0.1.0-test.17",
+  "validation": "Candidate, operational opt-ins disabled; final scan and ARM64 build pending",
   "security_review": {
     "method": "Git blob source comparison; no new complete secret scanner receipt",
     "baseline_commit": "739c40d8b14baf6861528b39dae08b920624d1c1"
@@ -12,8 +12,8 @@
   "files": [
     {
       "path": "admin_runtime.py",
-      "git_blob_sha": "f6a3e67ba715536e5e7998e2a93e649aa450ce82",
-      "size": 7207
+      "git_blob_sha": "e47d0623753eed3ef7479040cfd9fb3c18e07a92",
+      "size": 8750
     },
     {
       "path": "backup_delivery.py",
@@ -52,8 +52,8 @@
     },
     {
       "path": "config.yaml",
-      "git_blob_sha": "f57c3eb25bb5e0197bb35b190deba8992e8a0920",
-      "size": 802
+      "git_blob_sha": "59dae6bdbcc1cb4a66a1ae74c3ebf33b9fc827ee",
+      "size": 808
     },
     {
       "path": "contract_test.py",
@@ -67,8 +67,8 @@
     },
     {
       "path": "credential_admin.py",
-      "git_blob_sha": "892f30d97f33534166cfdd8f10bde933f0225096",
-      "size": 11883
+      "git_blob_sha": "5fa1cf4bd998ea5c24a763d3f75bddc08aa4c23c",
+      "size": 12536
     },
     {
       "path": "credential_journal.py",
@@ -101,9 +101,19 @@
       "size": 2614
     },
     {
+      "path": "direct_maintenance_test.py",
+      "git_blob_sha": "1cf7676d01a4c70e16f35b827fb30a60762495d8",
+      "size": 6082
+    },
+    {
+      "path": "direct_maintenance.py",
+      "git_blob_sha": "6794f620c1813da48d38f6f3c5ace2054e9767e7",
+      "size": 5664
+    },
+    {
       "path": "Dockerfile",
-      "git_blob_sha": "25dd02f8d3928f0fd48429c78fc04a77ae8b6146",
-      "size": 1332
+      "git_blob_sha": "22511d09585cb906a6e1a5e4cc71690b3625797a",
+      "size": 1419
     },
     {
       "path": "icon.png",
@@ -177,8 +187,8 @@
     },
     {
       "path": "portal_grants.py",
-      "git_blob_sha": "e508b455175caba04670290574cf3e443eb56e98",
-      "size": 4607
+      "git_blob_sha": "1e2ec1e91710cdb17d69859b8b1e7141a4ce244e",
+      "size": 5020
     },
     {
       "path": "provision_test.py",

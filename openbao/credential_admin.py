@@ -40,7 +40,13 @@ class CredentialAdmin:
         check(request == {})
         keys = self.access.get(fingerprint, frozenset()) & self.grant_readers.keys()
         check(keys)
-        grants = [grant for key in sorted(keys) for grant in self.grant_readers[key]()]
+        def enabled(key):
+            contract = self.contracts[key]
+            if self.projects is None or contract.request.consumer != "portal-direct":
+                return True
+            enrollment = self.lifecycle.journal.enrollment(contract.binding())
+            return bool(enrollment and enrollment["state"] == "active")
+        grants = [grant for key in sorted(keys) if enabled(key) for grant in self.grant_readers[key]()]
         return {"version": 1, "grants": grants}
 
     def execute(self, fingerprint, request):
@@ -77,6 +83,9 @@ class CredentialAdmin:
             if operation in ("authorize_consumer", "suspend_consumer"):
                 check(set(request) == common and enrollment is not None)
                 state = "active" if operation == "authorize_consumer" else "suspended"
+                if state == "active" and enrollment["state"] == "suspended" and consumer == "portal-direct":
+                    # Do not restore old active grants merely by reauthorizing a consumer.
+                    check(contract_id in self.grant_readers and not self.grant_readers[contract_id]())
                 value = self.lifecycle.journal.change_enrollment(
                     contract.binding(), enrollment["project"], state, fingerprint)
                 return {**value, "contract": contract_id, "consumer": consumer,

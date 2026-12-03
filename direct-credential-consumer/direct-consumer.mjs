@@ -19,7 +19,7 @@ export function createDirectConsumer({probe,invoke,now=Date.now,max=100}){
    if(expires<=now()||expires>now()+900000||typeof v.bearer!=="string"||!hash.test(v.bearer)||digest(v.bearer)!==h)throw Error("DIRECT_BINDING");
    if(!old&&entries.size>=max)throw Error("DIRECT_LIMIT");
    if(old&&old.bearer!==v.bearer)throw Error("DIRECT_COLLISION");
-   entries.set(id,{hash:h,expires,bearer:v.bearer});
+   entries.set(id,{hash:h,expires,bearer:v.bearer,confirmed:old?.confirmed??false});
    return receipt(id);
   }
   if(operation==="inspect"){
@@ -29,6 +29,7 @@ export function createDirectConsumer({probe,invoke,now=Date.now,max=100}){
   if(operation==="used"||operation==="denied"){
    if(!old||operation==="used"&&expires<=now())throw Error("DIRECT_ABSENT");
    if(await probe(old.bearer,operation)!==true)throw Error("DIRECT_PROOF");
+   if(operation==="used"&&entries.get(id)===old&&old.expires>now())old.confirmed=true;
    return {observation:operation};
   }
   if(operation==="remove"){
@@ -45,6 +46,11 @@ export function createDirectConsumer({probe,invoke,now=Date.now,max=100}){
   const entry=entries.get(id);
   if(!entry||entry.expires<=now())throw Error("DIRECT_ABSENT");
   return invoke(entry.bearer,message,sessionId);
+ };
+ dispatch.current=()=>{
+  prune();const valid=[...entries.entries()].filter(([,v])=>v.confirmed).sort((a,b)=>b[1].expires-a[1].expires);
+  if(!valid.length||valid.length>1&&valid[0][1].expires===valid[1][1].expires)throw Error("DIRECT_ABSENT");
+  return {lease_id:valid[0][0],expires_at:valid[0][1].expires};
  };
  return dispatch;
 }

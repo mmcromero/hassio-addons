@@ -47,6 +47,10 @@ export function createDirectConsumerService({tls,deliveryFingerprint,agentFinger
    if(req.method!=="POST"||!req.socket.authorized||!raw)return send(res,403,{error:"FORBIDDEN"});
    const identity=fp(raw);
    if(req.url==="/v1/direct-consumer"&&identity===deliveryFingerprint)return send(res,200,await consumer(await body(req)));
+   if(req.url==="/v1/direct-agent/current"&&identity===agentFingerprint){
+    const v=await body(req);if(!v||Array.isArray(v)||typeof v!=="object"||Object.keys(v).length)throw Error("REQUEST");
+    return send(res,200,consumer.current());
+   }
    if(req.url==="/v1/direct-agent"&&identity===agentFingerprint){
     const v=await body(req);
     if(!v||typeof v!=="object"||Array.isArray(v)||Object.keys(v).sort().join(",")!=="lease_id,message,session_id"||

@@ -13,8 +13,12 @@ from provision import HEX, Request, check, kanban_grant
 
 
 class PortalGrants:
-    def __init__(self, directory, project_id, probe_denial, *, consumer="n8n"):
+    def __init__(self, directory, project_id, probe_denial, *, consumer="n8n", fixture_writes=False):
         check(consumer in ("n8n", "portal-direct"))
+        check(type(fixture_writes) is bool and (not fixture_writes or consumer == "portal-direct"))
+        if consumer == "portal-direct":
+            check(project_id == "poc-kanban-mcp-001")
+        self.fixture_writes = fixture_writes
         self.consumer = consumer
         self.directory = Path(directory)
         status = self.directory.lstat()
@@ -30,7 +34,9 @@ class PortalGrants:
             "projectId": self.project_id,
             "repository": "mmcromero/poc-kanban-mcp-001",
             "repositoryId": "R_kgDOWD-y9Q",
-            "operations": ["discover", "get_board", "get_card", "verify"],
+            "operations": ["discover", "get_board", "get_card", "verify"] + (
+                ["ensure_board", "add_issue", "edit_draft", "move", "reorder", "configure_columns"]
+                if self.fixture_writes else []),
         }
 
     def contract(self, delivery, ttl):

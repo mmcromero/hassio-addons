@@ -13,6 +13,7 @@ import {createLedger} from "./ledger.mjs";
 import {configureCredentialAdmin,readPrivate} from "./credential-admin.mjs";
 import {createCredentialProof} from "./credential-proof.mjs";
 import {runLiveDirectQa} from "./live-direct-qa.mjs";
+import {validateDirectPilotGrants,restrictDirectPilotDomain} from "./direct-pilot.mjs";
 import {createCredentialCatalog} from "./credential-catalog.mjs";
 import {createRunnerBridge} from "./runner-bridge.mjs";
 import {filterUnrecordedAgentEvents} from "./agent-events.mjs";
@@ -51,12 +52,14 @@ if(process.env.PORTAL_KANBAN_MCP_ENABLED==="true"||(!ingressMode&&kanbanGrantPat
   if(managedGrants&&(!kanbanTlsRequested||!credentialAdmin))throw Error("MANAGED_GRANTS_TRANSPORT");
   const loadGrants=managedGrants?async()=>{
    const dynamic=parseKanbanGrants(JSON.stringify(await credentialAdmin.readGrants()));
-   return [...await staticGrants(),...dynamic];
+   const staticValues=await staticGrants();
+   return directMode?validateDirectPilotGrants(staticValues,dynamic):[...staticValues,...dynamic];
   }:staticGrants;
-  if(managedGrants)await staticGrants();
+  if(managedGrants){const values=await staticGrants();if(directMode)validateDirectPilotGrants(values,[]);}
   else if((ingressMode||!kanbanGrantPath)&&!(await loadGrants()).some(g=>g.expiresAt>Date.now()))throw Error("NO_ACTIVE_GRANTS");
   readMcpGrants=loadGrants;
-  kanbanMcp=createKanbanMcpHandler({domain:projectKanban.agentDomain(createAgentJournal(process.env.PORTAL_KANBAN_MCP_JOURNAL_DIR||"/data/kanban-agent-journal")),loadGrants,readJson,sendJson:(res,status,value,headers)=>{
+  const agentDomain=projectKanban.agentDomain(createAgentJournal(process.env.PORTAL_KANBAN_MCP_JOURNAL_DIR||"/data/kanban-agent-journal"));
+  kanbanMcp=createKanbanMcpHandler({domain:directMode?restrictDirectPilotDomain(agentDomain):agentDomain,loadGrants,readJson,sendJson:(res,status,value,headers)=>{
    if(kanbanProof&&res.req.socket.encrypted)kanbanProof.observe(res.req,status);
    json(res,status,value,headers);
   }});
@@ -82,6 +85,7 @@ if(kanbanTlsRequested&&kanbanMcp){
     directFingerprint=(await readPrivate(path.join(directory,"direct-consumer-fingerprint"),128)).toString("ascii").trim();
     if(!/^[a-f0-9]{64}$/.test(directFingerprint)||directFingerprint===proofFingerprint)throw Error("DIRECT_CONSUMER_CERT");
     proofOptions.ca=[proofCA,directCA];
+    proofOptions.rejectUnauthorized=true;
    }
   }
   const tlsMcp=https.createServer({cert,key,minVersion:"TLSv1.2",...proofOptions},async(req,res)=>{

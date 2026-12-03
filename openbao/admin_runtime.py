@@ -18,6 +18,7 @@ from credential_lifecycle import Lifecycle
 from lease_identity import LeaseIdentity
 from n8n_lifecycle import SecureN8n
 from direct_delivery import DirectDelivery
+from direct_maintenance import DirectMaintenance
 from portal_grants import PortalGrants
 from provision import check
 from runtime import Client, NoRedirect
@@ -61,7 +62,14 @@ def run(directory, bao_port=8200):
     settings = json.loads(read_private(directory / "admin.json"))
     common = {"bind", "port", "portal_fingerprint", "jwt_issuer", "jwt_audience", "proof_origin", "project", "ttl"}
     direct = settings.get("delivery_mode") == "direct"
-    check(set(settings) == common | ({"delivery_mode", "direct_origin"} if direct else {"n8n_origin"}))
+    expected = common | ({"delivery_mode", "direct_origin"} if direct else {"n8n_origin"})
+    maintain = direct and "maintenance_operation_id" in settings
+    fixture_writes = settings.get("direct_fixture_writes", False)
+    check(type(fixture_writes) is bool and (direct or "direct_fixture_writes" not in settings))
+    optional = {"maintenance_operation_id"} if maintain else set()
+    if direct and "direct_fixture_writes" in settings:
+        optional.add("direct_fixture_writes")
+    check(set(settings) == expected | optional)
     check(settings["bind"] in ("0.0.0.0", "127.0.0.1"))
     check(type(settings["port"]) is int and 1024 <= settings["port"] <= 65535)
     private_keys = ("server-key.pem", "proof-key.pem", "lease-signing.pem") + (("direct-key.pem",) if direct else ())
@@ -95,7 +103,7 @@ def run(directory, bao_port=8200):
             return proof.observe("grant_absent", meta, cid)
         grants = PortalGrants(directory / "grants", settings["project"],
                               lambda meta: observe("denied", meta, meta["lease_id"][:16]),
-                              consumer="portal-direct")
+                              consumer="portal-direct", fixture_writes=fixture_writes)
         reconcile = lambda _, meta: delivery.reconcile(meta)
         legacy = None
     else:
@@ -124,14 +132,35 @@ def run(directory, bao_port=8200):
         stopped = threading.Event()
         for sig in (signal.SIGTERM, signal.SIGINT):
             signal.signal(sig, lambda *_: stopped.set())
+        maintenance = None
+        maintenance_thread = None
+        if maintain:
+            maintenance = DirectMaintenance(admin, settings["portal_fingerprint"], contract,
+                                            directory, settings["maintenance_operation_id"],
+                                            lead_seconds=min(240, settings["ttl"] - 30))
+            def maintain_loop():
+                while not stopped.is_set():
+                    try:
+                        state = maintenance.tick()
+                        print("DIRECT_MAINTENANCE="+state, flush=True)
+                    except Exception:
+                        print("DIRECT_MAINTENANCE=RECONCILE", flush=True)
+                    if stopped.wait(30):
+                        return
+            maintenance_thread = threading.Thread(target=maintain_loop, daemon=True)
         worker.start()
+        if maintenance_thread:
+            maintenance_thread.start()
         try:
             print("OPENBAO_CREDENTIAL_ADMIN=READY", flush=True)
             while worker.is_alive() and not stopped.wait(1):
                 pass
         finally:
+            stopped.set()
             server.shutdown()
             worker.join()
+            if maintenance_thread:
+                maintenance_thread.join(timeout=10)
 
 
 if __name__ == "__main__":

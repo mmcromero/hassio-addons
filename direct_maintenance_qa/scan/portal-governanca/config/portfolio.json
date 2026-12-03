@@ -1,9 +1,0 @@
-{
-  "schemaVersion": 2,
-  "discovery": {
-    "owner": "mmcromero",
-    "manifest": ".portal-governanca.json",
-    "mode": "opt-in"
-  },
-  "projects": []
-}
