@@ -88,3 +88,25 @@ with tempfile.TemporaryDirectory() as temp:
             worker.join()
     assert events == [{"event": "openbao-backup", "status": status} for status in ("PASS", "FAIL", "FAIL")]
 print("OPENBAO_BACKUP_ALERT_TLS=PASS")
+
+# Configured interval is bounded; default remains daily and CLI override remains explicit.
+import sys
+for value, override, expected in ((None, None, 86400), (60, None, 60), (120, 180, 180), (59, None, None), (True, None, None), (86401, None, None)):
+    with tempfile.TemporaryDirectory() as temp:
+        config = Path(temp) / "backup-schedule.json"
+        config.write_text(json.dumps({} if value is None else {"interval_seconds": value}))
+        config.chmod(0o600)
+        argv = ["backup_scheduler.py", str(config)] + (["--interval", str(override)] if override is not None else [])
+        with patch.object(sys, "argv", argv), patch.object(backup_scheduler, "schedule") as run, patch.object(backup_scheduler.signal, "signal"):
+            if expected is None:
+                try:
+                    backup_scheduler.main()
+                except ValueError:
+                    pass
+                else:
+                    raise AssertionError("invalid configured interval accepted")
+                run.assert_not_called()
+            else:
+                backup_scheduler.main()
+                assert run.call_args.args[:2] == (config, expected)
+print("OPENBAO_BACKUP_INTERVAL=PASS")

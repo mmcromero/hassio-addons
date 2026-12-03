@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Issue #12: disposable HA integration fixture. Never run on an installed product."""
-import base64, hashlib, http.cookiejar, json, os, pwd, re, secrets, signal, socket, ssl, stat
+import base64, hashlib, json, os, pwd, re, secrets, signal, socket, ssl, stat
 import subprocess, sys, threading, time, urllib.error, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.cookiejar import CookieJar
 from pathlib import Path
 
 ROLE=sys.argv[1]
@@ -82,7 +83,7 @@ def http(ca,mutual=False,cookies=False):
     ctx=ssl.create_default_context(cafile=str(ca));ctx.minimum_version=ssl.TLSVersion.TLSv1_2
     if mutual:ctx.load_cert_chain(CERT,KEY)
     handlers=[urllib.request.ProxyHandler({}),NoRedirect(),urllib.request.HTTPSHandler(context=ctx)]
-    if cookies:handlers.append(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    if cookies:handlers.append(urllib.request.HTTPCookieProcessor(CookieJar()))
     return urllib.request.build_opener(*handlers)
 def call(client,url,body=None,headers=None,method=None,expected=(200,)):
     hdr={"Content-Type":"application/json",**(headers or {})}
@@ -217,6 +218,115 @@ def n8n(options):
         for _,wid in workflows.values():
             try:call(browser,base+"/api/v1/workflows/"+wid+"/unpublish",{},workhdr)
             except Exception:mark("WORKFLOW_CLEANUP=FAIL")
+
+def prepare_backup(admin):
+    # Supervisor 2026.11.0 binds this fixture's own app_config to /config.
+    # No shared directories, host ports, privileges or host mounts are changed.
+    from backup_job import require_mount
+    destination=Path("/config")
+    check(destination.is_dir() and not destination.is_symlink(),"BACKUP_QA_MOUNT")
+    matches=[]
+    for line in Path("/proc/self/mountinfo").read_text().splitlines():
+        local,remote=line.split(" - ",1)
+        fields,fs=local.split(),remote.split()
+        if fields[4]==str(destination):
+            matches.append((fields[3],fs[0],fs[1]))
+    check(len(matches)==1 and matches[0][0].endswith("/45c28620_openbao_credential_qa"),"BACKUP_QA_MOUNT_SCOPE")
+    source=matches[0][2]
+    require_mount(destination,source)
+    # Fail closed before changing permissions if anything unknown is in the dedicated volume.
+    check(not any(destination.iterdir()),"BACKUP_QA_NOT_EMPTY")
+    directory(destination,"openbao")
+    staging=DATA/"openbao"/"qa-backup-staging";directory(staging,"openbao")
+    recipient=ROOT/"backup-recipient.pem";key=ROOT/"backup-private.pem"
+    if not recipient.exists() and not key.exists():
+        cmd(["openssl","req","-x509","-newkey","rsa:3072","-nodes","-days","2",
+             "-subj","/CN=disposable-backup-only","-keyout",str(key),"-out",str(recipient)])
+    check(recipient.is_file() and key.is_file(),"BACKUP_QA_RECIPIENT")
+    key.chmod(0o600)
+    public=DATA/"openbao"/"qa-backup-recipient.pem";write(public,recipient.read_bytes(),"openbao")
+    alert_ca=DATA/"openbao"/"qa-alert-ca.pem";write(alert_ca,CERT.read_bytes(),"openbao")
+    events=[]
+    def alert(path,body,fp):
+        check(path=="/alert" and body in ({"event":"openbao-backup","status":"PASS"},{"event":"openbao-backup","status":"FAIL"}),"ALERT_PAYLOAD")
+        events.append(body["status"])
+        mark("BACKUP_ALERT_"+body["status"]+"=OBSERVED")
+        return {}
+    server=tls_server(18445,alert,host="127.0.0.1")
+    config={"recipient":str(public),"staging":str(staging),"ca":str(DATA/"openbao"/"tls"/"cert.pem"),
+            "destination":str(destination),"mount_source":source,"role_id_file":str(admin/"snapshot-role"),
+            "secret_id_file":str(admin/"snapshot-secret"),"alert_origin":"https://localhost:18445/alert",
+            "alert_ca":str(alert_ca),"interval_seconds":60}
+    write(DATA/"openbao"/"backup-schedule.json",json.dumps(config),"openbao")
+    try:require_mount(destination,"wrong-disposable-source")
+    except ValueError:mark("BACKUP_WRONG_MOUNT_SOURCE=PASS")
+    else:raise RuntimeError("BACKUP_WRONG_SOURCE_ACCEPTED")
+    return destination,recipient,key,events,server
+
+def qualify_backup(context,process,admin):
+    import tempfile
+    from backup_delivery import verify
+    from runtime import Client,configure,tls,start,stop as stop_bao,init,unseal
+    destination,recipient,key,events,server=context
+    try:
+        for _ in range(100):
+            check(process.poll() is None,"SCHEDULER_PROCESS_EXIT")
+            if "PASS" in events:break
+            if STOP.wait(1):raise RuntimeError("BACKUP_STOPPED")
+        check("PASS" in events,"BACKUP_ALERT_TIMEOUT")
+        bundles=[v for v in destination.iterdir() if v.is_dir()]
+        check(len(bundles)==1,"BACKUP_BUNDLE_COUNT")
+        bundle=bundles[0]
+        cmd(["su-exec","openbao:openbao","python3","-c",
+             "import sys;sys.path.insert(0,'/opt/openbao-ha');from backup_delivery import verify;from pathlib import Path;p=Path(sys.argv[1]);verify(p,p.name)",str(bundle)])
+        enc=(bundle/"snapshot.cms").read_bytes()
+        manifest=json.loads((bundle/"manifest.json").read_bytes())
+        plain=cmd(["openssl","cms","-decrypt","-binary","-inform","DER","-recip",str(recipient),"-inkey",str(key)],enc)
+        check(hashlib.sha256(plain).hexdigest()==manifest["snapshot_sha256"] and plain[:2]==b"\x1f\x8b","BACKUP_CIPHERTEXT")
+        mark("SCHEDULE_MOUNT_CMS_READBACK=PASS")
+        # Run independent restore with the same unprivileged identity as the launcher.
+        restore_code="""
+import sys, json, base64, time, tempfile
+from pathlib import Path
+sys.path.insert(0, "/opt/openbao-ha")
+from runtime import Client,configure,tls,start,stop,init,unseal
+v=json.load(sys.stdin)
+with tempfile.TemporaryDirectory(prefix="restore-",dir="/data/openbao") as tmp:
+    path=Path(tmp);cert=path/"tls";tls(cert)
+    c=Client(18550,cert);cfg=configure(path/"raft",cert,18550);other=start(cfg,c)
+    try:
+        root,shares=init(c);unseal(c,shares)
+        c.put("sys/storage/raft/snapshot-force",root,base64.b64decode(v["snapshot"],validate=True))
+        time.sleep(2);stop(other);other=None
+        other=start(cfg,c)
+        assert c.request("sys/seal-status")["sealed"] is True
+        unseal(c,v["shares"])
+        auth=c.put("auth/credential-backup/login",None,{"role_id":v["role"],"secret_id":v["secret"]})["auth"]
+        token=auth["client_token"]
+        assert 0<auth["lease_duration"]<=180
+        c.request("provision/data/services/portal-kanban-mcp/"+"0"*32,token,expected=(403,))
+        c.request("sys/storage/raft/snapshot",token,raw=True)
+        c.put("auth/token/revoke-self",token,{})
+        c.request("sys/storage/raft/snapshot",token,expected=(403,))
+    finally:stop(other)
+print("RESTORE_PASS")
+"""
+        payload=json.dumps({"snapshot":base64.b64encode(plain).decode(),"shares":unseal_shares(),
+                    "role":(admin/"snapshot-role").read_text().strip(),
+                    "secret":(admin/"snapshot-secret").read_text().strip()}).encode()
+        restored=cmd(["su-exec","openbao:openbao","python3","-c",restore_code],payload)
+        check(restored.strip()==b"RESTORE_PASS","RESTORE_RECEIPT")
+        mark("INDEPENDENT_RESTORE_SNAPSHOT_IDENTITY=PASS")
+        # Persistent journal is intentionally not part of the Raft snapshot.
+        import sqlite3
+        with sqlite3.connect("file:"+str(admin/"lifecycle.sqlite3")+"?mode=ro",uri=True) as db:
+            rows=db.execute("SELECT phase,count(*) FROM lease GROUP BY phase").fetchall()
+            check(rows==[("destroyed",2)],"RESTART_JOURNAL_STATE")
+        mark("RESTART_JOURNAL_DESTROYED=PASS")
+        write(ROOT/"backup-pass","synthetic-only")
+        mark("BACKUP_PACKAGE=PASS")
+    finally:server.shutdown()
+
 def bao(options):
     sys.path.insert(0,"/opt/openbao-ha")
     from runtime import Client,unseal
@@ -274,11 +384,15 @@ def bao(options):
         wait_alive(p)
     else:
         check(options.get("credential_admin_enabled") is True,"ADMIN_FLAG")
+        backup=None
+        if options.get("backup_schedule_enabled") is True:
+            backup=prepare_backup(admin)
         p=launch(["/usr/bin/dumb-init","--","/usr/local/bin/openbao-ha"])
         c=wait_bao(p,Client)
         check(c.request("sys/seal-status")["sealed"] is True,"SEALED_RESTART")
         unseal(c,unseal_shares())
         mark("RESTART_QUORUM=PASS")
+        if backup is not None:qualify_backup(backup,p,admin)
         wait_alive(p)
 def gpg(home,*args,data=None):
     return cmd(["gpg","--homedir",str(home),"--batch","--pinentry-mode","loopback","--passphrase","",*args],data)
@@ -381,6 +495,11 @@ if __name__=="__main__":
     except Exception as e:
         # Never log response bodies, key values, traceback or command arguments.
         safe=str(e) if type(e) is RuntimeError and re.fullmatch(r"[A-Z0-9_]{1,80}",str(e)) else type(e).__name__
-        mark("FAIL="+safe);sys.exit(1)
+        mark("FAIL="+safe)
+        import traceback
+        for frame in traceback.extract_tb(e.__traceback__):
+            # Only file basename, function and line; no source line, locals or exception text.
+            mark("FRAME="+Path(frame.filename).name+":"+frame.name+":"+str(frame.lineno))
+        sys.exit(1)
     finally:
         for p in reversed(PROCESSES):stop(p)

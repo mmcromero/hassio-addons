@@ -34,7 +34,7 @@ def attempt(config_path):
     with open_private(config_path) as source:
         config = json.load(source)
     required = {"recipient", "staging", "ca", "destination", "mount_source"}
-    credentials = set(config) - required - {"alert_origin", "alert_ca"}
+    credentials = set(config) - required - {"alert_origin", "alert_ca", "interval_seconds"}
     check(required <= set(config) and credentials in ({"token_file"}, {"role_id_file", "secret_id_file"}))
     check(("alert_origin" in config) == ("alert_ca" in config))
     args = argparse.Namespace(enable=True, address="https://localhost:8200", keep=14)
@@ -101,12 +101,15 @@ def schedule(config_path, interval, stop):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("config", type=Path)
-    parser.add_argument("--interval", type=int, default=86400)
+    parser.add_argument("--interval", type=int, default=None)
     args = parser.parse_args()
     stop = Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: stop.set())
-    schedule(args.config, args.interval, stop)
+    with open_private(args.config) as source:
+        interval = json.load(source).get("interval_seconds", 86400)
+    check(type(interval) is int and 60 <= interval <= 86400)
+    schedule(args.config, args.interval if args.interval is not None else interval, stop)
 
 
 if __name__ == "__main__":

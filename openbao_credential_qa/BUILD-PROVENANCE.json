@@ -3,10 +3,10 @@
   "source_repository": "mmcromero/portal-governanca",
   "source_branch": "desenvolvimento",
   "source_commit": "6ea47266fd50b96dc90e332f1d77abed59d9a4d4",
-  "fixture_source_commit": "8a237491f1ee3294c049f3750a39a2650b65105b",
-  "addon_version": "0.1.0-test.6",
+  "fixture_source_commit": "a75ee04af9490d4eee13d334acb76027e5ec351b",
+  "addon_version": "0.1.0-test.7",
   "build_strategy": "Supervisor ARM64; separate QA slug and volume; original launcher preserved; QA manifest and wrapper tracked separately",
-  "validation": "prior build/startup evidence retained; candidate requires revalidation; diagnostic and QA PATH fix",
+  "validation": "candidate: prior integrated lifecycle PASS, scheduled backup qualification pending",
   "files": [
     {
       "path": "admin_runtime.py",
@@ -31,17 +31,15 @@
     },
     {
       "path": "backup_scheduler_test.py",
-      "git_blob_sha": "55cb30cb48fed5c66da1c3b151141847428cc8e8",
-      "size": 3378,
+      "git_blob_sha": "e433da3205f17f99194c3a07e8750612728c0f6f",
       "source_path": "addon-openbao/backup_scheduler_test.py",
-      "source_commit": "6ea47266fd50b96dc90e332f1d77abed59d9a4d4"
+      "source_commit": "a75ee04af9490d4eee13d334acb76027e5ec351b"
     },
     {
       "path": "backup_scheduler.py",
-      "git_blob_sha": "669a49a4f3d70363d27a16ec2ea38978f553f937",
-      "size": 4226,
+      "git_blob_sha": "01203f8c36c4e38866b7f42d2ddd955587d20ea8",
       "source_path": "addon-openbao/backup_scheduler.py",
-      "source_commit": "6ea47266fd50b96dc90e332f1d77abed59d9a4d4"
+      "source_commit": "a75ee04af9490d4eee13d334acb76027e5ec351b"
     },
     {
       "path": "bootstrap_credentials.py",
@@ -59,9 +57,9 @@
     },
     {
       "path": "config.yaml",
-      "git_blob_sha": "074730537131ede2709db5d829e6dc0662d74065",
+      "git_blob_sha": "7529448612dee81af758c20d8ca0942249413a01",
       "source_path": "qa/credential-package/bao/config.yaml",
-      "source_commit": "8a237491f1ee3294c049f3750a39a2650b65105b"
+      "source_commit": "a75ee04af9490d4eee13d334acb76027e5ec351b"
     },
     {
       "path": "contract_test.py",
@@ -135,9 +133,9 @@
     },
     {
       "path": "lab.py",
-      "git_blob_sha": "4ebe134c424cdf711d196d337373a718fe80b04c",
+      "git_blob_sha": "72d406db7f45337a7aa89b7b90082f2ffee1ff03",
       "source_path": "qa/credential-package/lab.py",
-      "source_commit": "8a237491f1ee3294c049f3750a39a2650b65105b"
+      "source_commit": "a75ee04af9490d4eee13d334acb76027e5ec351b"
     },
     {
       "path": "lease_identity_test.py",
