@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Issue #12: disposable HA integration fixture. Never run on an installed product."""
-import base64, hashlib, http.cookiejar, json, os, pwd, re, secrets, signal, socket, ssl, stat
+import base64, hashlib, json, os, pwd, re, secrets, signal, socket, ssl, stat
 import subprocess, sys, threading, time, urllib.error, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.cookiejar import CookieJar
 from pathlib import Path
 
 ROLE=sys.argv[1]
@@ -82,7 +83,7 @@ def http(ca,mutual=False,cookies=False):
     ctx=ssl.create_default_context(cafile=str(ca));ctx.minimum_version=ssl.TLSVersion.TLSv1_2
     if mutual:ctx.load_cert_chain(CERT,KEY)
     handlers=[urllib.request.ProxyHandler({}),NoRedirect(),urllib.request.HTTPSHandler(context=ctx)]
-    if cookies:handlers.append(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    if cookies:handlers.append(urllib.request.HTTPCookieProcessor(CookieJar()))
     return urllib.request.build_opener(*handlers)
 def call(client,url,body=None,headers=None,method=None,expected=(200,)):
     hdr={"Content-Type":"application/json",**(headers or {})}
