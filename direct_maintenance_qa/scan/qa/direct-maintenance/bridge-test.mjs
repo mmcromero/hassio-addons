@@ -1,0 +1,22 @@
+import assert from "node:assert/strict";
+import {createBridge} from "../../scripts/direct-kanban-stdio.mjs";
+let id="a".repeat(32),sid="b".repeat(64),fail=false;const events=[];
+const dispatch=createBridge(async(route,body)=>{
+ if(route.endsWith("/current"))return {lease_id:id,expires_at:900000};
+ events.push({lease:body.lease_id,session:body.session_id,method:body.message.method});
+ if(body.message.method==="initialize")return {status:200,session_id:sid,body:{result:{protocolVersion:"2025-11-25"}}};
+ if(body.message.method==="notifications/initialized")return {status:202,body:{}};
+ if(fail)throw Error("simulated lost response");
+ return {status:200,body:{jsonrpc:"2.0",id:body.message.id,result:{tools:[]}}};
+},()=>1000);
+const msg=(method,id,params={})=>({jsonrpc:"2.0",...(id!==undefined?{id}:{}),method,params});
+assert.equal((await dispatch(msg("initialize",1,{protocolVersion:"2025-11-25"}))).result.protocolVersion,"2025-11-25");
+await dispatch(msg("notifications/initialized"));await dispatch(msg("tools/list",2));
+id="c".repeat(32);sid="d".repeat(64);
+assert.deepEqual((await dispatch(msg("tools/list",3))).result,{tools:[]});
+assert.deepEqual(events.slice(-3).map(x=>x.method),["initialize","notifications/initialized","tools/list"]);
+assert(events.slice(-3).every(x=>x.lease===id));assert.equal(events.at(-1).session,sid);
+fail=true;
+assert.equal((await dispatch(msg("tools/call",4,{name:"kanban_move",arguments:{operationId:"test-12345"}}))).error.code,-32001);
+assert.equal(events.filter(x=>x.method==="tools/call").length,1);
+console.log("DIRECT_AGENT_BRIDGE_TEST=PASS");
