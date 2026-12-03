@@ -135,7 +135,7 @@ export function createPublicGateway(oauth,transport,{now=Date.now}={}){
  };
  return http.createServer((req,res)=>{handle(req,res).catch(()=>{if(!res.headersSent)send(res,503,{error:"unavailable"});else res.destroy()})});
 }
-export function createOwnerPanel(getOAuth,publicURL,{peer="172.30.32.2",now=Date.now,loginURL=()=>""}={}){
+export function createOwnerPanel(getOAuth,publicURL,{peer="172.30.32.2",now=Date.now,loginURL=()=>"",tailState=()=>""}={}){
  const nonces=new Map();
  return http.createServer(async(req,res)=>{
   try{
@@ -153,7 +153,7 @@ export function createOwnerPanel(getOAuth,publicURL,{peer="172.30.32.2",now=Date
     else if(p.action==="revoke"){oauth.revoke();result="<p>Conexão revogada.</p>"}else throw Error("ACTION");
    }else require(req.method==="GET");
    const ui=oauth?'<p>Endereço MCP: <code>'+escape(publicURL())+'</code></p><form method="post" action="'+escape(base)+'/"><input type="hidden" name="csrf" value="'+make()+'"><button name="action" value="pair">Gerar código de conexão</button><button name="action" value="revoke">Revogar conexão</button></form>':(loginURL()?'<p>Autorize somente o nó dedicado do Kanban:</p><p><a rel="noreferrer noopener" target="_blank" href="'+escape(loginURL())+'">Autorizar conexão Tailscale</a></p>':"<p>Entrada remota ainda não ativada.</p>");
-   return send(res,200,page("MCP Kanban",ui+result),{},"text/html; charset=utf-8");
+   return send(res,200,page("MCP Kanban","<p>"+escape(tailState())+"</p>"+ui+result),{},"text/html; charset=utf-8");
   }catch{return send(res,403,{error:"forbidden"})}
  });
 }
