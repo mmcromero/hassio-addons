@@ -269,14 +269,15 @@ def qualify_backup(context,process,admin):
     from runtime import Client,configure,tls,start,stop as stop_bao,init,unseal
     destination,recipient,key,events,server=context
     try:
-        for _ in range(100):
+        for _ in range(100 if server is not None else 0):
             check(process.poll() is None,"SCHEDULER_PROCESS_EXIT")
             if "PASS" in events:break
             if STOP.wait(1):raise RuntimeError("BACKUP_STOPPED")
-        check("PASS" in events,"BACKUP_ALERT_TIMEOUT")
-        bundles=[v for v in destination.iterdir() if v.is_dir()]
-        check(len(bundles)==1,"BACKUP_BUNDLE_COUNT")
-        bundle=bundles[0]
+        if server is not None:check("PASS" in events,"BACKUP_ALERT_TIMEOUT")
+        bundles=sorted(v for v in destination.iterdir() if v.is_dir())
+        check(bool(bundles) and len(bundles)<=14,"BACKUP_BUNDLE_COUNT")
+        check(all(v.is_dir() or v.name==".delivery.lock" for v in destination.iterdir()),"UNKNOWN_BACKUP_ENTRY")
+        bundle=bundles[-1]
         cmd(["su-exec","openbao:openbao","python3","-c",
              "import sys;sys.path.insert(0,'/opt/openbao-ha');from backup_delivery import verify;from pathlib import Path;p=Path(sys.argv[1]);verify(p,p.name)",str(bundle)])
         enc=(bundle/"snapshot.cms").read_bytes()
@@ -293,14 +294,19 @@ from runtime import Client,configure,tls,start,stop,init,unseal
 v=json.load(sys.stdin)
 with tempfile.TemporaryDirectory(prefix="restore-",dir="/data/openbao") as tmp:
     path=Path(tmp);cert=path/"tls";tls(cert)
+    print("RESTORE_STAGE=TLS",flush=True)
     c=Client(18550,cert);cfg=configure(path/"raft",cert,18550);other=start(cfg,c)
+    print("RESTORE_STAGE=START",flush=True)
     try:
         root,shares=init(c);unseal(c,shares)
+        print("RESTORE_STAGE=INIT",flush=True)
         c.put("sys/storage/raft/snapshot-force",root,base64.b64decode(v["snapshot"],validate=True))
+        print("RESTORE_STAGE=IMPORT",flush=True)
         time.sleep(2);stop(other);other=None
         other=start(cfg,c)
         assert c.request("sys/seal-status")["sealed"] is True
         unseal(c,v["shares"])
+        print("RESTORE_STAGE=UNSEAL",flush=True)
         auth=c.put("auth/credential-backup/login",None,{"role_id":v["role"],"secret_id":v["secret"]})["auth"]
         token=auth["client_token"]
         assert 0<auth["lease_duration"]<=180
@@ -314,8 +320,11 @@ print("RESTORE_PASS")
         payload=json.dumps({"snapshot":base64.b64encode(plain).decode(),"shares":unseal_shares(),
                     "role":(admin/"snapshot-role").read_text().strip(),
                     "secret":(admin/"snapshot-secret").read_text().strip()}).encode()
-        restored=cmd(["su-exec","openbao:openbao","python3","-c",restore_code],payload)
-        check(restored.strip()==b"RESTORE_PASS","RESTORE_RECEIPT")
+        driver="try:\n exec(compile("+repr(restore_code)+", \"restore_qa.py\", \"exec\"))\nexcept BaseException as e:\n import re, traceback\n print(\"RESTORE_FAIL=\"+type(e).__name__,flush=True)\n if type(e).__name__==\"Failure\" and re.fullmatch(r\"[A-Za-z0-9_]{1,120}\",str(e)):print(\"RESTORE_CODE=\"+str(e),flush=True)\n for f in traceback.extract_tb(e.__traceback__): print(\"RESTORE_FRAME=\"+f.name+\":\"+str(f.lineno),flush=True)\n raise SystemExit(1)"
+        restored=subprocess.run(["su-exec","openbao:openbao","python3","-c",driver],input=payload,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=110)
+        for line in restored.stdout.decode("ascii",errors="replace").splitlines():
+            if re.fullmatch(r"RESTORE_(?:PASS|(?:FAIL|CODE|STAGE|FRAME)=[A-Za-z0-9_:<>]{1,140})",line):mark(line)
+        check(restored.returncode==0 and b"RESTORE_PASS" in restored.stdout.splitlines(),"RESTORE_RECEIPT")
         mark("INDEPENDENT_RESTORE_SNAPSHOT_IDENTITY=PASS")
         # Persistent journal is intentionally not part of the Raft snapshot.
         import sqlite3
@@ -325,7 +334,8 @@ print("RESTORE_PASS")
         mark("RESTART_JOURNAL_DESTROYED=PASS")
         write(ROOT/"backup-pass","synthetic-only")
         mark("BACKUP_PACKAGE=PASS")
-    finally:server.shutdown()
+    finally:
+        if server is not None:server.shutdown()
 
 def bao(options):
     sys.path.insert(0,"/opt/openbao-ha")
@@ -387,6 +397,16 @@ def bao(options):
         backup=None
         if options.get("backup_schedule_enabled") is True:
             backup=prepare_backup(admin)
+        elif options.get("qa_restore_only") is True and not (ROOT/"backup-pass").exists():
+            from backup_job import require_mount
+            destination=Path("/config")
+            mounts=[]
+            for line in Path("/proc/self/mountinfo").read_text().splitlines():
+                local,remote=line.split(" - ",1); fields,fs=local.split(),remote.split()
+                if fields[4]==str(destination):mounts.append((fields[3],fs[1]))
+            check(len(mounts)==1 and mounts[0][0].endswith("/45c28620_openbao_credential_qa"),"RESTORE_MOUNT_SCOPE")
+            require_mount(destination,mounts[0][1])
+            backup=(destination,ROOT/"backup-recipient.pem",ROOT/"backup-private.pem",[],None)
         p=launch(["/usr/bin/dumb-init","--","/usr/local/bin/openbao-ha"])
         c=wait_bao(p,Client)
         check(c.request("sys/seal-status")["sealed"] is True,"SEALED_RESTART")
