@@ -67,11 +67,17 @@ def write_private(directory_fd, name, data):
     os.fsync(directory_fd)
 
 
-def initialize(client, directory, share_keys, root_key, threshold):
-    check(3 <= len(share_keys) <= 5 and 2 <= threshold < len(share_keys))
+def initialize(client, directory, share_keys, root_key, threshold, *, single_owner=False):
+    if single_owner:
+        check(len(share_keys) == threshold == 1)
+    else:
+        check(3 <= len(share_keys) <= 5 and 2 <= threshold < len(share_keys))
     keys = [public_key(path) for path in (*share_keys, root_key)]
     digests = [primary_key_digest(key) for key in keys]
-    check(len(set(digests)) == len(digests))
+    if single_owner:
+        check(len(set(digests)) == 1)
+    else:
+        check(len(set(digests)) == len(digests))
     payload = {
         "secret_shares": len(share_keys), "secret_threshold": threshold,
         "pgp_keys": [base64.b64encode(key).decode("ascii") for key in keys[:-1]],
@@ -106,11 +112,12 @@ def main():
     parser.add_argument("--share-key", type=Path, action="append", required=True)
     parser.add_argument("--root-key", type=Path, required=True)
     parser.add_argument("--threshold", type=int, required=True)
+    parser.add_argument("--single-owner", action="store_true", help="Explicit owner-only 1/1 recovery; same public key for share and initial root")
     args = parser.parse_args()
     try:
         check(args.enable)
         initialize(Client(8200, args.ca_directory), args.custody_directory,
-                   args.share_key, args.root_key, args.threshold)
+                   args.share_key, args.root_key, args.threshold, single_owner=args.single_owner)
     except Exception:
         print("OPENBAO_CUSTODY_INIT=FAIL_CHECK_INIT_AND_INTENT", flush=True)
         return 1

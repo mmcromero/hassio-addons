@@ -1,10 +1,10 @@
 {
   "source_repository": "mmcromero/portal-governanca",
   "source_branch": "desenvolvimento",
-  "source_commit": "45c1c20f7d556db453f95fd61ee4867bb066d6ff",
+  "source_commit": "829070e04f0644ae4baac258b200f9022c815120",
   "source_path": "addon-openbao",
-  "candidate": "0.1.0-test.18",
-  "validation": "Service JWT identity ARM64 physical PASS; risk gate scan/build pending; disabled by default",
+  "candidate": "0.1.0-test.19",
+  "validation": "Single owner explicit opt-in; QA required",
   "security_review": {
     "method": "Git blob source comparison; no new complete secret scanner receipt",
     "baseline_commit": "739c40d8b14baf6861528b39dae08b920624d1c1"
@@ -57,7 +57,7 @@
     },
     {
       "path": "config.yaml",
-      "git_blob_sha": "3360a09a4970ae9c26e1b06283b0689b416835ae",
+      "git_blob_sha": "edf4beabced332ab4da3a59fd442a7737addb758",
       "size": 808
     },
     {
@@ -142,8 +142,8 @@
     },
     {
       "path": "init_custody.py",
-      "git_blob_sha": "c5e1afb3b9c62df73f43eb24a04c1c13452632d5",
-      "size": 4698
+      "git_blob_sha": "3fe45ddb8d644d5f587ab68c52a46a69ac037fcd",
+      "size": 5058
     },
     {
       "path": "lease_identity_test.py",
