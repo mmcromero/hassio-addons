@@ -141,13 +141,20 @@ def main():
                             rows=api(url,key=wk)['data']
                             for row in rows:
                                 if row['id'] not in before and row['status'] not in ('new','running','waiting','unknown'):
-                                    gate(row['status']=='success','SCHEDULE_EXECUTION_'+row['status'])
                                     ex=api('/api/v1/executions/'+row['id']+'?includeData=true',key=wk)
+                                    if row['status']!='success':
+                                        e=ex.get('data',{}).get('resultData',{}).get('error',{})
+                                        raw=json.dumps(e).lower()
+                                        terms=[('REFUSED','econnrefused'),('CERT','certificate'),('TLS','tls'),('CREDENTIAL','credential'),('HOST','hostname'),('SSRF','ssrf'),('BLOCKED','blocked'),('TIMEOUT','timeout'),('MISSING','missing'),('UNDEFINED','undefined'),('PERMISSION','permission'),('AUTH','authorization'),('NODE','node'),('UNTRUSTED','self signed')]
+                                        mark('SCHEDULE_FAILURE status='+row['status']+' hints='+','.join(name for name,term in terms if term in raw))
+                                    gate(row['status']=='success','SCHEDULE_EXECUTION_'+row['status'])
                                     return ex['data']['resultData']['runData']['Test'][0]['data']['main'][0][0]['json']
                             time.sleep(.5)
                         raise RuntimeError('SCHEDULE_EXECUTION_TIMEOUT')
                     finally:
+                        saved=STAGE
                         api('/api/v1/workflows/'+wid+'/unpublish',{},key=wk)
+                        globals()['STAGE']=saved
                 baseline=workflow({'parameters':{},'type':'n8n-nodes-base.noOp','typeVersion':1},{})
                 once(baseline);mark('STANDARD_SCHEDULE=PASS')
                 hook=workflow({'parameters':{},'type':'CUSTOM.pullQa','typeVersion':1},{'pullQaApi':{'id':identmeta['id'],'name':identmeta['name']}})
@@ -167,7 +174,7 @@ def main():
             def probe(credential_id,token,expected):
                 if REAL:
                     meta=api('/api/v1/credentials/'+credential_id,key=authkey)
-                    h=workflow({'type':'n8n-nodes-base.httpRequest','typeVersion':4.2,'parameters':{'url':'https://localhost:18448/use','authentication':'genericCredentialType','genericAuthType':'httpHeaderAuth','options':{'response':{'response':{'neverError':True,'fullResponse':True}}}}},{'httpHeaderAuth':{'id':credential_id,'name':meta['name']}})
+                    h=workflow({'type':'n8n-nodes-base.httpRequest','typeVersion':4.2,'parameters':{'url':'https://127.0.0.1:18448/use','authentication':'genericCredentialType','genericAuthType':'httpHeaderAuth','options':{'response':{'response':{'neverError':True,'fullResponse':True}}}}},{'httpHeaderAuth':{'id':credential_id,'name':meta['name']}})
                     gate(once(h)['statusCode']==expected,'REAL_USE_STATUS');return h
                 gate(('Bearer '+token in grants)==(expected==200),'MOCK_USE_STATUS');return None
             probe(cid,token,200);mark('USE=PASS')

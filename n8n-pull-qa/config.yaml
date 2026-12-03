@@ -1,6 +1,6 @@
 {
   "name": "Fábrica de Ideias - n8n Pull QA",
-  "version": "0.1.0-test.4",
+  "version": "0.1.0-test.5",
   "slug": "n8n_pull_qa",
   "description": "Disposable synthetic n8n node viability test, no production data",
   "arch": [
