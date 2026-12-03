@@ -23,6 +23,12 @@ def api(path,body=None,method=None,key=None,expected=(200,201)):
     try:
         with browser.open(req,timeout=30) as r: status=r.status; raw=r.read(1048576)
     except urllib.error.HTTPError as e:status=e.code;raw=e.read(1048576)
+    if status not in expected and REAL and not path.startswith('/healthz'):
+        # Only fixed categorical hints; never output response bodies or secrets.
+        lower=raw.lower()
+        hints=[name for name,term in [('UNKNOWN_NODE',b'unknown node'),('UNRECOGNIZED_NODE',b'unrecognized node'),('CREDENTIAL',b'credential'),('VALIDATION',b'validation'),('PUBLISH',b'publish'),('INTERNAL_ERROR',b'internal server error'),('NOT_FOUND',b'not found'),('PERMISSION',b'permission'),('UNAUTHORIZED',b'unauthorized')] if term in lower]
+        route='WORKFLOW_PUBLISH' if path.endswith('/publish') else 'WORKFLOW_CREATE' if path=='/api/v1/workflows' else 'WEBHOOK' if path.startswith('/webhook/') else 'OTHER'
+        mark('API_DIAGNOSTIC route='+route+' status='+str(status)+' hints='+','.join(hints))
     gate(status in expected,'API_STATUS_'+str(status));return json.loads(raw or b'{}')
 class Server(ThreadingHTTPServer):
     daemon_threads=True
@@ -90,7 +96,7 @@ def main():
                 nroot=root/'n8n';nroot.mkdir();extensions=root/'extensions';extensions.mkdir()
                 for name in ('PullQa.node.js','PullQaApi.credentials.js'):(extensions/name).write_bytes((HERE/name).read_bytes())
                 # QA only: no imported HA options, volumes, community packages or keys.
-                env={'PATH':os.environ['PATH'],'HOME':str(nroot),'N8N_USER_FOLDER':str(nroot),'N8N_HOST':'localhost','N8N_LISTEN_ADDRESS':'127.0.0.1','N8N_PORT':'45678','N8N_PROTOCOL':'http','N8N_SECURE_COOKIE':'false','N8N_CUSTOM_EXTENSIONS':str(extensions),'N8N_ENCRYPTION_KEY':secrets.token_hex(32),'NODE_ENV':'production','NODE_EXTRA_CA_CERTS':str(root/'ca.pem'),'N8N_DIAGNOSTICS_ENABLED':'false','N8N_VERSION_NOTIFICATIONS_ENABLED':'false','N8N_TEMPLATES_ENABLED':'false','N8N_PERSONALIZATION_ENABLED':'false','N8N_COMMUNITY_PACKAGES_ENABLED':'false','N8N_LOG_LEVEL':'error','N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS':'true','N8N_RUNNERS_ENABLED':'false','NODE_OPTIONS':'--max-old-space-size=768'}
+                env={'PATH':os.environ['PATH'],'HOME':str(nroot),'N8N_USER_FOLDER':str(nroot),'N8N_HOST':'localhost','N8N_LISTEN_ADDRESS':'127.0.0.1','N8N_PORT':'45678','N8N_PROTOCOL':'http','N8N_SECURE_COOKIE':'false','N8N_CUSTOM_EXTENSIONS':str(extensions),'N8N_ENCRYPTION_KEY':secrets.token_hex(32),'NODE_ENV':'production','NODE_EXTRA_CA_CERTS':str(root/'ca.pem'),'N8N_DIAGNOSTICS_ENABLED':'false','N8N_VERSION_NOTIFICATIONS_ENABLED':'false','N8N_TEMPLATES_ENABLED':'false','N8N_PERSONALIZATION_ENABLED':'false','N8N_COMMUNITY_PACKAGES_ENABLED':'false','N8N_LOG_LEVEL':'warn','N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS':'true','N8N_RUNNERS_ENABLED':'false','EXECUTIONS_DATA_SAVE_ON_ERROR':'all','EXECUTIONS_DATA_SAVE_ON_SUCCESS':'all','EXECUTIONS_DATA_SAVE_ON_PROGRESS':'true','EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS':'true','NODE_OPTIONS':'--max-old-space-size=768'}
                 # Public cert and synthetic data accessible only inside this temporary fixture.
                 uid=int(cmd(['id','-u','qa']).decode());gid=int(cmd(['id','-g','qa']).decode());os.chown(root,uid,gid)
                 for path in [nroot,extensions,*extensions.iterdir(),root/'ca.pem']:os.chown(path,uid,gid)
@@ -121,8 +127,10 @@ def main():
                 identmeta=api('/api/v1/credentials',{'name':'Disposable pull identity','type':'pullQaApi','data':ident},key=authkey);gate(bool(identmeta['id']),'CUSTOM_CREDENTIAL_LOAD');mark('CUSTOM_CREDENTIAL_LOAD=PASS')
                 def workflow(node,credentials):
                     hook=secrets.token_hex(8); name='Disposable '+hook
-                    graph={'name':name,'nodes':[{'parameters':{'httpMethod':'POST','path':hook,'responseMode':'lastNode'},'id':'trigger','name':'Trigger','webhookId':hook,'type':'n8n-nodes-base.webhook','typeVersion':2,'position':[0,0]},dict(node,id='test',name='Test',position=[200,0],credentials=credentials)],'connections':{'Trigger':{'main':[[{'node':'Test','type':'main','index':0}]]}},'settings':{'saveDataErrorExecution':'all','saveDataSuccessExecution':'all','saveExecutionProgress':True,'saveManualExecutions':True}}
-                    created=api('/api/v1/workflows',graph,key=wk);wid=created['id'];published=api('/api/v1/workflows/'+wid+'/publish',{},key=wk);gate(bool(published.get('activeVersionId')),'WORKFLOW_PUBLISH');workflows.append(wid);return hook
+                    graph={'name':name,'nodes':[{'parameters':{'httpMethod':'POST','path':hook,'responseMode':'lastNode'},'id':'trigger','name':'Trigger','webhookId':hook,'type':'n8n-nodes-base.webhook','typeVersion':2,'position':[0,0]},dict(node,id='test',name='Test',position=[200,0],credentials=credentials)],'connections':{'Trigger':{'main':[[{'node':'Test','type':'main','index':0}]]}},'settings':{}}
+                    created=api('/api/v1/workflows',graph,key=wk);wid=created['id'];mark('WORKFLOW_CREATE=PASS')
+                    published=api('/api/v1/workflows/'+wid+'/publish',{},key=wk);gate(bool(published.get('activeVersionId')),'WORKFLOW_PUBLISH');mark('WORKFLOW_PUBLISH=PASS')
+                    workflows.append(wid);time.sleep(1);return hook
                 hook=workflow({'parameters':{},'type':'CUSTOM.pullQa','typeVersion':1},{'pullQaApi':{'id':identmeta['id'],'name':identmeta['name']}})
                 def node(ident_unused=None):return api('/webhook/'+hook,{})
             else:
@@ -164,6 +172,10 @@ def main():
             mark('RESULT=PASS scope='+('real_n8n_arm64_synthetic_tls_peer' if REAL else 'mock_api_synthetic_tls_peer'))
         finally:
             monstop.set()
+            if REAL and log and log.exists():
+                raw=log.read_bytes().lower()
+                hints=[name for name,term in [('CUSTOM_NODE_SKIPPED',b'skipping custom node'),('UNKNOWN_NODE',b'unknown node'),('UNRECOGNIZED_NODE',b'unrecognized node'),('SQLITE_LOCKED',b'database is locked'),('ORIGIN',b'origin'),('CREDENTIAL',b'credential'),('WORKFLOW',b'workflow'),('TYPEERROR',b'typeerror'),('REFERENCEERROR',b'referenceerror'),('TLS_ERROR',b'certificate')] if term in raw]
+                mark('RUNTIME_DIAGNOSTIC hints='+','.join(hints))
             if p and p.poll() is None:os.killpg(p.pid,signal.SIGTERM);p.wait(timeout=30)
             for s in servers:
                 try:s.shutdown();s.server_close()
