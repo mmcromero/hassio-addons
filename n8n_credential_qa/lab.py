@@ -381,6 +381,11 @@ if __name__=="__main__":
     except Exception as e:
         # Never log response bodies, key values, traceback or command arguments.
         safe=str(e) if type(e) is RuntimeError and re.fullmatch(r"[A-Z0-9_]{1,80}",str(e)) else type(e).__name__
-        mark("FAIL="+safe);sys.exit(1)
+        mark("FAIL="+safe)
+        import traceback
+        for frame in traceback.extract_tb(e.__traceback__):
+            # Only file basename, function and line; no source line, locals or exception text.
+            mark("FRAME="+Path(frame.filename).name+":"+frame.name+":"+str(frame.lineno))
+        sys.exit(1)
     finally:
         for p in reversed(PROCESSES):stop(p)

@@ -3,16 +3,16 @@
   "source_repository": "mmcromero/portal-governanca",
   "source_branch": "desenvolvimento",
   "source_commit": "6ea47266fd50b96dc90e332f1d77abed59d9a4d4",
-  "fixture_source_commit": "60cc4cb744cf46f1d3de86bd0411f6fa3c872341",
-  "addon_version": "0.1.0-test.3",
+  "fixture_source_commit": "29d83535ae285456ffc541f784b0df2382c159f1",
+  "addon_version": "0.1.0-test.4",
   "build_strategy": "Supervisor ARM64; separate QA slug and volume; original launcher preserved; QA manifest and wrapper tracked separately",
-  "validation": "candidate: targeted correction of observed permission/library failure; runtime verification pending",
+  "validation": "candidate: sanitized diagnostic coordinates; prior native build passed; enabled runtime failed AttributeError",
   "files": [
     {
       "path": "config.yaml",
-      "git_blob_sha": "b43c4911f84bb604a8f4dfe64083a96cf73fcb8b",
+      "git_blob_sha": "8eaeac556b80296d83b0edadc37f6fa6845876d2",
       "source_path": "qa/credential-package/n8n/config.yaml",
-      "source_commit": "60cc4cb744cf46f1d3de86bd0411f6fa3c872341"
+      "source_commit": "29d83535ae285456ffc541f784b0df2382c159f1"
     },
     {
       "path": "Dockerfile",
@@ -29,9 +29,9 @@
     },
     {
       "path": "lab.py",
-      "git_blob_sha": "4ebe134c424cdf711d196d337373a718fe80b04c",
+      "git_blob_sha": "9122d40657676d7e5236d261fe899df81bee48f0",
       "source_path": "qa/credential-package/lab.py",
-      "source_commit": "8a237491f1ee3294c049f3750a39a2650b65105b"
+      "source_commit": "29d83535ae285456ffc541f784b0df2382c159f1"
     },
     {
       "path": "logo.png",
