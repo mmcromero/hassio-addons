@@ -1,0 +1,30 @@
+{
+  "name": "Fábrica de Ideias - MCP Kanban",
+  "version": "0.1.0-test.2",
+  "slug": "kanban_chatgpt_gateway",
+  "description": "Entrada OAuth do ChatGPT para o consumidor direto, sem portas no host",
+  "url": "https://github.com/mmcromero/portal-governanca/issues/17",
+  "arch": [
+    "aarch64"
+  ],
+  "startup": "application",
+  "boot": "manual",
+  "init": false,
+  "ingress": true,
+  "ingress_port": 8099,
+  "panel_admin": true,
+  "options": {
+    "funnel_enabled": false,
+    "consumer_cert": "",
+    "consumer_sha256": "",
+    "prepare_tunnel": false
+  },
+  "schema": {
+    "funnel_enabled": "bool",
+    "consumer_cert": "str?",
+    "consumer_sha256": "str?",
+    "prepare_tunnel": "bool"
+  },
+  "panel_title": "MCP Kanban",
+  "panel_icon": "mdi:view-column"
+}
