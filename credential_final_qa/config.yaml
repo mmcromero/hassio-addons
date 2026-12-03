@@ -1,0 +1,16 @@
+{
+  "name": "Fábrica de Ideias - Credential Final QA",
+  "slug": "credential_final_qa",
+  "version": "0.1.0-test.3",
+  "description": "Single owner and ChatGPT gateway tests; disposable synthetic data only",
+  "url": "https://github.com/mmcromero/portal-governanca/issues/17",
+  "arch": [
+    "aarch64"
+  ],
+  "startup": "application",
+  "boot": "manual",
+  "init": false,
+  "ingress": false,
+  "options": {},
+  "schema": {}
+}
