@@ -1,3 +1,4 @@
+import {runCredentialOperation} from "./api/client";
 import '@mmcromero/ds-tokens/css';
 import '@mmcromero/ds-components/styles.css';
 import '@mmcromero/ds-components';
@@ -1227,7 +1228,7 @@ async function saveCredentialForm(form: HTMLFormElement) {
     credentialsDraft = null;
     credentialsFormOpen = false;
     credentialsMessage = result.action === 'created'
-      ? 'Credencial cadastrada no catálogo. O valor secreto permanece no Vaultwarden.'
+      ? 'Credencial cadastrada no catálogo. Guarde o valor no provedor autorizado.'
       : 'Metadados da credencial atualizados.';
     try {
       credentialsSnapshot = await getCredentialCatalog(contextProjectId || undefined);
@@ -1800,6 +1801,50 @@ function render() {
   main.querySelector<HTMLDetailsElement>('.credential-editor')?.addEventListener('toggle', event => {
     credentialsFormOpen = (event.currentTarget as HTMLDetailsElement).open;
   });
+  const operationForm = main.querySelector<HTMLFormElement>('[data-credential-operation]');
+  function updateCredentialOperationFields() {
+    if (!operationForm) return;
+    const operation = (operationForm.elements.namedItem('operation') as HTMLSelectElement).value;
+    const policy = ['register_consumer','authorize_consumer','suspend_consumer'];
+    const fields: Record<string, boolean> = {
+      contract: operation !== 'contracts',
+      project: operation === 'register_consumer',
+      lease_id: !['contracts','issue','lookup',...policy].includes(operation),
+      operation_id: ['issue','renew','rotate','lookup'].includes(operation),
+    };
+    for (const label of operationForm.querySelectorAll<HTMLElement>('[data-operation-field]')) {
+      const field = label.dataset.operationField!;
+      const input = label.querySelector('input')!;
+      input.disabled = label.hidden = !fields[field];
+      input.required = fields[field] && (field !== 'operation_id' || operation === 'lookup');
+    }
+  }
+  operationForm?.querySelector('select[name=operation]')?.addEventListener('change', updateCredentialOperationFields);
+  updateCredentialOperationFields();
+  operationForm?.addEventListener('submit', async event => {
+    event.preventDefault();
+    const fields = new FormData(operationForm);
+    const read = (name:string) => String(fields.get(name) ?? '');
+    const operation = read('operation');
+    const request = {operation, reauth:read('reauth')} as Record<string,string>;
+    (operationForm.elements.namedItem('reauth') as HTMLInputElement).value = '';
+    if (operation !== 'contracts') request.contract = read('contract').trim();
+    if (operation === 'register_consumer') request.project = read('project').trim();
+    if (!['contracts','issue','lookup','register_consumer','authorize_consumer','suspend_consumer'].includes(operation)) request.lease_id = read('lease_id').trim();
+    if (['issue','renew','rotate','lookup'].includes(operation)) {
+      const id = operationForm.elements.namedItem('operation_id') as HTMLInputElement;
+      if (operation !== 'lookup') id.value ||= crypto.randomUUID().replaceAll('-', '');
+      request.operation_id = id.value;
+    }
+    const submit = operationForm.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const output = operationForm.querySelector<HTMLOutputElement>('[data-credential-result]')!;
+    submit.disabled = true;
+    output.textContent = 'Processando…';
+    try { output.textContent = JSON.stringify(await runCredentialOperation(request)); }
+    catch { output.textContent = 'Operação recusada ou indeterminada. Preserve o ID para consultar o estado.'; }
+    finally { submit.disabled = false; }
+  });
+
   const credentialForm = main.querySelector<HTMLFormElement>('[data-credential-form]');
   credentialForm?.addEventListener('submit', event => {
     event.preventDefault();

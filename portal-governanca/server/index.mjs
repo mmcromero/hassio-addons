@@ -1,14 +1,17 @@
 import http from "node:http";
+import https from "node:https";
 import {readFile,stat} from "node:fs/promises";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {timingSafeEqual} from "node:crypto";
+import {createHash,timingSafeEqual} from "node:crypto";
 import {createGitHubClient} from "./github.mjs";
 import {createProjectKanbanClient} from "./kanban.mjs";
 import {createAgentJournal} from "./kanban-agent.mjs";
 import {createKanbanMcpHandler,readKanbanGrants,parseKanbanGrants} from "./kanban-mcp.mjs";
 import {createN8nClient} from "./n8n.mjs";
 import {createLedger} from "./ledger.mjs";
+import {configureCredentialAdmin,readPrivate} from "./credential-admin.mjs";
+import {createCredentialProof} from "./credential-proof.mjs";
 import {createCredentialCatalog} from "./credential-catalog.mjs";
 import {createRunnerBridge} from "./runner-bridge.mjs";
 import {filterUnrecordedAgentEvents} from "./agent-events.mjs";
@@ -27,18 +30,76 @@ const haConfig=JSON.parse(await readFile(path.join(ROOT,"config/home-assistant-a
 const haMappings=new Map((haConfig.mappings||[]).map(item=>[item.slug,item]));
 const github=createGitHubClient({token:process.env.GITHUB_TOKEN||"",writeToken:process.env.GITHUB_WRITE_TOKEN||"",cacheMs:5*60_000,cacheFilePath:process.env.PORTAL_GITHUB_CACHE_PATH||"/data/portfolio-snapshot.json"});
 const projectKanban=createProjectKanbanClient({projectsToken:process.env.GITHUB_PROJECTS_TOKEN||"",issuesToken:process.env.GITHUB_TOKEN||"",getPortfolio:()=>github.getPortfolio(registry.projects||[],{force:false}),getAgentPortfolio:()=>github.discoverProjects()});
+const credentialAdmin=await configureCredentialAdmin(process.env).catch(()=>{
+ console.warn("[credential-admin] disabled: invalid private transport configuration");
+ return null;
+});
+const kanbanTlsRequested=process.env.PORTAL_KANBAN_MCP_TLS_ENABLED==="true";
+const managedGrants=process.env.PORTAL_KANBAN_MCP_MANAGED_GRANTS==="true";
 // Off by default. HA startup accepts only hash grants from Supervisor options.
 const kanbanGrantPath=process.env.PORTAL_KANBAN_MCP_GRANTS_PATH||"";
+const kanbanProof=managedGrants?createCredentialProof():null;
+let readMcpGrants=null;
 let kanbanMcp=null;
 if(process.env.PORTAL_KANBAN_MCP_ENABLED==="true"||(!ingressMode&&kanbanGrantPath)){
  try{
-  const grantText=process.env.PORTAL_KANBAN_MCP_GRANTS_JSON||"";
-  const loadGrants=ingressMode?async()=>parseKanbanGrants(grantText):kanbanGrantPath?()=>readKanbanGrants(kanbanGrantPath):async()=>parseKanbanGrants(grantText);
-  const grants=await loadGrants();
-  if(!grants.some(g=>g.expiresAt>Date.now()))throw Error("NO_ACTIVE_GRANTS");
-  kanbanMcp=createKanbanMcpHandler({domain:projectKanban.agentDomain(createAgentJournal(process.env.PORTAL_KANBAN_MCP_JOURNAL_DIR||"/data/kanban-agent-journal")),loadGrants,readJson,sendJson:json});
+  const grantText=process.env.PORTAL_KANBAN_MCP_GRANTS_JSON||(managedGrants?'{"version":1,"grants":[]}':"");
+  const staticGrants=ingressMode?async()=>parseKanbanGrants(grantText):kanbanGrantPath?()=>readKanbanGrants(kanbanGrantPath):async()=>parseKanbanGrants(grantText);
+  if(managedGrants&&(!kanbanTlsRequested||!credentialAdmin))throw Error("MANAGED_GRANTS_TRANSPORT");
+  const loadGrants=managedGrants?async()=>{
+   const dynamic=parseKanbanGrants(JSON.stringify(await credentialAdmin.readGrants()));
+   return [...await staticGrants(),...dynamic];
+  }:staticGrants;
+  if(managedGrants)await staticGrants();
+  else if((ingressMode||!kanbanGrantPath)&&!(await loadGrants()).some(g=>g.expiresAt>Date.now()))throw Error("NO_ACTIVE_GRANTS");
+  readMcpGrants=loadGrants;
+  kanbanMcp=createKanbanMcpHandler({domain:projectKanban.agentDomain(createAgentJournal(process.env.PORTAL_KANBAN_MCP_JOURNAL_DIR||"/data/kanban-agent-journal")),loadGrants,readJson,sendJson:(res,status,value,headers)=>{
+   if(kanbanProof&&res.req.socket.encrypted)kanbanProof.observe(res.req,status);
+   json(res,status,value,headers);
+  }});
   console.log("[kanban-mcp] enabled, scoped grants configured");
  }catch{console.warn("[kanban-mcp] disabled: grant configuration invalid or inactive");}
+}
+if(kanbanTlsRequested&&kanbanMcp){
+ try{
+  const directory=process.env.PORTAL_CREDENTIAL_ADMIN_DIRECTORY;
+  const [cert,key]=await Promise.all(["mcp-server.pem","mcp-server-key.pem"].map(
+   name=>readPrivate(path.join(directory,name),65536)));
+  let proofOptions={};
+  let proofFingerprint=null;
+  if(kanbanProof){
+   // The proof client uses the same authority as the OpenBao admin service.
+   const proofCA=await readPrivate(path.join(directory,"proof-ca.pem"),65536);
+   proofFingerprint=(await readPrivate(path.join(directory,"proof-fingerprint"),128)).toString("ascii").trim();
+   if(!/^[a-f0-9]{64}$/.test(proofFingerprint))throw Error("MCP_PROOF_CERT");
+   proofOptions={ca:proofCA,requestCert:true,rejectUnauthorized:false};
+  }
+  const tlsMcp=https.createServer({cert,key,minVersion:"TLSv1.2",...proofOptions},async(req,res)=>{
+   if(kanbanProof&&req.url==="/v1/credential-proof"){
+    const peerCert=req.socket.getPeerCertificate().raw;
+    if(req.method!=="POST"||req.headers.origin!==undefined||!req.socket.authorized||!peerCert||
+       createHash("sha256").update(peerCert).digest("hex")!==proofFingerprint){
+     json(res,403,{error:"PROOF_FORBIDDEN"});
+     return;
+    }
+    try{
+     const value=await kanbanProof.verify(await readJson(req,4096),readMcpGrants);
+     json(res,value?200:409,value??{error:"PROOF_NOT_OBSERVED"});
+    }catch{json(res,503,{error:"PROOF_UNAVAILABLE"});}
+    return;
+   }
+   const peer=req.socket.remoteAddress||"";
+   if(req.url!=="/internal/kanban-mcp"||req.headers["x-ingress-path"]!==undefined||
+      !isKanbanMcpPeer(peer,{allowN8n:ingressMode&&process.env.PORTAL_KANBAN_MCP_ALLOW_N8N==="true",
+       n8nPeer:process.env.N8N_INTERNAL_PEER||""})){
+    text(res,404,"Not found");
+    return;
+   }
+   await kanbanMcp(req,res);
+  });
+  tlsMcp.on("error",()=>console.warn("[kanban-mcp] TLS listener unavailable"));
+  tlsMcp.listen(8444,HOST);
+ }catch{console.warn("[kanban-mcp] TLS configuration invalid");}
 }
 const n8n=createN8nClient({baseUrl:process.env.N8N_BASE_URL||"",apiKey:process.env.N8N_API_KEY||""});
 const ledger=createLedger({filePath:process.env.PORTAL_LEDGER_PATH||"/data/portal-ledger.ndjson"});
@@ -193,7 +254,7 @@ const server=http.createServer(async(req,res)=>{
  if(rawPath==="/healthz"&&isLoopbackPeer(peer)){text(res,200,"ok");return;}
  // This new service endpoint is not an Ingress or browser API. No forwarded peer is trusted.
  if(rawPath==="/internal/kanban-mcp"){
-  if(!kanbanMcp||!isKanbanMcpPeer(peer,{allowN8n:ingressMode&&process.env.PORTAL_KANBAN_MCP_ALLOW_N8N==="true",n8nPeer:n8nInternalPeer})||req.headers["x-ingress-path"]!==undefined||req.headers.origin!==undefined||requestUrl.search){text(res,404,"Not found");return;}
+  if(kanbanTlsRequested||!kanbanMcp||!isKanbanMcpPeer(peer,{allowN8n:ingressMode&&process.env.PORTAL_KANBAN_MCP_ALLOW_N8N==="true",n8nPeer:n8nInternalPeer})||req.headers["x-ingress-path"]!==undefined||req.headers.origin!==undefined||requestUrl.search){text(res,404,"Not found");return;}
   await kanbanMcp(req,res);return;
  }
  const internalAgentEventRequest=rawPath==="/internal/agent-events"&&req.method==="POST"&&ingressMode&&isN8nPeer(peer,n8nInternalPeer);
@@ -363,10 +424,21 @@ const server=http.createServer(async(req,res)=>{
   if(projectId&&!/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/.test(projectId)){json(res,400,{error:{code:"INVALID_PROJECT_FILTER",message:"Filtro de projeto inválido."}});return;}
   try{json(res,200,await ledger.list({projectId}));}catch(error){json(res,error.status||503,{error:{code:error.code||"LEDGER_UNAVAILABLE",message:error.message}});}return;
  }
+ if(pathname==="/api/v1/credentials/admin"&&req.method==="POST"){
+  if(!credentialAdmin){json(res,404,{error:{code:"ADMIN_DISABLED"}});return;}
+  if(!sameOrigin(req)||!(ingressMode?isIngressPeer(peer):isLoopbackPeer(peer))){
+   json(res,403,{error:{code:"ADMIN_FORBIDDEN"}});return;
+  }
+  try{
+   const result=await credentialAdmin(await readJson(req,4096));
+   json(res,result.status,result.data??{error:{code:result.error}});
+  }catch{json(res,503,{error:{code:"ADMIN_UNAVAILABLE_RECONCILE"}});}
+  return;
+ }
  if(pathname==="/api/v1/credentials"&&req.method==="GET"){
   const projectId=requestUrl.searchParams.get("project")||null;
   if(projectId&&!/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/.test(projectId)){json(res,400,{error:{code:"INVALID_PROJECT_FILTER",message:"Filtro de projeto inválido."}});return;}
-  try{json(res,200,await credentials.list({projectId,status:requestUrl.searchParams.get("status")||null,type:requestUrl.searchParams.get("type")||null,q:requestUrl.searchParams.get("q")||""}));}
+  try{json(res,200,{...await credentials.list({projectId,status:requestUrl.searchParams.get("status")||null,type:requestUrl.searchParams.get("type")||null,q:requestUrl.searchParams.get("q")||""}),adminEnabled:Boolean(credentialAdmin)});}
   catch(error){json(res,error.status||503,{error:{code:error.code||"CREDENTIAL_CATALOG_UNAVAILABLE",message:error.message}});}
   return;
  }
@@ -553,4 +625,4 @@ const server=http.createServer(async(req,res)=>{
  if(req.method!=="GET"&&req.method!=="HEAD"){text(res,405,"Method not allowed",{Allow:"GET, HEAD"});return;}
  await serveStatic(res,pathname);
 });
-server.listen(PORT,HOST,()=>process.stdout.write("Portal ouvindo em "+HOST+":"+PORT+" ("+(ingressMode?"Home Assistant Ingress":production?"produção":"desenvolvimento")+")\n"));
+server.listen(PORT,HOST,()=>process.stdout.write("Portal ouvindo em "+HOST+":"+server.address().port+" ("+(ingressMode?"Home Assistant Ingress":production?"produção":"desenvolvimento")+")\n"));

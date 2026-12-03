@@ -60,3 +60,37 @@ it('accepts only hashed scoped grant settings and rejects bearer material',()=>{
  expect(()=>parseKanbanGrants(JSON.stringify({version:1,grants:[{...g,operations:['graphql']}]}))).toThrow();
  expect(()=>parseKanbanGrants(" ".repeat(65537))).toThrow();
 });
+
+it('applies file-backed grants to an open session without a Portal restart',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'kanban-grants-live-'));
+ try{
+  const path=join(dir,'kanban-grants.json');
+  const bearer='b'.repeat(64);
+  const grant={actor:'homologacao-17',projectId:'fixture-21',repository:'mmcromero/poc-kanban-mcp-001',
+   repositoryId:'R_kgDOWD-y9Q',expiresAt:2000,tokenHash:createHash('sha256').update(bearer).digest('hex'),
+   operations:['discover','get_board','get_card','verify']};
+  const setGrants=grants=>writeFile(path,JSON.stringify({version:1,grants}),{mode:0o600});
+  const handler=createKanbanMcpHandler({now:()=>1000,loadGrants:()=>readKanbanGrants(path),
+   readJson:async req=>req.body,sendJson:(res,status,body,headers)=>Object.assign(res,{status,body,headers}),
+   domain:{dispatch:()=>{throw Error('Unexpected upstream call');}}});
+  async function initiate(){
+   const res={};
+   await handler({method:'POST',headers:{authorization:'Bearer '+bearer},
+    body:{jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2025-11-25'}}},res);
+   return res;
+  }
+  await setGrants([]);
+  expect((await initiate()).status).toBe(401);
+  await setGrants([grant]);
+  const initial=await initiate();
+  expect(initial.status).toBe(200);
+  const session=initial.headers['Mcp-Session-Id'];
+  expect(session).toBeTruthy();
+  await setGrants([]);
+  const denied={};
+  await handler({method:'POST',headers:{authorization:'Bearer '+bearer,'mcp-session-id':session,
+   'mcp-protocol-version':'2025-11-25'},
+   body:{jsonrpc:'2.0',id:2,method:'tools/list',params:{}}},denied);
+  expect(denied.status).toBe(401);
+ }finally{await rm(dir,{recursive:true,force:true});}
+});

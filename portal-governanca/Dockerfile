@@ -29,10 +29,12 @@ RUN apk add --no-cache bash su-exec jq \
 WORKDIR /app
 COPY --from=frontend-build --chown=portal:portal /build/dist/ /app/dist/
 COPY --chown=portal:portal server/ /app/server/
-COPY --chown=root:root config/portfolio.json /app/config/portfolio.json
-COPY --chown=root:root config/home-assistant-addons.json /app/config/home-assistant-addons.json
+COPY --chown=root:root --chmod=0644 config/portfolio.json /app/config/portfolio.json
+COPY --chown=root:root --chmod=0644 config/home-assistant-addons.json /app/config/home-assistant-addons.json
 COPY --chown=root:root run.sh /app/run.sh
-RUN chmod 0755 /app/run.sh \
+RUN chmod 0755 /app /app/config /app/run.sh \
+ && chmod 0644 /app/config/portfolio.json /app/config/home-assistant-addons.json \
+ && su-exec portal:portal node -e 'for(const p of ["/app/config/portfolio.json","/app/config/home-assistant-addons.json"])JSON.parse(require("fs").readFileSync(p,"utf8"))' \
  && bash -n /app/run.sh \
  && node --version \
  && node -e 'const v=process.versions.node.split(".").map(Number); if(v[0]<20||(v[0]===20&&v[1]<11)) process.exit(1)' \

@@ -47,6 +47,14 @@ if [ -e "$CACHE_FILE" ]; then
   chmod 0600 "$CACHE_FILE"
 fi
 # MCP Kanban: opt-in explícito, sem novos ports e sem reutilizar tokens existentes.
+CREDENTIAL_ADMIN_ENABLED="$(jq -r '.credential_admin_enabled == true' "$OPTIONS_FILE")"
+CREDENTIAL_ADMIN_DIRECTORY="/data/credential-admin"
+if [ "$CREDENTIAL_ADMIN_ENABLED" = true ] && { [ -L "$CREDENTIAL_ADMIN_DIRECTORY" ] || [ ! -d "$CREDENTIAL_ADMIN_DIRECTORY" ]; }; then
+  echo "[WARN] Administração de credenciais desativada: configuração protegida indisponível" >&2
+  CREDENTIAL_ADMIN_ENABLED=false
+fi
+KANBAN_MCP_MANAGED_GRANTS="$(jq -r '.kanban_mcp_managed_grants == true' "$OPTIONS_FILE")"
+KANBAN_MCP_TLS_ENABLED="$(jq -r '.kanban_mcp_tls_enabled == true' "$OPTIONS_FILE")"
 KANBAN_MCP_ENABLED="$(jq -r '.kanban_mcp_enabled == true' "$OPTIONS_FILE")"
 KANBAN_MCP_ALLOW_N8N="$(jq -r '.kanban_mcp_allow_n8n == true' "$OPTIONS_FILE")"
 KANBAN_MCP_GRANTS_JSON=""
@@ -93,6 +101,10 @@ exec su-exec portal:portal env -i \
   N8N_INTERNAL_PEER="$N8N_INTERNAL_PEER" \
   FACTORY_RUNNER_DISPATCH_TOKEN="$FACTORY_RUNNER_DISPATCH_TOKEN" \
   PORTAL_GITHUB_CACHE_PATH="$CACHE_FILE" \
+  PORTAL_CREDENTIAL_ADMIN_ENABLED="$CREDENTIAL_ADMIN_ENABLED" \
+  PORTAL_CREDENTIAL_ADMIN_DIRECTORY="$CREDENTIAL_ADMIN_DIRECTORY" \
+  PORTAL_KANBAN_MCP_MANAGED_GRANTS="$KANBAN_MCP_MANAGED_GRANTS" \
+  PORTAL_KANBAN_MCP_TLS_ENABLED="$KANBAN_MCP_TLS_ENABLED" \
   PORTAL_KANBAN_MCP_ENABLED="$KANBAN_MCP_ENABLED" \
   PORTAL_KANBAN_MCP_ALLOW_N8N="$KANBAN_MCP_ALLOW_N8N" \
   PORTAL_KANBAN_MCP_GRANTS_JSON="$KANBAN_MCP_GRANTS_JSON" \

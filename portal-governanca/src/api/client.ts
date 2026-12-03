@@ -101,7 +101,7 @@ export type CredentialRecord={
 };
 export type CredentialInput=Omit<CredentialRecord,"createdAt"|"updatedAt">;
 export type CredentialAuditEvent={id:string;credentialId:string;action:string;at:string;actor:string;previousHash:string;itemHash:string;hash:string};
-export type CredentialCatalog={items:CredentialRecord[];total:number;audit:CredentialAuditEvent[];integrity:"valid"};
+export type CredentialCatalog={items:CredentialRecord[];total:number;audit:CredentialAuditEvent[];integrity:"valid";adminEnabled?:boolean};
 export function getCredentialCatalog(projectId?:string):Promise<CredentialCatalog>{
  return apiRequest<CredentialCatalog>("api/v1/credentials"+(projectId?"?project="+encodeURIComponent(projectId):""));
 }
@@ -131,4 +131,11 @@ export type MissionsResponse={missions:PortalMission[];total:number;lastUpdated:
 export function getMissions(projectId?:string):Promise<MissionsResponse>{return apiRequest<MissionsResponse>("api/v1/missions"+(projectId?"?project="+encodeURIComponent(projectId):""));}
 export function createMission(input:{prompt:string;projectId:string;repository?:string}):Promise<{mission:PortalMission;dispatch:{status:"dispatched"|"blocked";executionId?:string;runnerStatus?:string;code?:string}}>{
  return apiRequest<{mission:PortalMission;dispatch:{status:"dispatched"|"blocked";executionId?:string;runnerStatus?:string;code?:string}}>("api/v1/missions",{method:"POST",body:JSON.stringify(input)});
+}
+
+
+export function runCredentialOperation(operation: Record<string,string>):Promise<unknown>{
+ return apiRequest("api/v1/credentials/admin",{
+  method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(operation)
+ });
 }

@@ -81,7 +81,7 @@ def record(root, status, metrics, now):
     write(state,obj)
     print("OPENBAO_MEMORY "+json.dumps(obj,sort_keys=True),flush=True)
 
-def supervise(command,root):
+def supervise(command,root,*,required_child=None):
     # Same uid, no extra capabilities, no write to cgroups or global swap.
     proc=subprocess.Popen(command)
     stopping=False
@@ -93,6 +93,9 @@ def supervise(command,root):
     previous=None;last=None;last_emit=0
     try:
         while proc.poll() is None:
+            if required_child is not None and required_child.poll() is not None and not stopping:
+                print("OPENBAO_CREDENTIAL_ADMIN=UNAVAILABLE", flush=True)
+                return 1
             try:
                 value=sample(pid=proc.pid)
                 status=classify(value,previous)

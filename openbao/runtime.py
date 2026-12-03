@@ -5,6 +5,8 @@ import os
 from pathlib import Path
 import platform
 import secrets
+import sys
+import re
 import shutil
 import ssl
 import subprocess
@@ -84,9 +86,9 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 class Client:
-    def __init__(self, port, cert=None):
+    def __init__(self, port, cert=None, *, ca_file=None):
         self.base = f"https://localhost:{port}/v1/"
-        ctx = ssl.create_default_context(cafile=str(cert/"cert.pem") if cert else None)
+        ctx = ssl.create_default_context(cafile=str(ca_file) if ca_file else str(cert/"cert.pem") if cert else None)
         self.http = urllib.request.build_opener(urllib.request.ProxyHandler({}),
             NoRedirect(), urllib.request.HTTPSHandler(context=ctx))
     def request(self, path, token=None, data=None, method=None, expected=(200,204), raw=False):
@@ -156,6 +158,21 @@ def unseal(client, keys):
                 pass
         time.sleep(0.5)
     raise Failure("UNSEAL_TIMEOUT")
+
+
+def wait_restore_sealed(client, process, timeout=60):
+    """A force restore with a different Shamir key returns before Raft finishes."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        require(process.poll() is None, "RESTORE_PROCESS_EXIT")
+        try:
+            status = client.request("sys/seal-status")
+            if status.get("initialized") is True and status.get("sealed") is True:
+                return
+        except (urllib.error.URLError, Failure):
+            pass
+        time.sleep(0.5)
+    raise Failure("RESTORE_SEAL_TIMEOUT")
 
 def setup(client, root, audit):
     devices = client.request("sys/audit",root)["data"]
@@ -269,7 +286,7 @@ def qa():
             dest_root,dest_keys = init(restored)
             unseal(restored,dest_keys)
             restored.put("sys/storage/raft/snapshot-force",dest_root,snapshot)
-            time.sleep(2)
+            wait_restore_sealed(restored,other)
             stop(other)
             other = start(restored_cfg,restored)
             unseal(restored,keys)
@@ -327,13 +344,38 @@ def main():
     cfg=configure(ROOT/"service",cert,8200)
     print("OPENBAO_RUNTIME LOCAL_TLS_ONLY; manual bootstrap; no real secrets",flush=True)
     from memory_monitor import supervise
-    raise SystemExit(supervise(["/usr/bin/bao","server","-config",str(cfg)],ROOT))
+    scheduler = None
+    administrative = None
+    if os.environ.get("OPENBAO_BACKUP_SCHEDULE_ENABLED") == "true":
+        from backup_scheduler import open_private
+        scheduler_config = ROOT / "backup-schedule.json"
+        with open_private(scheduler_config):
+            pass
+        scheduler = subprocess.Popen(
+            ["python3", str(Path(__file__).with_name("backup_scheduler.py")), str(scheduler_config)],
+            stdout=None, stderr=subprocess.DEVNULL,
+        )
+    try:
+        if os.environ.get("OPENBAO_CREDENTIAL_ADMIN_ENABLED") == "true":
+            administrative = subprocess.Popen(
+                ["python3", str(Path(__file__).with_name("admin_runtime.py")), str(ROOT / "credential-admin")],
+                stdout=None, stderr=subprocess.DEVNULL,
+            )
+        raise SystemExit(supervise(["/usr/bin/bao","server","-config",str(cfg)],ROOT,required_child=administrative))
+    finally:
+        if administrative is not None:
+            stop(administrative)
+        if scheduler is not None:
+            stop(scheduler)
 
 if __name__=="__main__":
+    # Tests import runtime helpers; share the Failure class with the entry point.
+    sys.modules["runtime"] = sys.modules[__name__]
     try:
         main()
     except Failure as e:
-        print("OPENBAO_QA RESULT=FAIL stage="+str(e),flush=True)
+        stage = re.sub(r"(?<![a-f0-9])[a-f0-9]{32}(?![a-f0-9])", "LEASE", str(e))
+        print("OPENBAO_QA RESULT=FAIL stage="+(stage if re.fullmatch(r"[A-Za-z0-9_]{1,200}",stage) else "UNCLASSIFIED"),flush=True)
         raise SystemExit(1)
     except SystemExit:
         raise

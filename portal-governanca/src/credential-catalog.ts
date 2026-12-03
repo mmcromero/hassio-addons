@@ -87,6 +87,9 @@ function recordCard(item:CredentialRecord,projectNames:Map<string,string>){
  return '<article class="credential-record"><div class="credential-record-top"><div><h3>'+esc(item.name)+'</h3><p>'+esc(TYPE_LABELS[item.type]||"Outro")+' · '+esc([item.provider,item.service].filter(Boolean).join(" / ")||"Provedor não informado")+'</p></div><span class="credential-status '+status.variant+'">'+status.label+'</span></div>'+
   '<div class="credential-facts"><span><b>Projetos:</b> '+esc(projectLabels.join(", ")||"Não associados")+'</span><span><b>Conta:</b> '+esc(item.account||"Não informada")+'</span><span><b>Ambiente:</b> '+esc(item.environment||"Não informado")+'</span><span><b>Validade:</b> '+dateLabel(item.expiresAt)+'</span><span><b>Finalidade:</b> '+esc(item.purpose||"Não informada")+'</span><span><b>Local da configuração:</b> '+esc(item.configLocation||"Não informado")+'</span>'+vault+'</div>'+
   '<div class="credential-consumers"><b>Consumidores / locais de uso</b>'+consumers+'</div>'+
+  '<details class="credential-advanced"><summary>Impacto da mudança</summary>'+
+  '<p>'+esc(item.service||"Serviço ainda não mapeado")+' · '+item.projectIds.length+' projeto(s) · '+item.consumers.length+' consumidor(es)</p>'+
+  (item.rotationMethod?'<p><b>Procedimento de rotação:</b> '+esc(item.rotationMethod)+'</p>':'')+'</details>'+
   (item.scope?'<p class="repo-detail"><b>Escopo:</b> '+esc(item.scope)+'</p>':'')+
   (item.notes?'<p class="repo-detail">'+esc(item.notes)+'</p>':'')+
   '<div class="credential-actions">'+
@@ -94,6 +97,22 @@ function recordCard(item:CredentialRecord,projectNames:Map<string,string>){
   statusAction+
   (item.revokeUrl?'<a class="repo-action" href="'+esc(item.revokeUrl)+'" target="_blank" rel="noopener noreferrer">Abrir revogação</a>':'')+
   '</div><small class="repo-detail">Atualizada em '+dateLabel(item.updatedAt)+' · Ação de situação altera somente o catálogo; não revoga o token no provedor.</small></article>';
+}
+
+function credentialOperationForm(){
+ return '<details class="credential-editor"><summary>Operações de credenciais técnicas</summary>'+
+  '<form class="credential-form" data-credential-operation autocomplete="off"><div class="credential-form-grid">'+
+  '<label>Operação<select name="operation"><option value="contracts">Consultar contratos autorizados</option>'+
+  '<option value="register_consumer">Cadastrar consumidor</option><option value="authorize_consumer">Autorizar consumidor</option><option value="suspend_consumer">Suspender consumidor</option><option value="issue">Emitir</option><option value="status">Consultar emissão</option>'+
+  '<option value="history">Consultar histórico</option><option value="lookup">Consultar ID da operação</option><option value="verify">Confirmar uso</option><option value="resume">Retomar entrega</option><option value="renew">Renovar</option>'+
+  '<option value="rotate">Rotacionar</option><option value="revoke">Revogar</option></select></label>'+
+  '<label data-operation-field="contract" hidden>Contrato<input name="contract" maxlength="80"></label>'+
+  '<label data-operation-field="project" hidden>ID do projeto<input name="project" maxlength="80"></label>'+
+  '<label data-operation-field="lease_id" hidden>ID da emissão<input name="lease_id" pattern="[a-f0-9]{32}" maxlength="32"></label>'+
+  '<label data-operation-field="operation_id" hidden>ID da operação<input name="operation_id" pattern="[a-f0-9]{32}" maxlength="32" aria-describedby="credential-operation-id"></label>'+
+  '<label>Confirmação administrativa<input name="reauth" type="password" required maxlength="256" autocomplete="off"></label>'+
+  '</div><p id="credential-operation-id">Em caso de falha, reutilize o ID da operação para consultar a tentativa anterior.</p>'+
+  '<button class="btn primary" type="submit">Executar</button><output class="credential-wide" aria-live="polite" data-credential-result></output></form></details>';
 }
 
 export function credentialCatalogPage(options:CredentialCatalogPageOptions):string{
@@ -122,7 +141,7 @@ export function credentialCatalogPage(options:CredentialCatalogPageOptions):stri
   '<div class="section-head"><div><h2>Catálogo</h2><p>'+filtered.length+' exibidas · '+(catalog?.total??0)+' no contexto atual</p></div><div class="credential-actions"><button class="btn" type="button" data-credential-refresh>Atualizar catálogo</button><button class="btn primary" type="button" data-credential-new>Nova credencial</button></div></div>'+
   (error?'<ds-alert variant="warning" title="Catálogo indisponível">'+esc(error)+'</ds-alert>':'')+
   (message?'<ds-alert variant="success" title="Registro atualizado">'+esc(message)+'</ds-alert>':'')+
-  credentialForm(options)+
+  credentialForm(options)+(catalog?.adminEnabled?credentialOperationForm():"")+
   '<form class="credential-filters" data-credential-filter><label>Buscar<input name="q" value="'+esc(filter.q)+'" placeholder="Nome, provedor, serviço ou consumidor"></label><label>Tipo<select name="type"><option value="">Todos os tipos</option>'+typeOptions+'</select></label><label>Situação<select name="status"><option value="">Todas as situações</option>'+statusOptions+'</select></label><button class="btn" type="submit">Filtrar</button></form>'+
   (loading?'<ds-card><p>Carregando catálogo de credenciais…</p></ds-card>':filtered.length?'<div class="credential-list">'+filtered.map(item=>recordCard(item,names)).join("")+'</div>':'<ds-card><h3>Nenhuma credencial cadastrada</h3><p>Cadastre metadados não secretos enquanto a integração OpenBao é homologada.</p></ds-card>')+
   '<div class="section-head"><div><h2>Atividade recente</h2><p>Auditoria de metadados; nenhum valor secreto é registrado.</p></div></div>'+

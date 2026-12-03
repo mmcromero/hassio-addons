@@ -1,3 +1,6 @@
+# 0.1.0-test.13
+- Issue #12: candidata ARM64 definitiva da Entrega 2, com lifecycle de credenciais, administração mTLS, bootstrap controlado e agendador snapshot-only qualificados em laboratório. Serviço persistente permanece fechado com opt-ins desativados; nenhum bootstrap real. Conserva recibos QA anteriores e correção de espera do restore assíncrono.
+
 # 0.1.0-test.5
 - Núcleo reutilizável de emissão, hash, escopo, TTL, ACL e destruição de versão em KV v2; prova dirigida em Raft sintético real. Adaptadores DEV.97 e n8n (prova simulada, não ativados).
 

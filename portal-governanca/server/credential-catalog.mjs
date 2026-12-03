@@ -35,7 +35,7 @@ function safeText(value,max,field,{required=false,multiline=false}={}){
  if(result.length>max)fail("O campo "+field+" excede o limite permitido.");
  if(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(result))fail("O campo "+field+" contém caracteres inválidos.");
  if(!multiline&&/[\r\n]/.test(result))fail("O campo "+field+" deve ocupar uma única linha.");
- if(SECRET_PATTERNS.some(pattern=>pattern.test(result)))fail("O campo "+field+" parece conter um segredo. Guarde o valor no Vaultwarden; o Portal aceita somente metadados.",400,"SECRET_LIKE_CONTENT");
+ if(SECRET_PATTERNS.some(pattern=>pattern.test(result)))fail("O campo "+field+" parece conter um segredo. Guarde o valor no provedor autorizado; o Portal aceita somente metadados.",400,"SECRET_LIKE_CONTENT");
  return result;
 }
 

@@ -273,6 +273,7 @@ ds-card.integration-card>.ds-card{height:88px;min-width:0;margin:0;padding:9px 1
 .credential-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
 .credential-form label,.credential-filters label{display:grid;gap:.35rem;min-width:0;font-size:.82rem;font-weight:650;color:#26364c}
 .credential-form :is(input,select,textarea),.credential-filters :is(input,select){width:100%;min-width:0;min-height:2.65rem;border:1px solid #c5d0df;border-radius:.5rem;background:#fff;color:#17263b;padding:.55rem .65rem;font:inherit;font-weight:450}
+.credential-form [data-operation-field][hidden]{display:none}
 .credential-form textarea{resize:vertical;line-height:1.45}
 .credential-form :is(input,select,textarea):focus-visible,.credential-filters :is(input,select):focus-visible{outline:3px solid #e89a3c;outline-offset:1px}
 .credential-form .required{color:#b42318}

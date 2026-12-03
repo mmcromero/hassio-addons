@@ -1,3 +1,7 @@
+## 0.1.0-dev.100 — 02/12/2026
+
+- Issue #12: candidata ARM64 definitiva da Entrega 2, baseada na qualificação integrada QA DEV.99 / OpenBao test.12 / n8n 2.47.3. Admin de credenciais, TLS MCP gerenciado e novos grants permanecem opt-in desativados. Corrige permissões de leitura da configuração pelo usuário do runtime. Preserva os dados e opções anteriores. Sem ativação de credenciais reais.
+
 ## 0.1.0-dev.97 — 02/12/2026
 
 - Issue #17: disponibiliza configuração opt-in de grants por hash no Supervisor e acesso interno restrito ao peer n8n já configurado, desligado por padrão. Preserva Ingress, tokens e quadros. Journal dedicado com permissões restritas. Não habilita grants de produção.

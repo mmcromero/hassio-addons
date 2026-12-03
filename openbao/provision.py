@@ -41,25 +41,41 @@ def path_for(service,lease):
     check(isinstance(lease,str) and re.fullmatch(r"[a-f0-9]{32}",lease))
     return f"services/{service}/{lease}"
 
-def issue(client,identity,request,clock=time.time):
+def prepare_issue(request, clock=time.time, *, contract_hash=None):
     request.validate()
-    lease=secrets.token_hex(16)
-    path=path_for(request.service,lease)
-    token=secrets.token_hex(32)
-    now=int(clock()*1000)
-    meta={"lease_id":lease,"service":request.service,"consumer":request.consumer,"audience":request.audience,"issued_at":now,"expires_at":now+request.ttl*1000,"token_hash":digest(token),"state":"issued"}
-    # Auto-delete is defense in depth, not target revocation. CAS=0 prevents overwrite.
-    client.put(f"{MOUNT}/metadata/{path}",identity,{"cas_required":True,"max_versions":1,"delete_version_after":f"{request.ttl}s"})
-    client.put(f"{MOUNT}/data/{path}",identity,{"options":{"cas":0},"data":dict(meta,token=token)})
-    # Only metadata reaches issuer/control plane; no bearer.
+    lease = secrets.token_hex(16)
+    token = secrets.token_hex(32)
+    now = int(clock() * 1000)
+    meta = {"lease_id": lease, "service": request.service, "consumer": request.consumer,
+            "audience": request.audience, "issued_at": now, "expires_at": now + request.ttl * 1000,
+            "token_hash": digest(token), "state": "issued"}
+    if contract_hash is not None:
+        check(HEX.fullmatch(contract_hash))
+        meta["contract_hash"] = contract_hash
+    return meta, token
+
+
+def store_issue(client, identity, meta, token):
+    path = path_for(meta["service"], meta["lease_id"])
+    check(digest(token) == meta["token_hash"])
+    ttl = (meta["expires_at"] - meta["issued_at"]) // 1000
+    client.put(f"{MOUNT}/metadata/{path}", identity,
+               {"cas_required": True, "max_versions": 1, "delete_version_after": f"{ttl}s"})
+    client.put(f"{MOUNT}/data/{path}", identity, {"options": {"cas": 0}, "data": dict(meta, token=token)})
+
+
+def issue(client, identity, request, clock=time.time):
+    meta, token = prepare_issue(request, clock)
+    store_issue(client, identity, meta, token)
     return meta
+
 
 def retrieve(client,identity,meta,consumer,clock=time.time):
     path=path_for(meta["service"],meta["lease_id"])
     data=client.request(f"{MOUNT}/data/{path}",identity)["data"]["data"]
     check(data["consumer"]==consumer and data["state"]=="issued")
     check(data["expires_at"]>int(clock()*1000))
-    check(all(data[k]==meta[k] for k in ("lease_id","service","consumer","audience","expires_at","token_hash")))
+    check(all(data.get(k) == value for k, value in meta.items()))
     check(digest(data["token"])==meta["token_hash"])
     return data["token"]  # runtime consumer only, never serialized into a receipt
 
