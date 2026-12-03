@@ -12,6 +12,7 @@ import {createN8nClient} from "./n8n.mjs";
 import {createLedger} from "./ledger.mjs";
 import {configureCredentialAdmin,readPrivate} from "./credential-admin.mjs";
 import {createCredentialProof} from "./credential-proof.mjs";
+import {runLiveDirectQa} from "./live-direct-qa.mjs";
 import {createCredentialCatalog} from "./credential-catalog.mjs";
 import {createRunnerBridge} from "./runner-bridge.mjs";
 import {filterUnrecordedAgentEvents} from "./agent-events.mjs";
@@ -112,6 +113,7 @@ if(kanbanTlsRequested&&kanbanMcp){
   tlsMcp.listen(8444,HOST);
  }catch{console.warn("[kanban-mcp] TLS configuration invalid");}
 }
+await runLiveDirectQa(process.env,projectKanban,readJson,json).catch(()=>console.warn("LIVE_QA_PORTAL=CONFIGURATION_FAILED"));
 const n8n=createN8nClient({baseUrl:process.env.N8N_BASE_URL||"",apiKey:process.env.N8N_API_KEY||""});
 const ledger=createLedger({filePath:process.env.PORTAL_LEDGER_PATH||"/data/portal-ledger.ndjson"});
 const credentials=createCredentialCatalog({filePath:process.env.PORTAL_CREDENTIALS_PATH||"/data/credential-catalog.json"});

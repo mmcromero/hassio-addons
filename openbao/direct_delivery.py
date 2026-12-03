@@ -32,7 +32,7 @@ class DirectDelivery:
         req = urllib.request.Request(self.url, data=json.dumps(body).encode("ascii"),
                                      headers={"Content-Type": "application/json"})
         try:
-            with self.http.open(req, timeout=15) as response:
+            with self.http.open(req, timeout=60) as response:
                 raw = response.read(4097)
                 check(response.status == 200 and len(raw) <= 4096)
             value = json.loads(raw)

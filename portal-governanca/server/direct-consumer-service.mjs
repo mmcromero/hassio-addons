@@ -27,7 +27,7 @@ export function createDirectConsumerService({tls,deliveryFingerprint,agentFinger
     const parts=[];let size=0;res.on("data",chunk=>{size+=chunk.length;if(size>65536)res.destroy(Error("SIZE"));else parts.push(chunk);});res.on("error",reject);
     res.on("end",()=>{try{resolve({status:res.statusCode,session_id:res.headers["mcp-session-id"]??null,body:size?JSON.parse(Buffer.concat(parts).toString("utf8")):{}});}catch{reject(Error("RESPONSE"));}});
    });
-  req.setTimeout(10000,()=>req.destroy(Error("TIMEOUT")));req.on("error",reject);req.end(data);
+  req.setTimeout(45000,()=>req.destroy(Error("TIMEOUT")));req.on("error",reject);req.end(data);
  });
  const probe=async(bearer,mode)=>{
   const first=await call(bearer,{jsonrpc:"2.0",id:1,method:"initialize",params:{protocolVersion:"2025-11-25"}});

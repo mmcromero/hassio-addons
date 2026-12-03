@@ -94,6 +94,15 @@ if [ "$(jq -r '.credential_qa_prepare == true' "$OPTIONS_FILE")" = true ]; then
     fi
   fi
 fi
+# Separate disposable QA identities; do not touch the administrative store.
+LIVE_DIRECT_QA="$(jq -r '.live_direct_qa // empty' "$OPTIONS_FILE")"
+if [ -n "$LIVE_DIRECT_QA" ]; then
+  LIVE_QA_DIR=/data/credential-live-qa
+  if [ ! -e "$LIVE_QA_DIR" ] && [ ! -L "$LIVE_QA_DIR" ]; then
+    mkdir -m 0700 "$LIVE_QA_DIR" && chown portal:portal "$LIVE_QA_DIR" || LIVE_DIRECT_QA=""
+  fi
+  if [ -L "$LIVE_QA_DIR" ] || [ ! -d "$LIVE_QA_DIR" ]; then LIVE_DIRECT_QA=""; fi
+fi
 SUPERVISOR_READ_TOKEN="${SUPERVISOR_TOKEN:-}"
 # A credencial do Supervisor é entregue somente ao bridge dedicado.
 # O papel "default" autoriza leitura de status/info, sem privilégios manager.
@@ -112,6 +121,7 @@ unset SUPERVISOR_TOKEN HASSIO_TOKEN SUPERVISOR_API SUPERVISOR_READ_TOKEN
 exec su-exec portal:portal env -i \
   PATH=/usr/local/bin:/usr/bin:/bin \
   NODE_ENV=production \
+  PORTAL_LIVE_DIRECT_QA="$LIVE_DIRECT_QA" \
   PORTAL_MODE=ingress \
   PORTAL_HOST=0.0.0.0 \
   PORT=8099 \

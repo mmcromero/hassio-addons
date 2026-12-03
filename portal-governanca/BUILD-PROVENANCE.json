@@ -1,12 +1,12 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.102",
+  "addon_version": "0.1.0-dev.103",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "e0faf2b470d7e24cafd1ad2ed3381023f880c221",
+  "source_commit": "d9ac9657946d00b0ca6b36f80da0578323104129",
   "source_worktree": {
     "state": "not_applicable_git_tree",
     "status_entries": [],
-    "fingerprint_sha256": "8d9eaa7b761bb59ca57495847052375222a5f518df6d2c7b9081b228b0a16f48"
+    "fingerprint_sha256": "96d3cd8e2dd9b79f4ee0f5f1a3f777cc4f67b3c01b8086709de24035b4967cf6"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -17,7 +17,7 @@
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
   "npm_lockfile_sha256": "2c718fdc36e7e124b0685de51fd8171559f0b6ac5a5b1a906fd1ed677a25193c",
-  "package_manifest_sha256": "5149e40825185339f73cae2b9ef2cb4524b92b23118013c1f18cf3c3c9489458",
+  "package_manifest_sha256": "e3985459a7141965bfa4dff795829ea1aef880a3b7dcf892bb1a25725dae964b",
   "build_strategy": "Supervisor Docker multi-stage ARM64 contingency; npm ci + npm test + build; PORTAL-TOOLS-001 #14 documented Forja GHCR 403",
   "files": [
     {
@@ -26,7 +26,7 @@
     },
     {
       "path": "config.yaml",
-      "sha256": "c2cbd3ad7ae391272221dc5c05ad1ee4dfbc5f549fc44cd37711a848693087a9"
+      "sha256": "081d84798b9a585f11085d5ab2e79cc975f38a59fa60a5689f3dd0f32399b84a"
     },
     {
       "path": "config/design-system.lock.json",
@@ -74,7 +74,7 @@
     },
     {
       "path": "run.sh",
-      "sha256": "e1be00a05513d79d149b08dd2ac3cc3bed3cd3a4c5279e9e79c934e930a2060f"
+      "sha256": "2b900c998bc0c1afb01cdad4493eb84ce579c72a243d1b11af805bfafd1d9d1e"
     },
     {
       "path": "scripts/package-addon.mjs",
@@ -114,7 +114,7 @@
     },
     {
       "path": "server/direct-consumer-service.mjs",
-      "sha256": "1fee056be7790f176f89c86399dca875108027039fa53838b5779e9b825da69b"
+      "sha256": "f315f57e86cc92a332634f727606f26dbb3c8e4171474fdbd2a3ae0fbcbfd6d4"
     },
     {
       "path": "server/direct-consumer.mjs",
@@ -126,7 +126,7 @@
     },
     {
       "path": "server/index.mjs",
-      "sha256": "ebc263b0cb1e061da4d93b00d78ce492448e464d93e11d56487e512646037449"
+      "sha256": "7487afa71e380568450814298512a9f4d4cc689d97c5f8292504d69e2899b418"
     },
     {
       "path": "server/ingress.mjs",
@@ -147,6 +147,10 @@
     {
       "path": "server/ledger.mjs",
       "sha256": "fd30e9544e276fe3c2f2b6da456681082e123d3d619b620cd16c1810bacd219f"
+    },
+    {
+      "path": "server/live-direct-qa.mjs",
+      "sha256": "c6e8105d4dae8ed067648877dc3f57a889e5b21df691afca5f10ac3a3f9819a2"
     },
     {
       "path": "server/n8n.mjs",
@@ -509,8 +513,8 @@
     },
     {
       "path": "config.yaml",
-      "git_blob_sha": "81a7303cf98274016cdfe3dc1734c69b93481f99",
-      "size": 1573
+      "git_blob_sha": "90f1c25c54ca989d73e1c856d2261896eadd2435",
+      "size": 1619
     },
     {
       "path": "config/design-system.lock.json",
@@ -569,8 +573,8 @@
     },
     {
       "path": "run.sh",
-      "git_blob_sha": "18c98fa2d9dfa3d097becbf2d90e3dc95e09d88e",
-      "size": 7182
+      "git_blob_sha": "5350de19989ce3d55e9f3470b7a4a739591ca9a6",
+      "size": 7688
     },
     {
       "path": "scripts/package-addon.mjs",
@@ -619,7 +623,7 @@
     },
     {
       "path": "server/direct-consumer-service.mjs",
-      "git_blob_sha": "e057dc21967c85f93940065be6220dab35a21e25",
+      "git_blob_sha": "8bcec7e14b8aa9710784de48a723979566186785",
       "size": 4110
     },
     {
@@ -634,8 +638,8 @@
     },
     {
       "path": "server/index.mjs",
-      "git_blob_sha": "78bcceab2f2ae754a5afad15453890697bd30af7",
-      "size": 44822
+      "git_blob_sha": "da7db6047280578814b2fe9bf5fb059768ef0984",
+      "size": 45003
     },
     {
       "path": "server/ingress.mjs",
@@ -661,6 +665,11 @@
       "path": "server/ledger.mjs",
       "git_blob_sha": "4ec5ba24af96058250d1f138a9c9e29ab1b55175",
       "size": 15229
+    },
+    {
+      "path": "server/live-direct-qa.mjs",
+      "git_blob_sha": "c92c5aff3ad969275663dc03a28ff1529173c018",
+      "size": 7216
     },
     {
       "path": "server/n8n.mjs",
@@ -1105,7 +1114,6 @@
   ],
   "generated_by": "Git Data API exact source blob transfer",
   "security_review": {
-    "method": "Exact Git blob comparison; no new full secret scanner receipt",
-    "changed_files": 9
+    "method": "Source comparison; complete new scan pending; synthetic QA only"
   }
 }

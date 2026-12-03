@@ -1,10 +1,10 @@
 {
   "source_repository": "mmcromero/portal-governanca",
   "source_branch": "desenvolvimento",
-  "source_commit": "e0faf2b470d7e24cafd1ad2ed3381023f880c221",
+  "source_commit": "d9ac9657946d00b0ca6b36f80da0578323104129",
   "source_path": "addon-openbao",
-  "candidate": "0.1.0-test.15",
-  "validation": "Direct physical laboratory PASS in prior revision; package build and operational qualification pending",
+  "candidate": "0.1.0-test.16",
+  "validation": "Bounded live synthetic test; production mode remains disabled",
   "security_review": {
     "method": "Git blob source comparison; no new complete secret scanner receipt",
     "baseline_commit": "739c40d8b14baf6861528b39dae08b920624d1c1"
@@ -52,8 +52,8 @@
     },
     {
       "path": "config.yaml",
-      "git_blob_sha": "c8ba67b9adad739331d1619247f828802c177ee6",
-      "size": 808
+      "git_blob_sha": "f57c3eb25bb5e0197bb35b190deba8992e8a0920",
+      "size": 802
     },
     {
       "path": "contract_test.py",
@@ -97,7 +97,7 @@
     },
     {
       "path": "direct_delivery.py",
-      "git_blob_sha": "ce9ce9492dfff10fb36ad9733679e368d0f96e65",
+      "git_blob_sha": "ecd3deff78e9c42bdec011be58f197dfadd9395f",
       "size": 2614
     },
     {

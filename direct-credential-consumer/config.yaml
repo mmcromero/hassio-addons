@@ -1,6 +1,6 @@
 {
   "name": "Fábrica de Ideias - Consumidor de Credenciais",
-  "version": "0.1.0-test.1",
+  "version": "0.1.0-test.2",
   "slug": "direct_credential_consumer",
   "description": "Consumidor direto isolado; mTLS, sem credenciais nas opções",
   "url": "https://github.com/mmcromero/portal-governanca/issues/12",

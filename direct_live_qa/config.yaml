@@ -1,0 +1,22 @@
+{
+  "name": "Fábrica de Ideias - Direct Live QA",
+  "version": "0.1.0-test.1",
+  "slug": "direct_live_qa",
+  "description": "Temporary synthetic Bao and agent; only private fixture #21 reads",
+  "url": "https://github.com/mmcromero/portal-governanca/issues/12",
+  "arch": [
+    "aarch64"
+  ],
+  "startup": "application",
+  "boot": "manual",
+  "init": false,
+  "ingress": false,
+  "options": {
+    "stage": "prepare",
+    "peers": ""
+  },
+  "schema": {
+    "stage": "list(prepare|run)",
+    "peers": "str?"
+  }
+}
