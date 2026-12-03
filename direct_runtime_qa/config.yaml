@@ -1,0 +1,16 @@
+{
+  "name": "Fábrica de Ideias - Direct Runtime QA",
+  "version": "0.1.0-test.1",
+  "slug": "direct_runtime_qa",
+  "description": "Disposable exact direct runtime tests, no real credentials",
+  "url": "https://github.com/mmcromero/portal-governanca/issues/12",
+  "arch": [
+    "aarch64"
+  ],
+  "startup": "application",
+  "boot": "manual",
+  "init": false,
+  "ingress": false,
+  "options": {},
+  "schema": {}
+}
