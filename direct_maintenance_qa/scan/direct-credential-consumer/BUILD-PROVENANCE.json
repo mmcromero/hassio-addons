@@ -1,0 +1,43 @@
+{
+  "source_repository": "mmcromero/portal-governanca",
+  "source_commit": "d9ac9657946d00b0ca6b36f80da0578323104129",
+  "candidate": "0.1.0-test.2",
+  "files": [
+    {
+      "path": "Dockerfile",
+      "source": "addon-direct-consumer/Dockerfile",
+      "git_blob_sha": "e1391c2d391e4436df2815d7252b7d41f2b52503"
+    },
+    {
+      "path": "config.yaml",
+      "source": "addon-direct-consumer/config.yaml",
+      "git_blob_sha": "32b6329d40d9c5e1ab1dd331d12a953ae7398c82"
+    },
+    {
+      "path": "prepare-identity.sh",
+      "source": "addon-direct-consumer/prepare-identity.sh",
+      "git_blob_sha": "940f3c603fa4fe22cfef1d4633525bb40a885f1f"
+    },
+    {
+      "path": "run.sh",
+      "source": "addon-direct-consumer/run.sh",
+      "git_blob_sha": "c76875d6ca2183eecf2cbee8611ef1517d78bde3"
+    },
+    {
+      "path": "direct-consumer.mjs",
+      "source": "server/direct-consumer.mjs",
+      "git_blob_sha": "e2438e3ef9a4f3d30bd469619beb08a9ce170324"
+    },
+    {
+      "path": "direct-consumer-service.mjs",
+      "source": "server/direct-consumer-service.mjs",
+      "git_blob_sha": "8bcec7e14b8aa9710784de48a723979566186785"
+    },
+    {
+      "path": "direct-consumer-launcher.mjs",
+      "source": "server/direct-consumer-launcher.mjs",
+      "git_blob_sha": "14fe3ea513678ced07b0e55ee2d341372f9e7eb3"
+    }
+  ],
+  "validation": "Bounded live synthetic test; production mode remains disabled"
+}
