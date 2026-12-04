@@ -1,4 +1,4 @@
-# Central Instagram — 0.1.63 (confirmação do encaminhamento)
+# Central Instagram — 0.1.64 (acionamento por evento)
 
 **Voltar ao bot:** encerra a fila anterior da conversa sem enviar respostas retroativas. O histórico mostra quais mensagens foram encerradas sem resposta automática; somente um novo evento posterior à retomada pode entrar na fila. As demais guardas de atendimento permanecem. O operador não precisa apagar o histórico.
 
@@ -20,7 +20,7 @@ Há proteção contra perda de alterações e **Continuar composição** para re
 
 No novo modal **Excluir**, escolha **Somente da Central Editorial** ou, para publicações com ID remoto confirmado, **Da Central Editorial e do Instagram**. A opção remota pede confirmação da conta indicada e só remove o registro local após a Meta confirmar a exclusão. Pode exigir incluir `instagram_manage_contents` no aplicativo e na configuração do Login do Facebook para Empresas e usar **Conexão Meta → Atualizar permissões da conta → Renovar autorização da conta**. A permissão e o suporte da conexão são conferidos antes de enviar a exclusão; uma recusa preserva registro e arquivos. Carrosséis são excluídos inteiros, não uma imagem isolada. Em caso de resultado incerto, confira o Instagram antes de autorizar nova tentativa; a Central não repete a exclusão automaticamente. As mídias usadas por outras publicações continuam preservadas.
 
-## Atendimento automático — estado operacional em 24/11/2026
+## Atendimento automático — estado operacional em 04/12/2026
 
 O procedimento completo para configurar a Meta, conectar contas e repetir a configuração em novos perfis está em [IG-META-SETUP-001 — Configuração de mensagens Instagram por perfil](../docs/IG-META-SETUP-001.md). Ele registra as oito permissões do Login Unificado, o caminho confirmado para disponibilizar `pages_read_engagement`, a ordem segura para salvar/reabrir a configuração, OAuth, token de Página, assinatura `messages`, evidências reais e desvios de procedimento que não devem ser repetidos.
 
@@ -42,7 +42,7 @@ A assinatura do webhook é independente: **Webhook habilitado** não significa q
 - Diagnóstico de envio: Página vinculada encontrada; tarefa `MESSAGING` confirmada; Page Token retornado e armazenado; permissões necessárias confirmadas.
 - Webhook: habilitado e assinatura `messages` solicitada; o diagnóstico registrou sete entradas por webhook.
 - Perfil técnico de teste: já cadastrado antes desta sessão. Credencial n8n **Instagram**: já configurada e recriada nesta sessão; é separada da credencial WhatsApp.
-- Workflow Instagram `XkIn9QnqW6Tml5Ld`: ativo em **TESTES RESTRITOS**, versão `d185f9ef-0743-4d75-979c-25719cd27f43`, gatilho a cada 10 segundos.
+- Workflow Instagram `XkIn9QnqW6Tml5Ld`: ativo em **TESTES RESTRITOS**, acionado por Webhook interno autenticado (`central-instagram-wakeup`), sem polling periódico. A Central envia um evento genérico após persistir novo inbound; o adapter processa a fila até esvaziar e confirma a conclusão. O evento contém apenas o tipo e um identificador temporário, nunca texto ou IDs de clientes. A credencial de ponte existente é reutilizada.
 - Execução real n8n **3275**: claim e decisão local aprovados; Gemini Gateway respondeu com `finishReason=STOP`; endpoint autenticado da Central retornou HTTP 200 e `sent=true`; o proprietário confirmou o recebimento da resposta.
 
 **Limite da homologação:** a execução 3275 enviou resposta para uma mensagem elegível antiga “Oi”, não para o texto livre “teste 2” enviado durante a investigação. O envio real pelo Meta está comprovado para a saudação; a classificação de mensagens livres continua pendente.
@@ -402,7 +402,7 @@ Resultados/SHAs finais e evidências estão na Issue #1 e no relatório privado 
 
 `ingress_enabled: false`, `drafts_enabled: false`, `meta_oauth_enabled: false`. São opções de integração específicas, **não** o campo `ingress: true` que apresenta o painel pelo Home Assistant. Senhas/segredos começam vazios no manifesto e nunca devem aparecer no Git.
 
-A Central publica somente posts aprovados e explicitamente autorizados na conta selecionada. Agendamentos antigos permanecem sem autorização até sua confirmação; atualizações não criam envios. Não envia Direct, não liga robô Gemini, não chama WooCommerce/n8n ou WhatsApp, não configura NGINX nem expõe a porta 8099 diretamente. O estado de publicação da API reflete os pré-requisitos conferidos para cada conta, sem comprovar uma publicação real antes de executá-la.
+A etapa de publicação editorial envia somente posts aprovados e explicitamente autorizados na conta selecionada. Agendamentos antigos permanecem sem autorização até sua confirmação; atualizações não criam envios. A publicação editorial não envia Direct nem aciona Gemini, WooCommerce, n8n ou WhatsApp; o atendimento automático é uma integração separada e restrita. A Central não configura NGINX nem expõe a porta 8099 diretamente. O estado de publicação da API reflete os pré-requisitos conferidos para cada conta, sem comprovar uma publicação real antes de executá-la.
 
 Acesso administrativo deve usar a origem HTTPS própria da Central com credenciais reais; o Ingress foi retirado na 0.1.30. A sessão do painel e as rotas Editorial exigem autenticação; mutações exigem CSRF por ação, e a mídia é privada. MP4 passa por verificação **estrutural**; não há transcodificação nem antivírus. Limites atuais: 25 MiB por upload, 20 MP para imagens, biblioteca até 500 arquivos/1 GiB e até 1000 publicações locais. Não há rotina automática de limpeza.
 
