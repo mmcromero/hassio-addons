@@ -1,11 +1,12 @@
-# MCP Qualification 001 — temporário (test.11)
+# MCP Qualification 001 — temporário (test.12)
 
 Uso exclusivo da Issue #18. Não é add-on de produção.
 
-- Fonte: `mmcromero/portal-governanca`, commit `c799bd0274d2c3235b99112c527857fc2d6c2eef`.
+- Fonte: `mmcromero/portal-governanca`, commit `6c891e6eccca053d93a83a4453bf10a028f1a1f1`.
 - SDK oficial Python `mcp==2.3.0` / `mcp-types==2.3.0`, Python 3.13 e dependências fixadas por hash.
 - Base oficial multiarch pinada: `python:3.13-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3`.
 - Apenas ARM64, boot manual, sem portas, Ingress, host network, APIs HA/Supervisor/Docker, volumes de host ou full_access.
-- Suíte HTTP e stdio. A suíte stdio inicia workers em processos separados, com UID/GID próprios, diretórios privados, no_new_privs, RLIMIT e filtro Seccomp que bloqueia sockets IP e syscalls de rede, permitindo apenas socketpair(AF_UNIX) para o event loop local.
+- Suíte HTTP e stdio. Workers stdio em processos separados com UID/GID próprios, diretórios privados, no_new_privs, RLIMIT e Seccomp BPF.
+- Seccomp bloqueia sockets IP e operações de conexão; permite somente socketpair(AF_UNIX) e operações locais do event loop. Verifica ausência de socket FD herdado.
 - Testes de crash/restart e comunicação MCP oficial por stdin/stdout. Nenhuma credencial real.
-- Dockerfile lista, coleta e executa todos os testes no build; a execução do add-on repete a suíte e encerra.
+- Dockerfile coleta e executa a suíte no build; a execução do add-on repete os testes e encerra.

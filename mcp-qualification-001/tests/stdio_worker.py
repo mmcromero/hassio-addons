@@ -26,15 +26,22 @@ from mcp_worker import (
 
 NETWORK_SYSCALLS = {
     "socket": 198, "bind": 200, "listen": 201, "accept": 202,
-    "connect": 203, "getsockname": 204, "getpeername": 205,
-    "sendto": 206, "recvfrom": 207, "setsockopt": 208,
-    "getsockopt": 209, "shutdown": 210, "sendmsg": 211,
-    "recvmsg": 212, "accept4": 242, "recvmmsg": 243, "sendmmsg": 269,
+    "connect": 203, "accept4": 242, "recvmmsg": 243, "sendmmsg": 269,
 }
 SYS_SOCKETPAIR = 199
 AF_UNIX = 1
 AF_INET = 2
 SOCK_STREAM = 1
+
+
+def _has_inherited_socket_fd() -> bool:
+    for entry in Path("/proc/self/fd").iterdir():
+        try:
+            if os.readlink(entry).startswith("socket:["):
+                return True
+        except OSError:
+            continue
+    return False
 
 
 def _proc_status() -> dict[str, str]:
@@ -152,6 +159,7 @@ def main() -> None:
     except PermissionError:
         foreign_file_denied = True
 
+    inherited_socket_fd = _has_inherited_socket_fd()
     mode, probes = _install_stdio_filter()
     status = _proc_status()
     limits = {
@@ -173,6 +181,7 @@ def main() -> None:
         "seccomp_proc_status": int(status.get("Seccomp", "0")),
         "rlimits": limits,
         "network_namespace": os.readlink("/proc/self/ns/net"),
+        "network_socket_fd_inherited": inherited_socket_fd,
         **probes,
     }
 
@@ -186,6 +195,7 @@ def main() -> None:
 
     server.add_tool(whoami, name="whoami")
     server.add_tool(crash, name="crash")
+    print(f"STDIO_WORKER_READY name={args.name} uid={os.getuid()} seccomp={mode}", file=sys.stderr, flush=True)
     server.run(transport="stdio")
 
 

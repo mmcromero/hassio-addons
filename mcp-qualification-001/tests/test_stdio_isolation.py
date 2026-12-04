@@ -91,7 +91,8 @@ def _assert_report(report: dict, name: str, uid: int) -> None:
     assert report["connect_errno"] == 1
     assert report["socketpair_inet_errno"] == 1
     assert report["socketpair_unix_ok"] is True
-    assert report["network_syscalls_denied"] >= 15
+    assert report["network_syscalls_denied"] >= 8
+    assert report["network_socket_fd_inherited"] is False
     assert report["own_file_read"] is True
     assert report["foreign_file_denied"] is True
     assert 0 < report["rlimits"]["cpu"] <= RLIMIT_CPU_MAX
