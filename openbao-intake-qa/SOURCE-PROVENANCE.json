@@ -1,6 +1,6 @@
 {
   "repository": "mmcromero/portal-governanca",
-  "commit": "27e283bd241730a05a0f0281f3d3cf9fa8378619",
+  "commit": "86bd5d80644f7a7ce25eef57b86caee54bf6fcfc",
   "source_dockerfile": "f3280a713a8ee9f119782369733ad852082beb8e",
   "source_files": [
     {
@@ -181,11 +181,11 @@
     },
     {
       "path": "addon-openbao/external_namespace.py",
-      "sha": "d4e403a0f211466ca73f24fef4f19ea94b4b0817"
+      "sha": "c52133df3964b87b9373b38aa8cce676095e158d"
     },
     {
       "path": "addon-openbao/external_namespace_test.py",
-      "sha": "e3718f919d6ab8b8cdf992a5dc203c13171ea2d7"
+      "sha": "a3ce6026cf718acef9a9c26c31748231017599bd"
     },
     {
       "path": "addon-openbao/namespace_admin.py",

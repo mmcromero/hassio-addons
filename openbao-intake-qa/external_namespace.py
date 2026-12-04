@@ -21,7 +21,17 @@ class NamespaceClient:
         return NAMESPACE + '/' + path
 
     def request(self, path, *args, **kwargs):
-        return self.client.request(self.path(path), *args, **kwargs)
+        response = self.client.request(self.path(path), *args, **kwargs)
+        # OpenBao 2.7.x documents the mount/auth tables under data.
+        # Keep compatibility with the legacy flattened table; never query parent.
+        if path in ('sys/mounts', 'sys/auth') and not kwargs.get('with_status'):
+            if not isinstance(response, dict):
+                raise ValueError('EXTERNAL_NAMESPACE_TABLE')
+            table = response.get('data', response)
+            if not isinstance(table, dict):
+                raise ValueError('EXTERNAL_NAMESPACE_TABLE')
+            return table
+        return response
 
     def put(self, path, *args, **kwargs):
         return self.client.put(self.path(path), *args, **kwargs)

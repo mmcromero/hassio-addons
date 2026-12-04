@@ -36,6 +36,22 @@ class Tests(unittest.TestCase):
                 with self.assertRaises(ValueError): self.client.request(path, 'synthetic')
         self.assertEqual(self.base.calls, [])
 
+    def test_documented_table_envelope(self):
+        class Table:
+            def request(self, path, *args, **kwargs):
+                assert path in ('credential-services/sys/mounts', 'credential-services/sys/auth')
+                return {'request_id': 'fixture', 'data': {'external-credentials/': {'type': 'kv'}}}
+        client = NamespaceClient(Table())
+        for path in ('sys/mounts', 'sys/auth'):
+            self.assertEqual(client.request(path), {'external-credentials/': {'type': 'kv'}})
+
+    def test_invalid_table(self):
+        class Table:
+            def request(self, path, *args, **kwargs):
+                return {'data': None}
+        with self.assertRaises(ValueError):
+            NamespaceClient(Table()).request('sys/mounts')
+
     def test_no_fallback(self):
         class Unavailable:
             def request(self, path, *args, **kwargs):
