@@ -371,13 +371,23 @@ export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=
   }));
  }
 
- async function getRecentAgentComments({since,perPage=100,maxPages=5}={}){
+ async function getRecentAgentComments({since,perPage=100,maxPages=5,repositories:requestedRepositories}={}){
   if(!token)throw new GitHubApiError("Integração GitHub ainda não configurada no servidor.",503,"GITHUB_NOT_CONFIGURED");
   const current=now(),candidate=since?new Date(since):new Date(current.getTime()-6*60*60*1000);
   if(!Number.isFinite(candidate.getTime())||candidate>new Date(current.getTime()+60_000)||candidate<new Date(current.getTime()-24*60*60*1000))
    throw new GitHubApiError("Janela de consulta de eventos inválida; use um timestamp recente (máximo 24 horas).",400,"GITHUB_INVALID_AGENT_EVENT_WINDOW");
   const pageSize=Math.min(Math.max(1,Number(perPage)||100),100),pageLimit=Math.min(Math.max(1,Number(maxPages)||5),5);
-  const discovery=await discoverProjects(),repositories=[...new Set(discovery.projects.flatMap(p=>p.repositories.map(r=>r.fullName)))].sort();
+  let repositories;
+  if(requestedRepositories===undefined){
+   const discovery=await discoverProjects();
+   repositories=[...new Set(discovery.projects.flatMap(p=>p.repositories.map(r=>r.fullName)))].sort();
+  }else{
+   if(!Array.isArray(requestedRepositories)||requestedRepositories.length>50||
+      requestedRepositories.some(name=>typeof name!=="string"||!/^mmcromero\/[A-Za-z0-9_.-]{1,100}$/.test(name))||
+      new Set(requestedRepositories).size!==requestedRepositories.length)
+    throw new GitHubApiError("Lista de repositórios para polling inválida.",400,"GITHUB_INVALID_AGENT_EVENT_REPOSITORIES");
+   repositories=[...requestedRepositories].sort();
+  }
   const events=[],warnings=[];
   for(const fullName of repositories){
    let page=1,hasNext=false;

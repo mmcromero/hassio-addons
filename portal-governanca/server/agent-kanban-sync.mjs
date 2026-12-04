@@ -20,7 +20,7 @@ const result=(status,reason,extra={})=>({status,...(reason?{reason}:{}),...extra
 
 export function validateAgentEventSource(source){
  const keys=["repository","issueNumber","issueUrl","commentId","commentCreatedAt","authorLogin","authorAssociation"];
- if(!exactKeys(source,keys))throw Object.assign(Error("AGENT_EVENT_SOURCE_INVALID"),{code:"AGENT_EVENT_SOURCE_INVALID"});
+ if(!exactKeys(source,keys))throw Object.assign(Error("AGENT_EVENT_SOURCE_INVALID"),{status:400,code:"AGENT_EVENT_SOURCE_INVALID"});
  if(typeof source.repository!=="string"||!/^mmcromero\/[A-Za-z0-9_.-]{1,100}$/.test(source.repository)||
     !Number.isSafeInteger(source.issueNumber)||source.issueNumber<1||
     !Number.isSafeInteger(source.commentId)||source.commentId<1||
@@ -28,13 +28,13 @@ export function validateAgentEventSource(source){
     !Number.isFinite(Date.parse(source.commentCreatedAt))||
     typeof source.authorLogin!=="string"||!/^[A-Za-z0-9-]{1,39}$/.test(source.authorLogin)||
     !["OWNER","MEMBER","COLLABORATOR"].includes(source.authorAssociation))
-  throw Object.assign(Error("AGENT_EVENT_SOURCE_INVALID"),{code:"AGENT_EVENT_SOURCE_INVALID"});
+  throw Object.assign(Error("AGENT_EVENT_SOURCE_INVALID"),{status:400,code:"AGENT_EVENT_SOURCE_INVALID"});
  let url;
- try{url=new URL(source.issueUrl);}catch{throw Object.assign(Error("AGENT_EVENT_SOURCE_INVALID"),{code:"AGENT_EVENT_SOURCE_INVALID"});}
+ try{url=new URL(source.issueUrl);}catch{throw Object.assign(Error("AGENT_EVENT_SOURCE_INVALID"),{status:400,code:"AGENT_EVENT_SOURCE_INVALID"});}
  const expectedPath="/"+source.repository+"/issues/"+source.issueNumber;
  if(url.protocol!=="https:"||url.hostname!=="github.com"||url.username||url.password||
     url.pathname!==expectedPath||url.search||url.hash)
-  throw Object.assign(Error("AGENT_EVENT_SOURCE_INVALID"),{code:"AGENT_EVENT_SOURCE_INVALID"});
+  throw Object.assign(Error("AGENT_EVENT_SOURCE_INVALID"),{status:400,code:"AGENT_EVENT_SOURCE_INVALID"});
  return {...source,commentCreatedAt:new Date(source.commentCreatedAt).toISOString()};
 }
 
@@ -49,7 +49,8 @@ export function createAgentKanbanSync({discoverProjects,domain,eventJournal,allo
  const targets=normalizeTargets(allowedTargets);
  async function sync({event,source}={}){
   if(!event||!source)return result("skipped","SOURCE_CONTEXT_NOT_PROVIDED");
-  if(!["inicio","conclusao"].includes(event.eventType))return result("skipped","EVENT_TYPE_NOT_MAPPED");
+  const targetNames={inicio:"Em execução",atualizacao:"Em execução",conclusao:"Concluído",impedimento:"Impedido"};
+  if(!Object.hasOwn(targetNames,event.eventType))return result("skipped","EVENT_TYPE_NOT_MAPPED");
   const match=ISSUE_TASK.exec(String(event.taskId||""));
   if(!match)return result("skipped","TASK_ID_NOT_ISSUE_REFERENCE");
   const issueNumber=Number(match[1]);
@@ -69,7 +70,7 @@ export function createAgentKanbanSync({discoverProjects,domain,eventJournal,allo
    .filter(r=>r?.fullName===source.repository&&typeof r.nodeId==="string"&&r.nodeId.length>0);
   if(repositories.length!==1)return result("blocked",repositories.length?"REPOSITORY_ID_AMBIGUOUS":"REPOSITORY_NOT_IN_PROJECT");
   const repositoryId=repositories[0].nodeId;
-  const targetName=event.eventType==="inicio"?"Em execução":"Concluído";
+  const targetName=targetNames[event.eventType];
   const commentTime=Date.parse(source.commentCreatedAt);
   const cursorKey=String(issueNumber);
   try{

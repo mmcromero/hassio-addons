@@ -1,3 +1,10 @@
+## 0.1.0-dev.117 — 04/12/2026
+
+- Corrige a divergência entre fonte e pacote distribuído que fazia a suíte de automação de eventos falhar: o exportador passa a distribuir os módulos atuais do repositório, incluindo parser, poller, processador e sincronização Kanban.
+- Alinha o Dockerfile e a proveniência do pacote ao conteúdo efetivamente exportado; a verificação de sintaxe cobre os módulos de eventos.
+- O pacote passa a usar o CHANGELOG.md canônico da fonte, evitando histórico divergente no add-on.
+- Preserva a correção owner-only da leitura do inventário sem Origin e a validação de origem nas gravações.
+
 ## 0.1.0-dev.116 — 04/12/2026
 
 - Completa a exportação do pacote com `server/agent-event-poller.mjs`, `server/agent-event-processor.mjs` e `tests/agent-event-automation.test.mjs`, arquivos já existentes na fonte e ausentes no pacote dev.115.

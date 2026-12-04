@@ -155,6 +155,11 @@ describe("build autossuficiente do add-on",()=>{
   expect(main).toContain('label="Ainda não cadastrados"');
  });
 
+ it("empacota o changelog canônico do repositório",()=>{
+  const script=fs.readFileSync(path.join(root,"scripts/package-addon.mjs"),"utf8");
+  expect(script).toContain('await cp(path.join(root,"CHANGELOG.md"),path.join(out,"CHANGELOG.md"));');
+  expect(script).not.toContain('["config.yaml","run.sh","README.md","CHANGELOG.md","icon.png","logo.png"]');
+ });
  it("empacota worktree modificada e registra proveniência do conteúdo efetivo",()=>{
   const script=fs.readFileSync(path.join(root,"scripts/package-addon.mjs"),"utf8");
   expect(script).not.toContain("assertClean");

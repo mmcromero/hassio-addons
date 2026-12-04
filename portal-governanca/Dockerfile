@@ -41,6 +41,9 @@ RUN chmod 0755 /app /app/config /app/run.sh \
  && node --version \
  && node -e 'const v=process.versions.node.split(".").map(Number); if(v[0]<20||(v[0]===20&&v[1]<11)) process.exit(1)' \
  && node --check /app/server/index.mjs \
+  && node --check /app/server/agent-events.mjs \
+  && node --check /app/server/agent-event-processor.mjs \
+  && node --check /app/server/agent-event-poller.mjs \
   && node --check /app/server/kanban-g6-runtime.mjs \
   && node --check /app/server/agent-kanban-sync.mjs \
  && node --check /app/server/kanban.mjs \

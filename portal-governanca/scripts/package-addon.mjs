@@ -41,7 +41,8 @@ await mkdir(path.dirname(out),{recursive:true});
 await mkdir(out,{recursive:false});
 for(const file of ["package.json","package-lock.json","index.html","tsconfig.json","vite.config.ts"])await cp(path.join(root,file),path.join(out,file));
 await cp(path.join(root,"addon/Dockerfile"),path.join(out,"Dockerfile"));
-for(const file of ["config.yaml","run.sh","README.md","CHANGELOG.md","icon.png","logo.png"])await cp(path.join(root,"addon",file),path.join(out,file));
+for(const file of ["config.yaml","run.sh","README.md","icon.png","logo.png"])await cp(path.join(root,"addon",file),path.join(out,file));
+await cp(path.join(root,"CHANGELOG.md"),path.join(out,"CHANGELOG.md"));
 for(const dir of ["server","src","tests","config","public","scripts","vendor/design-system"])await cp(path.join(root,dir),path.join(out,dir),{recursive:true});
 await chmod(path.join(out,"run.sh"),0o755);
 async function walk(dir,prefix=""){

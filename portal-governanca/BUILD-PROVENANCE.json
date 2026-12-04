@@ -1,12 +1,12 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.116",
+  "addon_version": "0.1.0-dev.117",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "8082f76516328ab032508d19df93be24fdf90490",
+  "source_commit": "66fa820476ba716f7e438b16aa16b8b3a5d64b94",
   "source_worktree": {
-    "state": "not_applicable_git_tree",
+    "state": "clean",
     "status_entries": [],
-    "fingerprint_sha256": "f29dc730f1f28295b32003571aace6ed39d0f1bb01a04bdd16eebfea3475836e"
+    "fingerprint_sha256": "fc4cd31b6b35ab832c59b9967393cb5ab94a9fd18f100b7122ebaa79587c43c6"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -16,17 +16,17 @@
   },
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
-  "npm_lockfile_sha256": "6e7369d66115636ff2303f71758e379bcc4cee1ccab486eebf9dbce8441117b9",
-  "package_manifest_sha256": "8e139f16ecc0f0c431d3797364517388e9964dacc573a2605bae7e4afd83f716",
-  "build_strategy": "Supervisor ARM64 multi-stage build: npm ci + npm test + npm run build on Raspberry Pi. Factory Runner Agent 0.1.30 project_onboard and autonomy_plan returned registry_entry_limit (352 existing candidate records); Factory Runner HA 0.1.0-rc.72 has execution/publication disabled. Supervisor is the documented contingency.",
+  "npm_lockfile_sha256": "ad3b59107959f66c25febc32e855592119b38b7ae9e2f6198c3bbf2b5944229b",
+  "package_manifest_sha256": "7fdfd92e127ce1743ec910e7df6a050fafa73c4f82a7dddd6ae64042dd5f272d",
+  "build_strategy": "Supervisor Docker multi-stage build; npm ci + npm test + npm run build on target architecture",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "d424bb958c2a2cd7182fa2188c065622d2e9f8414872592fd4c2d1dbe840498a"
+      "sha256": "d26b3ee5fc1ee3f82ea1e64b7a1dad22d6e55ee8bf77379f2f0ebc83f74e91f8"
     },
     {
       "path": "config.yaml",
-      "sha256": "9c09593e76c683396d2d2e82445057babcbc1567882a00dc2f70ce542e44b103"
+      "sha256": "e56e01516e5616dfd328e09d3324c47d2ebf10c88c8c9ad7b74276dc84167ec6"
     },
     {
       "path": "config/design-system.lock.json",
@@ -42,7 +42,7 @@
     },
     {
       "path": "Dockerfile",
-      "sha256": "96737fdfed880ebd1f9c10aaface3befa385eedcfb14667646776baf957dbd82"
+      "sha256": "8904729dbfd0f8f05441ba9d9316404079656f2478a7791add77de3705e27adb"
     },
     {
       "path": "icon.png",
@@ -58,11 +58,11 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "6e7369d66115636ff2303f71758e379bcc4cee1ccab486eebf9dbce8441117b9"
+      "sha256": "ad3b59107959f66c25febc32e855592119b38b7ae9e2f6198c3bbf2b5944229b"
     },
     {
       "path": "package.json",
-      "sha256": "cd3fcf8b108a013754a39b05162bd85c2ef997a6f1f99f61ea664ed0204e04fb"
+      "sha256": "c85b74fdffb06b3c36bd06c2f677f626baba1e9c0ab7a5c3a6a151eba72080d4"
     },
     {
       "path": "public/brand-icon.png",
@@ -70,7 +70,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "ccb421d3319370199684d96517f802e636b9902f5da0103623ced39174cff761"
+      "sha256": "c7740cf76fc6a4adfcab94746c3fadf5422a79a2bec4bdbcfd985edb3c796e47"
     },
     {
       "path": "run.sh",
@@ -82,7 +82,7 @@
     },
     {
       "path": "scripts/package-addon.mjs",
-      "sha256": "4b8c62603c7621ccde4022a50fd6c1ff1e7850e489b808a05e6547ec0f404618"
+      "sha256": "bd725e0c28028de6e1e864cc5e1d9ce544750c11d"
     },
     {
       "path": "scripts/qa-forja-monitor-live.mjs",
@@ -110,11 +110,11 @@
     },
     {
       "path": "server/agent-events.mjs",
-      "sha256": "ef73bb3178e33baf2e1ad0b9fddcdacbf1086b2897bd45126c9b97890c196f91"
+      "sha256": "3068d78b2714b918063031d43ce57a6f2e0decc5a8e96d40bfd5b5198076b55d"
     },
     {
       "path": "server/agent-kanban-sync.mjs",
-      "sha256": "86f02ef010b4037038c5b4c5e79b90529a7c5e46e0291a1462f0b4d9fcd12f68"
+      "sha256": "b309e52ebf0e54bcf186f35c7811c2b46ee7632aafecf78f8a455e78889401b0"
     },
     {
       "path": "server/build-evidence.mjs",
@@ -202,7 +202,7 @@
     },
     {
       "path": "server/github.mjs",
-      "sha256": "d8c44c887c42516360cc283afd4057b00eeda7cf5824bd24248131bcfcab36e0"
+      "sha256": "259e2abdf402189b0c7608efcc225f62d8503a631ffa48a388ecb5a0045df9ef"
     },
     {
       "path": "server/index.mjs",
@@ -390,7 +390,7 @@
     },
     {
       "path": "tests/build-architecture.test.mjs",
-      "sha256": "96ddcfb9dd07109fc51de21a2564f61b3f75649650a88697959e8340d04cb334"
+      "sha256": "eac59b6431375ae746812fa0c20ab49569836149100b8fe3b2ed9e30f924b823"
     },
     {
       "path": "tests/build-evidence.test.mjs",
@@ -701,6 +701,6 @@
       "sha256": "5004a1cfd3bad6346e04979f8ffc58cb8e769283dba4705edf32e3438a9e3ae3"
     }
   ],
-  "generated_by": "GitHub Git Data API export from committed source tree",
+  "generated_by": "Deterministic package export from committed source tree using scripts/package-addon.mjs file map",
   "validation": "PASS: Supervisor ARM64 build completed; Portal 0.1.0-dev.113 installed and started. The authenticated owner inventory request to OpenBao has not yet been observed; the live mTLS handshake remains pending first Portal inventory_list."
 }
