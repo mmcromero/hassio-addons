@@ -1,12 +1,12 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.113",
+  "addon_version": "0.1.0-dev.115",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "2cf1aed40853437c2fa50eb436ac4fcf85c61cf6",
+  "source_commit": "a62c40dd4290126ab7a159fc0cf6c93213bf5db6",
   "source_worktree": {
     "state": "not_applicable_git_tree",
     "status_entries": [],
-    "fingerprint_sha256": "79f5cda05557c535b20e43ffe586fe134eda84c8ba475501217b0e9617d2089d"
+    "fingerprint_sha256": "b735492df168e484f0d8789d7bfac1abe0cb338c266203a92b071c7da3f77783"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -16,17 +16,17 @@
   },
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
-  "npm_lockfile_sha256": "2c718fdc36e7e124b0685de51fd8171559f0b6ac5a5b1a906fd1ed677a25193c",
-  "package_manifest_sha256": "0ffb627ab0fcc3deb9ef5e8c7bcbd35cd36ba36b535d9a36eaaeac35f90d07b7",
+  "npm_lockfile_sha256": "4c28a380e8c27f65893fea0a103364ab10084e20988a8821f369a60e9b6a0885",
+  "package_manifest_sha256": "cc569c2ae74b90e2a3af8da970810f91bb9379c1f356cde6fae552570c0e35f9",
   "build_strategy": "Supervisor ARM64 multi-stage build: npm ci + npm test + npm run build on Raspberry Pi. Factory Runner Agent 0.1.30 project_onboard and autonomy_plan returned registry_entry_limit (352 existing candidate records); Factory Runner HA 0.1.0-rc.72 has execution/publication disabled. Supervisor is the documented contingency.",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "6a7abdb1f4dff5f58d5792bdd62a8803ca61d02d72001e18c24efb1aaef7fd08"
+      "sha256": "56f8ae4c7d8e8934e5c939f40aa3fd8d85f0bc76c5528c1b6ae299d2ef8560d3"
     },
     {
       "path": "config.yaml",
-      "sha256": "93411b25b36f22fc70936ee9fdbfbdf096c93ab8cd8c97abacd7f17f4fe3152e"
+      "sha256": "bdb6e027c68ee9f5dadd0bda1db0bf81e42dfbcdb44388cc11f53a5624ddbd6e"
     },
     {
       "path": "config/design-system.lock.json",
@@ -58,11 +58,11 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "2c718fdc36e7e124b0685de51fd8171559f0b6ac5a5b1a906fd1ed677a25193c"
+      "sha256": "4c28a380e8c27f65893fea0a103364ab10084e20988a8821f369a60e9b6a0885"
     },
     {
       "path": "package.json",
-      "sha256": "32b0b6ed99265e4a06b9e25b91e8c9c8e14e489d3ab540f55c515eac59ac8b55"
+      "sha256": "3cf5a54670fb4573c80522a71ee0dd82c779cb2be31e63d2385d1daa877036a2"
     },
     {
       "path": "public/brand-icon.png",
@@ -70,7 +70,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "05937b2c01de272b74786cba76426ad4aa6ecbcbc53ff8103c6429ca8eacd5ed"
+      "sha256": "a4b52b348f23966122c824b5e5d73e57a6662b314606df95fd7e8dfde0ed4186"
     },
     {
       "path": "run.sh",
@@ -162,7 +162,7 @@
     },
     {
       "path": "server/external-profile-admin.mjs",
-      "sha256": "2c142c53de0f844259e342a6c0c8bc45624bcb894cc36225ece5a115a4d0d2b1"
+      "sha256": "c15f24d772ec146aaa0c48f95ede31d41c30f973ee476536db657a1625e5f74c"
     },
     {
       "path": "server/forja-monitor-live.mjs",
@@ -198,7 +198,7 @@
     },
     {
       "path": "server/index.mjs",
-      "sha256": "f0cbc14df79a56d728e2d9261f0274b21ddfe9444227b64bca8994e2343168a5"
+      "sha256": "24d0adfa22d13ba45d69f9ba42df66b5d1d6ed56d552a3e3454a778981813301"
     },
     {
       "path": "server/ingress.mjs",
@@ -418,7 +418,7 @@
     },
     {
       "path": "tests/external-profile-admin.test.mjs",
-      "sha256": "6501163f213e6abcd2f8517c92717825ee2127de3ad4ca88f22de6a0334394bd"
+      "sha256": "da5a8c4f8be49fc217a047a9a78ca593e90c11119a23c45ae026f83d82e9573e"
     },
     {
       "path": "tests/external-profiles-view.test.ts",
@@ -689,6 +689,6 @@
       "sha256": "5004a1cfd3bad6346e04979f8ffc58cb8e769283dba4705edf32e3438a9e3ae3"
     }
   ],
-  "generated_by": "GitHub Git Data API export; file selection reproduced from scripts/package-addon.mjs",
+  "generated_by": "GitHub Git Data API export from committed source tree",
   "validation": "PASS: Supervisor ARM64 build completed; Portal 0.1.0-dev.113 installed and started. The authenticated owner inventory request to OpenBao has not yet been observed; the live mTLS handshake remains pending first Portal inventory_list."
 }

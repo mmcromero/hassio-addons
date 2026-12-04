@@ -8,14 +8,19 @@ const RECEIPTS={register:"prepared",store:"stored",authorize:"active",suspend:"s
 const credentialId=/^[a-z0-9][a-z0-9_-]{0,79}$/;
 const isId=value=>typeof value==="string"&&ID.test(value);
 
-export function ownerPrincipal(req,ingressMode){
+export function ownerPrincipal(req,ingressMode,{allowMissingOrigin=false}={}){
  if(!ingressMode||!isIngressPeer(req.socket.remoteAddress))return null;
  const headers=req.headersDistinct;
- const [principal]=headers["x-remote-user-id"]??[];
- const [origin]=headers.origin??[];
- const [host]=headers.host??[];
- if(headers["x-remote-user-id"]?.length!==1||headers.origin?.length!==1||headers.host?.length!==1)return null;
- return isId(principal)&&origin===`https://${host}`?principal:null;
+ const principals=headers["x-remote-user-id"]??[];
+ const origins=headers.origin??[];
+ const hosts=headers.host??[];
+ if(principals.length!==1||hosts.length!==1||origins.length>1||
+    (!allowMissingOrigin&&origins.length!==1))return null;
+ const [principal]=principals;
+ const [host]=hosts;
+ if(!isId(principal)||typeof host!=="string"||!host)return null;
+ if(origins.length===1&&origins[0]!==`https://${host}`)return null;
+ return principal;
 }
 
 export function externalProfileRequest(input,principal){

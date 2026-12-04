@@ -22,6 +22,8 @@ import {storeOwnerCredential} from "./credential-inventory.mjs";
 import {kanbanCredentialContract,kanbanCredentialDefinition,kanbanCredentialMetadata,kanbanCredentialProfileId,validateKanbanCredentialRequest} from "./kanban-credential-intake.mjs";
 import {createRunnerBridge} from "./runner-bridge.mjs";
 import {filterUnrecordedAgentEvents} from "./agent-events.mjs";
+import {createAgentEventProcessor} from "./agent-event-processor.mjs";
+import {createAgentEventPoller} from "./agent-event-poller.mjs";
 import {createAgentKanbanSync,validateAgentEventSource} from "./agent-kanban-sync.mjs";
 import {lookupTool,publicTool,toolRegistry,validateResolvedTool} from "./tool-registry.mjs";
 import {getIngressBasePath,isIngressPeer,isLoopbackPeer,isN8nPeer,isKanbanMcpPeer,isAllowedPostPath,stripIngressPath} from "./ingress.mjs";
@@ -40,9 +42,11 @@ const github=createGitHubClient({token:process.env.GITHUB_TOKEN||"",writeToken:p
 const projectKanban=createProjectKanbanClient({projectsToken:process.env.GITHUB_PROJECTS_TOKEN||"",issuesToken:process.env.GITHUB_TOKEN||"",getPortfolio:()=>github.getPortfolio(registry.projects||[],{force:false}),getAgentPortfolio:()=>github.discoverProjects()});
 const kanbanEventSyncEnabled=process.env.PORTAL_KANBAN_EVENT_SYNC_ENABLED==="true";
 let kanbanEventSync=null;
+let kanbanEventSyncTargets=[];
 if(kanbanEventSyncEnabled){
  try{
   const allowedTargets=JSON.parse(process.env.PORTAL_KANBAN_EVENT_SYNC_TARGETS||"[]");
+  kanbanEventSyncTargets=allowedTargets;
   const eventDomain=projectKanban.agentDomain(createAgentJournal(process.env.PORTAL_KANBAN_EVENT_SYNC_AGENT_JOURNAL_DIR||"/data/kanban-event-sync-operations"));
   kanbanEventSync=createAgentKanbanSync({
    allowedTargets,
@@ -174,6 +178,16 @@ await runLiveDirectQa(process.env,projectKanban,readJson,json).catch(()=>console
 const n8n=createN8nClient({baseUrl:process.env.N8N_BASE_URL||"",apiKey:process.env.N8N_API_KEY||""});
 const forjaMonitor=await createConfiguredPortalMonitor({getPortfolio:()=>github.getPortfolio(registry.projects||[],{force:false})});
 const ledger=createLedger({filePath:process.env.PORTAL_LEDGER_PATH||"/data/portal-ledger.ndjson"});
+const agentEventProcessor=createAgentEventProcessor({ledger,kanbanEventSync});
+const agentEventPoller=kanbanEventSync&&kanbanEventSyncTargets.length
+ ?createAgentEventPoller({
+  github,targets:kanbanEventSyncTargets,
+  processEvent:(payload,source)=>agentEventProcessor.process({payload,source}),
+  journal:createAgentJournal(process.env.PORTAL_AGENT_EVENT_POLL_JOURNAL_DIR||"/data/agent-event-poll-journal"),
+  intervalMs:60_000,
+  log:record=>console.log("[agent-event-poller] "+JSON.stringify(record))
+ })
+ :null;
 const credentials=createCredentialCatalog({filePath:process.env.PORTAL_CREDENTIALS_PATH||"/data/credential-catalog.json"});
 const runnerBridge=createRunnerBridge({token:process.env.FACTORY_RUNNER_DISPATCH_TOKEN||""});
 const RUNNER_PROJECTS={
@@ -588,7 +602,7 @@ const server=http.createServer(async(req,res)=>{
   try{
    let kanbanManualVaultEnabled=false,kanbanVaultItems=[],ownerInventoryItems=[];
    let ownerInventoryStatus={state:externalProfileAdmin?"unavailable":"disabled",write_enabled:false};
-   const principal=ownerPrincipal(req,ingressMode);
+   const principal=ownerPrincipal(req,ingressMode,{allowMissingOrigin:true});
    if(principal&&typeof externalProfileAdmin?.ownerInventory==="function"){
     try{
      const inventory=await externalProfileAdmin.ownerInventory({operation:"inventory_list",principal});
@@ -723,57 +737,21 @@ const server=http.createServer(async(req,res)=>{
    try{eventSource=validateAgentEventSource(body.source);}
    catch{json(res,400,{error:{code:"INVALID_AGENT_EVENT_SOURCE",message:"Contexto de origem do evento inválido."}});return;}
   }
-  if(payload.protocol_version!=="1.0"){
-   json(res,400,{error:{code:"INVALID_PROTOCOL_VERSION",message:"protocol_version deve ser '1.0'."}});return;
-  }
-  const eventId=typeof payload.event_id==="string"?payload.event_id.trim():"";
-  if(!eventId||!/^[a-f0-9\-]{8,64}$/i.test(eventId)){
-   json(res,400,{error:{code:"INVALID_EVENT_ID",message:"event_id deve ser um identificador válido (UUID)."}});return;
-  }
-  const validTypes=new Set(["inicio","atualizacao","conclusao","impedimento","bastao"]);
-  const eventType=typeof payload.event_type==="string"?payload.event_type.trim():"";
-  if(!validTypes.has(eventType)){
-   json(res,400,{error:{code:"INVALID_EVENT_TYPE",message:"event_type deve ser: inicio, atualizacao, conclusao, impedimento ou bastao."}});return;
-  }
-  const projectId=typeof payload.project_id==="string"?payload.project_id.trim():"";
-  const agentId=typeof payload.agent_id==="string"?payload.agent_id.trim():"";
-  const taskId=typeof payload.task_id==="string"?payload.task_id.trim():"";
-  const summary=typeof payload.summary==="string"?payload.summary.trim():"";
-  if(!projectId||!agentId||!taskId||!summary){
-   json(res,400,{error:{code:"REQUIRED_FIELDS",message:"project_id, agent_id, task_id e summary são obrigatórios."}});return;
-  }
-  if(await ledger.hasEvent(eventId)){
-   json(res,409,{error:{code:"DUPLICATE_EVENT",message:"Evento com event_id já registrado anteriormente."}});return;
-  }
   try{
-   let kanbanSync={status:eventSource?"disabled":"not_requested",
-    reason:eventSource?"KANBAN_EVENT_SYNC_DISABLED":"SOURCE_CONTEXT_NOT_PROVIDED"};
-   if(eventSource&&kanbanEventSync){
-    kanbanSync=await kanbanEventSync.sync({
-     event:{eventId,eventType,projectId,agentId,taskId,timestamp:payload.timestamp},
-     source:eventSource
-    });
-    if(kanbanSync.status==="indeterminate"){
+    const result=await agentEventProcessor.process({payload,source:eventSource});
+    if(result.status==="duplicate"){
+     json(res,409,{error:{code:"DUPLICATE_EVENT",message:"Evento com event_id já registrado anteriormente."}});
+     return;
+    }
+    if(result.status==="indeterminate"){
      json(res,503,{error:{code:"KANBAN_EVENT_SYNC_INDETERMINATE",message:"A movimentação não pôde ser confirmada; o evento será reprocessado."}});
      return;
     }
+    json(res,201,{success:true,event:result.event});
+   }catch(error){
+    json(res,error.status||400,{error:{code:error.code||"AGENT_EVENT_SAVE_FAILED",message:error.message}});
    }
-   const title="["+eventType.toUpperCase()+"] "+projectId+" · "+taskId;
-   const deliverables=Array.isArray(payload.deliverables)?payload.deliverables.map(x=>String(x).slice(0,200)):[];
-   const nextAction=typeof payload.next_action==="string"?payload.next_action.trim():"";
-   const row=await ledger.append({
-    type:"agent_event",title,summary,projectId,eventId,eventType,agentId,taskId,deliverables,nextAction,
-    repository:eventSource?.repository||"",
-    sourceUrl:eventSource?.issueUrl||"",
-    sourceCommentId:eventSource?.commentId??null,
-    sourceCommentCreatedAt:eventSource?.commentCreatedAt||"",
-    kanbanSync,responsible:agentId,origin:"AgentProtocol"
-   });
-   json(res,201,{success:true,event:row});
-  }catch(error){
-   json(res,error.status||503,{error:{code:error.code||"AGENT_EVENT_SAVE_FAILED",message:error.message}});
-  }
-  return;
+   return;
  }
  if(pathname==="/api/v1/system-status"&&req.method==="GET"){
   try{
@@ -832,4 +810,7 @@ const server=http.createServer(async(req,res)=>{
  if(req.method!=="GET"&&req.method!=="HEAD"){text(res,405,"Method not allowed",{Allow:"GET, HEAD"});return;}
  await serveStatic(res,pathname);
 });
-server.listen(PORT,HOST,()=>process.stdout.write("Portal ouvindo em "+HOST+":"+server.address().port+" ("+(ingressMode?"Home Assistant Ingress":production?"produção":"desenvolvimento")+")\n"));
+server.listen(PORT,HOST,()=>{
+ process.stdout.write("Portal ouvindo em "+HOST+":"+server.address().port+" ("+(ingressMode?"Home Assistant Ingress":production?"produção":"desenvolvimento")+")\n");
+ if(agentEventPoller)agentEventPoller.start();
+});

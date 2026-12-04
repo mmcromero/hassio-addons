@@ -15,6 +15,14 @@ describe("administração de perfis externos",()=>{
   expect(ownerPrincipal(request({...headers,"x-remote-user-id":[owner,owner]}),true)).toBeNull();
   expect(isAllowedPostPath("/api/v1/credentials/external-profiles")).toBe(true);
  });
+ it("permite leitura autenticada sem Origin, mas mantém validação quando o cabeçalho existe",()=>{
+  const readHeaders={"x-remote-user-id":[owner],host:["ha.example"]};
+  expect(ownerPrincipal(request(readHeaders),true,{allowMissingOrigin:true})).toBe(owner);
+  expect(ownerPrincipal(request(readHeaders),true)).toBeNull();
+  expect(ownerPrincipal(request({...readHeaders,origin:["https://ha.example"]}),true,{allowMissingOrigin:true})).toBe(owner);
+  expect(ownerPrincipal(request({...readHeaders,origin:["https://evil.example"]}),true,{allowMissingOrigin:true})).toBeNull();
+  expect(ownerPrincipal(request({...readHeaders,origin:["https://ha.example","https://ha.example"]}),true,{allowMissingOrigin:true})).toBeNull();
+ });
  it("recusa identidade inserida no corpo e operações de consumo ou recuperação",()=>{
   const ctl={operation:"list",reauth:"synthetic-proof"};
   expect(externalProfileRequest(ctl,owner)).toEqual({...ctl,principal:owner});
