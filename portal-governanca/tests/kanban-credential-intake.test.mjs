@@ -109,6 +109,18 @@ describe("persistência owner-only dos PATs Kanban G6",()=>{
   expect(result).toMatchObject({state:"stored",version:1,recoveredAfterAmbiguousResponse:false});
   expect(owner.calls.map(call=>call.operation)).toEqual(["inventory_list","inventory_register","inventory_list","inventory_store"]);
  });
+ it("reprepara um perfil unconfirmed antes de enviar o PAT",async()=>{
+  const catalog=fakeCatalog();
+  const unconfirmedRow={...emptyRow,state:"unconfirmed"};
+  const owner=fakeOwner([
+   {operation:"inventory_list",response:inventory([unconfirmedRow])},
+   {operation:"inventory_register",response:{status:200,data:{id:PROFILE,state:"prepared"}}},
+   {operation:"inventory_store",response:{status:200,data:{state:"stored",version:1}}}
+  ]);
+  const result=await persistKanbanCredential({catalog,ownerInventory:owner.ownerInventory,principal:OWNER,payload:request()});
+  expect(result).toMatchObject({state:"stored",version:1});
+  expect(owner.calls.map(call=>call.operation)).toEqual(["inventory_list","inventory_register","inventory_store"]);
+ });
  it("não declara sucesso quando a releitura confirma que o valor continua vazio",async()=>{
   const catalog=fakeCatalog();
   const owner=fakeOwner([

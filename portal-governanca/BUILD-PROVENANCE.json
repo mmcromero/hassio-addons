@@ -2,12 +2,12 @@
   "product": "Portal de Governança",
   "addon_version": "0.1.0-dev.125",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "23f670f39d836cd9e72b53cd3cfe1b3c96e45802",
+  "source_commit": "948bf52de51ea2aac1551700f889bcd0d782ad64",
   "source_branch": "desenvolvimento",
   "source_worktree": {
     "state": "clean",
     "status_entries": [],
-    "fingerprint_sha256": "bb779daf48bd1265814b79bd8057ac320b5841af3a78e7f7da03650f8303cfa5"
+    "fingerprint_sha256": "eb842978c103c3186821d378121233b018787eebcbf85524de988d1e63a881b1"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -18,7 +18,7 @@
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
   "npm_lockfile_sha256": "f6308c4e3e68b536fba3faa64fde27f3a0aa6cf41c86c28dfcc5f7591b9cd843",
-  "package_manifest_sha256": "e1aaeb9d723d6e3ba24d0ab616f7706ad8a6e47b1d1f360694120bfbbd8c9a38",
+  "package_manifest_sha256": "150c27465720f9d80f3de5345b39c39345a71d95dfc207f6ea15ee74a55a7c59",
   "build_strategy": "Supervisor Docker multi-stage build; npm ci + npm test + npm run build on target architecture",
   "files": [
     {
@@ -231,7 +231,7 @@
     },
     {
       "path": "server/kanban-credential-intake.mjs",
-      "sha256": "5af70c95b048e7a44a08fa97c96ad8f9b6aecb1bbed5fb3913fd19f62dc6833b"
+      "sha256": "e4cbd17a4a17c82a1fbb499c45c92ebc688774bd8143f0a8289bb309e3e09d97"
     },
     {
       "path": "server/kanban-g6-runtime.mjs",
@@ -491,7 +491,7 @@
     },
     {
       "path": "tests/kanban-credential-intake.test.mjs",
-      "sha256": "29095ca184a3754e720942645f93056f6af3b2a05335ffa71c570eed16edd88b"
+      "sha256": "ba6b9cd67f1a78efe987663aeb66a0745cfbd06e9a0d54c13c38196b69dd62e5"
     },
     {
       "path": "tests/kanban-g6-runtime.test.mjs",
@@ -705,6 +705,6 @@
   "generated_by": "GitHub Git Data API; deterministic export following scripts/package-addon.mjs file map; npm script not executed",
   "packaging_method": "github_git_data_api",
   "packaging_script_executed": false,
-  "validation": "PENDING: .125 candidate published; Supervisor ARM64 build and full tests intentionally deferred until the active Issue #17 functional test on installed .124 is complete.",
+  "validation": "PENDING: .125 is published; Supervisor ARM64 build and full tests are deferred until the active Issue #17 functional test on installed .124 is complete.",
   "fileCount": 170
 }

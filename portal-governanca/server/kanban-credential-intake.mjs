@@ -97,9 +97,9 @@ export async function persistKanbanCredential({catalog,ownerInventory,principal,
   let rows=await readInventory("inventory_list_before");
   let row=findRow(rows);
   if(row&&row.id!==profileId)fail(409,"KANBAN_REFERENCE_MISMATCH","inventory_list_before","A referência do item no OpenBao não corresponde ao contrato Kanban G6.");
-  if(row?.state==="unavailable"||row?.state==="unconfirmed")fail(503,"KANBAN_CREDENTIAL_STATE_UNAVAILABLE","inventory_list_before","O estado do item no OpenBao não pôde ser confirmado. Não reenvie o PAT.");
+  if(row?.state==="unavailable")fail(503,"KANBAN_CREDENTIAL_STATE_UNAVAILABLE","inventory_list_before","O estado do item no OpenBao não pôde ser confirmado. Não reenvie o PAT.");
   let alreadyStored=row?.state==="stored";
-  if(!row){
+  if(!row||row.state==="unconfirmed"){
    report("started","inventory_register");
    let prepared;
    try{prepared=await ownerInventory({operation:"inventory_register",principal,contract:kanbanCredentialContract(input.credentialId)});}
