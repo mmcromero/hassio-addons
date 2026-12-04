@@ -4,5 +4,9 @@ WORKDIR /opt/mcp-qualification
 COPY requirements.txt ./requirements.txt
 RUN python -m pip install --no-cache-dir --require-hashes --only-binary=:all: -r requirements.txt && python -m pip check
 COPY tests ./tests
+RUN find tests -maxdepth 1 -type f -print
+RUN python -m pytest --collect-only -q tests
 RUN python -m pytest -q -p no:cacheprovider tests
-ENTRYPOINT ["python","-m","pytest","-q","-p","no:cacheprovider","/opt/mcp-qualification/tests"]
+COPY run.sh /usr/local/bin/run-mcp-qualification
+RUN chmod 0555 /usr/local/bin/run-mcp-qualification
+ENTRYPOINT ["/usr/local/bin/run-mcp-qualification"]
