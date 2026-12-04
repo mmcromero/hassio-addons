@@ -14,6 +14,7 @@ from urllib.parse import parse_qs, urlsplit
 from owner_recovery import OwnerRecovery, RecoveryError
 from owner_identity import prepare
 from owner_pilot_gate import OwnerPilotGate
+from owner_admin_preflight import OwnerAdminPreflight
 from provision import check
 from runtime import Client, Failure
 from external_intake import render as render_external, SCRIPT as EXTERNAL_SCRIPT
@@ -46,7 +47,7 @@ MESSAGES = {
     "BOOTSTRAP_IDENTITY_MISMATCH": "As identidades de serviço divergiram. Preserve os recibos e siga o procedimento de recuperação.",
     "ROOT_RETIRED_WITHOUT_RECEIPT": "O token inicial foi recusado e falta o recibo de configuração. É necessária reconciliação administrativa.",
     "BOOTSTRAP_ROOT_ACTIVE": "A revogação do token inicial está pendente. Consulte o estado e retome a configuração.",
-    "MEMORY_PREFLIGHT_BLOCKED": "O pré-requisito de memória está reprovado ou sem amostra atual. Consulte o estado antes de continuar.",
+    "MEMORY_PREFLIGHT_BLOCKED": "O piloto de consumidores #21 continua bloqueado pela política estrita de memória. O cadastro manual owner-only usa preflight proporcional: swap detectado gera aviso, mas não bloqueia se o monitor estiver atualizado.",
     "APPROVAL_PENDING": "O cofre está desbloqueado. Revise o estado para autorizar o piloto #21.",
     "OPERATION_UNCONFIRMED": "A operação foi interrompida. Consulte o estado antes de continuar.",
     "EXTERNAL_GENERATION_UNCONFIRMED": "A geração da autoridade externa não foi confirmada. Siga a reconciliação antes de tentar novamente.",
@@ -386,7 +387,7 @@ def runtime_panel(maintenance=None):
             profiles = ExternalProfiles(client, directory, gate=can_manage)
             if maintenance is not None:
                 from external_admin_recovery import NamespaceRecovery
-                ceremony = NamespaceRecovery(recovery, directory, maintenance, preflight=gate.preflight)
+                ceremony = NamespaceRecovery(recovery, directory, maintenance, preflight=OwnerAdminPreflight(ROOT))
         except Exception:
             print("EXTERNAL_INTAKE=CONFIGURATION_UNAVAILABLE", flush=True)
     return make_server(recovery, bool(peers), gate=gate, profile_admin=profiles, ceremony=ceremony)

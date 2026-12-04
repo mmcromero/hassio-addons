@@ -1,5 +1,5 @@
 # Fábrica de Ideias - OpenBao
-**Candidata:** 0.1.0-test.24. Backend de segredos técnicos para o Portal, executado em Raspberry Pi / Home Assistant ARM64. Sem portas publicadas, acesso Supervisor, Docker API ou volumes compartilhados. O serviço persistente usa TLS local; bootstrap e unseal permanecem operações administrativas explícitas.
+**Candidata:** 0.1.0-test.25. Backend de segredos técnicos para o Portal, executado em Raspberry Pi / Home Assistant ARM64. Sem portas publicadas, acesso Supervisor, Docker API ou volumes compartilhados. O serviço persistente usa TLS local; bootstrap e unseal permanecem operações administrativas explícitas.
 
 ## Intake manual owner-only (Issue #19)
 
@@ -8,6 +8,7 @@
 - O catálogo do Portal guarda somente metadados, referência e versão. O valor não volta na resposta, não é listado e não aparece em logs.
 - Não é criada identidade consumidora nem mecanismo de distribuição automática pelo intake manual.
 - O intake exige namespace preparado e OpenBao inicializado/deslacrado. O `DirectRiskGate` permanece aplicado às operações de consumidores/grants, mas não bloqueia o cadastro manual do proprietário.
+- A preparação única da administração owner-only usa `OwnerAdminPreflight`: aceita `SWAP_DETECTED` somente com amostra atual e incidente registrado. O `OwnerPilotGate` do piloto #21 e o `DirectRiskGate` dos consumidores continuam estritos.
 - O monitor de memória/swap continua ativo. Swap detectado é aviso de risco residual aceito pelo proprietário para o cadastro manual; não é apresentado como proteção inexistente nem como bloqueio absoluto.
 - Valores multilinha (como chaves privadas PEM), root token e material de recuperação do próprio OpenBao não fazem parte desta primeira entrega.
 

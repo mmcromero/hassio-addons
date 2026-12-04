@@ -1,3 +1,9 @@
+# 0.1.0-test.25
+- Separa o preflight da preparação única da administração owner-only do gate estrito do piloto #21.
+- Permite concluir a configuração owner-only com SWAP_DETECTED quando a amostra do monitor está fresca e consistente; mantém o aviso de risco residual.
+- OwnerPilotGate e DirectRiskGate de consumidores permanecem inalterados e continuam bloqueando grants/consumo quando aplicável.
+- Inclui testes para swap aceito, monitor stale/indisponível e recibo de incidente inconsistente.
+
 # 0.1.0-test.24
 - Issue #19: separa o intake manual owner-only do DirectRiskGate de grants/consumidores.
 - Habilita gravação manual quando namespace está preparado e sys/health confirma OpenBao inicializado/deslacrado; SWAP_DETECTED permanece como aviso visível, não bloqueio do intake.

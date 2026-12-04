@@ -1,13 +1,13 @@
 {
   "source_repository": "mmcromero/portal-governanca",
   "source_branch": "desenvolvimento",
-  "source_commit": "ace14fe163e626328aff9b62b35587cfe679681c",
-  "candidate": "0.1.0-test.24",
+  "source_commit": "ea33b0ecfe90e1318b5bee7e9c8a9a20f43c04c8",
+  "candidate": "0.1.0-test.25",
   "export_method": "Git Data API; source blob identity",
-  "validation": "Owner inventory Python tests: 2/2 PASS. Forja OCI build attempt failed while fetching Alpine v3.24 APK indexes because of transient DNS; Supervisor ARM64 build and installation remain pending. No build or runtime homologation is claimed.",
+  "validation": "Owner intake Python tests from test.24 passed 2/2. New OwnerAdminPreflight tests are included in the Supervisor Docker build and remain pending. No test.25 build or runtime homologation is claimed.",
   "security_review": {
-    "baseline_commit": "3842851f130e752c500b2157427735571bf2c4a0",
-    "method": "Focused review: owner-only intake no longer invokes DirectRiskGate; consumer DirectRiskGate remains unchanged; owner principal, mTLS, exact-path write-only ACL, KV v2 CAS and sanitized receipts remain. No full Gitleaks scan claimed."
+    "baseline_commit": "ace14fe163e626328aff9b62b35587cfe679681c",
+    "method": "Focused review: OwnerAdminPreflight requires fresh and consistent memory status, accepts SWAP_DETECTED only with recorded incident; OwnerPilotGate and DirectRiskGate consumer policies remain unchanged. No full Gitleaks scan claimed."
   },
   "files": [
     {
@@ -61,8 +61,8 @@
     {
       "path": "CHANGELOG.md",
       "source_path": "addon-openbao/CHANGELOG.md",
-      "git_blob_sha": "94a727c3b982c798ca77d32362a6b36f4491978c",
-      "size": 2547
+      "git_blob_sha": "3c31b0a504f1671545ebf3c2c798d3b0cfdaf539",
+      "size": 3054
     },
     {
       "path": "channel_test.py",
@@ -73,7 +73,7 @@
     {
       "path": "config.yaml",
       "source_path": "addon-openbao/config.yaml",
-      "git_blob_sha": "7c9de1c4d205f1b26ddb47182adc7b78a74d8e5f",
+      "git_blob_sha": "7cf4015ff3ae97240c7d68520b74a82beeec40d9",
       "size": 949
     },
     {
@@ -163,8 +163,8 @@
     {
       "path": "Dockerfile",
       "source_path": "addon-openbao/Dockerfile",
-      "git_blob_sha": "d13e8183537ac246092a882494f0cd37db6f0b64",
-      "size": 2967
+      "git_blob_sha": "0fe40e320d589f15b301f4ccf6e7146ddbf42289",
+      "size": 3088
     },
     {
       "path": "external_admin_recovery.py",
@@ -323,6 +323,18 @@
       "size": 6232
     },
     {
+      "path": "owner_admin_preflight_test.py",
+      "source_path": "addon-openbao/owner_admin_preflight_test.py",
+      "git_blob_sha": "ac7423b8a0e75e23e2e5b7b98c13ce0f29f17a8a",
+      "size": 2601
+    },
+    {
+      "path": "owner_admin_preflight.py",
+      "source_path": "addon-openbao/owner_admin_preflight.py",
+      "git_blob_sha": "abfe8452eb88c93e260033b0725ebac027011ca3",
+      "size": 2082
+    },
+    {
       "path": "owner_ceremony_test.py",
       "source_path": "addon-openbao/owner_ceremony_test.py",
       "git_blob_sha": "4efe2bf8c202b18886d92af05f4475666a9e75fb",
@@ -355,8 +367,8 @@
     {
       "path": "owner_panel.py",
       "source_path": "addon-openbao/owner_panel.py",
-      "git_blob_sha": "270d9e3cae1eff587d3e873f49f810fef85e7b44",
-      "size": 23162
+      "git_blob_sha": "c87859d6b89ef02909c23db32fcc4d68cbd1f232",
+      "size": 23341
     },
     {
       "path": "owner_pilot_gate.py",
@@ -427,8 +439,8 @@
     {
       "path": "README.md",
       "source_path": "addon-openbao/README.md",
-      "git_blob_sha": "589aa111603619b612fb9ab64a06107c015b53f8",
-      "size": 6576
+      "git_blob_sha": "b8621c53e85ee47afab88d5b8e4258df88d29c7e",
+      "size": 6821
     },
     {
       "path": "requirements.txt",
