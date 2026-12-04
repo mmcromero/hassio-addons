@@ -6,6 +6,7 @@ import os
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -44,6 +45,13 @@ def _home(root: Path, name: str, uid: int) -> tuple[Path, Path]:
     os.chown(sentinel, uid, uid)
     os.chmod(sentinel, 0o600)
     return directory, sentinel
+
+
+def _temp_root():
+    temporary = tempfile.TemporaryDirectory(prefix="mcp-qualification-", dir="/tmp")
+    root = Path(temporary.name)
+    os.chmod(root, 0o711)
+    return temporary, root
 
 
 def _start(name: str, uid: int, home: Path, foreign: Path):
@@ -141,10 +149,11 @@ def test_container_has_no_high_risk_caps_or_host_control_mounts():
     assert not Path("/var/run/docker.sock").exists()
 
 
-def test_three_mcp_workers_have_separate_uids_files_and_limits(tmp_path):
+def test_three_mcp_workers_have_separate_uids_files_and_limits():
+    temporary, root = _temp_root()
     workers = []
     try:
-        workers, _ = _three(tmp_path)
+        workers, _ = _three(root)
         for worker in workers:
             report = worker["ready"]
             assert report["uid"] == worker["uid"]
@@ -161,13 +170,15 @@ def test_three_mcp_workers_have_separate_uids_files_and_limits(tmp_path):
             assert _call(worker["url"]) == f'{worker["name"]}:{worker["uid"]}'
     finally:
         _stop(workers)
+        temporary.cleanup()
 
 
-def test_one_worker_crash_does_not_stop_peers_and_can_restart(tmp_path):
+def test_one_worker_crash_does_not_stop_peers_and_can_restart():
+    temporary, root = _temp_root()
     workers = []
     restarted = []
     try:
-        workers, homes = _three(tmp_path)
+        workers, homes = _three(root)
         alpha, beta, gamma = workers
         assert _call(alpha["url"]) == f'alpha:{alpha["uid"]}'
         assert _call(beta["url"]) == f'beta:{beta["uid"]}'
@@ -175,8 +186,9 @@ def test_one_worker_crash_does_not_stop_peers_and_can_restart(tmp_path):
         gamma["process"].wait(timeout=3)
         assert _call(alpha["url"]) == f'alpha:{alpha["uid"]}'
         assert _call(beta["url"]) == f'beta:{beta["uid"]}'
-        restart_home, _ = _home(tmp_path, "gamma-restart", gamma["uid"])
+        restart_home, _ = _home(root, "gamma-restart", gamma["uid"])
         restarted.append(_start("gamma", gamma["uid"], restart_home, homes["alpha"][1]))
         assert _call(restarted[0]["url"]) == f'gamma:{gamma["uid"]}'
     finally:
         _stop(workers + restarted)
+        temporary.cleanup()
