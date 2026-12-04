@@ -1,4 +1,4 @@
-# MCP Qualification 001 — temporário
+# MCP Qualification 001 — temporário (test.2)
 
 **Uso exclusivo:** Issue #18, qualificação experimental do SDK MCP oficial em Raspberry Pi ARM64. Não é add-on de produção e não implementa a Central de MCPs.
 
