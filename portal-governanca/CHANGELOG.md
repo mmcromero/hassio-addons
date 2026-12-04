@@ -1,3 +1,6 @@
+## 0.1.0-dev.113
+- Issue #19: reutiliza o diretório mTLS administrativo já preparado pelo Portal para o intake owner-only do OpenBao; elimina a dependência de uma segunda identidade/cópia de certificados.
+
 ## 0.1.0-dev.112
 - Add a read-only internal Project V2 diagnostic endpoint restricted to the configured n8n peer and event-sync allowlist.
 

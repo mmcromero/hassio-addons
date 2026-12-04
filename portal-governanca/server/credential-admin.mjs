@@ -39,7 +39,7 @@ export async function configureCredentialAdmin(env,{externalProfiles=false}={}){
   readFile(env.PORTAL_CREDENTIAL_ADMIN_CA),readFile(env.PORTAL_CREDENTIAL_ADMIN_CERT),readFile(env.PORTAL_CREDENTIAL_ADMIN_KEY)
  ]);
  const endpoint=new URL(externalProfiles?"/v1/external-profiles":"/v1/credentials",origin);
- const requestLimit=externalProfiles?54000:4096;
+ const requestLimit=externalProfiles?16384:4096;
  const salt=Buffer.from(verifier[1],"hex"),expected=Buffer.from(verifier[2],"hex");
  let busy=false,nextAttempt=0;
  async function dispatch(input){

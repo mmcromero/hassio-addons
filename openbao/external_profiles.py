@@ -82,6 +82,7 @@ class ExternalProfileAdmin:
         require(isinstance(fingerprint, str) and PIN.fullmatch(fingerprint))
         self.profiles = profiles
         self.fingerprint = fingerprint
+        self._inventory_ready_logged = False
 
     def execute(self, fingerprint, request):
         require(fingerprint == self.fingerprint and isinstance(request, dict))
@@ -91,13 +92,20 @@ class ExternalProfileAdmin:
         common = {"principal", "operation"}
         if operation == "inventory_list":
             require(set(request) == common)
-            return self.profiles.inventory.list()
+            result = self.profiles.inventory.list()
+            if result.get("write_enabled") is True and not self._inventory_ready_logged:
+                print("EXTERNAL_PORTAL_ADMIN=READY", flush=True)
+                self._inventory_ready_logged = True
+            return result
         if operation == "inventory_register":
             require(set(request) == common | {"contract"})
             return self.profiles.inventory.register(request["contract"])
         if operation == "inventory_store":
             require(set(request) == common | {"profile", "value"})
-            return self.profiles.inventory.store(request["profile"], request["value"])
+            try:
+                return self.profiles.inventory.store(request["profile"], request["value"])
+            finally:
+                request["value"] = ""
         if operation == "list":
             require(set(request) == common)
             return {"profiles": self.profiles.list()}

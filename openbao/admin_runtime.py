@@ -23,6 +23,7 @@ import hashlib
 from n8n_lifecycle import SecureN8n
 from direct_delivery import DirectDelivery
 from direct_maintenance import DirectMaintenance
+from external_profiles import ExternalProfileAdmin, ExternalProfiles
 from portal_grants import PortalGrants
 from provision import check
 from runtime import Client, NoRedirect
@@ -185,10 +186,28 @@ def run(directory, bao_port=8200):
         reconcile=reconcile, projects=projects, grant_readers=grant_readers,
         prove_legacy=legacy, risk_gate=risk, risk_gates=risk_gates,
     )
+    # The owner-only inventory shares the already-established Portal mTLS listener.
+    # It is not a second listener and does not alter the consumer/pilot risk gates.
+    profile_admin = None
+    profiles_directory = directory.parent / "external-admin"
+    try:
+        profiles_status = profiles_directory.lstat()
+        check(stat.S_ISDIR(profiles_status.st_mode) and profiles_status.st_uid == os.getuid()
+              and profiles_status.st_mode & 0o077 == 0)
+        profiles = ExternalProfiles(
+            client, profiles_directory,
+            gate=DirectRiskGate(directory.parent, profiles_directory).allowed,
+        )
+        profile_admin = ExternalProfileAdmin(profiles, settings["portal_fingerprint"])
+        print("EXTERNAL_NAMESPACE=" + ("READY" if profiles.ready() else "WAITING_OWNER"), flush=True)
+    except FileNotFoundError:
+        pass
+    except Exception:
+        print("EXTERNAL_PORTAL_ADMIN=UNAVAILABLE", flush=True)
     tls = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH, cafile=directory / "portal-ca.pem")
     tls.load_cert_chain(directory / "server.pem", directory / "server-key.pem")
     tls.verify_mode = ssl.CERT_REQUIRED
-    with create_server((settings["bind"], settings["port"]), tls, admin) as server:
+    with create_server((settings["bind"], settings["port"]), tls, admin, profile_admin=profile_admin) as server:
         worker = threading.Thread(target=server.serve_forever)
         stopped = threading.Event()
         for sig in (signal.SIGTERM, signal.SIGINT):
@@ -242,6 +261,8 @@ def run(directory, bao_port=8200):
             maintenance_thread.start()
         try:
             print("OPENBAO_CREDENTIAL_ADMIN=READY", flush=True)
+            if profile_admin is not None:
+                print("EXTERNAL_PORTAL_ADMIN=LISTENING", flush=True)
             while worker.is_alive() and not stopped.wait(1):
                 pass
         finally:

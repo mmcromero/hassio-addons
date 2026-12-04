@@ -9,6 +9,7 @@
 - Não é criada identidade consumidora nem mecanismo de distribuição automática pelo intake manual.
 - O intake exige namespace preparado e OpenBao inicializado/deslacrado. O `DirectRiskGate` permanece aplicado às operações de consumidores/grants, mas não bloqueia o cadastro manual do proprietário.
 - A preparação única da administração owner-only usa `OwnerAdminPreflight`: aceita `SWAP_DETECTED` somente com amostra atual e incidente registrado. O `OwnerPilotGate` do piloto #21 e o `DirectRiskGate` dos consumidores continuam estritos.
+- O intake owner-only compartilha o listener mTLS administrativo já ativo (18447), pela rota `/v1/external-profiles`; não exige segunda porta, diretório de certificados ou cerimônia independente. O fingerprint do cliente Portal continua fixado e o principal precisa corresponder ao proprietário registrado no namespace.
 - O monitor de memória/swap continua ativo. Swap detectado é aviso de risco residual aceito pelo proprietário para o cadastro manual; não é apresentado como proteção inexistente nem como bloqueio absoluto.
 - Valores multilinha (como chaves privadas PEM), root token e material de recuperação do próprio OpenBao não fazem parte desta primeira entrega.
 

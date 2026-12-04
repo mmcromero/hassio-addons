@@ -32,7 +32,7 @@ Add-on independente para Home Assistant OS, acessado exclusivamente pelo Ingress
 ## Inventário manual de credenciais (Issue #19)
 
 - A página Credenciais oferece cadastro geral de tokens, API keys, PATs, senhas técnicas e identificadores/seriais de uma linha.
-- O valor é enviado pelo BFF do Portal ao OpenBao; o catálogo do Portal conserva somente metadados e referência/versão.
+- O valor é enviado pelo BFF do Portal ao OpenBao pela conexão mTLS administrativa já existente; o catálogo do Portal conserva somente metadados e referência/versão.
 - O intake é manual e owner-only. Não depende de consumidores, MCP, agentes ou distribuição automática.
 - O OpenBao cria identidade de intake write-only com ACL no caminho KV v2 exato e CAS=0; o valor não é retornado ao Portal, listado ou registrado em logs.
 - O formulário só habilita gravação quando o namespace está preparado e o OpenBao responde inicializado e deslacrado.

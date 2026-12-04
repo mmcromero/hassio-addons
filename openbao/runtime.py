@@ -404,7 +404,7 @@ def main():
                 ["python3", str(Path(__file__).with_name("external_runtime.py"))],
                 stdout=None, stderr=subprocess.DEVNULL,
             )
-        if os.path.lexists(ROOT / "external-portal-admin" / "admin.json"):
+        if administrative is None and os.path.lexists(ROOT / "external-portal-admin" / "admin.json"):
             external_portal_admin = subprocess.Popen(
                 ["python3", str(Path(__file__).with_name("external_runtime.py")), "portal-admin"],
                 stdout=None, stderr=subprocess.DEVNULL,

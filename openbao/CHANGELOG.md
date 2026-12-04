@@ -1,3 +1,7 @@
+# 0.1.0-test.30
+- Integra o intake owner-only à conexão mTLS administrativa já existente do Portal; remove a dependência de uma segunda porta e de uma segunda configuração de certificados.
+- Acrescenta teste integrado real para as rotas administrativas e o inventário owner-only no mesmo listener, incluindo gravação sintética KV v2 e proteção contra repetição.
+
 # 0.1.0-test.29
 - Remove o formulário legado duplicado da preparação owner-only; o painel passa a exibir uma única ação e um único campo de arquivo.
 - Acrescenta asserções de regressão para impedir botões/IDs duplicados no painel.

@@ -17,8 +17,9 @@ from unittest.mock import patch
 
 from bao_maintenance import ManagedBao
 from external_admin_recovery import NamespaceRecovery
-from external_profiles import record_id
-from external_runtime import external_server, portal_admin_server
+from credential_admin import create_server
+from external_profiles import ExternalProfileAdmin, record_id
+from external_runtime import external_server
 from owner_ceremony_test import fixture, launch
 from owner_panel import make_server
 from owner_recovery import RecoveryError, save
@@ -254,24 +255,41 @@ class Integration(TestCase):
                 managed.close()
 
     def portal_operations(self, base, profiles, existing):
-        admin = base / "external-portal-admin"
-        admin.mkdir(mode=0o700)
-        # A separate trust domain from the clients of external delivery.
         provisioned = base / "admin-pki"
         certificates(provisioned)
-        for name in ("clients.pem", "server.pem", "server-key.pem"):
-            save(admin / name, (provisioned / name).read_bytes())
         pin = fingerprint(provisioned / "admin.pem")
-        save(admin / "admin.json", json.dumps({"bind": "127.0.0.1", "port": 18577,
-                                               "fingerprint": pin}).encode())
+        context = ssl.create_default_context(
+            ssl.Purpose.CLIENT_AUTH, cafile=str(provisioned / "clients.pem")
+        )
+        context.load_cert_chain(provisioned / "server.pem", provisioned / "server-key.pem")
+        context.verify_mode = ssl.CERT_REQUIRED
+
+        class FixtureCredentialAdmin:
+            access = {pin: {"fixture-contract"}}
+
+            def execute(self, peer, request):
+                if request == {"operation": "contracts"}:
+                    return {"contracts": [{"id": "fixture-contract"}]}
+                raise ValueError("ADMIN_REQUEST")
+
+            def read_grants(self, peer, request):
+                if request != {}:
+                    raise ValueError("ADMIN_GRANTS_REQUEST")
+                return {"version": 1, "grants": []}
+
+        admin = FixtureCredentialAdmin()
+        profile_admin = ExternalProfileAdmin(profiles, pin)
 
         def call(port, data, *, owner=OWNER, cert="admin", path="/v1/external-profiles"):
-            tls = ssl.create_default_context(cafile=str(admin / "clients.pem"))
+            tls = ssl.create_default_context(cafile=str(provisioned / "clients.pem"))
             tls.verify_flags |= ssl.VERIFY_X509_STRICT
             tls.load_cert_chain(provisioned / (cert + ".pem"), provisioned / (cert + "-key.pem"))
             conn = http.client.HTTPSConnection("localhost", port, context=tls, timeout=20)
             try:
-                conn.request("POST", path, json.dumps({"principal": owner, **data}),
+                payload = data if path in ("/v1/credentials", "/v1/credential-grants") else {
+                    "principal": owner, **data
+                }
+                conn.request("POST", path, json.dumps(payload),
                              {"Content-Type": "application/json"})
                 reply = conn.getresponse()
                 return reply.status, json.loads(reply.read())
@@ -280,7 +298,14 @@ class Integration(TestCase):
 
         replacement = {**existing, "credential": "replacement-token"}
         pid = record_id(replacement)
-        with served(portal_admin_server(base, profiles)) as port:
+        with served(create_server(("127.0.0.1", 0), context, admin,
+                                  profile_admin=profile_admin)) as port:
+            self.assertEqual(call(port, {"operation": "contracts"}, path="/v1/credentials"),
+                             (200, {"contracts": [{"id": "fixture-contract"}]}))
+            self.assertEqual(call(port, {}, path="/v1/credential-grants"),
+                             (200, {"version": 1, "grants": []}))
+            self.assertEqual(call(port, {"operation": "contracts"}, cert="first",
+                                  path="/v1/credentials")[0], 403)
             self.assertEqual(call(port, {"operation": "list"}, cert="first")[0], 403)
             self.assertEqual(call(port, {"operation": "list"}, owner=OTHER)[0], 409)
             self.assertEqual(call(port, {"operation": "list"}, path="/v1/external-credential")[0], 403)
@@ -303,10 +328,42 @@ class Integration(TestCase):
             delivery = profiles.consume(existing["fingerprint"], {"profile": pid, "audience": existing["audience"]})
             self.assertEqual(delivery["value"], value)
             self.assertEqual(call(port, {"operation": "suspend", "profile": pid})[0], 200)
+
+            inventory_contract = {
+                "service": "synthetic", "consumer": "owner-inventory",
+                "credential": "cred-owner-inventory", "label": "Inventário sintético",
+                "purpose": "Teste integrado do intake manual", "scope": ["owner-inventory"],
+            }
+            prepared = call(port, {"operation": "inventory_register", "contract": inventory_contract})
+            self.assertEqual(prepared[0], 200, prepared)
+            inventory_id = prepared[1]["id"]
+            self.assertRegex(inventory_id, r"^[a-f0-9]{32}$")
+            before = call(port, {"operation": "inventory_list"})
+            self.assertEqual(before[0], 200)
+            self.assertTrue(before[1]["write_enabled"])
+            row = next(item for item in before[1]["credentials"] if item["id"] == inventory_id)
+            self.assertEqual(row["state"], "empty")
+            inventory_secret = "synthetic-owner-inventory-value"
+            stored = call(port, {"operation": "inventory_store", "profile": inventory_id,
+                                 "value": inventory_secret})
+            self.assertEqual(stored[0], 200, stored)
+            self.assertEqual(stored[1]["state"], "stored")
+            self.assertEqual(stored[1]["version"], 1)
+            self.assertNotIn(inventory_secret, str(stored))
+            after = call(port, {"operation": "inventory_list"})
+            row = next(item for item in after[1]["credentials"] if item["id"] == inventory_id)
+            self.assertEqual(row["state"], "stored")
+            self.assertNotIn(inventory_secret, str(after))
+            self.assertEqual(call(port, {"operation": "inventory_store", "profile": inventory_id,
+                                         "value": "synthetic-overwrite"})[0], 409)
+            self.assertTrue(profile_admin._inventory_ready_logged)
+
         self.assertEqual(next(row["state"] for row in profiles.list() if row["id"] == pid), "suspended")
         with self.assertRaises(ValueError):
             profiles.consume(existing["fingerprint"], {"profile": pid, "audience": existing["audience"]})
         self.assertNotIn(value, (base / "audit.jsonl").read_text())
+        self.assertNotIn(inventory_secret, (base / "audit.jsonl").read_text())
+
 
     def test_lost_root_generation_response_restores_normal_listener_and_blocks_retry(self):
         with tempfile.TemporaryDirectory(prefix="credential-loss-") as folder:

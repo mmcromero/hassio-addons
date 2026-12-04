@@ -1,12 +1,12 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.112",
+  "addon_version": "0.1.0-dev.113",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "96ccd9a2c67acbb531acefd540459c10f3fc560b",
+  "source_commit": "2cf1aed40853437c2fa50eb436ac4fcf85c61cf6",
   "source_worktree": {
     "state": "not_applicable_git_tree",
     "status_entries": [],
-    "fingerprint_sha256": "7a11c6f70689221fdd2a7c0502f9f3759b78e29e0e8c7b3eb0cc80114673e01d"
+    "fingerprint_sha256": "79f5cda05557c535b20e43ffe586fe134eda84c8ba475501217b0e9617d2089d"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -17,16 +17,16 @@
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
   "npm_lockfile_sha256": "2c718fdc36e7e124b0685de51fd8171559f0b6ac5a5b1a906fd1ed677a25193c",
-  "package_manifest_sha256": "0ee0c07708204e82e2323653be1ebe95b3e8cb2fb46bb942b1650d3bca167f43",
+  "package_manifest_sha256": "0ffb627ab0fcc3deb9ef5e8c7bcbd35cd36ba36b535d9a36eaaeac35f90d07b7",
   "build_strategy": "Supervisor ARM64 multi-stage build: npm ci + npm test + npm run build on Raspberry Pi. Factory Runner Agent 0.1.30 project_onboard and autonomy_plan returned registry_entry_limit (352 existing candidate records); Factory Runner HA 0.1.0-rc.72 has execution/publication disabled. Supervisor is the documented contingency.",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "978cc5fb338543521edd0a08bdc09f15755a53babc310abae4e81ce04419f5fd"
+      "sha256": "6a7abdb1f4dff5f58d5792bdd62a8803ca61d02d72001e18c24efb1aaef7fd08"
     },
     {
       "path": "config.yaml",
-      "sha256": "27a2fdd83ee84303a2a9f0c05dc36f8f806ae1e52b1611d1bd410e2c1a3f8f66"
+      "sha256": "93411b25b36f22fc70936ee9fdbfbdf096c93ab8cd8c97abacd7f17f4fe3152e"
     },
     {
       "path": "config/design-system.lock.json",
@@ -70,11 +70,11 @@
     },
     {
       "path": "README.md",
-      "sha256": "a832f9907cb9a93c4634e860fe8e037a12e885b326fba00ff71a232d8666aa2b"
+      "sha256": "05937b2c01de272b74786cba76426ad4aa6ecbcbc53ff8103c6429ca8eacd5ed"
     },
     {
       "path": "run.sh",
-      "sha256": "47550732be41ee5f16208d7f1d109141275d49fd770bd8e738f2d0d85c5d3703"
+      "sha256": "9fae046b6453d7f8da2712d7bddd0c09e9eab20273886838d08dd32105dbca56"
     },
     {
       "path": "scripts/direct-kanban-stdio.mjs",
@@ -118,7 +118,7 @@
     },
     {
       "path": "server/credential-admin.mjs",
-      "sha256": "3d00003a6dd01052c0bf9528fe8f58d98dfc658acaabaaa3c2314a095277d5d2"
+      "sha256": "971a6cf4551f5bd36dccebc394dae6e1734eb066f91c4575d0418cd7f77a71b6"
     },
     {
       "path": "server/credential-catalog.mjs",
