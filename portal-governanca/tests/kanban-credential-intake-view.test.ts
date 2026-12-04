@@ -32,7 +32,7 @@ describe("painel manual de credenciais Kanban",()=>{
   expect(html).toContain("Preparação incompleta");
   expect(html).toContain("Perfil incompleto");
   expect(html.match(/data-kanban-credential-form/g)).toHaveLength(2);
-  expect(html.match(/data-kanban-secret[^>]*disabled/g)).toHaveLength(0);
+  expect(html).not.toMatch(/data-kanban-secret[^>]*disabled/);
  });
  it("não permite reenviar um PAT que já consta como armazenado",()=>{
   const html=kanbanCredentialIntakePanel({...base,kanbanManualVaultEnabled:true,kanbanVaultItems:[

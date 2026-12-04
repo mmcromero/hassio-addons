@@ -1,6 +1,6 @@
 import {describe,expect,it} from "vitest";
 import {createHash} from "node:crypto";
-import {kanbanCredentialContract,kanbanCredentialDefinition,kanbanCredentialMetadata,kanbanCredentialProfileId,persistKanbanCredential,validateKanbanCredentialRequest} from "../server/kanban-credential-intake.mjs";
+import {kanbanCredentialContract,kanbanCredentialDefinition,kanbanCredentialMetadata,kanbanCredentialProfileId,kanbanInventoryItems,persistKanbanCredential,validateKanbanCredentialRequest} from "../server/kanban-credential-intake.mjs";
 import {isAllowedPostPath} from "../server/ingress.mjs";
 
 describe("entrada manual de credenciais Kanban G6",()=>{
@@ -67,19 +67,20 @@ function fakeOwner(steps){
 const request=()=>({credentialId:POSITIVE,value:SYNTHETIC_SECRET,expiresAt:""});
 
 describe("persistência owner-only dos PATs Kanban G6",()=>{
- it("reconcilia uma resposta perdida quando o OpenBao confirma stored",async()=>{
+ it.each([true,false])("reconcilia resposta perdida com stored e write_enabled=%s",async writeEnabled=>{
   const catalog=fakeCatalog();
   const owner=fakeOwner([
    {operation:"inventory_list",response:inventory()},
    {operation:"inventory_register",response:{status:200,data:{id:PROFILE,state:"prepared"}}},
+   {operation:"inventory_list",response:inventory([emptyRow])},
    {operation:"inventory_store",response:{status:503,error:"ADMIN_UNAVAILABLE_RECONCILE"}},
-   {operation:"inventory_list",response:inventory([storedRow])}
+   {operation:"inventory_list",response:inventory([storedRow],writeEnabled)}
   ]);
   const diagnostics=[];
   const payload=request();
   const result=await persistKanbanCredential({catalog,ownerInventory:owner.ownerInventory,principal:OWNER,payload,onDiagnostic:e=>diagnostics.push(e)});
   expect(result).toMatchObject({credentialId:POSITIVE,state:"stored",version:1,recoveredAfterAmbiguousResponse:true});
-  expect(owner.calls.map(call=>call.operation)).toEqual(["inventory_list","inventory_register","inventory_store","inventory_list"]);
+  expect(owner.calls.map(call=>call.operation)).toEqual(["inventory_list","inventory_register","inventory_list","inventory_store","inventory_list"]);
   expect(owner.calls.filter(call=>call.operation==="inventory_store")).toHaveLength(1);
   expect(payload.value).toBe("");
   expect(catalog.records[0]).toMatchObject({vaultState:"stored",vaultVersion:1,status:"active"});
@@ -96,6 +97,15 @@ describe("persistência owner-only dos PATs Kanban G6",()=>{
   expect(owner.calls.map(call=>call.operation)).toEqual(["inventory_list"]);
   expect(payload.value).toBe("");
   expect(catalog.records[0]).toMatchObject({vaultState:"stored",vaultVersion:1});
+ });
+ it("bloqueia perfil indisponível identificado apenas pela referência",async()=>{
+  const catalog=fakeCatalog();
+  const row={id:PROFILE,credential:"",label:"Credencial em preparação",state:"unavailable"};
+  expect(kanbanInventoryItems([row])).toMatchObject([{credentialId:POSITIVE,state:"unavailable"}]);
+  const owner=fakeOwner([{operation:"inventory_list",response:inventory([row])}]);
+  await expect(persistKanbanCredential({catalog,ownerInventory:owner.ownerInventory,principal:OWNER,payload:request()}))
+   .rejects.toMatchObject({code:"KANBAN_CREDENTIAL_STATE_UNAVAILABLE",stage:"inventory_list_before"});
+  expect(owner.calls.map(call=>call.operation)).toEqual(["inventory_list"]);
  });
  it("recupera uma preparação cuja resposta se perdeu",async()=>{
   const catalog=fakeCatalog();
@@ -115,17 +125,34 @@ describe("persistência owner-only dos PATs Kanban G6",()=>{
   const owner=fakeOwner([
    {operation:"inventory_list",response:inventory([unconfirmedRow])},
    {operation:"inventory_register",response:{status:200,data:{id:PROFILE,state:"prepared"}}},
+   {operation:"inventory_list",response:inventory([emptyRow])},
    {operation:"inventory_store",response:{status:200,data:{state:"stored",version:1}}}
   ]);
   const result=await persistKanbanCredential({catalog,ownerInventory:owner.ownerInventory,principal:OWNER,payload:request()});
   expect(result).toMatchObject({state:"stored",version:1});
-  expect(owner.calls.map(call=>call.operation)).toEqual(["inventory_list","inventory_register","inventory_store"]);
+  expect(owner.calls.map(call=>call.operation)).toEqual(["inventory_list","inventory_register","inventory_list","inventory_store"]);
+ });
+ it("confirma stored para o PAT negativo se outra tentativa gravou durante a preparação",async()=>{
+  const credentialId="github-pat-negative";
+  const profileId=kanbanCredentialProfileId(credentialId);
+  const catalog=fakeCatalog();
+  const owner=fakeOwner([
+   {operation:"inventory_list",response:inventory()},
+   {operation:"inventory_register",response:{status:200,data:{id:profileId,state:"prepared"}}},
+   {operation:"inventory_list",response:inventory([{id:profileId,credential:credentialId,state:"stored"}])}
+  ]);
+  const payload={...request(),credentialId};
+  await expect(persistKanbanCredential({catalog,ownerInventory:owner.ownerInventory,principal:OWNER,payload}))
+   .resolves.toMatchObject({credentialId,state:"stored",version:1,alreadyStored:true});
+  expect(owner.calls.map(call=>call.operation)).toEqual(["inventory_list","inventory_register","inventory_list"]);
+  expect(payload.value).toBe("");
  });
  it("não declara sucesso quando a releitura confirma que o valor continua vazio",async()=>{
   const catalog=fakeCatalog();
   const owner=fakeOwner([
    {operation:"inventory_list",response:inventory()},
    {operation:"inventory_register",response:{status:200,data:{id:PROFILE,state:"prepared"}}},
+   {operation:"inventory_list",response:inventory([emptyRow])},
    {operation:"inventory_store",response:{status:503,error:"ADMIN_UNAVAILABLE_RECONCILE"}},
    {operation:"inventory_list",response:inventory([emptyRow])}
   ]);

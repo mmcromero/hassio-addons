@@ -1188,7 +1188,10 @@ async function loadCredentials() {
     const result = await getCredentialCatalog(contextProjectId || undefined);
     if (requestVersion === credentialsRequestVersion) credentialsSnapshot = result;
   } catch (error) {
-    if (requestVersion === credentialsRequestVersion) credentialsError = error instanceof Error ? error.message : 'Falha ao consultar o catálogo de credenciais';
+    if (requestVersion === credentialsRequestVersion) {
+      credentialsError = error instanceof Error ? error.message : 'Falha ao consultar o catálogo de credenciais';
+      if (credentialsSnapshot) credentialsSnapshot = {...credentialsSnapshot,kanbanManualVaultEnabled:false,kanbanVaultItems:[]};
+    }
   } finally {
     if (requestVersion === credentialsRequestVersion) {
       credentialsLoading = false;
@@ -1851,14 +1854,22 @@ function render() {
       await loadCredentials();
     }, async (credentialId, error) => {
       const label = credentialId === 'github-pat-positive' ? 'PAT positivo' : 'PAT negativo';
-      const code = (error as {code?:string})?.code;
+      const {code,stage} = (error ?? {}) as {code?:string;stage?:string};
+      const details = [code,stage && 'etapa ' + stage].filter(Boolean).join(' · ');
       credentialsMessage = null;
       await loadCredentials();
       const refreshError = credentialsError;
-      credentialsError = label + ': gravação não confirmada' + (code ? ' (' + code + ')' : '') + '. ' +
-        (refreshError
-          ? 'A releitura do OpenBao também falhou: ' + refreshError
-          : 'O estado foi atualizado; confira o cartão antes de inserir novamente.');
+      const state = credentialsSnapshot?.kanbanVaultItems?.find(item => item.credentialId === credentialId)?.state;
+      if (!refreshError && state === 'stored') {
+        credentialsMessage = label + ' confirmado no OpenBao após a releitura. Nenhum reenvio é necessário.';
+      } else {
+        credentialsError = label + ': gravação não confirmada' + (details ? ' (' + details + ')' : '') + '. ' +
+          (refreshError
+            ? 'A releitura do catálogo falhou: ' + refreshError
+            : credentialsSnapshot?.kanbanManualVaultEnabled && (state === 'empty' || state === undefined)
+              ? 'Confira o cartão atualizado antes de uma nova tentativa.'
+              : 'Atualize o catálogo para confirmar o estado do item.');
+      }
       render();
     })
   );

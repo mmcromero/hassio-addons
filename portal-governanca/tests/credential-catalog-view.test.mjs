@@ -28,6 +28,11 @@ describe("tela do catálogo de credenciais",()=>{
   expect(html).toContain("uso de swap no OpenBao");
   expect(html).toContain("cadastro manual permanece habilitado");
  });
+ it("bloqueia a entrada de PAT enquanto relê um catálogo que antes permitia gravação",()=>{
+  const catalog={...base.catalog,kanbanManualVaultEnabled:true,kanbanVaultItems:[]};
+  const html=credentialCatalogPage({...base,catalog,loading:true});
+  expect(html.match(/data-kanban-secret[^>]*disabled/g)).toHaveLength(2);
+ });
  it("mostra metadados, projetos e consumidores sem mostrar valores secretos",()=>{
   const html=credentialCatalogPage(base);
   expect(html).toContain("Token Evolution");

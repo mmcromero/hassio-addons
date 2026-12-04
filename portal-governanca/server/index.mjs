@@ -19,7 +19,7 @@ import {runLiveDirectQa} from "./live-direct-qa.mjs";
 import {validateDirectPilotGrants,restrictDirectPilotDomain} from "./direct-pilot.mjs";
 import {createCredentialCatalog} from "./credential-catalog.mjs";
 import {storeOwnerCredential} from "./credential-inventory.mjs";
-import {kanbanCredentialDefinition,persistKanbanCredential,validateKanbanCredentialRequest} from "./kanban-credential-intake.mjs";
+import {kanbanInventoryItems,persistKanbanCredential,validateKanbanCredentialRequest} from "./kanban-credential-intake.mjs";
 import {createRunnerBridge} from "./runner-bridge.mjs";
 import {filterUnrecordedAgentEvents} from "./agent-events.mjs";
 import {createAgentEventProcessor} from "./agent-event-processor.mjs";
@@ -596,6 +596,7 @@ const server=http.createServer(async(req,res)=>{
   return;
  }
  if(pathname==="/api/v1/credentials"&&req.method==="GET"){
+  res.setHeader("Cache-Control","no-store");
   const projectId=requestUrl.searchParams.get("project")||null;
   if(projectId&&!/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/.test(projectId)){json(res,400,{error:{code:"INVALID_PROJECT_FILTER",message:"Filtro de projeto inválido."}});return;}
   try{
@@ -611,9 +612,7 @@ const server=http.createServer(async(req,res)=>{
       const riskState=typeof inventory.data.risk_state==="string"?inventory.data.risk_state:"MONITOR_UNAVAILABLE";
       ownerInventoryStatus={state:writeEnabled?"ready":"unavailable",write_enabled:writeEnabled,risk_state:riskState};
       kanbanManualVaultEnabled=writeEnabled;
-      kanbanVaultItems=ownerInventoryItems.filter(row=>kanbanCredentialDefinition(row?.credential)&&
-       typeof row.label==="string"&&typeof row.state==="string")
-       .map(row=>({credentialId:row.credential,label:row.label,state:row.state}));
+      kanbanVaultItems=kanbanInventoryItems(ownerInventoryItems);
      }else ownerInventoryStatus={state:"unavailable",write_enabled:false};
     }catch{ownerInventoryStatus={state:"unavailable",write_enabled:false};}
    }

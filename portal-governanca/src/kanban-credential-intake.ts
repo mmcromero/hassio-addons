@@ -11,12 +11,13 @@ const definitions:Definition[]=[
 ];
 const esc=(value:unknown)=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]||char));
 
-function patCard(definition:Definition,catalog:CredentialCatalog|null){
+function patCard(definition:Definition,catalog:CredentialCatalog|null,loading:boolean){
  const row=catalog?.kanbanVaultItems?.find(item=>item.credentialId===definition.id);
  const state=row?.state??"empty";
- const stateLabel=state==="stored"?"Armazenada no OpenBao":state==="unavailable"?"Estado indisponível":state==="unconfirmed"?"Preparação incompleta":"Aguardando cadastro";
- const badge=state==="stored"?"success":state==="unavailable"||state==="unconfirmed"?"warning":"neutral";
- const canSubmit=catalog?.kanbanManualVaultEnabled&&state!=="stored"&&state!=="unavailable";
+ const needsRead=!row&&!catalog?.kanbanManualVaultEnabled;
+ const stateLabel=state==="stored"?"Armazenada no OpenBao":state==="unavailable"?"Estado indisponível":state==="unconfirmed"?"Preparação incompleta":needsRead?"Estado indisponível":"Aguardando cadastro";
+ const badge=state==="stored"?"success":state==="unavailable"||state==="unconfirmed"||needsRead?"warning":"neutral";
+ const canSubmit=!loading&&catalog?.kanbanManualVaultEnabled&&state!=="stored"&&state!=="unavailable";
  const disabled=canSubmit?"":" disabled";
  const form=state!=="stored"&&state!=="unavailable"
   ?'<form class="kanban-credential-form" data-kanban-credential-form data-credential-id="'+esc(definition.id)+'" autocomplete="off">'+
@@ -30,12 +31,12 @@ function patCard(definition:Definition,catalog:CredentialCatalog|null){
   '</article>';
 }
 
-export function kanbanCredentialIntakePanel(catalog:CredentialCatalog|null):string{
+export function kanbanCredentialIntakePanel(catalog:CredentialCatalog|null,loading=false):string{
  return '<section class="kanban-credential-panel"><div class="section-head"><div><h2>Credenciais necessárias — MCP Kanban G6</h2><p>Entrada manual, vinculada ao repositório privado de homologação <code>mmcromero/poc-kanban-mcp-g6-002</code>.</p></div></div>'+
   '<article class="kanban-credential-card kanban-credential-oauth"><div class="kanban-credential-heading"><div><h3>OAuth ChatGPT → MCP Kanban</h3><p>Conexão existente · piloto #21</p></div><span class="credential-status success">Já configurada</span></div>'+
   '<p>Autorização OAuth/PKCE gerenciada pelo ChatGPT. Não cole access token nem refresh token aqui; esta conexão deve ser preservada.</p></article>'+
   '<p class="kanban-credential-note">Use os dois PATs de homologação que já foram criados. Não gere credenciais novas. A gravação no OpenBao não concede distribuição automática ao Kanban.</p>'+
-  definitions.map(definition=>patCard(definition,catalog)).join("")+
+  definitions.map(definition=>patCard(definition,catalog,loading)).join("")+
   '</section>';
 }
 
@@ -76,6 +77,7 @@ export function mountKanbanCredentialIntake(
   secret.value="";
   if(!value){output.textContent="Cole o PAT já criado.";return;}
   button.disabled=true;
+  secret.disabled=true;
   output.textContent="Enviando diretamente ao OpenBao…";
   try{
    const receipt=await store(credentialId,value,expiresAt);
@@ -88,7 +90,6 @@ export function mountKanbanCredentialIntake(
    try{await onFailure?.(credentialId,error);}catch{}
   }finally{
    value="";
-   button.disabled=false;
   }
  });
 }
