@@ -74,6 +74,35 @@ def namespace_ready(path, key):
     return receipt
 
 
+class ExternalProfileAdmin:
+    """Owner operations reachable only by a dedicated Portal service identity."""
+
+    def __init__(self, profiles, fingerprint):
+        require(isinstance(fingerprint, str) and PIN.fullmatch(fingerprint))
+        self.profiles = profiles
+        self.fingerprint = fingerprint
+
+    def execute(self, fingerprint, request):
+        require(fingerprint == self.fingerprint and isinstance(request, dict))
+        principal = request.get("principal")
+        require(isinstance(principal, str) and PROFILE.fullmatch(principal) and self.profiles.owns(principal))
+        operation = request.get("operation")
+        common = {"principal", "operation"}
+        if operation == "list":
+            require(set(request) == common)
+            return {"profiles": self.profiles.list()}
+        if operation == "register":
+            require(set(request) == common | {"contract"})
+            contract = request["contract"]
+            require(isinstance(contract, dict) and contract.get("fingerprint") != self.fingerprint)
+            return self.profiles.register(contract)
+        if operation == "store":
+            require(set(request) == common | {"profile", "value"})
+            return self.profiles.submit(request["profile"], request["value"])
+        require(operation in ("authorize", "suspend") and set(request) == common | {"profile"})
+        return self.profiles.authorization(request["profile"], operation)
+
+
 class ExternalProfiles:
     """A protected owner panel writes metadata. A pinned technical peer consumes it.
 

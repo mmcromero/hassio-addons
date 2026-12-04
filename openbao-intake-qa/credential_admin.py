@@ -194,10 +194,17 @@ class CredentialAdmin:
                 "credential_id": receipt["credential_id"] if receipt else None}
 
 
-def create_server(address, context, admin, *, external=None):
+def create_server(address, context, admin, *, external=None, profile_admin=None):
     check(context.verify_mode == ssl.CERT_REQUIRED)
-    check((admin is None) != (external is None))
+    check(sum(value is not None for value in (admin, external, profile_admin)) == 1)
     context.minimum_version = ssl.TLSVersion.TLSv1_2
+    if profile_admin is not None:
+        allowed = ("/v1/external-profiles",)
+    elif external is not None:
+        allowed = ("/v1/external-credential",)
+    else:
+        allowed = ("/v1/credentials", "/v1/credential-grants")
+    request_limit = 54000 if profile_admin is not None else 4096
 
     class Handler(BaseHTTPRequestHandler):
         def setup(self):
@@ -218,20 +225,22 @@ def create_server(address, context, admin, *, external=None):
             self.wfile.write(payload)
 
         def _dispatch(self):
-            allowed = ("/v1/external-credential",) if external is not None else ("/v1/credentials", "/v1/credential-grants")
             if self.path not in allowed or "Origin" in self.headers:
                 return 403, {"error": "ADMIN_FORBIDDEN"}
             fingerprint = hashlib.sha256(self.connection.getpeercert(binary_form=True)).hexdigest()
-            if admin is not None and fingerprint not in admin.access:
+            if (admin is not None and fingerprint not in admin.access or
+                    profile_admin is not None and fingerprint != profile_admin.fingerprint):
                 return 403, {"error": "ADMIN_FORBIDDEN"}
             try:
                 sizes = self.headers.get_all("Content-Length", [])
                 check(len(sizes) == 1 and "Transfer-Encoding" not in self.headers)
                 size = int(sizes[0])
-                check(0 < size <= 4096 and self.headers.get_content_type() == "application/json")
+                check(0 < size <= request_limit and self.headers.get_content_type() == "application/json")
                 body = self.rfile.read(size)
                 check(len(body) == size)
                 request = json.loads(body)
+                if profile_admin is not None:
+                    return 200, profile_admin.execute(fingerprint, request)
                 if external is not None:
                     try:
                         return 200, external.consume(fingerprint, request)

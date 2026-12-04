@@ -18,7 +18,7 @@ from unittest.mock import patch
 from bao_maintenance import ManagedBao
 from external_admin_recovery import NamespaceRecovery
 from external_profiles import record_id
-from external_runtime import external_server
+from external_runtime import external_server, portal_admin_server
 from owner_ceremony_test import fixture, launch
 from owner_panel import make_server
 from owner_recovery import RecoveryError, save
@@ -55,7 +55,7 @@ def certificates(root):
           "-addext", "basicConstraints=critical,CA:TRUE",
           "-addext", "keyUsage=critical,keyCertSign,cRLSign",
           "-addext", "subjectKeyIdentifier=hash")
-    for name in ("server", "first", "second"):
+    for name in ("server", "first", "second", "admin"):
         key = root / (name + "-key.pem")
         csr = root / (name + ".csr")
         cert = root / (name + ".pem")
@@ -249,8 +249,64 @@ class Integration(TestCase):
                     self.assertEqual([row["state"] for row in expired.list() if row["id"] == ids[1]], ["expired"])
                     for path in (base / "audit.jsonl", log):
                         self.assertTrue(all(value not in path.read_text() for value in values))
+                    self.portal_operations(base, profiles, contracts[0])
             finally:
                 managed.close()
+
+    def portal_operations(self, base, profiles, existing):
+        admin = base / "external-portal-admin"
+        admin.mkdir(mode=0o700)
+        # A separate trust domain from the clients of external delivery.
+        provisioned = base / "admin-pki"
+        certificates(provisioned)
+        for name in ("clients.pem", "server.pem", "server-key.pem"):
+            save(admin / name, (provisioned / name).read_bytes())
+        pin = fingerprint(provisioned / "admin.pem")
+        save(admin / "admin.json", json.dumps({"bind": "127.0.0.1", "port": 18577,
+                                               "fingerprint": pin}).encode())
+
+        def call(port, data, *, owner=OWNER, cert="admin", path="/v1/external-profiles"):
+            tls = ssl.create_default_context(cafile=str(admin / "clients.pem"))
+            tls.verify_flags |= ssl.VERIFY_X509_STRICT
+            tls.load_cert_chain(provisioned / (cert + ".pem"), provisioned / (cert + "-key.pem"))
+            conn = http.client.HTTPSConnection("localhost", port, context=tls, timeout=20)
+            try:
+                conn.request("POST", path, json.dumps({"principal": owner, **data}),
+                             {"Content-Type": "application/json"})
+                reply = conn.getresponse()
+                return reply.status, json.loads(reply.read())
+            finally:
+                conn.close()
+
+        replacement = {**existing, "credential": "replacement-token"}
+        pid = record_id(replacement)
+        with served(portal_admin_server(base, profiles)) as port:
+            self.assertEqual(call(port, {"operation": "list"}, cert="first")[0], 403)
+            self.assertEqual(call(port, {"operation": "list"}, owner=OTHER)[0], 409)
+            self.assertEqual(call(port, {"operation": "list"}, path="/v1/external-credential")[0], 403)
+            invalid = {**replacement, "fingerprint": pin}
+            self.assertEqual(call(port, {"operation": "register", "contract": invalid})[0], 409)
+            self.assertEqual(call(port, {"operation": "register", "contract": replacement}),
+                             (200, {"state": "prepared", "id": pid}))
+            self.assertEqual(call(port, {"operation": "authorize", "profile": pid})[0], 409)
+            value = "synthetic-new-profile-portal-admin"
+            data = {"operation": "store", "profile": pid, "value": value}
+            status, receipt = call(port, data)
+            self.assertEqual(status, 200)
+            self.assertEqual(receipt["version"], 1)
+            self.assertNotIn(value, str(receipt))
+            self.assertEqual(call(port, data)[0], 409)
+            self.assertEqual(call(port, {"operation": "authorize", "profile": pid})[0], 200)
+            listing = call(port, {"operation": "list"})[1]["profiles"]
+            self.assertIn({"id": pid, "label": replacement["label"], "state": "authorized"}, listing)
+            self.assertNotIn(value, str(listing))
+            delivery = profiles.consume(existing["fingerprint"], {"profile": pid, "audience": existing["audience"]})
+            self.assertEqual(delivery["value"], value)
+            self.assertEqual(call(port, {"operation": "suspend", "profile": pid})[0], 200)
+        self.assertEqual(next(row["state"] for row in profiles.list() if row["id"] == pid), "suspended")
+        with self.assertRaises(ValueError):
+            profiles.consume(existing["fingerprint"], {"profile": pid, "audience": existing["audience"]})
+        self.assertNotIn(value, (base / "audit.jsonl").read_text())
 
     def test_lost_root_generation_response_restores_normal_listener_and_blocks_retry(self):
         with tempfile.TemporaryDirectory(prefix="credential-loss-") as folder:

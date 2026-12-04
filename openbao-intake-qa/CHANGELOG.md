@@ -1,3 +1,8 @@
+# 0.1.0-test.5
+- Atualiza a candidata QA para `portal-governanca@b30f20d5`.
+- Qualifica administração de perfis externos protegida por mTLS e consumidor sintético genérico no núcleo universal.
+- Mantém execução descartável no build, `boot: manual`, sem Ingress, portas ou credenciais reais.
+
 # 0.1.0-test.4
 - Qualifica os certificados sintéticos com validação TLS estrita.
 

@@ -353,6 +353,7 @@ def main():
     owner_thread = None
     managed = None
     external_delivery = None
+    external_portal_admin = None
     if os.environ.get("OPENBAO_CREDENTIAL_QA_PREPARE") == "true":
         if os.environ.get("OPENBAO_CREDENTIAL_ADMIN_ENABLED") == "true" or os.environ.get("OPENBAO_BACKUP_SCHEDULE_ENABLED") == "true":
             print("CREDENTIAL_QA_CHANNEL=DISABLED_CONFLICT", flush=True)
@@ -403,6 +404,11 @@ def main():
                 ["python3", str(Path(__file__).with_name("external_runtime.py"))],
                 stdout=None, stderr=subprocess.DEVNULL,
             )
+        if os.path.lexists(ROOT / "external-portal-admin" / "admin.json"):
+            external_portal_admin = subprocess.Popen(
+                ["python3", str(Path(__file__).with_name("external_runtime.py")), "portal-admin"],
+                stdout=None, stderr=subprocess.DEVNULL,
+            )
         raise SystemExit(supervise(["/usr/bin/bao","server","-config",str(cfg)],ROOT,
                                    required_child=tuple(p for p in (administrative,owner_panel) if p is not None),
                                    managed=managed))
@@ -413,6 +419,8 @@ def main():
             owner_thread.join(timeout=5)
         if external_delivery is not None:
             stop(external_delivery)
+        if external_portal_admin is not None:
+            stop(external_portal_admin)
         if qa_channel is not None:
             stop(qa_channel)
         if administrative is not None:

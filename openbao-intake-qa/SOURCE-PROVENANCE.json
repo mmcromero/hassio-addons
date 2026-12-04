@@ -1,6 +1,6 @@
 {
   "repository": "mmcromero/portal-governanca",
-  "commit": "32219e68b56f2c25ae8d113d8354a5511ff33a52",
+  "commit": "b30f20d5f67ad53cdfe90c0f1128c3309b06caa7",
   "source_dockerfile": "d7316a931368475b193103ef431d652cb7e4e4c4",
   "source_files": [
     {
@@ -78,8 +78,8 @@
     {
       "path": "addon-openbao/credential_admin.py",
       "export": "credential_admin.py",
-      "sha": "7a4e645d344814850c7548768e9012a3e3d8f0a3",
-      "sha256": "01c8a5653d121ea52d721d0737170cf1b1f2f121ac160fa7bd2e915a098e0935"
+      "sha": "c5d42c6706aa079fe0263170c7e637ba2176b60b",
+      "sha256": "6363a601f6015534c83a6c5875cb3c677a0ebae30646b7b7dfc80dbbbca38310"
     },
     {
       "path": "addon-openbao/credential_journal.py",
@@ -174,8 +174,8 @@
     {
       "path": "addon-openbao/external_integration_test.py",
       "export": "external_integration_test.py",
-      "sha": "47ad1216bab4ad698a589fd3e92eb776314d9ed8",
-      "sha256": "3cc488a2f22f63cbd230c07ef013539cf439e0bde8907f2fe97e5bbad7ecc9d6"
+      "sha": "42752226475eaa1ef3b4ae90149ba6ee52c99033",
+      "sha256": "f1f80a6b17b2c7a2c7e36109de7c47229c68289a64e94fa545e87c326147bec7"
     },
     {
       "path": "addon-openbao/external_namespace.py",
@@ -192,14 +192,14 @@
     {
       "path": "addon-openbao/external_profiles.py",
       "export": "external_profiles.py",
-      "sha": "23f80886676ad3e8406db6c2a48afe2e68dfefb3",
-      "sha256": "e73a670bded94bb7bc3b669d76761e2485e6c91d7a5b39d64b236e06c043ca49"
+      "sha": "5911f4335bc5e8148b5024ef24e2ea1201925240",
+      "sha256": "a00169784cfa9ae484823f42f869ed8c2df999f8ccfc690925fdc922faccdc49"
     },
     {
       "path": "addon-openbao/external_runtime.py",
       "export": "external_runtime.py",
-      "sha": "82b2b89802be5839a30f7d9f10e10832ce06b8b7",
-      "sha256": "4c61958656e6a9798e58ad7dd4660bfa477aa4bc02176b2cc85275e4a49bf916"
+      "sha": "66a7072bdf1ae4cb06b0fe8dcf95a50795b661e5",
+      "sha256": "d017f16f4cbedb524dfee69b3e835edb1d70b7e6848d89d8648a057c63f6cdea"
     },
     {
       "path": "addon-openbao/icon.png",
@@ -348,8 +348,8 @@
     {
       "path": "addon-openbao/runtime.py",
       "export": "runtime.py",
-      "sha": "71a7cce42d4414e1eb5a3621760b2d4a1e5d85b6",
-      "sha256": "509613a90da1c7a2e77dd70bbd651cf926a11cca7e0207cd0cf25601f26fbabb"
+      "sha": "613460a20bccf2ab43467560fb770dcd37ff9dd1",
+      "sha256": "ce76ce07486e4e874158bd4484892b18d8f72a309ebfb60653e4eba40db0cfa6"
     },
     {
       "path": "addon-openbao/service_identity.py",
@@ -378,12 +378,12 @@
     {
       "path": "addon-openbao/universal_consumer_test.py",
       "export": "universal_consumer_test.py",
-      "sha": "f23eebe06161bde659abdc832b4b9c1ee105e708",
-      "sha256": "f9c08e185d394eed71c8b1022586b646aad595c1293b1affddb6b992c3ad176d"
+      "sha": "37358dc2bcaa9bc9fcb7932be676786027725eb4",
+      "sha256": "4a74e2438ed3aca176b2929381aa19d6c5cfbae059e89800a09905e9b981390c"
     }
   ],
   "method": "git-blobs-exact-copy",
   "platform": "linux/arm64",
   "add_on": "openbao_intake_qa",
-  "version": "0.1.0-test.4"
+  "version": "0.1.0-test.5"
 }
