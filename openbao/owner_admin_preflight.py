@@ -34,7 +34,10 @@ class OwnerAdminPreflight:
         bao_swap = metrics.get("bao_swap_bytes")
         check(type(swap) is int and swap >= 0 and
               type(bao_swap) is int and bao_swap >= 0)
-        incident = private_read(self.root / "memory-incident.json", 16384, optional=True)
+        try:
+            incident = private_read(self.root / "memory-incident.json", 16384)
+        except FileNotFoundError:
+            incident = None
         check(status["incident_recorded"] == (incident is not None))
         check(not status["swap_ever_observed"] or incident is not None)
         if status["state"] == "NO_SWAP_OBSERVED":

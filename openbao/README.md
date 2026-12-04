@@ -1,5 +1,5 @@
 # Fábrica de Ideias - OpenBao
-**Candidata:** 0.1.0-test.25. Backend de segredos técnicos para o Portal, executado em Raspberry Pi / Home Assistant ARM64. Sem portas publicadas, acesso Supervisor, Docker API ou volumes compartilhados. O serviço persistente usa TLS local; bootstrap e unseal permanecem operações administrativas explícitas.
+**Candidata:** 0.1.0-test.26. Backend de segredos técnicos para o Portal, executado em Raspberry Pi / Home Assistant ARM64. Sem portas publicadas, acesso Supervisor, Docker API ou volumes compartilhados. O serviço persistente usa TLS local; bootstrap e unseal permanecem operações administrativas explícitas.
 
 ## Intake manual owner-only (Issue #19)
 

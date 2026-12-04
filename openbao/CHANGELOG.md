@@ -1,3 +1,8 @@
+# 0.1.0-test.26
+- Corrige leitura opcional do recibo `memory-incident.json` no OwnerAdminPreflight; `private_read` não possui parâmetro `optional`.
+- Mantém aceitação de swap detectado somente com monitor atual e recibo consistente; gates de consumidores permanecem estritos.
+- Corrige falha detectada pelo build Supervisor de test.25 antes da criação da imagem.
+
 # 0.1.0-test.25
 - Separa o preflight da preparação única da administração owner-only do gate estrito do piloto #21.
 - Permite concluir a configuração owner-only com SWAP_DETECTED quando a amostra do monitor está fresca e consistente; mantém o aviso de risco residual.

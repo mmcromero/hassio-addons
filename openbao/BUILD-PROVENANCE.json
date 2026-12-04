@@ -1,13 +1,13 @@
 {
   "source_repository": "mmcromero/portal-governanca",
   "source_branch": "desenvolvimento",
-  "source_commit": "ea33b0ecfe90e1318b5bee7e9c8a9a20f43c04c8",
-  "candidate": "0.1.0-test.25",
+  "source_commit": "b333dbeaca2d92413585c568ab342921a12f4f7c",
+  "candidate": "0.1.0-test.26",
   "export_method": "Git Data API; source blob identity",
-  "validation": "Owner intake Python tests from test.24 passed 2/2. New OwnerAdminPreflight tests are included in the Supervisor Docker build and remain pending. No test.25 build or runtime homologation is claimed.",
+  "validation": "test.25 Supervisor build reached the Python suite and failed because OwnerAdminPreflight passed an unsupported optional keyword to private_read. The call is corrected in test.26. New build, Python suite and runtime homologation are pending; no PASS is claimed.",
   "security_review": {
-    "baseline_commit": "ace14fe163e626328aff9b62b35587cfe679681c",
-    "method": "Focused review: OwnerAdminPreflight requires fresh and consistent memory status, accepts SWAP_DETECTED only with recorded incident; OwnerPilotGate and DirectRiskGate consumer policies remain unchanged. No full Gitleaks scan claimed."
+    "baseline_commit": "ea33b0ecfe90e1318b5bee7e9c8a9a20f43c04c8",
+    "method": "Focused review: OwnerAdminPreflight accepts only fresh and internally consistent NO_SWAP_OBSERVED or SWAP_DETECTED samples; the latter requires a recorded incident. OwnerPilotGate and DirectRiskGate consumer policies remain unchanged. No full Gitleaks scan claimed."
   },
   "files": [
     {
@@ -61,8 +61,8 @@
     {
       "path": "CHANGELOG.md",
       "source_path": "addon-openbao/CHANGELOG.md",
-      "git_blob_sha": "3c31b0a504f1671545ebf3c2c798d3b0cfdaf539",
-      "size": 3054
+      "git_blob_sha": "3ca1e6bbd6f52e7db7cdbf6e6d1a0fb3b08e8d90",
+      "size": 3425
     },
     {
       "path": "channel_test.py",
@@ -73,7 +73,7 @@
     {
       "path": "config.yaml",
       "source_path": "addon-openbao/config.yaml",
-      "git_blob_sha": "7cf4015ff3ae97240c7d68520b74a82beeec40d9",
+      "git_blob_sha": "10f8785e082dc9820f961264a77b039f26bc7903",
       "size": 949
     },
     {
@@ -331,8 +331,8 @@
     {
       "path": "owner_admin_preflight.py",
       "source_path": "addon-openbao/owner_admin_preflight.py",
-      "git_blob_sha": "abfe8452eb88c93e260033b0725ebac027011ca3",
-      "size": 2082
+      "git_blob_sha": "bf48f808f85eecbac65b8fd2b8ceb5390532b388",
+      "size": 2146
     },
     {
       "path": "owner_ceremony_test.py",
@@ -439,7 +439,7 @@
     {
       "path": "README.md",
       "source_path": "addon-openbao/README.md",
-      "git_blob_sha": "b8621c53e85ee47afab88d5b8e4258df88d29c7e",
+      "git_blob_sha": "f7b1d0dcd99702ce147090e114ba5c58b7191b49",
       "size": 6821
     },
     {
