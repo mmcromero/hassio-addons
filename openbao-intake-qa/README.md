@@ -1,0 +1,4 @@
+# Qualificação descartável — OpenBao ingresso administrativo
+Fonte: mmcromero/portal-governanca:desenvolvimento @ 27e283bd241730a05a0f0281f3d3cf9fa8378619
+Plano C autorizado pelo proprietário em 03/12/2026 (Issue #12). Build ARM64 do Supervisor, porque Plano A falhou e Plano B RC72 tem execução desabilitada. Sem Actions.
+Pacote contém somente arquivos necessários ao Dockerfile da candidata test.24 e os assets oficiais. Manifesto da candidata copiado como candidate-config.yaml para teste de contrato; manifesto QA usa slug exclusivo openbao_intake_qa. Dockerfile alterado apenas para executar os mesmos gates em build e terminar com entrypoint /bin/true (não inicia cofre operacional, não inicia painel, sem ingress/portas/volumes compartilhados). Dados de testes aleatórios sintéticos e armazenamentos temporários no build. Não usar material de recuperação/credenciais reais. Não instalar/atualizar openbao existente. Não declarar homologação real do painel por build.

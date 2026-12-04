@@ -1,0 +1,241 @@
+{
+  "repository": "mmcromero/portal-governanca",
+  "commit": "27e283bd241730a05a0f0281f3d3cf9fa8378619",
+  "source_dockerfile": "f3280a713a8ee9f119782369733ad852082beb8e",
+  "source_files": [
+    {
+      "path": "addon-openbao/runtime.py",
+      "sha": "ff06eba2a3c9397be4a1c97007123e4fbcd5010b"
+    },
+    {
+      "path": "addon-openbao/contract_test.py",
+      "sha": "4ec61b0f3d91e35fbe82c84bddeb42c4de0c5a99"
+    },
+    {
+      "path": "addon-openbao/config.yaml",
+      "sha": "7455ba1a5e9412718a90e71104fa263b622cc5b7"
+    },
+    {
+      "path": "addon-openbao/memory_monitor.py",
+      "sha": "72ff5bd186b999756e3b9cd71751b58c0331b7d1"
+    },
+    {
+      "path": "addon-openbao/memory_test.py",
+      "sha": "43a325d0b60eaadd7985a0a5ef4dd18ea475598e"
+    },
+    {
+      "path": "addon-openbao/snapshot_backup.py",
+      "sha": "d5557cdb13da2b9e280c7dea8771babda4ba9bf6"
+    },
+    {
+      "path": "addon-openbao/snapshot_test.py",
+      "sha": "442bdb5d67d325b85f89de4502e428970d91573f"
+    },
+    {
+      "path": "addon-openbao/provision.py",
+      "sha": "476f7600e8fe21fda550230df5f24b825ccdf5dd"
+    },
+    {
+      "path": "addon-openbao/provision_test.py",
+      "sha": "f6fe23409c3848cbf14f7c1ae692d115e4f2f512"
+    },
+    {
+      "path": "addon-openbao/n8n_lifecycle.py",
+      "sha": "ffb6dbf4b585a54629e7aad25daaf4a7a6dda667"
+    },
+    {
+      "path": "addon-openbao/n8n_lifecycle_test.py",
+      "sha": "3c5fbecc1b8c6486bd5bbef780be612be20303f2"
+    },
+    {
+      "path": "addon-openbao/credential_lifecycle.py",
+      "sha": "199689dd471cf3de6fbf1a5db4b282b12699d4e9"
+    },
+    {
+      "path": "addon-openbao/credential_lifecycle_test.py",
+      "sha": "0448556b8ee05d52fc0b0837d9699310b07293ed"
+    },
+    {
+      "path": "addon-openbao/credential_journal.py",
+      "sha": "3b6ed9fa3105c3c3e39b96f2b971d5e8aa0390ac"
+    },
+    {
+      "path": "addon-openbao/portal_grants.py",
+      "sha": "1e2ec1e91710cdb17d69859b8b1e7141a4ce244e"
+    },
+    {
+      "path": "addon-openbao/backup_delivery.py",
+      "sha": "6a46f777e893f85bec2dffac315977aee4427822"
+    },
+    {
+      "path": "addon-openbao/credential_admin.py",
+      "sha": "1cad47de8c096fa5422a55f033b3eb401fd642b3"
+    },
+    {
+      "path": "addon-openbao/backup_job.py",
+      "sha": "e89ee51319e9fa3e25e4fa1dbf9c488270bdd6e0"
+    },
+    {
+      "path": "addon-openbao/backup_scheduler.py",
+      "sha": "fea6c3c311f3601af95d42fd25e601fc3cf4e3a4"
+    },
+    {
+      "path": "addon-openbao/backup_scheduler_test.py",
+      "sha": "e433da3205f17f99194c3a07e8750612728c0f6f"
+    },
+    {
+      "path": "addon-openbao/lease_identity.py",
+      "sha": "711398f461e92a8f6c7e6dd70fd6ee17def00411"
+    },
+    {
+      "path": "addon-openbao/service_identity.py",
+      "sha": "9042f328eb03f275ccd652dc394a81afcfcb5a4b"
+    },
+    {
+      "path": "addon-openbao/bootstrap_service_identities.py",
+      "sha": "e88d7bca9ffedc1657b357c41ca8dcbe69ed5b53"
+    },
+    {
+      "path": "addon-openbao/direct_risk_gate.py",
+      "sha": "2542a3f9ee5acfa8931398df46bb82a127acb3ee"
+    },
+    {
+      "path": "addon-openbao/direct_risk_gate_test.py",
+      "sha": "7b17127118984d87176dcf10934ccacc439a3ca5"
+    },
+    {
+      "path": "addon-openbao/direct_delivery.py",
+      "sha": "ecd3deff78e9c42bdec011be58f197dfadd9395f"
+    },
+    {
+      "path": "addon-openbao/direct_delivery_test.py",
+      "sha": "ce85cebd934ef71b6641b7d92332bafec4398577"
+    },
+    {
+      "path": "addon-openbao/direct_maintenance.py",
+      "sha": "3d89f41660cc85b808be04d0bc7b004de3ae8a46"
+    },
+    {
+      "path": "addon-openbao/direct_maintenance_test.py",
+      "sha": "1cf7676d01a4c70e16f35b827fb30a60762495d8"
+    },
+    {
+      "path": "addon-openbao/universal_consumer.py",
+      "sha": "a061630d9217af2d618780c3c52d0dc0e8f587e6"
+    },
+    {
+      "path": "addon-openbao/private_lease_delivery.py",
+      "sha": "ee29a47a22feb7ac3d39cdade82f5226709816bd"
+    },
+    {
+      "path": "addon-openbao/universal_consumer_test.py",
+      "sha": "f23eebe06161bde659abdc832b4b9c1ee105e708"
+    },
+    {
+      "path": "addon-openbao/admin_runtime.py",
+      "sha": "20a6f81097940971e4348c6ffc6fa94e694d01cb"
+    },
+    {
+      "path": "addon-openbao/bootstrap_credentials.py",
+      "sha": "cc38646cb6a546cfebc753ff45dface012f0eb5d"
+    },
+    {
+      "path": "addon-openbao/init_custody.py",
+      "sha": "7fdc0fe408d1f3445d30ffb04e55c1db8e8eaa82"
+    },
+    {
+      "path": "addon-openbao/owner_recovery.py",
+      "sha": "47ebd00707b239520ca059bac0c5985228874d2a"
+    },
+    {
+      "path": "addon-openbao/owner_identity.py",
+      "sha": "6387ab70585acddc2f77e2636e30597285b37bfc"
+    },
+    {
+      "path": "addon-openbao/owner_panel.py",
+      "sha": "1352262675c8cef3b4a62c4756f907f97fdb4ff1"
+    },
+    {
+      "path": "addon-openbao/owner_pilot_gate.py",
+      "sha": "55878468e9530c8c2ffb3d398aecaf6d940e5f7b"
+    },
+    {
+      "path": "addon-openbao/external_credential_store.py",
+      "sha": "f40021d4405909bf959e08bd67c543cd5af4668b"
+    },
+    {
+      "path": "addon-openbao/external_credential_store_test.py",
+      "sha": "c2d5ee7a646ed8bcd373e063580291cf08b6094a"
+    },
+    {
+      "path": "addon-openbao/external_intake.py",
+      "sha": "43db594c37901d050c65c9b61e0705a3f660ea0a"
+    },
+    {
+      "path": "addon-openbao/external_intake_test.py",
+      "sha": "3ed61e44f3c9bd748a6fd062ab61836feb91b87c"
+    },
+    {
+      "path": "addon-openbao/external_intake_real_test.py",
+      "sha": "8ddcaa59146ff316ce7ff4aef0d94fb7d08d1932"
+    },
+    {
+      "path": "addon-openbao/external_namespace.py",
+      "sha": "d4e403a0f211466ca73f24fef4f19ea94b4b0817"
+    },
+    {
+      "path": "addon-openbao/external_namespace_test.py",
+      "sha": "e3718f919d6ab8b8cdf992a5dc203c13171ea2d7"
+    },
+    {
+      "path": "addon-openbao/namespace_admin.py",
+      "sha": "7eab1d2b1bdc39dcf72df8ff4d633f188912b365"
+    },
+    {
+      "path": "addon-openbao/namespace_admin_test.py",
+      "sha": "8ed942deb3ad706b6350fc9b5422cc1740fe5e58"
+    },
+    {
+      "path": "addon-openbao/qa_channel.py",
+      "sha": "f532e574618045fc24daac616c7a886e8fa641cd"
+    },
+    {
+      "path": "addon-openbao/n8n_tls_probe.py",
+      "sha": "2acd404f03a034c9d57349f9ea6a13b31a7a70fd"
+    },
+    {
+      "path": "addon-openbao/credential-identity-prepare.sh",
+      "sha": "f547d067cefeb405431802a24a06875b93517fb1"
+    },
+    {
+      "path": "addon-openbao/channel_test.py",
+      "sha": "11ec25f723c84a64439253c872774f363eb9a49b"
+    },
+    {
+      "path": "addon-openbao/run.sh",
+      "sha": "e2884d3ad7431b195b20816c7a6cad03ee1a9f4f"
+    },
+    {
+      "path": "addon-openbao/owner_ceremony_test.py",
+      "sha": "4efe2bf8c202b18886d92af05f4475666a9e75fb"
+    },
+    {
+      "path": "addon-openbao/owner_panel_js_test.py",
+      "sha": "651b4a2c0959d13f08209d0eecf0fa26f4d5b05b"
+    },
+    {
+      "path": "addon-openbao/namespace_admin_real_test.py",
+      "sha": "ae734a7fbb1ad4f1660284606909670bee323013"
+    },
+    {
+      "path": "addon-openbao/icon.png",
+      "sha": "a0fdd10938db1b6a65aa60469e83ed1c7c9bd33a"
+    },
+    {
+      "path": "addon-openbao/logo.png",
+      "sha": "7e500016222b0a5bf395be8ed17447edeb3e2af9"
+    }
+  ],
+  "variant": "supervisor-disposable-build-only",
+  "production_changes": false
+}
