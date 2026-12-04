@@ -349,6 +349,10 @@ def main():
     administrative = None
     qa_channel = None
     owner_panel = None
+    owner_server = None
+    owner_thread = None
+    managed = None
+    external_delivery = None
     if os.environ.get("OPENBAO_CREDENTIAL_QA_PREPARE") == "true":
         if os.environ.get("OPENBAO_CREDENTIAL_ADMIN_ENABLED") == "true" or os.environ.get("OPENBAO_BACKUP_SCHEDULE_ENABLED") == "true":
             print("CREDENTIAL_QA_CHANNEL=DISABLED_CONFLICT", flush=True)
@@ -373,14 +377,42 @@ def main():
     try:
         if os.environ.get("OPENBAO_OWNER_SETUP_ENABLED") == "true":
             require(os.environ.get("OPENBAO_BACKUP_SCHEDULE_ENABLED") != "true" and os.environ.get("OPENBAO_CREDENTIAL_QA_PREPARE") != "true","OWNER_SETUP_CONFLICT")
-            owner_panel = subprocess.Popen(["python3",str(Path(__file__).with_name("owner_panel.py"))],stderr=subprocess.DEVNULL)
+            if os.environ.get("OPENBAO_EXTERNAL_ADMIN_PREPARE") == "true":
+                from threading import Thread
+                from bao_maintenance import ManagedBao
+                from owner_panel import runtime_panel
+                client = Client(8200, cert)
+                candidate = ManagedBao(cfg, client, lambda configuration: start(configuration, client))
+                try:
+                    owner_server = runtime_panel(candidate.window)
+                except Exception:
+                    print("EXTERNAL_ADMIN_PREPARE=UNAVAILABLE", flush=True)
+                else:
+                    managed = candidate
+                    owner_thread = Thread(target=owner_server.serve_forever, daemon=True)
+                    owner_thread.start()
+            if owner_server is None:
+                owner_panel = subprocess.Popen(["python3",str(Path(__file__).with_name("owner_panel.py"))],stderr=subprocess.DEVNULL)
         if os.environ.get("OPENBAO_CREDENTIAL_ADMIN_ENABLED") == "true":
             administrative = subprocess.Popen(
                 ["python3", str(Path(__file__).with_name("admin_runtime.py")), str(ROOT / "credential-admin")],
                 stdout=None, stderr=subprocess.DEVNULL,
             )
-        raise SystemExit(supervise(["/usr/bin/bao","server","-config",str(cfg)],ROOT,required_child=tuple(p for p in (administrative,owner_panel) if p is not None)))
+        if os.path.lexists(ROOT / "external-delivery" / "delivery.json"):
+            external_delivery = subprocess.Popen(
+                ["python3", str(Path(__file__).with_name("external_runtime.py"))],
+                stdout=None, stderr=subprocess.DEVNULL,
+            )
+        raise SystemExit(supervise(["/usr/bin/bao","server","-config",str(cfg)],ROOT,
+                                   required_child=tuple(p for p in (administrative,owner_panel) if p is not None),
+                                   managed=managed))
     finally:
+        if owner_server is not None:
+            owner_server.shutdown()
+            owner_server.server_close()
+            owner_thread.join(timeout=5)
+        if external_delivery is not None:
+            stop(external_delivery)
         if qa_channel is not None:
             stop(qa_channel)
         if administrative is not None:

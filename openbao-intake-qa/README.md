@@ -1,4 +1,7 @@
-# Qualificação descartável — OpenBao ingresso administrativo
-Fonte: mmcromero/portal-governanca:desenvolvimento @ 27e283bd241730a05a0f0281f3d3cf9fa8378619
-Plano C autorizado pelo proprietário em 03/12/2026 (Issue #12). Build ARM64 do Supervisor, porque Plano A falhou e Plano B RC72 tem execução desabilitada. Sem Actions.
-Pacote contém somente arquivos necessários ao Dockerfile da candidata test.24 e os assets oficiais. Manifesto da candidata copiado como candidate-config.yaml para teste de contrato; manifesto QA usa slug exclusivo openbao_intake_qa. Dockerfile alterado apenas para executar os mesmos gates em build e terminar com entrypoint /bin/true (não inicia cofre operacional, não inicia painel, sem ingress/portas/volumes compartilhados). Dados de testes aleatórios sintéticos e armazenamentos temporários no build. Não usar material de recuperação/credenciais reais. Não instalar/atualizar openbao existente. Não declarar homologação real do painel por build.
+# OpenBao QA Ingresso — CREDENTIAL-FINAL-CLOSE-001
+
+Fonte fixa `mmcromero/portal-governanca@e605baf334871f5f5eb71c50da2ea40eb95b5c85`. Matriz e procedimento na Issue #12. O Supervisor fabrica a candidata de teste ARM64. Gates obrigatórios exercitam OpenBao real com material sintético e armazenamentos temporários, incluindo revogação, resposta ambígua, segregação e mTLS.
+
+O manifesto deste add-on conserva a inicialização manual, sem Ingress, portas, permissões adicionais ou volumes compartilhados. O entrypoint instalado é `/bin/true`. A fábrica não ativa nenhum serviço nem usa arquivo de recuperação ou credencial do proprietário.
+
+O gate do Dockerfile comprova a fabricação da QA. A operação do piloto e o Ingress real permanecem provas próprias do procedimento.

@@ -16,7 +16,9 @@ from owner_identity import prepare
 from owner_pilot_gate import OwnerPilotGate
 from provision import check
 from runtime import Client, Failure
-from external_intake import Intake, render as render_external, SCRIPT as EXTERNAL_SCRIPT
+from external_intake import render as render_external, SCRIPT as EXTERNAL_SCRIPT
+from external_profiles import ExternalProfiles
+from direct_risk_gate import DirectRiskGate
 
 ROOT = Path("/data/openbao")
 MESSAGES = {
@@ -47,12 +49,62 @@ MESSAGES = {
     "MEMORY_PREFLIGHT_BLOCKED": "O pré-requisito de memória está reprovado ou sem amostra atual. Consulte o estado antes de continuar.",
     "APPROVAL_PENDING": "O cofre está desbloqueado. Revise o estado para autorizar o piloto #21.",
     "OPERATION_UNCONFIRMED": "A operação foi interrompida. Consulte o estado antes de continuar.",
+    "EXTERNAL_GENERATION_UNCONFIRMED": "A geração da autoridade externa não foi confirmada. Siga a reconciliação antes de tentar novamente.",
+    "EXTERNAL_AUTHORITY_UNCONFIRMED": "A autoridade temporária precisa de reconciliação. O consumo de credenciais permanece desabilitado.",
 }
 
 
-def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0.0.0.0", 8099), intake=None):
+PROFILE_FORM = '''<form id="external-registration" autocomplete="off">
+<h2>Preparar perfil de credencial técnica</h2>
+<label>Serviço <input name="service" maxlength="80" required></label>
+<label>Consumidor <input name="consumer" maxlength="80" required></label>
+<label>Identificador da credencial <input name="credential" maxlength="80" required></label>
+<label>Nome de exibição <input name="label" maxlength="120" required></label>
+<label>Finalidade <input name="purpose" maxlength="120" required></label>
+<label>Audiência <input name="audience" maxlength="80" required></label>
+<label>Escopos separados por vírgula <input name="scope" maxlength="648" required></label>
+<label>SHA-256 do certificado público do consumidor <input name="fingerprint" pattern="[a-f0-9]{64}" required></label>
+<label>Validade informada pelo emissor ou pelo proprietário <input name="expiry" type="datetime-local" required></label>
+<button type="submit" disabled>Preparar perfil</button>
+</form>'''
+
+PROFILE_SCRIPT = '''
+if (window.isSecureContext && location.protocol === "https:" && csrf) {
+ const registration = document.getElementById("external-registration");
+ const submitProfile = async (payload) => {
+   for (const button of document.querySelectorAll("button")) button.disabled = true;
+   try {
+     const response = await fetch(base + "/external-admin", {method:"POST",credentials:"same-origin",
+       redirect:"error",cache:"no-store",headers:{"Content-Type":"application/json","X-Owner-CSRF":csrf},
+       body:JSON.stringify(payload)});
+     out.textContent = response.ok ? "Operação confirmada. Consulte o estado atualizado." :
+       "Operação não confirmada. Consulte o estado antes de repetir.";
+   } catch { out.textContent = "Conexão interrompida. Consulte o estado atualizado."; }
+ };
+ if (registration) {
+   registration.querySelector("button").disabled = false;
+   registration.addEventListener("submit", event => {
+     event.preventDefault();
+     const contract = Object.fromEntries(new FormData(registration));
+     contract.expires_at = Math.floor(Date.parse(contract.expiry) / 1000);
+     delete contract.expiry;
+     contract.scope = contract.scope.split(",").map(value => value.trim()).sort();
+     submitProfile({operation:"register",contract});
+   });
+ }
+ for (const button of document.querySelectorAll("[data-external-action]")) {
+   button.disabled = false;
+   button.addEventListener("click", () => submitProfile({operation:button.dataset.externalAction,profile:button.dataset.profile}));
+ }
+}
+'''
+
+
+def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0.0.0.0", 8099),
+                intake=None, profile_admin=None, ceremony=None):
     nonces = {}
     lock = threading.Lock()
+    external = profile_admin if profile_admin is not None else intake
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -77,8 +129,25 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
             url = urlsplit(self.path)
             check(not url.query and not url.fragment)
             path = url.path[len(base):] if url.path.startswith(base + "/") else url.path
-            check(path in ("/", "/generate", "/regenerate", "/confirm", "/activate", "/authorize", "/external-intake"))
+            routes = ("/", "/generate", "/regenerate", "/confirm", "/activate", "/authorize", "/external-intake", "/external-admin")
+            check(path in routes or (path == "/prepare-external-administration" and ceremony is not None
+                                     and not ceremony.profiles.ready()))
             return base, path
+
+        def principal(self):
+            headers = self.headers.get_all("X-Remote-User-Id", [])
+            return headers[0] if len(headers) == 1 and re.fullmatch(r"[a-f0-9]{32}", headers[0]) else None
+
+        def protected_external_post(self):
+            origins = self.headers.get_all("Origin", [])
+            hosts = self.headers.get_all("Host", [])
+            check(len(origins) == len(hosts) == 1)
+            origin = urlsplit(origins[0])
+            check(origin.scheme == "https" and origin.netloc == hosts[0] and origin.hostname and
+                  not (origin.path or origin.query or origin.fragment or origin.username or origin.password))
+            principal = self.principal()
+            check(principal is not None)
+            return principal
 
         def csrf(self, base):
             now = time.monotonic()
@@ -159,9 +228,21 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                 forms.append(f'<label for="key">Arquivo de recuperação salvo</label> '
                              f'<input id="key" type="file" accept=".asc">'
                              f'<button id="submit" data-action="{route}" disabled>{label}</button>')
-            show_external = intake is not None and configured and csrf and memory_ok and phase in ("BOOTSTRAP_COMPLETE", "PILOT_AUTHORIZED")
+            owner = profile_admin is not None and profile_admin.owns(self.principal())
+            active = configured and csrf and memory_ok and phase in ("BOOTSTRAP_COMPLETE", "PILOT_AUTHORIZED")
+            if active and ceremony is not None and self.principal() and not ceremony.profiles.ready() and action is None:
+                forms.append('<label for="key">Arquivo original de recuperação</label>'
+                             '<input id="key" type="file" accept=".asc">'
+                             '<button id="submit" data-action="prepare-external-administration" disabled>'
+                             'Autorizar administração de credenciais</button>')
+            show_external = external is not None and active and (profile_admin is None or owner)
             if show_external:
-                forms.append(render_external(intake, base, csrf))
+                try:
+                    forms.append(render_external(external, base, csrf, administrative=owner))
+                    if owner:
+                        forms.append(PROFILE_FORM)
+                except (OSError, ValueError):
+                    forms.append("<p>Credenciais externas indisponíveis. Consulte o estado atualizado.</p>")
             script = """
                 const out=document.getElementById("result");
                 const form=document.getElementById("download");
@@ -191,6 +272,8 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
             """.replace("__OWNER_BASE_JSON__", json.dumps(base)).replace("__OWNER_CSRF_JSON__", json.dumps(csrf))
             if show_external:
                 script += EXTERNAL_SCRIPT
+                if owner:
+                    script += PROFILE_SCRIPT
             data = ('<!doctype html><html lang="pt-BR"><meta charset="utf-8">'
                     '<meta name="viewport" content="width=device-width,initial-scale=1">'
                     '<title>OpenBao</title><style>body{font:16px system-ui;margin:24px;max-width:700px}'
@@ -229,21 +312,36 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                         return self.reply(200, result, "application/octet-stream", {
                             "Content-Disposition": 'attachment; filename="openbao-recuperacao.asc"'
                         })
-                    if path == "/external-intake":
-                        check(intake is not None and self.headers.get_content_type() == "application/json")
+                    if path in ("/external-intake", "/external-admin"):
+                        check(external is not None and self.headers.get_content_type() == "application/json")
+                        if profile_admin is not None:
+                            check(profile_admin.owns(self.protected_external_post()))
                         self.accept(base, self.headers.get("X-Owner-CSRF", ""))
                         check(recovery.state()["phase"] == "BOOTSTRAP_COMPLETE")
                         recovery.readiness(active=True)
                         if gate is not None:
                             gate.preflight()
                         payload = json.loads(raw)
-                        check(isinstance(payload, dict) and set(payload) == {"profile", "value"})
-                        check(isinstance(payload["profile"], str) and re.fullmatch(r"[a-f0-9]{32}", payload["profile"]))
                         try:
-                            intake.submit(payload["profile"], payload["value"])
+                            check(isinstance(payload, dict))
+                            if path == "/external-intake":
+                                check(set(payload) == {"profile", "value"})
+                                external.submit(payload["profile"], payload["value"])
+                            elif profile_admin is not None and set(payload) == {"operation", "contract"} and payload["operation"] == "register":
+                                profile_admin.register(payload["contract"])
+                            elif profile_admin is not None and set(payload) == {"operation", "profile"}:
+                                profile_admin.authorization(payload["profile"], payload["operation"])
+                            else:
+                                check(False)
                         except Exception:
                             return self.reply(409, b"Operacao nao confirmada. Consulte o estado.")
-                        return self.reply(200, b"Credencial guardada.")
+                        return self.reply(200, b"Operacao confirmada.")
+                    if path == "/prepare-external-administration":
+                        check(self.headers.get_content_type() == "application/octet-stream")
+                        principal = self.protected_external_post()
+                        self.accept(base, self.headers.get("X-Owner-CSRF", ""))
+                        ceremony.prepare(raw, principal)
+                        return self.reply(200, b"Administracao preparada. Consulte o estado atualizado.")
                     check(self.headers.get_content_type() == "application/octet-stream")
                     self.accept(base, self.headers.get("X-Owner-CSRF", ""))
                     if path == "/confirm":
@@ -268,20 +366,35 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
     return ThreadingHTTPServer(bind, Handler)
 
 
-def main():
+def runtime_panel(maintenance=None):
     peers = json.loads(os.environ.get("OPENBAO_OWNER_PEERS", "{}"))
     admin, owner = prepare(ROOT, peers)
     client = Client(8200, ROOT / "tls")
     recovery = OwnerRecovery(client, owner, admin)
     print("OWNER_RECOVERY_PANEL=READY", flush=True)
-    intake = None
-    intake_dir = ROOT / "external-intake"
-    if intake_dir.exists() or intake_dir.is_symlink():
+    profiles = None
+    ceremony = None
+    gate = OwnerPilotGate(ROOT, admin)
+    directory = ROOT / "external-admin"
+    if maintenance is not None:
+        directory.mkdir(mode=0o700, exist_ok=True)
+    if os.path.lexists(directory):
         try:
-            intake = Intake(client, intake_dir)
+            risk = DirectRiskGate(ROOT, directory)
+            def can_manage():
+                check(risk.allowed())
+            profiles = ExternalProfiles(client, directory, gate=can_manage)
+            if maintenance is not None:
+                from external_admin_recovery import NamespaceRecovery
+                ceremony = NamespaceRecovery(recovery, directory, maintenance, preflight=gate.preflight)
         except Exception:
             print("EXTERNAL_INTAKE=CONFIGURATION_UNAVAILABLE", flush=True)
-    make_server(recovery, bool(peers), gate=OwnerPilotGate(ROOT, admin), intake=intake).serve_forever()
+    return make_server(recovery, bool(peers), gate=gate, profile_admin=profiles, ceremony=ceremony)
+
+
+def main():
+    with runtime_panel() as server:
+        server.serve_forever()
 
 
 if __name__ == "__main__":

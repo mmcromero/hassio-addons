@@ -8,8 +8,8 @@ startup: "application"
 boot: "manual"
 init: false
 ingress: true
-options: {"backup_schedule_enabled":false,"credential_admin_enabled":false,"credential_qa_prepare":false,"credential_qa_peer_cert":"","credential_qa_peer_sha":"","owner_setup_enabled":false,"owner_peers_json":"{}"}
-schema: {"backup_schedule_enabled":"bool","credential_admin_enabled":"bool","credential_qa_prepare":"bool","credential_qa_peer_cert":"str?","credential_qa_peer_sha":"str?","owner_setup_enabled":"bool","owner_peers_json":"str?"}
+options: {"backup_schedule_enabled":false,"credential_admin_enabled":false,"credential_qa_prepare":false,"credential_qa_peer_cert":"","credential_qa_peer_sha":"","owner_setup_enabled":false,"external_admin_prepare_enabled":false,"owner_peers_json":"{}"}
+schema: {"backup_schedule_enabled":"bool","credential_admin_enabled":"bool","credential_qa_prepare":"bool","credential_qa_peer_cert":"str?","credential_qa_peer_sha":"str?","owner_setup_enabled":"bool","external_admin_prepare_enabled":"bool","owner_peers_json":"str?"}
 ingress_port: 8099
 panel_admin: true
 panel_title: "Fábrica de Ideias - OpenBao"

@@ -181,6 +181,17 @@ class OwnerRecovery:
             sync_dir(self.custody)
         return share,root
 
+    def custody_share(self, home):
+        """Read the established envelope without opening the retired root token."""
+        try:
+            envelope = json.loads(read(self.bundle))
+            check(set(envelope) == {"shares", "initial_root_token"} and len(envelope["shares"]) == 1)
+            share = gpg(home, "--decrypt", data=base64.b64decode(validate_ciphertext(envelope["shares"][0])))
+            check(0 < len(share) <= 256)
+            return share.decode("ascii")
+        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+            raise RecoveryError("CUSTODY_UNAVAILABLE") from None
+
     def root_active(self,token):
         # A healthy active node may return 403 for a retired token. Transport,
         # redirect, sealed or standby replies are never proof of revocation.

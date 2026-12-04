@@ -194,8 +194,9 @@ class CredentialAdmin:
                 "credential_id": receipt["credential_id"] if receipt else None}
 
 
-def create_server(address, context, admin):
+def create_server(address, context, admin, *, external=None):
     check(context.verify_mode == ssl.CERT_REQUIRED)
+    check((admin is None) != (external is None))
     context.minimum_version = ssl.TLSVersion.TLSv1_2
 
     class Handler(BaseHTTPRequestHandler):
@@ -217,10 +218,11 @@ def create_server(address, context, admin):
             self.wfile.write(payload)
 
         def _dispatch(self):
-            if self.path not in ("/v1/credentials", "/v1/credential-grants") or "Origin" in self.headers:
+            allowed = ("/v1/external-credential",) if external is not None else ("/v1/credentials", "/v1/credential-grants")
+            if self.path not in allowed or "Origin" in self.headers:
                 return 403, {"error": "ADMIN_FORBIDDEN"}
             fingerprint = hashlib.sha256(self.connection.getpeercert(binary_form=True)).hexdigest()
-            if fingerprint not in admin.access:
+            if admin is not None and fingerprint not in admin.access:
                 return 403, {"error": "ADMIN_FORBIDDEN"}
             try:
                 sizes = self.headers.get_all("Content-Length", [])
@@ -230,6 +232,11 @@ def create_server(address, context, admin):
                 body = self.rfile.read(size)
                 check(len(body) == size)
                 request = json.loads(body)
+                if external is not None:
+                    try:
+                        return 200, external.consume(fingerprint, request)
+                    except Exception:
+                        return 409, {"error": "EXTERNAL_CREDENTIAL_UNAVAILABLE"}
                 if self.path == "/v1/credential-grants":
                     return 200, admin.read_grants(fingerprint, request)
                 return 200, admin.execute(fingerprint, request)

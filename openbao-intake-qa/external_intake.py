@@ -128,6 +128,17 @@ def identity(client, profile, role, key):
         client.put('auth/token/revoke-self', token, {})
 
 
+def metadata_state(client, profile, token):
+    path = profile.path.replace('/data/', '/metadata/', 1)
+    status, result = client.request(path, token, expected=(200, 404), with_status=True)
+    if status == 404:
+        return 'empty'
+    data = result['data']
+    v = data['versions'].get('1', {})
+    require(data['current_version'] == 1 and v.get('destroyed') is False and not v.get('deletion_time'))
+    return 'stored'
+
+
 class Intake:
     def __init__(self, client, directory):
         self.client = client
@@ -151,14 +162,7 @@ class Intake:
             self.profiles[pid] = (p, label, key)
 
     def state(self, profile, token):
-        path = profile.path.replace('/data/', '/metadata/', 1)
-        status, result = self.client.request(path, token, expected=(200, 404), with_status=True)
-        if status == 404:
-            return 'empty'
-        data = result['data']
-        v = data['versions'].get('1', {})
-        require(data['current_version'] == 1 and v.get('destroyed') is False and not v.get('deletion_time'))
-        return 'stored'
+        return metadata_state(self.client, profile, token)
 
     def list(self):
         rows = []
@@ -182,7 +186,7 @@ class Intake:
         return receipt
 
 
-def render(intake, base, csrf):
+def render(intake, base, csrf, *, administrative=False):
     """Trusted labels only. Password values never render, including after errors."""
     b = html.escape(base, quote=True)
     forms = []
@@ -193,7 +197,14 @@ def render(intake, base, csrf):
                          f'<label>{label}<input type="password" data-external-value maxlength="8192" autocomplete="new-password" required></label>'
                          '<button type="submit" disabled>Guardar no OpenBao</button></form>')
         else:
-            forms.append(f'<p>{label}: ' + ('Guardada' if row['state'] == 'stored' else 'Indisponível') + '</p>')
+            states = {'stored': 'Armazenada' if administrative else 'Guardada', 'authorized': 'Autorizada', 'expired': 'Expirada',
+                      'suspended': 'Suspensa', 'unconfirmed': 'Operação não confirmada'}
+            forms.append(f'<p>{label}: ' + states.get(row['state'], 'Indisponível') + '</p>')
+            if administrative and row['state'] in ('stored', 'authorized'):
+                action = 'authorize' if row['state'] == 'stored' else 'suspend'
+                button = 'Autorizar consumo' if action == 'authorize' else 'Suspender autorização'
+                forms.append(f'<button type="button" data-external-action="{action}" '
+                             f'data-profile="{row["id"]}" disabled>{button}</button>')
     return '<section><h2>Credenciais externas</h2>' + ''.join(forms) + f'<p><a href="{b}/">Consultar estado</a></p></section>'
 
 
