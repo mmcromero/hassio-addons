@@ -167,12 +167,12 @@ describe("movimentação automática de eventos de agentes",()=>{
   const domain={dispatch:vi.fn(async()=>({status:"blocked",reason:"BOARD_NOT_FOUND"}))};
   const sync=createAgentKanbanSync({allowedTargets:[{projectId:"portal-governanca",repository:repo}],
    getAuthorizedProjects,ensureBoard,domain,eventJournal,now:()=>Date.parse("2026-12-04T08:02:00.000Z")});
-  const first=await sync.sync({event:payload(),source:validateAgentEventSource(source())});
+  const first=await sync.sync({event:{eventId:"11111111-2222-4333-8444-555555555555",eventType:"inicio",projectId:"portal-governanca",taskId:"issue-17"},source:validateAgentEventSource(source())});
   expect(first).toMatchObject({status:"blocked",reason:"BOARD_NOT_LINKED",boardAction:"needs_link",
    boardId:"PVT_EXISTING",boardNumber:9,boardTitle:"Portal de Governança",
    boardUrl:"https://github.com/users/mmcromero/projects/9",
    repositoryProjectsUrl:"https://github.com/mmcromero/portal-governanca/projects"});
-  const second=await sync.sync({event:payload({event_id:"22222222-3333-4444-8555-666666666666",event_type:"atualizacao"}),
+  const second=await sync.sync({event:{eventId:"22222222-3333-4444-8555-666666666666",eventType:"atualizacao",projectId:"portal-governanca",taskId:"issue-17"},
    source:validateAgentEventSource(source({commentId:78,commentCreatedAt:"2026-12-04T08:01:00.000Z"}))});
   expect(second).toMatchObject({status:"blocked",reason:"BOARD_NOT_FOUND",boardAction:"not_found"});
   expect(ensureBoard).toHaveBeenNthCalledWith(1,{projectId:"portal-governanca",projectOverride:project,refresh:true});

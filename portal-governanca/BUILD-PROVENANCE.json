@@ -2,12 +2,12 @@
   "product": "Portal de Governança",
   "addon_version": "0.1.0-dev.124",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "20fb0aa27fc4f1bdd3748246aa2cbe5e54e9a0d9",
+  "source_commit": "b251e4e536f2180bdb71b472bfa8dd8f87027a7e",
   "source_branch": "desenvolvimento",
   "source_worktree": {
     "state": "clean",
     "status_entries": [],
-    "fingerprint_sha256": "073ab39730372de9ab74b99b7665bfc685de0b2fcba152e72e8d99f5f7dc7204"
+    "fingerprint_sha256": "3a07d4d891de7d0f088abd4563f5b7b733b86706e9ae2927b050dc45195f7c4c"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -18,7 +18,7 @@
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
   "npm_lockfile_sha256": "f6308c4e3e68b536fba3faa64fde27f3a0aa6cf41c86c28dfcc5f7591b9cd843",
-  "package_manifest_sha256": "47eb7172cbf6090d2a26238980363013dcee3cec164a80bc0802df8c9ba770bd",
+  "package_manifest_sha256": "8d253901ced19e2e7c5ee6336132dd369187805e11d83969c19e51b23c3a077c",
   "build_strategy": "Supervisor Docker multi-stage build; npm ci + npm test + npm run build on target architecture",
   "files": [
     {
@@ -379,7 +379,7 @@
     },
     {
       "path": "tests/agent-event-automation.test.mjs",
-      "sha256": "d5529be9fa5b0410912093764245418262adab5b1b03339dafc915e96e1cd351"
+      "sha256": "d14bafa760b85491d55fba89afb6b12495c0a10ab5c2b964dd9436faeee829fd"
     },
     {
       "path": "tests/agent-events.test.mjs",
@@ -705,6 +705,6 @@
   "generated_by": "GitHub Git Data API; deterministic export following scripts/package-addon.mjs file map; npm script not executed",
   "packaging_method": "github_git_data_api",
   "packaging_script_executed": false,
-  "validation": "PENDING: Supervisor ARM64 build, complete test suite, TypeScript/Vite build and runtime validation have not been executed for .124 after the diagnostic-test fixture correction.",
+  "validation": "PENDING: Supervisor ARM64 build, complete test suite, TypeScript/Vite build and runtime validation have not been executed for .124 after correcting the normalized event fixture.",
   "fileCount": 170
 }
