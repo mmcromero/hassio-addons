@@ -1,6 +1,6 @@
 {
   "repository": "mmcromero/portal-governanca",
-  "commit": "e605baf334871f5f5eb71c50da2ea40eb95b5c85",
+  "commit": "32219e68b56f2c25ae8d113d8354a5511ff33a52",
   "source_dockerfile": "d7316a931368475b193103ef431d652cb7e4e4c4",
   "source_files": [
     {
@@ -174,8 +174,8 @@
     {
       "path": "addon-openbao/external_integration_test.py",
       "export": "external_integration_test.py",
-      "sha": "d0e0d6a25716b4ab246e3ba5deaeebffd9dda7d8",
-      "sha256": "858273683f3d13f3af874e48f8fe84683d0675122882ffc40f0fd15363f0c562"
+      "sha": "47ad1216bab4ad698a589fd3e92eb776314d9ed8",
+      "sha256": "3cc488a2f22f63cbd230c07ef013539cf439e0bde8907f2fe97e5bbad7ecc9d6"
     },
     {
       "path": "addon-openbao/external_namespace.py",
@@ -385,5 +385,5 @@
   "method": "git-blobs-exact-copy",
   "platform": "linux/arm64",
   "add_on": "openbao_intake_qa",
-  "version": "0.1.0-test.3"
+  "version": "0.1.0-test.4"
 }

@@ -1,3 +1,6 @@
+# 0.1.0-test.4
+- Qualifica os certificados sintéticos com validação TLS estrita.
+
 # 0.1.0-test.3
 - Qualifica administração segregada, retorno do listener, perfis e consumo mTLS com dados sintéticos.
 

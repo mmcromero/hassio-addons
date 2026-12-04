@@ -51,14 +51,28 @@ def certificates(root):
     root.mkdir(mode=0o700)
     calls("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
           "-subj", "/CN=integration-synthetic-ca", "-keyout", str(root / "ca-key.pem"),
-          "-out", str(root / "clients.pem"))
+          "-out", str(root / "clients.pem"),
+          "-addext", "basicConstraints=critical,CA:TRUE",
+          "-addext", "keyUsage=critical,keyCertSign,cRLSign",
+          "-addext", "subjectKeyIdentifier=hash")
     for name in ("server", "first", "second"):
         key = root / (name + "-key.pem")
         csr = root / (name + ".csr")
         cert = root / (name + ".pem")
         config = root / (name + ".ext")
-        role = "serverAuth" if name == "server" else "clientAuth"
-        config.write_text("extendedKeyUsage=" + role + "\nsubjectAltName=DNS:localhost\n")
+        server = name == "server"
+        usage = "digitalSignature,keyEncipherment" if server else "digitalSignature"
+        role = "serverAuth" if server else "clientAuth"
+        extensions = [
+            "basicConstraints=critical,CA:FALSE",
+            "keyUsage=critical," + usage,
+            "extendedKeyUsage=" + role,
+            "subjectKeyIdentifier=hash",
+            "authorityKeyIdentifier=keyid:always",
+        ]
+        if server:
+            extensions.append("subjectAltName=DNS:localhost")
+        config.write_text("\n".join(extensions) + "\n")
         calls("req", "-new", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=" + name,
               "-keyout", str(key), "-out", str(csr))
         calls("x509", "-req", "-days", "1", "-in", str(csr), "-CA", str(root / "clients.pem"),
@@ -198,6 +212,7 @@ class Integration(TestCase):
 
                     def consume(https_port, name, pid, audience="fixture", *, wrong_host=False, use_ca=True):
                         ctx = ssl.create_default_context(cafile=str(delivery_dir / "clients.pem") if use_ca else None)
+                        ctx.verify_flags |= ssl.VERIFY_X509_STRICT
                         ctx.load_cert_chain(delivery_dir / (name + ".pem"), delivery_dir / (name + "-key.pem"))
                         conn = http.client.HTTPSConnection("127.0.0.1" if wrong_host else "localhost", https_port,
                                                            context=ctx, timeout=15)
