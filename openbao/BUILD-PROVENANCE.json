@@ -4,7 +4,7 @@
   "source_commit": "2cf1aed40853437c2fa50eb436ac4fcf85c61cf6",
   "candidate": "0.1.0-test.30",
   "export_method": "Git Data API; source blob identity",
-  "validation": "PENDING: Supervisor ARM64 build and integrated installation check. No runtime PASS claimed yet.",
+  "validation": "PASS: Supervisor ARM64 build completed; OpenBao 0.1.0-test.30 installed and started. Runtime evidence: OPENBAO_QA ARM64=PASS, OPENBAO_CREDENTIAL_ADMIN=READY, EXTERNAL_NAMESPACE=READY, EXTERNAL_PORTAL_ADMIN=LISTENING. The authenticated Portal inventory_list handshake has not yet been observed; EXTERNAL_PORTAL_ADMIN=READY remains pending that first request.",
   "security_review": {
     "baseline_commit": "73d2053fc319add9c49acf884ce4c0b6376b8602",
     "method": "Focused implementer review of the changed transport and integration test; not an independent security audit. The existing /v1/credentials and /v1/credential-grants routes retain their CredentialAdmin fingerprint allowlist. /v1/external-profiles is added to the same mTLS listener with an exact Portal fingerprint check and ExternalProfileAdmin owner-principal binding to namespace-ready.json. Origin remains forbidden; request body is capped at 16 KiB; owner inventory remains write-only/CAS=0 and clears the request value after storage. DirectRiskGate and OwnerPilotGate implementations are unchanged. Full Gitleaks scan not performed."

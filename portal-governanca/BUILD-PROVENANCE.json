@@ -689,5 +689,6 @@
       "sha256": "5004a1cfd3bad6346e04979f8ffc58cb8e769283dba4705edf32e3438a9e3ae3"
     }
   ],
-  "generated_by": "GitHub Git Data API export; file selection reproduced from scripts/package-addon.mjs"
+  "generated_by": "GitHub Git Data API export; file selection reproduced from scripts/package-addon.mjs",
+  "validation": "PASS: Supervisor ARM64 build completed; Portal 0.1.0-dev.113 installed and started. The authenticated owner inventory request to OpenBao has not yet been observed; the live mTLS handshake remains pending first Portal inventory_list."
 }
