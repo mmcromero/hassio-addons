@@ -88,7 +88,7 @@ class HTTPContractTests(unittest.TestCase):
         # Regression: v0.1.2 crashed every GET with UnboundLocalError on urlsplit.
         health_status, _, health_body = self.request("/health")
         self.assertEqual(health_status, 200)
-        self.assertEqual(json.loads(health_body)["version"], "0.1.63")
+        self.assertEqual(json.loads(health_body)["version"], "0.1.64")
         status, headers, body = self.request("/panel")
         self.assertEqual(status, 200)
         self.assertNotIn("WWW-Authenticate", headers)
@@ -270,7 +270,7 @@ class HTTPContractTests(unittest.TestCase):
                 "/oauth/meta/callback?" + probe_query, headers=public_headers)
         self.assertEqual(status, 200)
         self.assertIn(b"Teste aprovado", body)
-        self.assertIn(b"0.1.63", body)
+        self.assertIn(b"0.1.64", body)
         self.assertNotIn(nonce.encode("ascii"), body)
         # Missing browser cookie fails before any Meta request.
         with self.assertLogs(server.LOGGER, level="ERROR") as captured:
@@ -288,7 +288,7 @@ class HTTPContractTests(unittest.TestCase):
                     "/oauth/meta/callback?" + probe_query,
                     headers={**public_headers, **changes})
             self.assertEqual(status, 400)
-            self.assertIn(b"0.1.63", body)
+            self.assertIn(b"0.1.64", body)
 
     def test_meta_oauth_link_opens_in_new_tab(self):
         cfg = {
@@ -348,8 +348,10 @@ class HTTPContractTests(unittest.TestCase):
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM inbound").fetchone()[0], 0)
 
     def test_signed_webhook_idempotent(self):
-        self.assertEqual(self.post_event()[0], 200)
-        self.assertEqual(self.post_event()[0], 200)
+        with patch.object(server.AUTOMATION_WAKEUP, "notify") as notify:
+            self.assertEqual(self.post_event()[0], 200)
+            self.assertEqual(self.post_event()[0], 200)
+            notify.assert_called_once_with()
         with server.database() as conn:
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM inbound").fetchone()[0], 1)
 
@@ -612,6 +614,30 @@ class HTTPContractTests(unittest.TestCase):
         self.assertEqual(message["messageId"], "m1")
         self.assertTrue(message["messageAt"])
         self.assertTrue(server.within_messaging_window(message["messageAt"]))
+
+    def test_bridge_wakeup_completion_requires_secret_and_current_dispatch(self):
+        dispatch_id = "d" * 32
+        body = json.dumps({"dispatchId": dispatch_id}).encode()
+        self.assertEqual(self.request("/bridge/wakeup/complete", "POST", body,
+                                      {"Content-Type": "application/json"})[0], 403)
+        with patch.object(server.AUTOMATION_WAKEUP, "complete", return_value=True) as complete:
+            status, _, raw = self.request("/bridge/wakeup/complete", "POST", body, self.bridge_header())
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(raw), {"completed": True})
+        complete.assert_called_once_with(dispatch_id)
+        with patch.object(server.AUTOMATION_WAKEUP, "complete", return_value=False):
+            self.assertEqual(self.request("/bridge/wakeup/complete", "POST", body,
+                                          self.bridge_header())[0], 409)
+
+    def test_bridge_wakeup_completion_waits_for_live_claims(self):
+        self.assertEqual(self.post_event()[0], 200)
+        self.assertIsNotNone(server.claim_message())
+        body = json.dumps({"dispatchId": "e" * 32}).encode()
+        with patch.object(server.AUTOMATION_WAKEUP, "complete") as complete:
+            status, _, raw = self.request("/bridge/wakeup/complete", "POST", body, self.bridge_header())
+        self.assertEqual(status, 409)
+        self.assertEqual(json.loads(raw), {"completed": False, "reason": "claims_active"})
+        complete.assert_not_called()
 
     def test_bridge_context_requires_secret(self):
         self.assertEqual(self.request("/bridge/context", "POST", b"{}",
