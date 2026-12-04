@@ -1,3 +1,9 @@
+## 0.1.0-dev.123 — 04/12/2026
+
+- Registra um recibo do primeiro ciclo positivo e das recuperações do poller, sem gerar log repetitivo a cada 60 segundos.
+- Emite recibo por evento com resultado da sincronização e IDs do quadro/card/coluna, permitindo verificar a confirmação retornada após releitura do GitHub.
+- Preserva a allowlist exclusiva, o polling direto e a independência da Entrega 1 em relação ao n8n.
+
 ## 0.1.0-dev.122 — 04/12/2026
 
 - Libera no Ingress as rotas POST de gravação manual do inventário geral de credenciais e do intake Kanban G6.

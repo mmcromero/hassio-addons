@@ -124,4 +124,31 @@ describe("movimentação automática de eventos de agentes",()=>{
    errorSyscall:"open",errorPath:"/data/portal-ledger.ndjson"}]});
  });
 
+ it("emite recibo positivo do ciclo e resultado Kanban por evento sem log por minuto",async()=>{
+  let first=true;const log=vi.fn();
+  const github={getRecentAgentComments:vi.fn(async()=>{
+   const events=first?[commentEvent()]:[];first=false;
+   return{checkedAt:"2026-12-04T08:01:00.000Z",events,eventCount:events.length,warnings:[]};
+  })};
+  const poller=createAgentEventPoller({github,targets:[{projectId:"portal-governanca",repository:repo}],
+   processEvent:async()=>({status:"recorded",kanbanSync:{status:"confirmed",boardId:"BOARD",itemId:"ITEM-17",
+    columnId:"DOING",operationId:"agent-event-test"}}),journal,
+   now:()=>new Date("2026-12-04T08:01:00.000Z"),log});
+  poller.start();
+  await vi.waitFor(()=>expect(log).toHaveBeenCalledWith(expect.objectContaining({
+   event:"poll_event_result",receipt:expect.objectContaining({
+    eventId:"11111111-2222-4333-8444-555555555555",eventType:"inicio",taskId:"issue-17",
+    issueNumber:17,commentId:77,processingStatus:"recorded",kanbanSyncStatus:"confirmed",
+    boardId:"BOARD",itemId:"ITEM-17",columnId:"DOING",operationId:"agent-event-test"
+   })
+  })));
+  poller.stop();
+  const cycleLogs=log.mock.calls.map(([entry])=>entry).filter(entry=>entry.event==="poll_cycle_ok");
+  expect(cycleLogs).toHaveLength(1);
+  expect(cycleLogs[0]).toMatchObject({source:"Portal",targetCount:1,targets:[{
+   projectId:"portal-governanca",repository:repo,status:"ok",eventCount:1,processed:1,
+   checkedAt:"2026-12-04T08:01:00.000Z"
+  }]});
+ });
+
 });

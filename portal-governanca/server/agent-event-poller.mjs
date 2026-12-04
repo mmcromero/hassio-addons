@@ -6,13 +6,26 @@ const validTarget=target=>target&&typeof target==="object"&&!Array.isArray(targe
  Object.keys(target).sort().join(",")==="projectId,repository"&&
  typeof target.projectId==="string"&&/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/.test(target.projectId)&&
  typeof target.repository==="string"&&/^mmcromero\/[A-Za-z0-9_.-]{1,100}$/.test(target.repository);
+const eventReceipt=(payload,source,outcome)=>{
+ const sync=outcome?.kanbanSync;
+ return{
+  eventId:payload?.event_id||null,eventType:payload?.event_type||null,taskId:payload?.task_id||null,
+  issueNumber:source?.issueNumber??null,commentId:source?.commentId??null,
+  processingStatus:outcome?.status||"unknown",kanbanSyncStatus:sync?.status||"not_returned",
+  ...(typeof sync?.reason==="string"?{kanbanSyncReason:sync.reason}:{}),
+  ...(typeof sync?.boardId==="string"?{boardId:sync.boardId}:{}),
+  ...(typeof sync?.itemId==="string"?{itemId:sync.itemId}:{}),
+  ...(typeof sync?.columnId==="string"?{columnId:sync.columnId}:{}),
+  ...(typeof sync?.operationId==="string"?{operationId:sync.operationId}:{})
+ };
+};
 export function createAgentEventPoller({github,targets,processEvent,journal,intervalMs=60_000,now=()=>new Date(),log=()=>{}}={}){
  if(typeof github?.getRecentAgentComments!=="function"||typeof processEvent!=="function"||typeof journal?.lock!=="function"||
   !Array.isArray(targets)||targets.length<1||targets.length>50||!targets.every(validTarget)||
   new Set(targets.map(x=>JSON.stringify([x.projectId,x.repository]))).size!==targets.length||
   !Number.isSafeInteger(intervalMs)||intervalMs<10_000||intervalMs>3_600_000)throw Error("AGENT_EVENT_POLLER_CONFIGURATION");
  const allowedTargets=targets.map(target=>({...target}));
- let running=false,timer=null;
+ let running=false,timer=null,lastCycleSuccessful=false;
  async function pollTarget(target){
   let stage="journal";
   try{return await journal.lock(target.repository,async(state,save)=>{
@@ -23,7 +36,7 @@ export function createAgentEventPoller({github,targets,processEvent,journal,inte
    const since=new Date(previousTime===null?current.getTime()-6*60*60*1000:Math.max(0,previousTime-300_000)).toISOString();
    stage="github";
    const batch=await github.getRecentAgentComments({since,repositories:[target.repository]});
-   let cursor=previousTime===null?Date.parse(since):previousTime,processed=0,ignored=0,retry=false,failure=null;
+   let cursor=previousTime===null?Date.parse(since):previousTime,processed=0,ignored=0,retry=false,failure=null,eventReceipts=[];
    for(const item of batch.events||[]){
     stage="parse_event";
     const createdAt=Date.parse(item?.body?.comment?.created_at||""),parsed=parseAgentProtocolEvent(item);
@@ -39,6 +52,7 @@ export function createAgentEventPoller({github,targets,processEvent,journal,inte
      }
      retry=true;failure=errorDetails(error,stage);break;
     }
+    eventReceipts.push(eventReceipt(parsed.payload,parsed.source,outcome));
     if(outcome?.status==="indeterminate"){retry=true;failure={errorCode:outcome?.reason||outcome?.kanbanSync?.reason||"AGENT_EVENT_INDETERMINATE",errorStage:"kanban_sync"};break;}
     cursor=Math.max(cursor,createdAt);state.agentEventPollCursor=new Date(cursor).toISOString();stage="journal_save";await save();processed++;
    }
@@ -48,7 +62,7 @@ export function createAgentEventPoller({github,targets,processEvent,journal,inte
    }
    const warnings=batch.warnings||[];
    if(!retry&&warnings.length){retry=true;failure={errorCode:"GITHUB_PARTIAL_RESULT",errorStage:"github"};}
-   return{status:retry?"retry":"ok",processed,ignored,eventCount:batch.eventCount||0,warnings,checkedAt:batch.checkedAt||null,...(failure||{})};
+   return{status:retry?"retry":"ok",processed,ignored,eventCount:batch.eventCount||0,warnings,checkedAt:batch.checkedAt||null,eventReceipts,...(failure||{})};
   });}catch(error){throw Object.assign(error,{pollStage:stage});}
  }
  async function runOnce(){
@@ -65,8 +79,25 @@ export function createAgentEventPoller({github,targets,processEvent,journal,inte
  }
  function start(){
   if(timer)return false;
-  const execute=()=>void runOnce().then(result=>{if(result.status!=="ok")log({event:"poll_partial",result});})
-   .catch(error=>log({event:"poll_failed",errorCode:error?.code||"AGENT_EVENT_POLL_FAILED"}));
+  const execute=()=>void runOnce().then(result=>{
+   if(result.status!=="ok"){
+    lastCycleSuccessful=false;
+    log({event:"poll_partial",result});
+    return;
+   }
+   if(!lastCycleSuccessful){
+    log({event:"poll_cycle_ok",source:"Portal",cycleAt:now().toISOString(),targetCount:result.targets.length,
+     targets:result.targets.map(({projectId,repository,status,eventCount,processed,ignored,checkedAt})=>
+      ({projectId,repository,status,eventCount,processed,ignored,checkedAt}))});
+   }
+   lastCycleSuccessful=true;
+   for(const target of result.targets)for(const receipt of target.eventReceipts||[])
+    log({event:"poll_event_result",source:"Portal",projectId:target.projectId,repository:target.repository,
+     checkedAt:target.checkedAt||null,receipt});
+  }).catch(error=>{
+   lastCycleSuccessful=false;
+   log({event:"poll_failed",errorCode:error?.code||"AGENT_EVENT_POLL_FAILED"});
+  });
   log({event:"started",intervalMs,targetCount:allowedTargets.length,source:"Portal"});
   execute();timer=setInterval(execute,intervalMs);timer.unref?.();return true;
  }
