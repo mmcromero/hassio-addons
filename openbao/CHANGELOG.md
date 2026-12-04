@@ -1,3 +1,7 @@
+# 0.1.0-test.29
+- Remove o formulário legado duplicado da preparação owner-only; o painel passa a exibir uma única ação e um único campo de arquivo.
+- Acrescenta asserções de regressão para impedir botões/IDs duplicados no painel.
+
 # 0.1.0-test.28
 - Mantém o fallback do painel para integrações de teste cujo preflight simulado não retorna classificação; somente o OwnerAdminPreflight válido ativa o fluxo manual independente do piloto.
 - Preserva a separação owner-only/piloto #21 e mantém fail-closed quando o preflight não fornece estado válido.

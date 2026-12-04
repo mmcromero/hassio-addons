@@ -265,11 +265,6 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                     forms.append("<p>" + MESSAGES["OWNER_ADMIN_PREFLIGHT_BLOCKED"] + "</p>")
             owner = profile_admin is not None and profile_admin.owns(principal)
             active = configured and csrf and memory_ok and phase in ("BOOTSTRAP_COMPLETE", "PILOT_AUTHORIZED")
-            if active and ceremony is not None and self.principal() and not ceremony.profiles.ready() and action is None:
-                forms.append('<label for="key">Arquivo original de recuperação</label>'
-                             '<input id="key" type="file" accept=".asc">'
-                             '<button id="submit" data-action="prepare-external-administration" disabled>'
-                             'Autorizar administração de credenciais</button>')
             show_external = external is not None and active and (profile_admin is None or owner)
             if show_external:
                 try:

@@ -1,13 +1,13 @@
 {
   "source_repository": "mmcromero/portal-governanca",
   "source_branch": "desenvolvimento",
-  "source_commit": "9e2f70200037931f6b169bd2f74fe3bac9179db6",
-  "candidate": "0.1.0-test.28",
+  "source_commit": "f1c6a218fd43d4ee9d77978e0dd90e71597c1050",
+  "candidate": "0.1.0-test.29",
   "export_method": "Git Data API; source blob identity",
-  "validation": "test.27 Supervisor build: owner_panel_js_test.py PASS, including OWNER_ADMIN_PANEL_INDEPENDENT_OF_PILOT=PASS; owner_ceremony_test.py PASS; namespace_admin_real_test.py PASS. The full build then failed in external_integration_test.py because its legacy simulated preflight returns None; the panel previously assumed a dict. test.28 now validates the preflight result and enables the independent owner-only path only for the valid OwnerAdminPreflight classifications NO_SWAP_OBSERVED or SWAP_DETECTED. Full Supervisor build and integration suite for test.28 pending; no PASS claimed.",
+  "validation": "test.28 Supervisor build PASS on the target ARM64 Home Assistant: Docker image built successfully; the Dockerfile's complete Python suite, owner_panel_js_test.py (including OWNER_ADMIN_PANEL_INDEPENDENT_OF_PILOT), owner_ceremony_test.py, namespace_admin_real_test.py and external_integration_test.py all passed. The test.28 image was installed and the app started. Final review found one duplicate legacy owner-admin form in the same panel; test.29 removes it and adds assertions that exactly one submit button and one owner-admin action are rendered. test.29 Supervisor build and live UI homologation pending; no PASS claimed for test.29.",
   "security_review": {
     "baseline_commit": "ea33b0ecfe90e1318b5bee7e9c8a9a20f43c04c8",
-    "method": "Focused review of the changed owner panel: owner-only setup remains behind the Home Assistant Ingress principal, same-origin/Host validation, one-use CSRF nonce and existing recovery-key proof. The independent path is enabled only when OwnerAdminPreflight returns a validated classification (NO_SWAP_OBSERVED or SWAP_DETECTED); invalid/empty preflight results fail closed and retain the previous path. The synthetic OwnerPilotGate and consumer DirectRiskGate implementations are unchanged. No new listener, port, credential, grant or consumer was added. No full Gitleaks scan claimed."
+    "method": "Focused review of the changed owner panel: owner-only setup remains behind the Home Assistant Ingress principal, same-origin/Host validation, one-use CSRF nonce and existing recovery-key proof. The independent path is enabled only when OwnerAdminPreflight returns a validated classification (NO_SWAP_OBSERVED or SWAP_DETECTED); invalid/empty preflight results fail closed and retain the previous path. The synthetic OwnerPilotGate and consumer DirectRiskGate implementations are unchanged. The legacy duplicate form is removed; no new listener, port, credential, grant or consumer was added. No full Gitleaks scan claimed."
   },
   "files": [
     {
@@ -61,8 +61,8 @@
     {
       "path": "CHANGELOG.md",
       "source_path": "addon-openbao/CHANGELOG.md",
-      "git_blob_sha": "96521179fefbaf366361439d2b47f0f0c2cb2258",
-      "size": 4182
+      "git_blob_sha": "fde3669a838928eeb7de50875a1c50d9bb7d6950",
+      "size": 4425
     },
     {
       "path": "channel_test.py",
@@ -73,7 +73,7 @@
     {
       "path": "config.yaml",
       "source_path": "addon-openbao/config.yaml",
-      "git_blob_sha": "147a9d38615f30509b06312abc1bdb6b2dd1c0d6",
+      "git_blob_sha": "905bd5df220bdea6e0b289857bff8737b651353b",
       "size": 949
     },
     {
@@ -361,14 +361,14 @@
     {
       "path": "owner_panel_js_test.py",
       "source_path": "addon-openbao/owner_panel_js_test.py",
-      "git_blob_sha": "8aa76926084c0f11abe29ac171bc1bf30812fc4d",
-      "size": 5964
+      "git_blob_sha": "799759d132f158437027534246f1139b8cb558e9",
+      "size": 6082
     },
     {
       "path": "owner_panel.py",
       "source_path": "addon-openbao/owner_panel.py",
-      "git_blob_sha": "b8e971ea2b479acadbe5a3be1eaa7bf401a1c6a0",
-      "size": 26323
+      "git_blob_sha": "80af548a20932cea2a6119fffc24540d10da0231",
+      "size": 25848
     },
     {
       "path": "owner_pilot_gate.py",
@@ -439,7 +439,7 @@
     {
       "path": "README.md",
       "source_path": "addon-openbao/README.md",
-      "git_blob_sha": "02dd1cc6e8d696619ad288df87631937363b77ab",
+      "git_blob_sha": "d91e28280a6dcaac8b667cfe9bab52c7a916815a",
       "size": 6821
     },
     {

@@ -127,6 +127,8 @@ try:
     assert "Aviso: o monitor detectou uso de swap" in page
     assert "Piloto aguarda autorização" not in page
     assert 'data-action="prepare-external-administration"' in page
+    assert page.count('data-action="prepare-external-administration"') == 1
+    assert page.count('id="submit"') == 1
     assert 'data-action="authorize"' not in page
     script_match = re.search(r'<script nonce="([^"]+)">(.*?)</script>', page, re.S)
     assert script_match
