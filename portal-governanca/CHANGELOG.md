@@ -1,3 +1,8 @@
+## 0.1.0-dev.121 — 04/12/2026
+
+- Registra estágio, syscall e caminho de falhas do poller para localizar EACCES sem expor credenciais.
+- Distingue falha no journal, consulta GitHub, processamento do evento e persistência do cursor.
+
 ## 0.1.0-dev.120 — 04/12/2026
 
 - Compatibiliza o journal com sistemas de arquivos que não suportam fsync de diretório, mantendo fsync do arquivo e rename atômico.

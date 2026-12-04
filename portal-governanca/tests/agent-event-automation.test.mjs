@@ -104,4 +104,24 @@ describe("movimentação automática de eventos de agentes",()=>{
   const blocked=await sync.sync({event:{eventId:"22222222-3333-4444-8555-666666666666",eventType:"impedimento",projectId:"portal-governanca",taskId:"issue-17"},source:validateAgentEventSource(source({commentId:78,commentCreatedAt:"2026-12-04T08:01:00.000Z"}))});
   expect(blocked).toMatchObject({status:"confirmed",columnId:"BLOCKED"});
  });
+
+ it("identifica o estágio e o caminho quando o journal não tem permissão",async()=>{
+  const failingJournal={lock:async()=>{throw Object.assign(new Error("permission denied"),{code:"EACCES",syscall:"mkdir",path:"/data/agent-event-poll-journal"});}};
+  const poller=createAgentEventPoller({github:{getRecentAgentComments:async()=>({events:[],warnings:[],eventCount:0,checkedAt:"2026-12-04T08:01:00.000Z"})},
+   targets:[{projectId:"portal-governanca",repository:repo}],processEvent:async()=>({status:"recorded"}),journal:failingJournal});
+  const result=await poller.runOnce();
+  expect(result).toMatchObject({status:"partial",targets:[{status:"retry",errorCode:"EACCES",errorStage:"journal",
+   errorSyscall:"mkdir",errorPath:"/data/agent-event-poll-journal"}]});
+ });
+
+ it("identifica falha de permissão durante o processamento do evento",async()=>{
+  const eventJournal={lock:async(repoId,task)=>task({version:1,repoId,operations:{}},async()=>{})};
+  const processEvent=async()=>{throw Object.assign(new Error("permission denied"),{code:"EACCES",syscall:"open",path:"/data/portal-ledger.ndjson"});};
+  const poller=createAgentEventPoller({github:{getRecentAgentComments:async()=>({events:[commentEvent()],warnings:[],eventCount:1,checkedAt:"2026-12-04T08:01:00.000Z"})},
+   targets:[{projectId:"portal-governanca",repository:repo}],processEvent,journal:eventJournal,now:()=>new Date("2026-12-04T08:01:00.000Z")});
+  const result=await poller.runOnce();
+  expect(result).toMatchObject({status:"partial",targets:[{status:"retry",errorCode:"EACCES",errorStage:"process_event",
+   errorSyscall:"open",errorPath:"/data/portal-ledger.ndjson"}]});
+ });
+
 });

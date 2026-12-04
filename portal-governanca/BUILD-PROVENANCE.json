@@ -1,13 +1,13 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.120",
+  "addon_version": "0.1.0-dev.121",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "792168a173c583f2548d889faf97a442060820f1",
+  "source_commit": "d0e3e6b2924934f812ad75df2ed2bf3a69e06dc1",
   "source_branch": "desenvolvimento",
   "source_worktree": {
     "state": "clean",
     "status_entries": [],
-    "fingerprint_sha256": "1a6d685cefb3aa6f7d8874bcadca9dcec49cabcd424938a439f7ccc221fd48bf"
+    "fingerprint_sha256": "075ead7e3bfd87aa0772c0b32cc1c5541f58fa60533249fd38e7e8b0280146e9"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -17,17 +17,17 @@
   },
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
-  "npm_lockfile_sha256": "2749ff34fe273030998c47a1762aa3894dcdac77fe21f509016cc8589e99a573",
-  "package_manifest_sha256": "4b1398122719b4beef2c5356c068c6ef27f541cfc60563fe2e50497795336fba",
+  "npm_lockfile_sha256": "255b98485abd24a14bc9f39f9acbc8c9a64a39db0277d0ff30da61010d3e08cf",
+  "package_manifest_sha256": "73ecd37a19d6a129b1742a83569d13289d5ae5200621aa3669f633262a9d4ecc",
   "build_strategy": "Supervisor Docker multi-stage build; npm ci + npm test + npm run build on target architecture",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "bfad67e8590c2b863c22acc01a76321cc5f8dd668e3030daabed0ac15378f012"
+      "sha256": "87933050d45cba388f2911f044166b161ec18afd7d6c161ab6961d045b70b4eb"
     },
     {
       "path": "config.yaml",
-      "sha256": "31e1849767fb05fd4ac5253d9cc03e2e35f6ee7dfb9fe17278aa08168aec0ecb"
+      "sha256": "d11bd8f24228ffaf48e3f5933dd1bec42f133182dcd982ff08c653334bbf4bcb"
     },
     {
       "path": "config/design-system.lock.json",
@@ -59,11 +59,11 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "2749ff34fe273030998c47a1762aa3894dcdac77fe21f509016cc8589e99a573"
+      "sha256": "255b98485abd24a14bc9f39f9acbc8c9a64a39db0277d0ff30da61010d3e08cf"
     },
     {
       "path": "package.json",
-      "sha256": "264cc2dccb4a4572ffecf6f6f1e5992214016773a9c28873efeef16043e5dfdc"
+      "sha256": "3710ad637cf5a08d48cf614eeb427ab2d7195196d8dd37c09d58f9d6a1e3712b"
     },
     {
       "path": "public/brand-icon.png",
@@ -71,7 +71,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "4d79a05ae9bbbaaf83b5e5da62381b680b28055e10a1e2131028773789e80eab"
+      "sha256": "0c543d54c9df2af8f5101a361ba8baba7f42fc5390157993d752b352ccfa1244"
     },
     {
       "path": "run.sh",
@@ -103,7 +103,7 @@
     },
     {
       "path": "server/agent-event-poller.mjs",
-      "sha256": "9ef14d3ca2c8dac0cf0adfb86be6bf8d5a1d06adcad8109000ab58c45a19fb21"
+      "sha256": "b1d268ecd2c970ecfbb55bcbbc95d36d927bd9272cdba5adc87c894cb0c72e7e"
     },
     {
       "path": "server/agent-event-processor.mjs",
@@ -379,7 +379,7 @@
     },
     {
       "path": "tests/agent-event-automation.test.mjs",
-      "sha256": "cae79929e8dff4a762e70f25f37a7065008687000006c7a1e12b9b22ee99aaa4"
+      "sha256": "9288d76e92a6cf2ada5fc6a50dd670dd8e959f298bae902735e227c00a73a562"
     },
     {
       "path": "tests/agent-events.test.mjs",
@@ -705,5 +705,5 @@
   "generated_by": "GitHub Git Data API; deterministic export following scripts/package-addon.mjs file map; npm script not executed",
   "packaging_method": "github_git_data_api",
   "packaging_script_executed": false,
-  "validation": "PENDING: Supervisor ARM64 build and runtime validation have not been executed for .120."
+  "validation": "PENDING: Supervisor ARM64 build and runtime validation have not been executed for .121."
 }
