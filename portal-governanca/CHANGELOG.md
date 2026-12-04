@@ -1,3 +1,6 @@
+## 0.1.0-dev.112
+- Add a read-only internal Project V2 diagnostic endpoint restricted to the configured n8n peer and event-sync allowlist.
+
 ## 0.1.0-dev.111 — 04/12/2026
 - Kanban: sincronização evento→card protegida por allowlist obrigatória de projeto/repositório, vazia por padrão; adiciona a Issue ao quadro existente de forma idempotente quando ausente e só então movimenta o card.
 - Mantém a sincronização desativada por padrão; não cria quadros, não altera colunas e não atua fora dos alvos explicitamente autorizados.

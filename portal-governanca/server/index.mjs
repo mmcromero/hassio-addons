@@ -328,6 +328,25 @@ const server=http.createServer(async(req,res)=>{
   if(kanbanTlsRequested||!kanbanMcp||!isKanbanMcpPeer(peer,{allowN8n:ingressMode&&process.env.PORTAL_KANBAN_MCP_ALLOW_N8N==="true",n8nPeer:n8nInternalPeer})||req.headers["x-ingress-path"]!==undefined||req.headers.origin!==undefined||requestUrl.search){text(res,404,"Not found");return;}
   await kanbanMcp(req,res);return;
  }
+ // Read-only Project V2 diagnosis for the exact n8n peer and an explicit event-sync allowlist target.
+ if(rawPath==="/internal/kanban-diagnostic"){
+  if(req.method!=="GET"){json(res,405,{error:{code:"METHOD_NOT_ALLOWED",message:"Método não permitido."}},{Allow:"GET"});return;}
+  if(!ingressMode||!isN8nPeer(peer,n8nInternalPeer)){json(res,403,{error:{code:"INTERNAL_PEER_NOT_ALLOWED",message:"Origem interna não autorizada."}});return;}
+  let targets=[];
+  try{targets=JSON.parse(process.env.PORTAL_KANBAN_EVENT_SYNC_TARGETS||"[]");}catch{}
+  const projectId=requestUrl.searchParams.get("projectId")||"";
+  if(!Array.isArray(targets)||!targets.some(target=>target&&target.projectId===projectId&&typeof target.repository==="string")){
+   json(res,403,{error:{code:"PROJECT_NOT_ALLOWLISTED",message:"Projeto fora da allowlist de sincronização."}});return;
+  }
+  try{
+   const ensure=await projectKanban.ensureBoard({projectId,refresh:true});
+   const diagnosis=await projectKanban.diagnoseProjectLink({projectId});
+   json(res,200,{success:true,ensure,diagnosis});
+  }catch(error){
+   json(res,error.status||503,{error:{code:error.code||"KANBAN_DIAGNOSTIC_FAILED",message:error.message||"Diagnóstico indisponível."}});
+  }
+  return;
+ }
  const internalAgentEventRequest=rawPath==="/internal/agent-events"&&req.method==="POST"&&ingressMode&&isN8nPeer(peer,n8nInternalPeer);
  const internalAgentCommentsRequest=rawPath==="/internal/agent-comments"&&req.method==="GET"&&ingressMode&&isN8nPeer(peer,n8nInternalPeer);
  const internalAgentRequest=internalAgentEventRequest||internalAgentCommentsRequest;
