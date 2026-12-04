@@ -166,7 +166,7 @@ describe("movimentação automática de eventos de agentes",()=>{
     repositoryProjectsUrl:"https://github.com/mmcromero/portal-governanca/projects"});
   const domain={dispatch:vi.fn(async()=>({status:"blocked",reason:"BOARD_NOT_FOUND"}))};
   const sync=createAgentKanbanSync({allowedTargets:[{projectId:"portal-governanca",repository:repo}],
-   getAuthorizedProjects,ensureBoard,domain,eventJournal});
+   getAuthorizedProjects,ensureBoard,domain,eventJournal,now:()=>Date.parse("2026-12-04T08:02:00.000Z")});
   const first=await sync.sync({event:payload(),source:validateAgentEventSource(source())});
   expect(first).toMatchObject({status:"blocked",reason:"BOARD_NOT_LINKED",boardAction:"needs_link",
    boardId:"PVT_EXISTING",boardNumber:9,boardTitle:"Portal de Governança",

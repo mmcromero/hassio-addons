@@ -2,12 +2,12 @@
   "product": "Portal de Governança",
   "addon_version": "0.1.0-dev.124",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "0bc9b8c035f2c3da59c3bbfb9be11011de7a3875",
+  "source_commit": "20fb0aa27fc4f1bdd3748246aa2cbe5e54e9a0d9",
   "source_branch": "desenvolvimento",
   "source_worktree": {
     "state": "clean",
     "status_entries": [],
-    "fingerprint_sha256": "30217447167732951f317ba18bb27f10ce9f61aaafd480f8d26b343e73cf0d0e"
+    "fingerprint_sha256": "073ab39730372de9ab74b99b7665bfc685de0b2fcba152e72e8d99f5f7dc7204"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -18,7 +18,7 @@
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
   "npm_lockfile_sha256": "f6308c4e3e68b536fba3faa64fde27f3a0aa6cf41c86c28dfcc5f7591b9cd843",
-  "package_manifest_sha256": "40f858b868c3718e880213eb9fdcf4ee52640bc3c71f67312f63aa97637f8259",
+  "package_manifest_sha256": "47eb7172cbf6090d2a26238980363013dcee3cec164a80bc0802df8c9ba770bd",
   "build_strategy": "Supervisor Docker multi-stage build; npm ci + npm test + npm run build on target architecture",
   "files": [
     {
@@ -379,7 +379,7 @@
     },
     {
       "path": "tests/agent-event-automation.test.mjs",
-      "sha256": "76edf0365f89459845fbe62d83f82862e4aa54a5bede07345b5bc49c78310840"
+      "sha256": "d5529be9fa5b0410912093764245418262adab5b1b03339dafc915e96e1cd351"
     },
     {
       "path": "tests/agent-events.test.mjs",
@@ -705,6 +705,6 @@
   "generated_by": "GitHub Git Data API; deterministic export following scripts/package-addon.mjs file map; npm script not executed",
   "packaging_method": "github_git_data_api",
   "packaging_script_executed": false,
-  "validation": "PENDING: Supervisor ARM64 build, complete test suite, TypeScript/Vite build and runtime validation have not been executed for .124.",
+  "validation": "PENDING: Supervisor ARM64 build, complete test suite, TypeScript/Vite build and runtime validation have not been executed for .124 after the diagnostic-test fixture correction.",
   "fileCount": 170
 }
