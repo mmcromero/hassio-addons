@@ -1,3 +1,9 @@
+## 0.1.0-dev.125 — 04/12/2026
+
+- Corrige o intake manual dos PATs Kanban G6 para reconciliar uma resposta perdida com leitura do inventário OpenBao antes de qualquer novo envio.
+- Atualiza a interface após sucesso ou falha, mantém o recibo visível e informa etapa/código sem registrar o valor do PAT.
+- Mantém o valor fora do catálogo, das respostas e dos logs; se a gravação estiver confirmada no OpenBao, a tela recupera o estado sem reenviar.
+
 ## 0.1.0-dev.124 — 04/12/2026
 
 - Quando o inventário do repositório não encontra um quadro, o sincronizador consulta a descoberta existente, somente leitura, usando o projeto e repositório exatos da allowlist.
