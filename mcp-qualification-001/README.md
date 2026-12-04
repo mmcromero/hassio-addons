@@ -1,11 +1,11 @@
-# MCP Qualification 001 — temporário (test.3)
+# MCP Qualification 001 — temporário (test.4)
 
-Uso exclusivo da Issue #18. Não é add-on de produção nem implementação da Central de MCPs.
+Uso exclusivo da Issue #18. Não é add-on de produção.
 
-- Fonte: `mmcromero/portal-governanca`, commit `e7c3d294d0d10657c15fff2cd8f8df79b9607ab9`.
-- SDK oficial Python `mcp==2.3.0`, `mcp-types==2.3.0`; 35 dependências CPython 3.13 com hashes.
+- Fonte: `mmcromero/portal-governanca`, commit `f110ddbdc8f5eed90fbca5d96d3a9ed0fe5caa97`.
+- SDK oficial Python `mcp==2.3.0` / `mcp-types==2.3.0`, Python 3.13 e dependências com hashes.
 - Base oficial multiarch pinada: `python:3.13-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3`.
-- Apenas ARM64, boot manual, sem portas, Ingress, host network, Supervisor API, HA API, Docker API, volumes de host ou full access.
-- O processo de teste roda como root **somente dentro do container descartável** para criar três UIDs de worker. Cada worker usa UID/GID próprio, diretório 0700, no_new_privs, seccomp e limites de processo. Nenhum segredo ou credencial real.
-- O teste de processo comprova separação de UID/arquivos e contenção de crash. Os workers compartilham o namespace de rede do container; isolamento de rede por adaptador permanece pendente.
-- Dockerfile executa a suíte no build; iniciar o app repete a suíte e encerra. Remover o app e esta pasta após registrar evidências.
+- Apenas ARM64, boot manual, sem portas, Ingress, host network, APIs do HA/Supervisor/Docker, volumes de host ou full access.
+- O harness roda como root apenas dentro do container descartável para criar três UIDs de worker. Os workers devem terminar com UID/GID próprios, diretórios 0700, capabilities zeradas, no_new_privs, seccomp e limites de processo.
+- Testa falha/reinício de um worker sem interromper os outros. Os workers compartilham o namespace de rede do container; isolamento de rede por adaptador permanece pendente.
+- Dockerfile executa a suíte no build; iniciar o app repete os testes e encerra. Remover o app e a pasta após registrar evidências.
