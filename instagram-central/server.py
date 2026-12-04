@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Instagram Central behind HTTPS: scoped Editorial publishing, no Direct send, n8n or WhatsApp."""
+"""Instagram Central: Editorial and restricted Direct automation via event-driven n8n; no WhatsApp."""
 import base64
 import hashlib
 import html
@@ -37,6 +37,7 @@ import editorial_publishing
 import editorial_history
 import interface_ui
 import automation_policy
+import automation_wakeup
 import panel_login
 import origin_configuration
 from urllib.parse import parse_qs, urlsplit, urlencode
@@ -47,7 +48,7 @@ DB_PATH = DATA_DIR / "instagram.sqlite3"
 OPTIONS_PATH = Path(os.environ.get("INSTAGRAM_OPTIONS", "/data/options.json"))
 MAX_BODY = 256 * 1024
 LOGGER = logging.getLogger("instagram-central")
-APP_VERSION = "0.1.63"
+APP_VERSION = "0.1.64"
 HANDOFF_NOTICE = "Não consegui resolver sua solicitação agora. Vou encaminhar seu atendimento para uma pessoa da Umdoislab. Assim que possível, alguém entra em contato. 😊"
 HUMAN_OFFER_PROMPT = "Quer que eu encaminhe sua dúvida para um atendente? Responda SIM ou NÃO."
 _INBOX_LOCK = threading.Lock()
@@ -291,6 +292,16 @@ def claim_message(lease_seconds=120, *, account_id=None):
             "messageId": row[2], "messageText": row[3], "receivedAt": row[4],
             "messageAt": row[5], "handoffState": row[6],
             "claimToken": token, "claimUntil": until_iso}
+
+
+def active_automation_claim_exists(account_id):
+    """Return whether any webhook message still owns an unexpired automation claim."""
+    now = _utc_now().isoformat()
+    with database() as conn:
+        row = conn.execute("""SELECT 1 FROM inbound
+          WHERE recipient_id=? AND source=? AND processed_at IS NULL
+            AND claim_until>? LIMIT 1""", (account_id, "webhook", now)).fetchone()
+    return row is not None
 
 
 def send_automatic_reply(data, cfg, credential, sender=instagram_connection.send_text_message):
@@ -2492,7 +2503,7 @@ class Handler(BaseHTTPRequestHandler):
             if not bridge_authorized(self.headers, cfg):
                 return self.respond(403, {"error": "access denied"})
             return self.respond(200, {"message": claim_message(account_id=primary_meta_id(cfg))})
-        if self.path in ("/bridge/handoff", "/bridge/ack", "/bridge/context", "/bridge/decision", "/bridge/draft", "/bridge/reply"):
+        if self.path in ("/bridge/handoff", "/bridge/ack", "/bridge/context", "/bridge/decision", "/bridge/draft", "/bridge/reply", "/bridge/wakeup/complete"):
             cfg = settings()
             if not bridge_authorized(self.headers, cfg):
                 return self.respond(403, {"error": "access denied"})
@@ -2506,6 +2517,17 @@ class Handler(BaseHTTPRequestHandler):
                 data = json.loads(self.rfile.read(size))
             except (ValueError, UnicodeDecodeError):
                 return self.respond(400, {"error": "invalid JSON"})
+            if self.path == "/bridge/wakeup/complete":
+                dispatch_id = data.get("dispatchId") if isinstance(data, dict) else None
+                if (not isinstance(data, dict) or set(data) != {"dispatchId"} or
+                        not isinstance(dispatch_id, str) or
+                        not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", dispatch_id)):
+                    return self.respond(422, {"error": "invalid dispatch"})
+                if active_automation_claim_exists(primary_meta_id(cfg)):
+                    return self.respond(409, {"completed": False, "reason": "claims_active"})
+                if not AUTOMATION_WAKEUP.complete(dispatch_id):
+                    return self.respond(409, {"completed": False, "reason": "stale_dispatch"})
+                return self.respond(200, {"completed": True})
             # The existing bridge_secret belongs to Umdoislab only.
             # Per-account bridge secrets are a future feature, not enabled here.
             if not isinstance(data, dict) or data.get("accountId") != primary_meta_id(cfg):
@@ -2581,6 +2603,8 @@ class Handler(BaseHTTPRequestHandler):
         if count is None:
             LOGGER.info("Meta webhook rejected: version=%s reason=invalid_json", APP_VERSION)
             return self.respond(400, {"error": "invalid JSON"})
+        if count > 0:
+            AUTOMATION_WAKEUP.notify()
         stats = webhook_diagnostics(body, account_id)
         LOGGER.info("Meta webhook accepted: version=%s legacy_events=%d unified_events=%d "
                     "recipient_match=%d matched_text=%d stored=%d", APP_VERSION,
@@ -2619,6 +2643,7 @@ PUBLICATIONS = editorial_publishing.PublisherHub(
     meta_configuration_for_business, _meta_credential, editorial_store_for_business,
     publication_businesses, PUBLICATION_DELIVERY)
 HISTORY = editorial_history.HistoryHub(PUBLICATIONS)
+AUTOMATION_WAKEUP = automation_wakeup.AutomationWakeup(lambda: settings())
 
 
 if __name__ == "__main__":
@@ -2633,6 +2658,9 @@ if __name__ == "__main__":
         worker.start()
         history_worker = threading.Thread(target=HISTORY.run, name="editorial-history", daemon=True)
         history_worker.start()
+        wakeup_worker = threading.Thread(target=AUTOMATION_WAKEUP.run, name="instagram-n8n-wakeup", daemon=True)
+        AUTOMATION_WAKEUP.notify()
+        wakeup_worker.start()
         try:
             internal.serve_forever()
         finally:
@@ -2640,5 +2668,7 @@ if __name__ == "__main__":
             PUBLICATIONS.wake.set()
             HISTORY.stop.set()
             HISTORY.wake.set()
+            AUTOMATION_WAKEUP.stop()
             worker.join(timeout=3)
             history_worker.join(timeout=3)
+            wakeup_worker.join(timeout=3)
