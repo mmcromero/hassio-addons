@@ -2,11 +2,11 @@
   "product": "Portal de Governança",
   "addon_version": "0.1.0-dev.108",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "5f5405a0bf04c451b5c023808d54950da50549d6",
+  "source_commit": "b208360c93cf1858447bc938c4961ffb9462cbca",
   "source_worktree": {
     "state": "not_applicable_git_tree",
     "status_entries": [],
-    "fingerprint_sha256": "d74d5afa0fb17067ea9623a00aadf96c2999d702ceb918b122b4fbd5d412d038"
+    "fingerprint_sha256": "42d7ff7b542b6b9eb43c474a0840b4443f3c8f729e4f4c04ebcb0ed721d265c3"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -17,7 +17,7 @@
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
   "npm_lockfile_sha256": "2c718fdc36e7e124b0685de51fd8171559f0b6ac5a5b1a906fd1ed677a25193c",
-  "package_manifest_sha256": "da03462ebeb59296d888683df975dc3132542016e8bd03019c39f139344f0e53",
+  "package_manifest_sha256": "c5f13f2c472d24900f779a3620bfe5fbc7615491be682420a9f4f8b81c1772aa",
   "build_strategy": "Supervisor ARM64 multi-stage build: npm ci + npm test + npm run build on Raspberry Pi; Forja build investigated separately and not used for this qualification.",
   "files": [
     {
@@ -90,7 +90,7 @@
     },
     {
       "path": "scripts/qa-forja-monitor.mjs",
-      "sha256": "708444a99b480adc771fb4a0ff5005772e0173face5052956cbba1e63e364da6"
+      "sha256": "8001c5d35cd472c28efc8a61fa59c05775360434df1269aa497b37851867b44a"
     },
     {
       "path": "scripts/qa-forja-workflows.mjs",

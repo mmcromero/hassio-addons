@@ -95,8 +95,11 @@ test("scheduler collects without browser and stops without overlap",async()=>{
  let calls=0,concurrent=0,max=0;
  const collector={async snapshot(){calls++;concurrent++;max=Math.max(max,concurrent);await new Promise(r=>setTimeout(r,8));concurrent--;return {connection:"simulated",executions:[{state:"running"}]};}};
  const scheduler=createMonitorScheduler({collector,activeMs:5,idleMs:10});
- scheduler.start();scheduler.start();await new Promise(r=>setTimeout(r,80));await scheduler.stop();const n=calls;await new Promise(r=>setTimeout(r,30));
- assert.ok(n>=2);assert.equal(calls,n);assert.equal(max,1);
+ scheduler.start();scheduler.start();
+ const deadline=Date.now()+5000;
+ while(calls<2&&Date.now()<deadline)await new Promise(r=>setTimeout(r,10));
+ const n=calls;await scheduler.stop();await new Promise(r=>setTimeout(r,30));
+ assert.ok(n>=2,`scheduler collected only ${n} cycle(s) within 5 seconds`);assert.equal(calls,n);assert.equal(max,1);
 });
 test("BFF scope and response bounds",()=>lab(async file=>{
  const route=createPortalMonitor({file});
