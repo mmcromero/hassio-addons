@@ -25,6 +25,15 @@ describe("painel manual de credenciais Kanban",()=>{
   expect(enabled).not.toMatch(/name="(?:token|secret|value)"/i);
   expect(enabled).toContain("Guardar no OpenBao");
  });
+ it("permite recuperar perfil unconfirmed sem bloquear o formulário",()=>{
+  const html=kanbanCredentialIntakePanel({...base,kanbanManualVaultEnabled:true,kanbanVaultItems:[
+   {id:"a".repeat(32),credentialId:"github-pat-positive",label:"PAT positivo",state:"unconfirmed"}
+  ]});
+  expect(html).toContain("Preparação incompleta");
+  expect(html).toContain("Perfil incompleto");
+  expect(html.match(/data-kanban-credential-form/g)).toHaveLength(2);
+  expect(html.match(/data-kanban-secret[^>]*disabled/g)).toHaveLength(0);
+ });
  it("não permite reenviar um PAT que já consta como armazenado",()=>{
   const html=kanbanCredentialIntakePanel({...base,kanbanManualVaultEnabled:true,kanbanVaultItems:[
    {id:"a".repeat(32),credentialId:"github-pat-positive",label:"PAT positivo",state:"stored"}

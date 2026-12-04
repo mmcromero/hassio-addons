@@ -3,6 +3,7 @@
 - Corrige o intake manual dos PATs Kanban G6 para reconciliar uma resposta perdida com leitura do inventário OpenBao antes de qualquer novo envio.
 - Atualiza a interface após sucesso ou falha, mantém o recibo visível e informa etapa/código sem registrar o valor do PAT.
 - Mantém o valor fora do catálogo, das respostas e dos logs; se a gravação estiver confirmada no OpenBao, a tela recupera o estado sem reenviar.
+- Permite recuperar perfis parcialmente preparados (`unconfirmed`) com preparação idempotente e formulário liberado apenas quando o canal do OpenBao está pronto.
 
 ## 0.1.0-dev.124 — 04/12/2026
 

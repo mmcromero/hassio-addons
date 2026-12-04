@@ -2,12 +2,12 @@
   "product": "Portal de Governança",
   "addon_version": "0.1.0-dev.125",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "948bf52de51ea2aac1551700f889bcd0d782ad64",
+  "source_commit": "7ebc8a846c37262bb0d17c3183a0cc27ca221e42",
   "source_branch": "desenvolvimento",
   "source_worktree": {
     "state": "clean",
     "status_entries": [],
-    "fingerprint_sha256": "eb842978c103c3186821d378121233b018787eebcbf85524de988d1e63a881b1"
+    "fingerprint_sha256": "933e343d7f6ea8eb899be98b2ab0e63c2da5b0cd2f467f81a79e6d60b4649ea2"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -18,12 +18,12 @@
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
   "npm_lockfile_sha256": "f6308c4e3e68b536fba3faa64fde27f3a0aa6cf41c86c28dfcc5f7591b9cd843",
-  "package_manifest_sha256": "150c27465720f9d80f3de5345b39c39345a71d95dfc207f6ea15ee74a55a7c59",
+  "package_manifest_sha256": "9932f1aa81cf45ce75f1f20de2cb4b1263d6bb1883bad0605590df4932775a33",
   "build_strategy": "Supervisor Docker multi-stage build; npm ci + npm test + npm run build on target architecture",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "2b4e7cfc0a50acdb06f8bc60025d554d645513ab05fae352d6d740990cfc5195"
+      "sha256": "a2cd8f867fff6451485f8b84e0c96e67c431904f4b0b3cbb611a097ed806dd52"
     },
     {
       "path": "config.yaml",
@@ -327,7 +327,7 @@
     },
     {
       "path": "src/kanban-credential-intake.ts",
-      "sha256": "46373f2396a4939f927cde2acc655fb909aa5fc1f873635c8dfff05acf5d436c"
+      "sha256": "ca861889c9e86f11f53c6d3d679e38482c2bdbd33308f0c2ded9bab5f12e9595"
     },
     {
       "path": "src/kanban-order.ts",
@@ -487,7 +487,7 @@
     },
     {
       "path": "tests/kanban-credential-intake-view.test.ts",
-      "sha256": "280b826f3a19a0375b030f8729df36574d88cc763c519d0f5aa25aee7f27b8a4"
+      "sha256": "8f82d838292c01928a23f47c326610e33dbf7d88a66598f68b89d1b2e0419f62"
     },
     {
       "path": "tests/kanban-credential-intake.test.mjs",
@@ -705,6 +705,6 @@
   "generated_by": "GitHub Git Data API; deterministic export following scripts/package-addon.mjs file map; npm script not executed",
   "packaging_method": "github_git_data_api",
   "packaging_script_executed": false,
-  "validation": "PENDING: .125 is published; Supervisor ARM64 build and full tests are deferred until the active Issue #17 functional test on installed .124 is complete.",
+  "validation": "PENDING: .125 is published; Supervisor ARM64 build and full tests remain deferred until the active Issue #17 functional test on installed .124 is complete.",
   "fileCount": 170
 }

@@ -14,11 +14,11 @@ const esc=(value:unknown)=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&am
 function patCard(definition:Definition,catalog:CredentialCatalog|null){
  const row=catalog?.kanbanVaultItems?.find(item=>item.credentialId===definition.id);
  const state=row?.state??"empty";
- const stateLabel=state==="stored"?"Armazenada no OpenBao":state==="unavailable"?"Estado indisponível":state==="unconfirmed"?"Preparação não confirmada":"Aguardando cadastro";
+ const stateLabel=state==="stored"?"Armazenada no OpenBao":state==="unavailable"?"Estado indisponível":state==="unconfirmed"?"Preparação incompleta":"Aguardando cadastro";
  const badge=state==="stored"?"success":state==="unavailable"||state==="unconfirmed"?"warning":"neutral";
- const canSubmit=catalog?.kanbanManualVaultEnabled&&state!=="stored"&&state!=="unavailable"&&state!=="unconfirmed";
+ const canSubmit=catalog?.kanbanManualVaultEnabled&&state!=="stored"&&state!=="unavailable";
  const disabled=canSubmit?"":" disabled";
- const form=state!=="stored"&&state!=="unavailable"&&state!=="unconfirmed"
+ const form=state!=="stored"&&state!=="unavailable"
   ?'<form class="kanban-credential-form" data-kanban-credential-form data-credential-id="'+esc(definition.id)+'" autocomplete="off">'+
    '<label>Token já criado no GitHub<input type="password" data-kanban-secret maxlength="8192" required autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Token '+esc(definition.title)+'"'+disabled+'></label>'+
    '<label>Validade do PAT (se conhecida)<input type="date" data-kanban-expiry'+disabled+'></label>'+
@@ -26,7 +26,7 @@ function patCard(definition:Definition,catalog:CredentialCatalog|null){
   :'';
  return '<article class="kanban-credential-card"><div class="kanban-credential-heading"><div><h3>'+esc(definition.title)+'</h3><p>'+esc(definition.kind)+' · '+esc(definition.scope)+'</p></div><span class="credential-status '+badge+'">'+stateLabel+'</span></div>'+
   '<p>'+esc(definition.purpose)+'</p>'+(definition.warning?'<p class="kanban-credential-warning">'+esc(definition.warning)+'</p>':'')+
-  (state==="stored"?'<p class="repo-detail">O segredo está no OpenBao. O Portal mantém apenas nome, permissões, validade e referência.</p>':state==="unavailable"||state==="unconfirmed"?'<p class="repo-detail">O estado do item precisa ser confirmado antes de inserir o token.</p>':(!catalog?.kanbanManualVaultEnabled?'<p class="repo-detail">Campos reservados para entrada manual. Estão bloqueados até o OpenBao confirmar o canal seguro de gravação; não cole o token enquanto estiverem desabilitados.</p>':'')+form)+
+  (state==="stored"?'<p class="repo-detail">O segredo está no OpenBao. O Portal mantém apenas nome, permissões, validade e referência.</p>':state==="unavailable"?'<p class="repo-detail">O estado do item não pôde ser lido. Não insira o token até o OpenBao voltar a responder.</p>':state==="unconfirmed"?'<p class="repo-detail">Perfil incompleto. O Portal tentará concluir a preparação de forma idempotente antes de enviar o PAT.</p>'+form:(!catalog?.kanbanManualVaultEnabled?'<p class="repo-detail">Campos reservados para entrada manual. Estão bloqueados até o OpenBao confirmar o canal seguro de gravação; não cole o token enquanto estiverem desabilitados.</p>':'')+form)+
   '</article>';
 }
 
