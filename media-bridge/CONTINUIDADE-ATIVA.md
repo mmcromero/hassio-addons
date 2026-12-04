@@ -1,3 +1,14 @@
+## 0.1.39-rc.1 — instalada para homologação manual (04/12/2026)
+
+- Imagem privada `ghcr.io/mmcromero/gerenciador-de-midias:0.1.39-rc.1`, índice `sha256:cc04817a58714882cb631da77cc316cfe3907534a2518181a32ede6e11631857`.
+- Código: desenvolvimento `72f39b1bdde8c9c86e5819b2cbc6ba53cf5f499c`; PR #37, RC merge `231164f44463c3e5d5f8ea3afef5f80cadd72d1a`. Catálogo release commit `6e7be7699c79c24f191ac07c3bb4f9f1a38e6f94`.
+- Build OCI offline AMD64/ARM64 PASS; job `ed6090f5f00f431d8d22fd1dc2ce3db5`, candidato `9d066bfb132be118677a8ead79226b7f`.
+- Home Assistant: app `45c28620_umdoislab_media_bridge` em `0.1.39-rc.1`, `started`, sem update pendente. `GET /` HTTP 200 confirmou HTML atualizado; `GET /health` HTTP 200 `configured=true`; `GET /v2/libraries` HTTP 200.
+- Configurações anteriores preservadas. Nenhum arquivo original, mídia, classificação, categoria, credencial ou permissão foi alterado.
+- **Pendente:** teste visual manual desktop/mobile pelo proprietário. Issue #1 permanece aberta até aceite.
+
+---
+
 ## Publicação e instalação da candidata — 04/12/2026
 
 - PR #36 incorporou a atualização à branch `release-candidate`, merge `1efdfbe7e5f0e66a27cd53ee14269d35df181732`.
@@ -17,7 +28,7 @@
 **Repositório:** `mmcromero/gerenciador-de-midias`  
 **Branch de código:** `release-candidate` · **Catálogo:** `main`  
 **Issue principal:** [#1 — INICIACAO-GERENCIADOR-MIDIAS-001](https://github.com/mmcromero/gerenciador-de-midias/issues/1)  
-**Estado atual (04/12/2026):** candidata `0.1.38-rc.1` publicada no GHCR e instalada/iniciada no Home Assistant. `GET /health` retorna HTTP 200 `configured=true`. Opções preservadas; sem alteração de mídias, classificações ou originais. Homologação visual manual desktop/mobile pendente.
+**Estado atual (04/12/2026):** candidata `0.1.39-rc.1` publicada e instalada/iniciada no Home Assistant. `GET /health` e `GET /v2/libraries` retornam HTTP 200; HTML atualizado confirmado. Opções preservadas; sem alteração de mídias, classificações ou originais. Homologação visual manual desktop/mobile pendente.
 
 ## Objetivo imediato
 

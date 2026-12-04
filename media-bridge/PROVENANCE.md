@@ -5,7 +5,7 @@
 - Export/import local e publicação GHCR PASS. Imagem privada `ghcr.io/mmcromero/gerenciador-de-midias:0.1.39-rc.1`; índice `sha256:cc04817a58714882cb631da77cc316cfe3907534a2518181a32ede6e11631857`.
 - Manifestos: AMD64 `sha256:af3a57913f2e0b74713602f0fbff1e640dc9d4d62dbe36f9a0019abdc384f9b6`; ARM64 `sha256:b89a34b3bbdc87d1cafd7497ab4ab4a0c7b6e7e183f1da0aa5efc9b587f0ccca`. Provenance SHA-256 `1d74502661aa3bf0f4f58e2e977f0b89ffd2d388b08ba543b0bfe5fb9642437a`.
 - Modal quase em tela cheia; miniaturas da Galeria pausadas durante visualização; metadados de no máximo dois vídeos vizinhos antecipados e reutilizados. Sem download antecipado integral, cópia persistente ou alteração de arquivos, classificações, credenciais e permissões.
-- Instalação e homologação manual no Home Assistant ainda pendentes neste checkpoint.
+- Instalada no Home Assistant em `0.1.39-rc.1`, estado `started`, sem update pendente; `GET /health` HTTP 200 `configured=true`; `GET /v2/libraries` HTTP 200; HTML servido confirma CSS e funções de otimização. Opções preservadas. Homologação visual manual desktop/mobile ainda pendente.
 
 ---
 
