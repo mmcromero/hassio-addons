@@ -1,3 +1,8 @@
+# 0.1.0-test.10
+- Invalida explicitamente as camadas de build anteriores usando BUILD_VERSION para garantir cópia da fonte atual.
+- Adiciona preflight ARM64 para confirmar que o construtor legado rejeita projeto diferente do piloto #21.
+- Mantém as suítes separadas para identificar a primeira falha sem mascarar regressões.
+
 # 0.1.0-test.9
 - Restaura o pin do construtor legado para `poc-kanban-mcp-001`; targets adicionais seguem somente pela configuração explícita.
 - Adiciona teste de regressão para impedir que o construtor legado aceite outro projeto.
