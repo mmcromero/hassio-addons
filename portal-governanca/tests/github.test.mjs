@@ -308,3 +308,80 @@ describe("GitHub — consulta de todas as Issues abertas por projeto",()=>{
    .rejects.toMatchObject({code:"GITHUB_INVALID_PROJECT_REPOSITORIES"});
  });
 });
+
+describe("GitHub — resiliência de leitura e contexto completo",()=>{
+ const repo=fullName=>({fullName});
+ const issue=(number,fullName="mmcromero/demo")=>({number,title:"Issue "+number,state:"open",html_url:"https://github.com/"+fullName+"/issues/"+number,created_at:"2026-11-01T10:00:00Z",updated_at:"2026-12-01T10:00:00Z",body:"Descrição",labels:[]});
+ const reply=(data,status=200,headers={})=>({status,ok:status>=200&&status<300,json:async()=>data,headers:{get:name=>headers[name.toLowerCase()]??null}});
+ function lab(fetchImpl){let ms=Date.parse("2026-12-03T23:00:00Z");const sleeps=[];const client=createGitHubClient({token:"test-token",fetchImpl,clock:()=>ms,now:()=>new Date(ms),sleep:async delay=>{sleeps.push(delay);ms+=delay;},logImpl:()=>{}});return{client,sleeps,advance:n=>{ms+=n;}};}
+ it("distingue 401 e 403 de permissão sem retry",async()=>{
+  for(const [status,body,code] of [[401,"Bad credentials","GITHUB_HTTP_401"],[403,"Resource not accessible by personal access token","GITHUB_PERMISSION_DENIED"],[403,"Forbidden","GITHUB_HTTP_403"]]){
+   const f=vi.fn(async()=>reply({message:body},status));const {client,sleeps}=lab(f);
+   await expect(client.getProjectOpenIssues([repo("mmcromero/demo")])).rejects.toMatchObject({status,code});
+   expect(f).toHaveBeenCalledTimes(1);expect(sleeps).toEqual([]);
+  }
+ });
+ it("respeita Retry-After curto e recupera 429 automaticamente",async()=>{
+  const f=vi.fn().mockResolvedValueOnce(reply({message:"secondary rate limit"},429,{"retry-after":"2"})).mockResolvedValueOnce(reply([issue(1)]));
+  const {client,sleeps}=lab(f);const rows=await client.getProjectOpenIssues([repo("mmcromero/demo")]);
+  expect(rows[0].totalOpenIssues).toBe(1);expect(sleeps).toEqual([2000]);expect(f).toHaveBeenCalledTimes(2);
+ });
+ it("bloqueia novas leituras até reset principal, sem reutilizar resposta velha",async()=>{
+  const reset=String(Date.parse("2026-12-03T23:01:00Z")/1000);
+  const f=vi.fn().mockResolvedValueOnce(reply({message:"API rate limit exceeded"},403,{"x-ratelimit-remaining":"0","x-ratelimit-reset":reset})).mockResolvedValueOnce(reply([]));
+  const {client,advance}=lab(f);
+  await expect(client.getProjectOpenIssues([repo("mmcromero/demo")])).rejects.toMatchObject({status:429,code:"GITHUB_RATE_LIMIT_PRIMARY",retryAfterSeconds:61});
+  await expect(client.getProjectOpenIssues([repo("mmcromero/other")])).rejects.toMatchObject({code:"GITHUB_RATE_LIMIT_PRIMARY"});
+  expect(f).toHaveBeenCalledTimes(1);advance(61000);
+  expect((await client.getProjectOpenIssues([repo("mmcromero/demo")]))[0].state).toBe("empty");expect(f).toHaveBeenCalledTimes(2);
+ });
+ it("403 secundário sem headers espera no mínimo 60 s e não repete",async()=>{
+  const f=vi.fn(async()=>reply({message:"You have exceeded a secondary rate limit"},403));const {client}=lab(f);
+  await expect(client.getProjectOpenIssues([repo("mmcromero/demo")])).rejects.toMatchObject({status:429,code:"GITHUB_RATE_LIMIT_SECONDARY",retryAfterSeconds:60});
+  expect(f).toHaveBeenCalledTimes(1);
+ });
+ it("recupera rede e 503 com tentativas limitadas",async()=>{
+  const f=vi.fn().mockRejectedValueOnce(new Error("network")).mockResolvedValueOnce(reply({},503)).mockResolvedValueOnce(reply([issue(1)]));
+  const {client,sleeps}=lab(f);expect((await client.getProjectOpenIssues([repo("mmcromero/demo")]))[0].totalOpenIssues).toBe(1);
+  expect(sleeps).toEqual([250,500]);expect(f).toHaveBeenCalledTimes(3);
+ });
+ it("revalida ETag de lista única e compartilha apenas consultas simultâneas",async()=>{
+  const f=vi.fn().mockResolvedValueOnce(reply([issue(2),issue(1)],200,{etag:'"a"'})).mockResolvedValueOnce(reply(null,304));
+  const {client}=lab(f);const refs=[repo("mmcromero/demo")];const [a,b]=await Promise.all([client.getProjectOpenIssues(refs),client.getProjectOpenIssues(refs)]);
+  expect(a).toEqual(b);expect(a[0].totalOpenIssues).toBe(2);expect(f).toHaveBeenCalledTimes(1);
+  expect(await client.getProjectOpenIssues(refs)).toEqual(a);expect(f).toHaveBeenCalledTimes(2);
+  expect(f.mock.calls[1][1].headers["If-None-Match"]).toBe('"a"');
+ });
+ it("reconsulta todas as páginas sem cache condicional quando há paginação",async()=>{
+  const first=reply([issue(2)],200,{etag:'"a"',link:'<https://api.github.com/repos/mmcromero/demo/issues?page=2>; rel="next"'});
+  const f=vi.fn().mockResolvedValueOnce(first).mockResolvedValueOnce(reply([issue(1)],200,{etag:'"b"'})).mockResolvedValueOnce(first).mockResolvedValueOnce(reply([issue(1),issue(3)],200,{etag:'"c"'}));
+  const {client}=lab(f);const refs=[repo("mmcromero/demo")];
+  expect((await client.getProjectOpenIssues(refs))[0].totalOpenIssues).toBe(2);
+  expect((await client.getProjectOpenIssues(refs))[0].totalOpenIssues).toBe(3);
+  expect(f.mock.calls.every(([,init])=>!init.headers["If-None-Match"])).toBe(true);
+ });
+ it("recusa registros ausentes, links de outro repositório ou datas inválidas",async()=>{
+  for(const invalid of [null,{...issue(1),html_url:"https://example.com/issues/1"},{...issue(1),updated_at:"bad"}]){
+   const {client}=lab(vi.fn(async()=>reply([invalid])));
+   await expect(client.getProjectOpenIssues([repo("mmcromero/demo")])).rejects.toMatchObject({code:"GITHUB_INCOMPLETE_OPEN_ISSUE"});
+  }
+ });
+ it("não retorna contexto parcial nem cache em caso de falha de outro repositório",async()=>{
+  const f=vi.fn(async(input)=>String(input).includes("/other/")?reply({message:"Forbidden"},403):reply([issue(1)],200,{etag:'"a"'}));
+  const {client}=lab(f);await client.getProjectOpenIssues([repo("mmcromero/demo")]);
+  await expect(client.getProjectOpenIssues([repo("mmcromero/demo"),repo("mmcromero/other")])).rejects.toMatchObject({status:403});
+ });
+ it("mantém contagem independente de múltiplos repositórios e recusa duplicação entre páginas",async()=>{
+  const f=vi.fn(async(input)=>reply([issue(1,String(input).includes("/other/")?"mmcromero/other":"mmcromero/demo")]));
+  const {client}=lab(f);const rows=await client.getProjectOpenIssues([repo("mmcromero/demo"),repo("mmcromero/other")]);expect(rows.map(r=>r.totalOpenIssues)).toEqual([1,1]);
+  const dupe=lab(vi.fn(async()=>reply([issue(1)],200,{link:'<https://api.github.com/repos/mmcromero/demo/issues?page=2>; rel="next"'})));
+  await expect(dupe.client.getProjectOpenIssues([repo("mmcromero/demo")])).rejects.toMatchObject({code:"GITHUB_OPEN_ISSUE_PAGE_CHANGED"});
+ });
+ it("falha em 304 sem cache e não reutiliza cache em 401",async()=>{
+  const missing=lab(vi.fn(async()=>reply(null,304)));
+  await expect(missing.client.getProjectOpenIssues([repo("mmcromero/demo")])).rejects.toMatchObject({code:"GITHUB_INVALID_NOT_MODIFIED"});
+  const f=vi.fn().mockResolvedValueOnce(reply([issue(1)],200,{etag:'"a"'})).mockResolvedValueOnce(reply({},401));
+  const {client}=lab(f);await client.getProjectOpenIssues([repo("mmcromero/demo")]);
+  await expect(client.getProjectOpenIssues([repo("mmcromero/demo")])).rejects.toMatchObject({status:401});
+ });
+});

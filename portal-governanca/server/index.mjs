@@ -630,7 +630,7 @@ const server=http.createServer(async(req,res)=>{
    if(!project){json(res,404,{error:{code:"PROJECT_NOT_FOUND",message:"Projeto não encontrado no portfólio atual."}});return;}
    const repositories=await github.getProjectOpenIssues(project.repositories.slice(0,12));
    json(res,200,{projectId,checkedAt:new Date().toISOString(),repositories});
-  }catch(error){json(res,error.status||502,{error:{code:error.code||"PROJECT_OPEN_ISSUES_FAILED",message:error.message}});}
+  }catch(error){const retry=Number.isSafeInteger(error.retryAfterSeconds)&&error.retryAfterSeconds>0?error.retryAfterSeconds:null;json(res,error.status||502,{error:{code:error.code||"PROJECT_OPEN_ISSUES_FAILED",message:error.message,...(retry?{retryAfterSeconds:retry,retryAt:error.retryAt}:{})}},retry?{"Retry-After":String(retry)}:{});}
   return;
  }
  if(pathname==="/api/v1/portfolio"){

@@ -1,12 +1,12 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.106",
+  "addon_version": "0.1.0-dev.107",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "b81f528d137e0b1778e556f90623456d33eee8a6",
+  "source_commit": "f65016b3390f1842fc5f1ce5216c873b2940a0fd",
   "source_worktree": {
     "state": "not_applicable_git_tree",
     "status_entries": [],
-    "fingerprint_sha256": "25ae7da82c66c43eda0c73d4921a4db434fa9d150ee2cae28f1850c1eaec532c"
+    "fingerprint_sha256": "5e1a48d20f893bcf263a1861f0254d557187f036c3345318f628c53944fd35e2"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -17,16 +17,16 @@
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
   "npm_lockfile_sha256": "2c718fdc36e7e124b0685de51fd8171559f0b6ac5a5b1a906fd1ed677a25193c",
-  "package_manifest_sha256": "cb86dc7016668476c2f9639d2bc425068d0d1894a927a30e3602262373f5bc4e",
-  "build_strategy": "Supervisor Docker multi-stage ARM64 contingency; npm ci + npm test + build; PORTAL-TOOLS-001 #14 documented Forja GHCR 403",
+  "package_manifest_sha256": "9af01db9acca8f8cce562a5b806f15aaf7707fae8212df4848e7725e60ead2e2",
+  "build_strategy": "Supervisor ARM64 multi-stage contingency: exact dev.106 base plus scoped GitHub fix, Forja ARM64 correction component qualified at 3f0f2d7; full scoped package built and tested by Supervisor",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "40a32bccff46ce1fbabc83eb858affc65413b6cf81c3e338d2e6ffccde836dc2"
+      "sha256": "b61a31d5dcbbcf643a64e7c174fff056d8581f05c150a66179872c6a4bee609c"
     },
     {
       "path": "config.yaml",
-      "sha256": "51154853bec32ff5573b9aedae0e69ef1625869aca611e874ef3145fa4668cc4"
+      "sha256": "6548444e83afee162d44591896786ab97ae87cf39bd8c7e00c6699cd79899cf0"
     },
     {
       "path": "config/design-system.lock.json",
@@ -130,11 +130,11 @@
     },
     {
       "path": "server/github.mjs",
-      "sha256": "30de7ecb233b8be2437f64c42c015e2c5184e9bcc17fca424f778499e7627a39"
+      "sha256": "d8c44c887c42516360cc283afd4057b00eeda7cf5824bd24248131bcfcab36e0"
     },
     {
       "path": "server/index.mjs",
-      "sha256": "4ddd7f38246bde46354bdf16e9fa3daa67c0cedb9c6de42560d3ae95ea0f94c2"
+      "sha256": "6f01d55fa47139c0ab5d17c90731db5605daecbe547d26126c8935a6e6dcd37c"
     },
     {
       "path": "server/ingress.mjs",
@@ -302,7 +302,7 @@
     },
     {
       "path": "tests/github.test.mjs",
-      "sha256": "d8c071a76245412f709d956bbe9cd09221fc37a2e99aea1dd6571af579458acb"
+      "sha256": "545bea8fdd663d0ab71a2bdf7ea11eebe38df4eb7332e9279699c4e866fcb799"
     },
     {
       "path": "tests/ingress.test.mjs",
@@ -524,12 +524,12 @@
   "git_blob_inventory": [
     {
       "path": "CHANGELOG.md",
-      "git_blob_sha": "f98059bec120a35c9dd138579b19d9927b151dea",
-      "size": 37730
+      "git_blob_sha": "042028b9f9e1f287f48cebf8c9ec26b1902f73f8",
+      "size": 38088
     },
     {
       "path": "config.yaml",
-      "git_blob_sha": "7a99ad17877d3338ea9e793d360af2066dde0965",
+      "git_blob_sha": "59491675aa93adfd1ee146d556ff9c592a7855ed",
       "size": 1728
     },
     {
@@ -659,13 +659,13 @@
     },
     {
       "path": "server/github.mjs",
-      "git_blob_sha": "f9b04b8d9440037a9895ee644dab54374a71f2e1",
-      "size": 39868
+      "git_blob_sha": "441465bd383ebc83b3a545d9b7a3a1223eb41299",
+      "size": 46709
     },
     {
       "path": "server/index.mjs",
-      "git_blob_sha": "f149ab4b3c5cf8e7265faf531edf0058ea2d3f76",
-      "size": 45377
+      "git_blob_sha": "4381dbad151f09b81c5cccf12bbbac58cf8a8b0d",
+      "size": 45592
     },
     {
       "path": "server/ingress.mjs",
@@ -874,8 +874,8 @@
     },
     {
       "path": "tests/github.test.mjs",
-      "git_blob_sha": "b21659ad8df2ddccf4e869855167b3f0ba4f8343",
-      "size": 26276
+      "git_blob_sha": "8bd88fdc72a884606c2bc656e68071c83a8520a6",
+      "size": 33208
     },
     {
       "path": "tests/ingress.test.mjs",
@@ -1148,8 +1148,13 @@
       "size": 170
     }
   ],
-  "generated_by": "Git Data API exact source blob transfer",
+  "generated_by": "GitHub Git Data API — scoped export; unchanged files and inventory retained from dev.106",
   "security_review": {
-    "method": "exact candidate scan planned"
+    "scope": "Iniciar conversa only; no monitor code or activation, no changes to credentials, Kanban, dependencies or other add-ons",
+    "base_catalog_commit": "3f99074df328e57f8441583d2a1b777cd22f71e0",
+    "base_source_commit": "b81f528d137e0b1778e556f90623456d33eee8a6",
+    "correction_source_commit": "3f0f2d7b639c01cd75d9f4f90bc06e6f733d3ee9",
+    "forja_job": "9c10a8613abd490698a89e11698dbdb6",
+    "rollback": "known prior catalog content retained at base_catalog_commit; if needed prepare higher-version rollback with exact prior code, preserving app data; no uninstall"
   }
 }

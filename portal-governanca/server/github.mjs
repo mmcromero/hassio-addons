@@ -6,7 +6,7 @@ const MARKER=".portal-governanca.json";
 export class GitHubApiError extends Error{
  constructor(message,status=502,code="GITHUB_API_ERROR"){super(message);this.name="GitHubApiError";this.status=status;this.code=code;}
 }
-export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=60_000,cacheFilePath="",now=()=>new Date(),logImpl=record=>process.stdout.write("[github-cache] "+JSON.stringify(record)+String.fromCharCode(10))}){
+export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=60_000,cacheFilePath="",now=()=>new Date(),clock=Date.now,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms)),logImpl=record=>process.stdout.write("[github-cache] "+JSON.stringify(record)+String.fromCharCode(10))}){
  let cached=null,inFlight=0,refreshPromise=null,cacheLoadPromise=null;const waiters=[];
  const portfolioCache=createPortfolioCache({filePath:cacheFilePath});
  function logCache(event,details={}){
@@ -32,12 +32,120 @@ export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=
   })();
   await cacheLoadPromise;
  }
- async function limited(task){if(inFlight>=4)await new Promise(resolve=>waiters.push(resolve));inFlight++;try{return await task();}finally{inFlight--;const next=waiters.shift();if(next)next();}}
+ // One read-only admission gate per client/token; writes retain their own semantics.
+ let readBlockedUntil=0,readBlockedError=null;
+ const openPages=new Map(),pendingPages=new Map();
+ let pageBytes=0;
+ const retryBudget=6000;
+ const header=(response,name)=>response.headers?.get?.(name)??null;
+ function safeInt(value){return typeof value==="string"&&/^\d{1,13}$/.test(value)&&Number.isSafeInteger(Number(value))?Number(value):null;}
+ function rateInfo(response){
+  const remaining=safeInt(header(response,"x-ratelimit-remaining")),reset=safeInt(header(response,"x-ratelimit-reset")),raw=header(response,"retry-after");
+  let delay=safeInt(raw);
+  delay=delay===null?(typeof raw==="string"&&Number.isFinite(Date.parse(raw))?Math.max(0,Date.parse(raw)-clock()):null):delay*1000;
+  // Discard malformed or unrepresentable timestamps; never create an invalid Date.
+  return{remaining,reset:reset!==null&&reset<=8e12?reset:null,delay:delay!==null&&Number.isFinite(new Date(clock()+delay).getTime())?delay:null};
+ }
+ function errorWithWait(error,until){
+  const seconds=Math.max(1,Math.ceil((until-clock())/1000));
+  const message=error.message+" Nova tentativa disponível em "+seconds+" s.";
+  return Object.assign(new GitHubApiError(message,error.status,error.code),{retryAfterSeconds:seconds,retryAt:new Date(until).toISOString(),transient:error.transient===true});
+ }
+ function blockReads(error,delay){
+  const until=clock()+Math.max(1000,delay);
+  if(until>=readBlockedUntil){readBlockedUntil=until;readBlockedError=error;}
+  return errorWithWait(readBlockedError,readBlockedUntil);
+ }
+ async function limited(task){
+  if(inFlight<4)inFlight++;
+  else await new Promise(resolve=>waiters.push(resolve));
+  try{return await task();}
+  finally{const next=waiters.shift();if(next)next();else inFlight--;}
+ }
+ function isOpenPage(path){return /^\/repos\/[-A-Za-z0-9_.]+\/[-A-Za-z0-9_.]+\/issues\?state=open&sort=updated&direction=desc&per_page=100&page=\d+$/.test(path);}
+ function openIssuePath(fullName,page=1){return "/repos/"+fullName+"/issues?state=open&sort=updated&direction=desc&per_page=100&page="+page;}
+ function forgetPage(path){const old=openPages.get(path);if(old){pageBytes-=old.bytes;openPages.delete(path);}}
+ function rememberPage(path,result,etag){
+  forgetPage(path);
+  // Do not cache a paginated list: a 304 may omit changed pagination links.
+  if(!path.endsWith("&page=1")||typeof etag!=="string"||etag.length>256||!/^(?:W\/)?"[\x21\x23-\x7e]*"$/.test(etag)||!Array.isArray(result.data)||result.data.length>=100||result.link.includes('rel="next"'))return;
+  const bytes=Buffer.byteLength(JSON.stringify(result.data))+Buffer.byteLength(result.link);
+  if(bytes>1024*1024)return;
+  while(openPages.size>=64||pageBytes+bytes>8*1024*1024)forgetPage(openPages.keys().next().value);
+  openPages.set(path,{result,etag,bytes,storedAt:clock()});pageBytes+=bytes;
+ }
+ async function classify(response){
+  const status=response.status,rate=rateInfo(response);
+  let body="";
+  if(status===403||status===429){
+   try{const value=await response.json();if(typeof value?.message==="string")body=value.message.slice(0,1000).toLowerCase();}catch{}
+  }
+  const primary=(status===403||status===429)&&rate.remaining===0;
+  const secondary=(status===403||status===429)&&(status===429||rate.delay!==null||/secondary rate limit|abuse detection|rate limit exceeded/.test(body));
+  let error;
+  if(primary||secondary){
+   error=new GitHubApiError(primary?"Limite principal de requisições do GitHub atingido. Aguarde a liberação informada pelo serviço.":"Limite temporário de requisições do GitHub atingido. O Portal respeitará o intervalo de recuperação.",429,primary?"GITHUB_RATE_LIMIT_PRIMARY":"GITHUB_RATE_LIMIT_SECONDARY");
+   const resetDelay=primary&&rate.reset!==null?Math.max(0,rate.reset*1000-clock())+1000:0;
+   error=blockReads(error,Math.max(resetDelay,rate.delay??0,rate.delay===null&&!resetDelay?60000:1000));
+  }else if(status===401)error=new GitHubApiError("Credencial GitHub de leitura inválida ou expirada (HTTP 401).",401,"GITHUB_HTTP_401");
+  else if(status===403){
+   const denied=/resource not accessible by (integration|personal access token)|insufficient permissions/.test(body);
+   error=new GitHubApiError(denied?"A credencial GitHub de leitura não possui a permissão necessária para este recurso.":"GitHub recusou a consulta (HTTP 403). A resposta não comprova limitação de requisições nem falta de permissão.",403,denied?"GITHUB_PERMISSION_DENIED":"GITHUB_HTTP_403");
+  }else if(status===404)error=new GitHubApiError("Repositório ou recurso não encontrado ou sem acesso.",404,"GITHUB_HTTP_404");
+  else {
+   error=new GitHubApiError("GitHub respondeu HTTP "+status+".",502,"GITHUB_HTTP_"+status);
+   if([500,502,503,504].includes(status)){error.transient=true;if(rate.delay!==null)error=Object.assign(blockReads(error,rate.delay),{transient:true});}
+  }
+  // No body, raw headers, credentials, URLs, or query contents enter logs.
+  logCache("request_failed",{httpStatus:status,errorCode:error.code,rateRemaining:rate.remaining,rateReset:rate.reset!==null&&rate.reset<1e11?rate.reset:null,retryAfterSeconds:error.retryAfterSeconds??null});
+  return error;
+ }
+ async function readOnce(path){
+  if(clock()<readBlockedUntil)throw errorWithWait(readBlockedError,readBlockedUntil);
+  const usePage=isOpenPage(path);
+  let entry=usePage?openPages.get(path):null;
+  if(entry&&clock()-entry.storedAt>600000){forgetPage(path);entry=null;}
+  const headers={Accept:"application/vnd.github+json",Authorization:"Bearer "+token,"X-GitHub-Api-Version":API_VERSION,"User-Agent":"mmcromero-portal-governanca"};
+  if(entry)headers["If-None-Match"]=entry.etag;
+  let response;
+  try{response=await fetchImpl(new URL(path,API_ROOT),{method:"GET",headers,signal:AbortSignal.timeout(12_000)});}
+  catch{throw Object.assign(new GitHubApiError("Falha temporária de rede ao consultar o GitHub.",502,"GITHUB_NETWORK_FAILURE"),{transient:true});}
+  if(response.status===304){
+   if(!entry)throw new GitHubApiError("GitHub retornou 304 sem uma página local validável.",502,"GITHUB_INVALID_NOT_MODIFIED");
+   entry.storedAt=clock();
+   return entry.result;
+  }
+  if(!response.ok){
+   const error=await classify(response);
+   if(usePage&&[401,403,404].includes(error.status))forgetPage(path);
+   throw error;
+  }
+  let data;
+  try{data=await response.json();}catch{throw new GitHubApiError("GitHub retornou uma resposta JSON inválida.",502,"GITHUB_INVALID_JSON");}
+  const result={data,link:header(response,"link")||""};
+  if(usePage)rememberPage(path,result,header(response,"etag"));
+  return result;
+ }
+ async function readWithRecovery(path){
+  const deadline=clock()+retryBudget;
+  for(let attempt=0;;attempt++){
+   try{return await limited(()=>readOnce(path));}
+   catch(error){
+    const until=Math.max(readBlockedUntil,error.retryAt?Date.parse(error.retryAt):0);
+    const retry=error.status===429||error.transient===true;
+    const delay=Math.max(250*2**attempt,until-clock());
+    if(!retry||attempt>=2||clock()+delay>deadline)throw error;
+    await sleep(delay);
+   }
+  }
+ }
  async function request(path){
-  return limited(async()=>{const response=await fetchImpl(new URL(path,API_ROOT),{method:"GET",headers:{Accept:"application/vnd.github+json",Authorization:"Bearer "+token,"X-GitHub-Api-Version":API_VERSION,"User-Agent":"mmcromero-portal-governanca"},signal:AbortSignal.timeout(12_000)});
-   if(!response.ok){const status=response.status;const message=status===401?"Credencial GitHub inválida ou expirada.":status===403?"GitHub recusou a consulta: verifique permissões somente leitura e limite de requisições.":status===404?"Repositório ou recurso não encontrado ou sem acesso.":"GitHub respondeu HTTP "+status+".";throw new GitHubApiError(message,status===404?404:status===403?403:status===401?401:502,"GITHUB_HTTP_"+status);}
-   return {data:await response.json(),link:response.headers?.get?.("link")||""};
-  });
+  // Share only identical open-issue page reads. No reuse without a fresh GET/304;
+  // marker reads used for writes are never deduplicated or conditionally cached.
+  if(!isOpenPage(path))return readWithRecovery(path);
+  if(pendingPages.has(path))return pendingPages.get(path);
+  const work=readWithRecovery(path).finally(()=>pendingPages.delete(path));
+  pendingPages.set(path,work);return work;
  }
  async function writeFile(path,body){
   if(!writeToken)throw new GitHubApiError("Cadastro indisponível: credencial GitHub de escrita não configurada.",503,"GITHUB_WRITE_NOT_CONFIGURED");
@@ -190,7 +298,7 @@ export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=
  async function fetchRepository(fullName){
   let metadata;try{metadata=(await request("/repos/"+fullName)).data;}catch(error){return{fullName,status:error.status===404?"not_found_or_no_access":"unavailable",htmlUrl:"https://github.com/"+fullName,errors:[{code:error.code||"GITHUB_REQUEST_FAILED",message:error.message}]};}
   const prefix="/repos/"+fullName;
-  const results=await Promise.all([settled(prefix+"/branches?per_page=100"),settled(prefix+"/issues?state=open&per_page=100"),settled(prefix+"/pulls?state=open&per_page=100"),settled(prefix+"/releases?per_page=5"),settled(prefix+"/actions/runs?per_page=1"),settled(prefix+"/commits?sha="+encodeURIComponent(metadata.default_branch)+"&per_page=1"),settled(prefix+"/issues?state=all&sort=created&direction=desc&per_page=100")]);
+  const results=await Promise.all([settled(prefix+"/branches?per_page=100"),settled(openIssuePath(fullName)),settled(prefix+"/pulls?state=open&per_page=100"),settled(prefix+"/releases?per_page=5"),settled(prefix+"/actions/runs?per_page=1"),settled(prefix+"/commits?sha="+encodeURIComponent(metadata.default_branch)+"&per_page=1"),settled(prefix+"/issues?state=all&sort=created&direction=desc&per_page=100")]);
   const [branches,issues,pulls,releases,runs,commits,latestIssueResult]=results,errors=results.filter(x=>x.error).map(x=>x.error),asArray=x=>Array.isArray(x)?x:[];
   const openIssues=asArray(issues.data).filter(x=>!x.pull_request).map(x=>({number:x.number,title:x.title,state:x.state,url:x.html_url,updatedAt:x.updated_at,labels:(x.labels||[]).map(l=>l.name)}));
   const latestIssue=asArray(latestIssueResult.data).find(x=>!x.pull_request);
@@ -236,15 +344,16 @@ export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=
    return parts.length!==2||parts.some(part=>!/^[-A-Za-z0-9_.]{1,100}$/.test(part))||parts[0].length>39;
   }))throw new GitHubApiError("O projeto contém uma referência de repositório inválida.",400,"GITHUB_INVALID_PROJECT_REPOSITORIES");
   return Promise.all(fullNames.map(async fullName=>{
-   const issues=[];let totalOpenIssues=0;
+   const issues=[],seen=new Set();let totalOpenIssues=0;
    for(let page=1;page<=20;page++){
-    const result=await request("/repos/"+fullName+"/issues?state=open&sort=updated&direction=desc&per_page=100&page="+page);
+    const result=await request(openIssuePath(fullName,page));
     if(!Array.isArray(result.data))throw new GitHubApiError("Resposta inválida ao consultar Issues abertas de "+fullName+".",502,"GITHUB_INVALID_OPEN_ISSUES");
     for(const item of result.data){
-     if(!item||item.pull_request)continue;
-     if(!Number.isSafeInteger(item.number)||typeof item.title!=="string"||item.state!=="open"||typeof item.html_url!=="string"||typeof item.created_at!=="string"||typeof item.updated_at!=="string")
+     if(item?.pull_request)continue;
+     if(!item||!Number.isSafeInteger(item.number)||item.number<=0||typeof item.title!=="string"||item.state!=="open"||typeof item.html_url!=="string"||item.html_url.toLowerCase()!==("https://github.com/"+fullName+"/issues/"+item.number).toLowerCase()||!Number.isFinite(Date.parse(item.created_at))||!Number.isFinite(Date.parse(item.updated_at)))
       throw new GitHubApiError("Uma Issue aberta de "+fullName+" veio incompleta.",502,"GITHUB_INCOMPLETE_OPEN_ISSUE");
-     totalOpenIssues++;
+     if(seen.has(item.number))throw new GitHubApiError("A paginação de Issues abertas mudou durante a consulta de "+fullName+". Tente novamente.",502,"GITHUB_OPEN_ISSUE_PAGE_CHANGED");
+     seen.add(item.number);totalOpenIssues++;
      if(issues.length<30){
       const raw=typeof item.body==="string"?item.body:"";
       const summary=raw.replace(/<!--[\s\S]*?-->/g," ").replace(/<[^>]*>/g," ").replace(/\[([^\]]+)\]\([^)]*\)/g,"$1").replace(/https?:\/\/\S+/g," ").replace(/[`*_>#~|]/g," ").replace(/\s+/g," ").trim();

@@ -1,3 +1,7 @@
+## 0.1.0-dev.107 — 03/12/2026
+
+- Correção prioritária de Iniciar conversa: revalidação de Issues abertas, proteção de paginação, classificação 401/403/429, recuperação limitada e respeito ao intervalo GitHub. Preserva contexto e novas abas. Base instalada dev.106; não inclui novas funções ou ativação do monitor, Kanban ou credenciais.
+
 ## 0.1.0-dev.101 — Entrega 3
 
 - Preparação opt-in de identidade sintética local e probe mTLS estritamente autenticado, sem operações administrativas. Opt-ins anteriores, Ingress e credenciais existentes preservados.
