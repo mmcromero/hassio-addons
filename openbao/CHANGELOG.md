@@ -1,3 +1,8 @@
+# 0.1.0-test.27
+- Corrige o painel de recuperação para preparar a administração manual owner-only sem depender da autorização estrita do piloto #21.
+- Usa o preflight proporcional do cadastro manual: SWAP_DETECTED com amostra atual e incidente registrado gera aviso, não bloqueio.
+- Mantém OwnerPilotGate e DirectRiskGate dos consumidores inalterados; adiciona teste de regressão do formulário e endpoint protegido.
+
 # 0.1.0-test.26
 - Corrige leitura opcional do recibo `memory-incident.json` no OwnerAdminPreflight; `private_read` não possui parâmetro `optional`.
 - Mantém aceitação de swap detectado somente com monitor atual e recibo consistente; gates de consumidores permanecem estritos.

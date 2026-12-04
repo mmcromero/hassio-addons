@@ -49,6 +49,9 @@ MESSAGES = {
     "BOOTSTRAP_ROOT_ACTIVE": "A revogação do token inicial está pendente. Consulte o estado e retome a configuração.",
     "MEMORY_PREFLIGHT_BLOCKED": "O piloto de consumidores #21 continua bloqueado pela política estrita de memória. O cadastro manual owner-only usa preflight proporcional: swap detectado gera aviso, mas não bloqueia se o monitor estiver atualizado.",
     "APPROVAL_PENDING": "O cofre está desbloqueado. Revise o estado para autorizar o piloto #21.",
+    "OWNER_ADMIN_PENDING": "Configuração inicial concluída. Falta preparar a administração manual de credenciais; isso é independente do piloto #21.",
+    "OWNER_ADMIN_PREFLIGHT_BLOCKED": "A preparação da administração manual está temporariamente indisponível porque não foi possível validar uma amostra recente do monitor de memória.",
+    "OWNER_ADMIN_SWAP_WARNING": "Aviso: o monitor detectou uso de swap. O cadastro manual pelo proprietário pode prosseguir com esse risco registrado; o piloto #21 mantém seu controle de segurança separado.",
     "OPERATION_UNCONFIRMED": "A operação foi interrompida. Consulte o estado antes de continuar.",
     "EXTERNAL_GENERATION_UNCONFIRMED": "A geração da autoridade externa não foi confirmada. Siga a reconciliação antes de tentar novamente.",
     "EXTERNAL_AUTHORITY_UNCONFIRMED": "A autoridade temporária precisa de reconciliação. O consumo de credenciais permanece desabilitado.",
@@ -177,6 +180,10 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                 return self.reply(403, b"Painel indisponivel.")
             memory_ok = True
             csrf = ""
+            principal = self.principal()
+            admin_setup_pending = ceremony is not None and principal is not None and not ceremony.profiles.ready()
+            admin_preflight = None
+            admin_preflight_ok = False
             if lock.acquire(blocking=False):
                 try:
                     try:
@@ -184,11 +191,23 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                         phase = state["phase"]
                         if state["initialized"] and not state["sealed"]:
                             recovery.readiness(active=True)
-                        if phase == "BOOTSTRAP_COMPLETE" and gate is not None and gate.allowed():
+                        # The synthetic consumer pilot has its own strict risk gate.
+                        # While owner-only credential administration is being prepared,
+                        # do not let that separate gate hide or mutate this ceremony.
+                        if (phase == "BOOTSTRAP_COMPLETE" and gate is not None and
+                                not admin_setup_pending and gate.allowed()):
                             phase = "PILOT_AUTHORIZED"
                     except (OSError, ValueError, Failure) as exc:
                         phase = str(exc) if isinstance(exc, RecoveryError) else "STORAGE_UNAVAILABLE"
-                    if gate is not None:
+                    if admin_setup_pending:
+                        try:
+                            # This proportional preflight accepts a recorded swap warning
+                            # for manual owner intake; it does not authorize pilot #21.
+                            admin_preflight = ceremony.preflight()
+                            admin_preflight_ok = True
+                        except (OSError, ValueError, Failure):
+                            admin_preflight_ok = False
+                    elif gate is not None:
                         try:
                             gate.preflight()
                         except RecoveryError:
@@ -217,7 +236,8 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                     action = ("activate", "Inicializar cofre")
                 elif phase in ("INITIALIZED_SEALED", "INITIALIZED_UNSEALED", "BOOTSTRAP_PARTIAL"):
                     action = ("activate", "Desbloquear ou retomar configuração")
-                elif phase == "BOOTSTRAP_COMPLETE" and memory_ok and gate is not None:
+                elif (phase == "BOOTSTRAP_COMPLETE" and memory_ok and gate is not None
+                      and not admin_setup_pending):
                     action = ("authorize", "Autorizar piloto #21")
             if download:
                 route, label = download
@@ -229,7 +249,17 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                 forms.append(f'<label for="key">Arquivo de recuperação salvo</label> '
                              f'<input id="key" type="file" accept=".asc">'
                              f'<button id="submit" data-action="{route}" disabled>{label}</button>')
-            owner = profile_admin is not None and profile_admin.owns(self.principal())
+            if admin_setup_pending and phase in ("BOOTSTRAP_COMPLETE", "PILOT_AUTHORIZED"):
+                if admin_preflight_ok:
+                    if admin_preflight.get("state") == "SWAP_DETECTED":
+                        forms.append("<p>" + MESSAGES["OWNER_ADMIN_SWAP_WARNING"] + "</p>")
+                    forms.append('<label for="key">Arquivo original de recuperação</label>'
+                                 '<input id="key" type="file" accept=".asc">'
+                                 '<button id="submit" data-action="prepare-external-administration" disabled>'
+                                 'Preparar administração manual de credenciais</button>')
+                else:
+                    forms.append("<p>" + MESSAGES["OWNER_ADMIN_PREFLIGHT_BLOCKED"] + "</p>")
+            owner = profile_admin is not None and profile_admin.owns(principal)
             active = configured and csrf and memory_ok and phase in ("BOOTSTRAP_COMPLETE", "PILOT_AUTHORIZED")
             if active and ceremony is not None and self.principal() and not ceremony.profiles.ready() and action is None:
                 forms.append('<label for="key">Arquivo original de recuperação</label>'
@@ -275,11 +305,14 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                 script += EXTERNAL_SCRIPT
                 if owner:
                     script += PROFILE_SCRIPT
+            display_message = MESSAGES[phase]
+            if admin_setup_pending and phase in ("BOOTSTRAP_COMPLETE", "PILOT_AUTHORIZED"):
+                display_message = MESSAGES["OWNER_ADMIN_PENDING"] if admin_preflight_ok else MESSAGES["OWNER_ADMIN_PREFLIGHT_BLOCKED"]
             data = ('<!doctype html><html lang="pt-BR"><meta charset="utf-8">'
                     '<meta name="viewport" content="width=device-width,initial-scale=1">'
                     '<title>OpenBao</title><style>body{font:16px system-ui;margin:24px;max-width:700px}'
                     'button,input{font:inherit;margin:8px;padding:10px}</style>'
-                    '<h1>Ativação do cofre</h1><p>' + MESSAGES[phase] + '</p>' + ''.join(forms) +
+                    '<h1>Ativação do cofre</h1><p>' + display_message + '</p>' + ''.join(forms) +
                     f'<p id="result" role="status"></p><p><a href="{b}/">Consultar estado atualizado</a></p>'
                     '<p><a target="_top" href="/hassio/ingress/45c28620_kanban_chatgpt_gateway">'
                     'Conectividade Tailscale no painel MCP Kanban</a></p>'
