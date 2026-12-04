@@ -1,12 +1,12 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.115",
+  "addon_version": "0.1.0-dev.116",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "a62c40dd4290126ab7a159fc0cf6c93213bf5db6",
+  "source_commit": "8082f76516328ab032508d19df93be24fdf90490",
   "source_worktree": {
     "state": "not_applicable_git_tree",
     "status_entries": [],
-    "fingerprint_sha256": "b735492df168e484f0d8789d7bfac1abe0cb338c266203a92b071c7da3f77783"
+    "fingerprint_sha256": "f29dc730f1f28295b32003571aace6ed39d0f1bb01a04bdd16eebfea3475836e"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -16,17 +16,17 @@
   },
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
-  "npm_lockfile_sha256": "4c28a380e8c27f65893fea0a103364ab10084e20988a8821f369a60e9b6a0885",
-  "package_manifest_sha256": "cc569c2ae74b90e2a3af8da970810f91bb9379c1f356cde6fae552570c0e35f9",
+  "npm_lockfile_sha256": "6e7369d66115636ff2303f71758e379bcc4cee1ccab486eebf9dbce8441117b9",
+  "package_manifest_sha256": "8e139f16ecc0f0c431d3797364517388e9964dacc573a2605bae7e4afd83f716",
   "build_strategy": "Supervisor ARM64 multi-stage build: npm ci + npm test + npm run build on Raspberry Pi. Factory Runner Agent 0.1.30 project_onboard and autonomy_plan returned registry_entry_limit (352 existing candidate records); Factory Runner HA 0.1.0-rc.72 has execution/publication disabled. Supervisor is the documented contingency.",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "56f8ae4c7d8e8934e5c939f40aa3fd8d85f0bc76c5528c1b6ae299d2ef8560d3"
+      "sha256": "d424bb958c2a2cd7182fa2188c065622d2e9f8414872592fd4c2d1dbe840498a"
     },
     {
       "path": "config.yaml",
-      "sha256": "bdb6e027c68ee9f5dadd0bda1db0bf81e42dfbcdb44388cc11f53a5624ddbd6e"
+      "sha256": "9c09593e76c683396d2d2e82445057babcbc1567882a00dc2f70ce542e44b103"
     },
     {
       "path": "config/design-system.lock.json",
@@ -58,11 +58,11 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "4c28a380e8c27f65893fea0a103364ab10084e20988a8821f369a60e9b6a0885"
+      "sha256": "6e7369d66115636ff2303f71758e379bcc4cee1ccab486eebf9dbce8441117b9"
     },
     {
       "path": "package.json",
-      "sha256": "3cf5a54670fb4573c80522a71ee0dd82c779cb2be31e63d2385d1daa877036a2"
+      "sha256": "cd3fcf8b108a013754a39b05162bd85c2ef997a6f1f99f61ea664ed0204e04fb"
     },
     {
       "path": "public/brand-icon.png",
@@ -70,7 +70,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "a4b52b348f23966122c824b5e5d73e57a6662b314606df95fd7e8dfde0ed4186"
+      "sha256": "ccb421d3319370199684d96517f802e636b9902f5da0103623ced39174cff761"
     },
     {
       "path": "run.sh",
@@ -99,6 +99,14 @@
     {
       "path": "scripts/update-design-system.mjs",
       "sha256": "d83b3b9f64de0b840d56191faa667e741986727b5015d9f0f9db7432df1cf064"
+    },
+    {
+      "path": "server/agent-event-poller.mjs",
+      "sha256": "9ef14d3ca2c8dac0cf0adfb86be6bf8d5a1d06adcad8109000ab58c45a19fb21"
+    },
+    {
+      "path": "server/agent-event-processor.mjs",
+      "sha256": "4731448106c2e5717f925622dbf71a5f36fb29fc0498192cb2ea574b76ee1994"
     },
     {
       "path": "server/agent-events.mjs",
@@ -367,6 +375,10 @@
     {
       "path": "src/tools-view.ts",
       "sha256": "8bc9fb5e2798ef86bd33f8b331c63042aaf8196de6389c38a9cebac2b448cc32"
+    },
+    {
+      "path": "tests/agent-event-automation.test.mjs",
+      "sha256": "014c36774a65d9e40fbd5f917c1b0ace74a2beafc7eaae7c36b302a579b30289"
     },
     {
       "path": "tests/agent-events.test.mjs",

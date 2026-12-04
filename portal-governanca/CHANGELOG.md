@@ -1,3 +1,9 @@
+## 0.1.0-dev.116 — 04/12/2026
+
+- Completa a exportação do pacote com `server/agent-event-poller.mjs`, `server/agent-event-processor.mjs` e `tests/agent-event-automation.test.mjs`, arquivos já existentes na fonte e ausentes no pacote dev.115.
+- Preserva a correção owner-only do dev.115 para leitura do inventário sem cabeçalho `Origin`, mantendo a validação de origem nas gravações.
+- Corrige a falha de inicialização do pacote dev.115 causada pelo módulo `agent-event-processor.mjs` ausente na distribuição.
+
 ## 0.1.0-dev.115 — 04/12/2026
 
 - Corrige a autenticação da leitura do inventário owner-only: requisições GET same-origin podem chegar sem o cabeçalho `Origin`; a consulta de leitura agora aceita essa ausência somente quando chamada pela rota protegida de inventário.

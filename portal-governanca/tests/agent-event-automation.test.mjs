@@ -1,0 +1,102 @@
+import {describe,it,expect,vi,beforeEach,afterEach} from "vitest";
+import {mkdtemp,rm} from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import {createAgentJournal} from "../server/kanban-agent.mjs";
+import {createAgentEventPoller} from "../server/agent-event-poller.mjs";
+import {createAgentEventProcessor} from "../server/agent-event-processor.mjs";
+import {createGitHubClient} from "../server/github.mjs";
+import {createAgentKanbanSync,validateAgentEventSource} from "../server/agent-kanban-sync.mjs";
+
+const repo="mmcromero/portal-governanca";
+const payload=(overrides={})=>({protocol_version:"1.0",event_id:"11111111-2222-4333-8444-555555555555",
+ event_type:"inicio",project_id:"portal-governanca",agent_id:"agent-demo",task_id:"issue-17",
+ timestamp:"2026-12-04T08:00:00.000Z",summary:"Iniciando tarefa",deliverables:[],next_action:"Executar",...overrides});
+const source=(overrides={})=>({repository:repo,issueNumber:17,issueUrl:"https://github.com/"+repo+"/issues/17",
+ commentId:77,commentCreatedAt:"2026-12-04T08:00:00.000Z",authorLogin:"mmcromero",authorAssociation:"OWNER",...overrides});
+const commentEvent=(overrides={})=>{
+ const ticks=String.fromCharCode(96).repeat(3),comment={id:77,
+  body:"<!-- AGENT_PROTOCOL_EVENT -->\n"+ticks+"json\n"+JSON.stringify(payload())+"\n"+ticks+"\n<!-- /AGENT_PROTOCOL_EVENT -->",
+  author_association:"OWNER",created_at:"2026-12-04T08:00:00.000Z",user:{login:"mmcromero"}};
+ return{body:{repository:{full_name:repo},issue:{number:17,html_url:"https://github.com/"+repo+"/issues/17"},comment:{...comment,...overrides}}};
+};
+const response=(data,status=200,link="")=>({ok:status>=200&&status<300,status,json:async()=>data,headers:{get:name=>name.toLowerCase()==="link"?link:null}});
+
+describe("movimentação automática de eventos de agentes",()=>{
+ let dir,journal;
+ beforeEach(async()=>{dir=await mkdtemp(path.join(os.tmpdir(),"agent-auto-"));journal=createAgentJournal(dir);});
+ afterEach(async()=>{await rm(dir,{recursive:true,force:true});});
+
+ it("processa eventos no Portal sem depender do n8n e persiste o cursor",async()=>{
+  let first=true;const calls=[],processed=[];
+  const github={getRecentAgentComments:vi.fn(async args=>{calls.push(args);const events=first?[commentEvent()]:[];first=false;
+   return{checkedAt:"2026-12-04T08:01:00.000Z",events,eventCount:events.length,warnings:[]};})};
+  const poller=createAgentEventPoller({github,targets:[{projectId:"portal-governanca",repository:repo}],
+   processEvent:async(p,s)=>{processed.push({p,s});return{status:"recorded"};},journal,now:()=>new Date("2026-12-04T08:01:00.000Z")});
+  expect((await poller.runOnce()).status).toBe("ok");
+  expect(processed).toHaveLength(1);
+  expect(calls[0].repositories).toEqual([repo]);
+  expect((await poller.runOnce()).status).toBe("ok");
+  expect(calls[1].since).toBe("2026-12-04T07:56:00.000Z");
+ });
+
+ it("não avança o cursor quando o movimento é indeterminado",async()=>{
+  const calls=[],github={getRecentAgentComments:vi.fn(async args=>{calls.push(args);return{
+   checkedAt:"2026-12-04T08:02:00.000Z",events:[commentEvent()],eventCount:1,warnings:[]};})};
+  const processEvent=vi.fn().mockResolvedValueOnce({status:"indeterminate"}).mockResolvedValueOnce({status:"recorded"});
+  const poller=createAgentEventPoller({github,targets:[{projectId:"portal-governanca",repository:repo}],processEvent,journal,
+   now:()=>new Date("2026-12-04T08:02:00.000Z")});
+  expect((await poller.runOnce()).status).toBe("partial");
+  expect((await poller.runOnce()).status).toBe("ok");
+  expect(calls[1].since).toBe(calls[0].since);
+ });
+
+ it("deduplica entregas concorrentes do mesmo event_id",async()=>{
+  let release;const gate=new Promise(resolve=>{release=resolve;});
+  const ledger={hasEvent:vi.fn(async()=>false),append:vi.fn(async value=>value)};
+  const sync={sync:vi.fn(async()=>{await gate;return{status:"confirmed"};})};
+  const processor=createAgentEventProcessor({ledger,kanbanEventSync:sync});
+  const first=processor.process({payload:payload(),source:source()}),second=processor.process({payload:payload(),source:source()});
+  release();const results=await Promise.all([first,second]);
+  expect(sync.sync).toHaveBeenCalledOnce();expect(ledger.append).toHaveBeenCalledOnce();
+  expect(results[0].status).toBe("recorded");expect(results[1].status).toBe("recorded");
+ });
+
+ it("consulta somente o repositório permitido sem descoberta global",async()=>{
+  const comment={id:77,body:"<!-- AGENT_PROTOCOL_EVENT -->",author_association:"OWNER",
+   created_at:"2026-11-26T10:00:00Z",updated_at:"2026-11-26T10:00:00Z",
+   issue_url:"https://api.github.com/repos/"+repo+"/issues/17",html_url:"https://github.com/"+repo+"/issues/17#issuecomment-77",
+   user:{login:"mmcromero"}};
+  const fetchImpl=vi.fn(async input=>{const u=new URL(String(input));
+   if(u.pathname==="/repos/"+repo+"/issues/comments")return response([comment]);
+   if(u.pathname==="/repos/"+repo+"/issues/17")return response({number:17,title:"Issue 17",html_url:"https://github.com/"+repo+"/issues/17"});
+   return response({message:"Not Found"},404);
+  });
+  const client=createGitHubClient({token:"test-token",fetchImpl,now:()=>new Date("2026-11-26T10:05:00Z")});
+  const result=await client.getRecentAgentComments({since:"2026-11-26T09:55:00Z",repositories:[repo]});
+  expect(result.repositoryCount).toBe(1);expect(result.eventCount).toBe(1);
+  expect(fetchImpl.mock.calls.some(([input])=>new URL(String(input)).pathname==="/user/repos")).toBe(false);
+  await expect(client.getRecentAgentComments({repositories:["other/repo"]}))
+   .rejects.toMatchObject({code:"GITHUB_INVALID_AGENT_EVENT_REPOSITORIES",status:400});
+ });
+
+ it("move atualizacao e impedimento para colunas existentes",async()=>{
+  const board={id:"BOARD",columns:[{id:"TODO",name:"A fazer"},{id:"DOING",name:"Em execução"},
+   {id:"BLOCKED",name:"Impedido"},{id:"DONE",name:"Concluído"}],
+   items:[{id:"ITEM-17",kind:"issue",number:17,columnId:"TODO"}]};
+  const state={version:1,repoId:"REPO",operations:{}},calls=[];
+  const eventJournal={lock:async(id,fn)=>fn(state,async()=>{})};
+  const domain={dispatch:vi.fn(async(scope,operation,args)=>{
+   calls.push({operation,args});
+   if(operation==="get_board")return{status:"confirmed",board:structuredClone(board)};
+   if(operation==="move"){board.items[0].columnId=args.columnId;return{status:"confirmed"};}
+   throw Error("unexpected operation "+operation);
+  })};
+  const discoverProjects=async()=>({projects:[{id:"portal-governanca",repositories:[{fullName:repo,nodeId:"REPO"}]}]});
+  const sync=createAgentKanbanSync({allowedTargets:[{projectId:"portal-governanca",repository:repo}],discoverProjects,domain,eventJournal});
+  const updated=await sync.sync({event:{eventId:"11111111-2222-4333-8444-555555555555",eventType:"atualizacao",projectId:"portal-governanca",taskId:"issue-17"},source:validateAgentEventSource(source())});
+  expect(updated).toMatchObject({status:"confirmed",columnId:"DOING"});
+  const blocked=await sync.sync({event:{eventId:"22222222-3333-4444-8555-666666666666",eventType:"impedimento",projectId:"portal-governanca",taskId:"issue-17"},source:validateAgentEventSource(source({commentId:78,commentCreatedAt:"2026-12-04T08:01:00.000Z"}))});
+  expect(blocked).toMatchObject({status:"confirmed",columnId:"BLOCKED"});
+ });
+});
