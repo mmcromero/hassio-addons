@@ -1,3 +1,12 @@
+## 0.1.40-rc.1 — pronta para homologação (04/12/2026)
+
+- Imagem privada publicada: `ghcr.io/mmcromero/gerenciador-de-midias:0.1.40-rc.1`, índice `sha256:4cd7360911fe977739693c2a81059d449696f99a14c1a7bed55e94b87fd945ec`.
+- Código: desenvolvimento `fe3361c24a053bfb00367d2bad7c7fcc2c8a145e`; PR #38 incorporada à RC no merge `957a555556cb6ecdc79a669100c6d9ab765ceeaf`. Build offline ARM64/AMD64 PASS, 65 testes PASS.
+- Checkbox Autoplay desmarcado por padrão na barra superior do visualizador. Ao navegar por botões ou setas para um vídeo, inicia a reprodução; imagens não são reproduzidas. A abertura inicial não inicia o vídeo. Se o navegador bloquear, a interface orienta usar o controle do player. Estado válido enquanto a página estiver aberta.
+- **Pendente:** atualizar o Home Assistant e validar visualmente o autoplay no desktop/mobile. Issue #1 permanece aberta até o aceite do proprietário.
+
+---
+
 ## 0.1.39-rc.1 — instalada para homologação manual (04/12/2026)
 
 - Imagem privada `ghcr.io/mmcromero/gerenciador-de-midias:0.1.39-rc.1`, índice `sha256:cc04817a58714882cb631da77cc316cfe3907534a2518181a32ede6e11631857`.
@@ -28,7 +37,7 @@
 **Repositório:** `mmcromero/gerenciador-de-midias`  
 **Branch de código:** `release-candidate` · **Catálogo:** `main`  
 **Issue principal:** [#1 — INICIACAO-GERENCIADOR-MIDIAS-001](https://github.com/mmcromero/gerenciador-de-midias/issues/1)  
-**Estado atual (04/12/2026):** candidata `0.1.39-rc.1` publicada e instalada/iniciada no Home Assistant. `GET /health` e `GET /v2/libraries` retornam HTTP 200; HTML atualizado confirmado. Opções preservadas; sem alteração de mídias, classificações ou originais. Homologação visual manual desktop/mobile pendente.
+**Estado atual (04/12/2026):** candidata `0.1.40-rc.1` publicada no GHCR; atualização no Home Assistant pendente. A versão `0.1.39-rc.1` permanece instalada e funcional. Nenhuma mídia, classificação, credencial ou permissão foi alterada.
 
 ## Objetivo imediato
 

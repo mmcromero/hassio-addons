@@ -520,6 +520,13 @@ class GalleryStaticTests(unittest.TestCase):
                     self.assertIn('v.preload="metadata";v.muted=true;v.playsInline=true', body)
                     self.assertIn('function openViewer(item,list){pauseGalleryThumbs();clearViewerVideoCache();', body)
                     self.assertIn('if(view==="gallery")observeVideos()', body)
+                    self.assertIn('id="viewerAutoplay" type="checkbox"', body)
+                    self.assertIn('.viewer-autoplay{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:14px;cursor:pointer}', body)
+                    self.assertIn('viewerIndex=-1,viewerAutoplay=false;', body)
+                    self.assertIn('function showViewerItem(index,autoplay=false)', body)
+                    self.assertIn('const playRequest=player.play()', body)
+                    self.assertIn('function moveViewer(delta){if($("viewer").hidden)return;showViewerItem(viewerIndex+delta,viewerAutoplay)}', body)
+                    self.assertIn('$("viewerAutoplay").addEventListener("change",()=>{viewerAutoplay=$("viewerAutoplay").checked})', body)
             finally:
                 server.shutdown(); server.server_close(); thread.join(timeout=3)
 

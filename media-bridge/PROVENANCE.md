@@ -1,3 +1,15 @@
+## 0.1.40-rc.1 — autoplay opcional no visualizador (04/12/2026)
+
+- Código-fonte: `mmcromero/gerenciador-de-midias`, commit testado `fe3361c24a053bfb00367d2bad7c7fcc2c8a145e`; PR #38 incorporada à `release-candidate` no merge `957a555556cb6ecdc79a669100c6d9ab765ceeaf`. Os arquivos de execução `addon/` foram conferidos contra o commit usado no build; sem divergências.
+- Build OCI offline ARM64/AMD64: job `422c5dc0cffd46eda4c3473c3254cbca`, candidato `dfb71a78a6452e011e29bd835a6e13ff`, plano `f0144853e21f36176480b63abb9f60e2366f51fe3707dccb775427d696aeb072`; proveniência `passed`. Dockerfile executou `py_compile` e `python3 -m unittest -v`; 65 testes PASS.
+- Imagem privada publicada: `ghcr.io/mmcromero/gerenciador-de-midias:0.1.40-rc.1`; índice multiarch `sha256:4cd7360911fe977739693c2a81059d449696f99a14c1a7bed55e94b87fd945ec`.
+- Manifestos: AMD64 `sha256:c94aa0b4745ac45b4e5db0129aff51749758c1842b54fda1a531b91098cae126`; ARM64 `sha256:2526006bf8afb7ca0674a0398b95451ba53e46bf85b5931b35de9cf50c089796`. Provenance SHA-256 `f5deb7181eda0add768095e7c3788f4b280a2288970f52c1fbc927792dced4a3`.
+- Checkbox Autoplay desmarcado por padrão. Ao navegar por botão ou seta do teclado para um vídeo, inicia `play()` na mesma interação do usuário; imagens não são reproduzidas. A abertura inicial não dá play. Se o navegador bloquear, a interface orienta iniciar pelo controle do player. Preferência mantida apenas enquanto a página está aberta.
+- Mantidos visualizador quase fullscreen, pausa das miniaturas e antecipação limitada dos vídeos vizinhos. Nenhuma mídia, classificação, credencial ou permissão foi alterada.
+- Instalação no Home Assistant e aceite visual do proprietário ainda pendentes neste checkpoint.
+
+---
+
 ## 0.1.39-rc.1 — visualizador amplo e carregamento otimizado (04/12/2026)
 
 - Fonte do build: `mmcromero/gerenciador-de-midias`, branch `desenvolvimento`, commit `72f39b1bdde8c9c86e5819b2cbc6ba53cf5f499c`. Promovida pela PR #37 à branch `release-candidate`, merge commit `231164f44463c3e5d5f8ea3afef5f80cadd72d1a`. Os arquivos de execução em `addon/` foram conferidos contra o commit usado no build; a única diferença é o documento `addon/PROVENANCE.md`, fora da imagem.

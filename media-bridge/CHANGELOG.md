@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.40 — 2026-12-04
+- Adiciona checkbox Autoplay ao visualizador da Galeria, desligado por padrão.
+- Quando ativado, inicia a reprodução de vídeos ao navegar para outra mídia de vídeo por botões ou setas do teclado; imagens não são reproduzidas.
+- O primeiro vídeo aberto não inicia sozinho. O autoplay só é acionado por uma ação explícita de navegação, respeitando a política de reprodução do navegador.
+- Se o navegador bloquear a reprodução automática, informa o usuário para iniciar pelo controle do player.
+- Preferência mantida enquanto a página estiver aberta; não é persistida entre recargas.
+
 ## 0.1.39 — 2026-12-04
 - Expande a visualização da Galeria para quase toda a área útil da tela, mantendo os controles de fechar e navegar.
 - Pausa e cancela a geração de miniaturas de vídeo enquanto o visualizador está aberto, evitando concorrência com a reprodução.

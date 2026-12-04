@@ -1,3 +1,11 @@
+## 0.1.40 — Autoplay opcional na Galeria (04/12/2026)
+
+- Checkbox Autoplay na barra superior do visualizador, desligado por padrão.
+- Ao ativar, vídeos começam a reproduzir quando o usuário navega para eles usando os botões anterior/próxima ou as setas do teclado. Imagens continuam sem reprodução.
+- A abertura inicial do visualizador não inicia vídeo automaticamente. O acionamento ocorre na mesma interação explícita que troca a mídia, permitindo ao navegador reconhecer o gesto do usuário.
+- Se a política do navegador bloquear a reprodução, uma mensagem orienta iniciar pelo controle do vídeo. A preferência permanece somente enquanto a página está aberta; não é gravada no armazenamento local.
+- Mantidos o prefetch limitado de metadados, streaming HTTP Range e a liberação dos players vizinhos.
+
 ## 0.1.39 — Visualizador amplo e carregamento otimizado (04/12/2026)
 
 - Modal da Galeria ocupa praticamente toda a área útil da janela; a mídia usa o espaço restante com `object-fit: contain`, preservando proporção e controles.

@@ -1,5 +1,9 @@
 # Fábrica de Ideias - Gerenciador de Mídias
 
+## 0.1.40 — Autoplay opcional na Galeria
+
+A Galeria oferece um checkbox Autoplay, desligado por padrão. Quando ativado, vídeos iniciam ao navegar para eles por botões ou setas do teclado. O primeiro vídeo aberto não inicia automaticamente; a preferência vale enquanto a página estiver aberta.
+
 ## 0.1.39 — Visualizador amplo e carregamento otimizado
 
 A Galeria usa quase toda a tela para exibir a mídia. A geração de miniaturas pausa durante a visualização e o player antecipa metadados apenas das mídias vizinhas, sem baixar vídeos inteiros.
