@@ -1,13 +1,13 @@
 {
   "source_repository": "mmcromero/portal-governanca",
   "source_branch": "desenvolvimento",
-  "source_commit": "a3b21656eacf134152fe97aee83bf30399da6c71",
-  "candidate": "0.1.0-test.27",
+  "source_commit": "9e2f70200037931f6b169bd2f74fe3bac9179db6",
+  "candidate": "0.1.0-test.28",
   "export_method": "Git Data API; source blob identity",
-  "validation": "Pending Supervisor build on the target ARM64 Home Assistant. The build must run the complete Python suite and owner_panel_js_test.py, including the new regression that verifies owner-only administration remains available when the separate pilot gate is blocked by a recorded swap warning. Plan A unavailable: Forja discovery succeeds but onboarding returns registry_entry_limit and no project/recipe is registered; Plan B unavailable: installed Factory Runner HA rc.72 is read-only planning with execution/publication disabled. No PASS is claimed before the Supervisor build.",
+  "validation": "test.27 Supervisor build: owner_panel_js_test.py PASS, including OWNER_ADMIN_PANEL_INDEPENDENT_OF_PILOT=PASS; owner_ceremony_test.py PASS; namespace_admin_real_test.py PASS. The full build then failed in external_integration_test.py because its legacy simulated preflight returns None; the panel previously assumed a dict. test.28 now validates the preflight result and enables the independent owner-only path only for the valid OwnerAdminPreflight classifications NO_SWAP_OBSERVED or SWAP_DETECTED. Full Supervisor build and integration suite for test.28 pending; no PASS claimed.",
   "security_review": {
     "baseline_commit": "ea33b0ecfe90e1318b5bee7e9c8a9a20f43c04c8",
-    "method": "Focused review of the changed owner panel: the owner-only setup remains behind the Home Assistant Ingress principal, same-origin/Host validation, one-use CSRF nonce and the existing recovery-key proof. It uses the existing OwnerAdminPreflight, which accepts only a fresh, internally consistent memory sample and records SWAP_DETECTED as a warning. The synthetic OwnerPilotGate and consumer DirectRiskGate implementations are unchanged. No new listener, port, credential, grant or consumer was added. No full Gitleaks scan claimed."
+    "method": "Focused review of the changed owner panel: owner-only setup remains behind the Home Assistant Ingress principal, same-origin/Host validation, one-use CSRF nonce and existing recovery-key proof. The independent path is enabled only when OwnerAdminPreflight returns a validated classification (NO_SWAP_OBSERVED or SWAP_DETECTED); invalid/empty preflight results fail closed and retain the previous path. The synthetic OwnerPilotGate and consumer DirectRiskGate implementations are unchanged. No new listener, port, credential, grant or consumer was added. No full Gitleaks scan claimed."
   },
   "files": [
     {
@@ -61,8 +61,8 @@
     {
       "path": "CHANGELOG.md",
       "source_path": "addon-openbao/CHANGELOG.md",
-      "git_blob_sha": "174080413fa9ae77f52387fa559f6a2527df920f",
-      "size": 3852
+      "git_blob_sha": "96521179fefbaf366361439d2b47f0f0c2cb2258",
+      "size": 4182
     },
     {
       "path": "channel_test.py",
@@ -73,7 +73,7 @@
     {
       "path": "config.yaml",
       "source_path": "addon-openbao/config.yaml",
-      "git_blob_sha": "0771ec5002d41701ea95d48e9f84f6b149016679",
+      "git_blob_sha": "147a9d38615f30509b06312abc1bdb6b2dd1c0d6",
       "size": 949
     },
     {
@@ -367,8 +367,8 @@
     {
       "path": "owner_panel.py",
       "source_path": "addon-openbao/owner_panel.py",
-      "git_blob_sha": "45adb8d2dd342236d4ac0d66279b82af5c788c3c",
-      "size": 26051
+      "git_blob_sha": "b8e971ea2b479acadbe5a3be1eaa7bf401a1c6a0",
+      "size": 26323
     },
     {
       "path": "owner_pilot_gate.py",
@@ -439,7 +439,7 @@
     {
       "path": "README.md",
       "source_path": "addon-openbao/README.md",
-      "git_blob_sha": "9b398634878db281fbfbc144c2906df0680b016d",
+      "git_blob_sha": "02dd1cc6e8d696619ad288df87631937363b77ab",
       "size": 6821
     },
     {

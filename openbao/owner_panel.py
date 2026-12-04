@@ -181,7 +181,8 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
             memory_ok = True
             csrf = ""
             principal = self.principal()
-            admin_setup_pending = ceremony is not None and principal is not None and not ceremony.profiles.ready()
+            admin_setup_candidate = ceremony is not None and principal is not None and not ceremony.profiles.ready()
+            admin_setup_pending = False
             admin_preflight = None
             admin_preflight_ok = False
             if lock.acquire(blocking=False):
@@ -191,23 +192,26 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                         phase = state["phase"]
                         if state["initialized"] and not state["sealed"]:
                             recovery.readiness(active=True)
-                        # The synthetic consumer pilot has its own strict risk gate.
-                        # While owner-only credential administration is being prepared,
-                        # do not let that separate gate hide or mutate this ceremony.
-                        if (phase == "BOOTSTRAP_COMPLETE" and gate is not None and
-                                not admin_setup_pending and gate.allowed()):
-                            phase = "PILOT_AUTHORIZED"
                     except (OSError, ValueError, Failure) as exc:
                         phase = str(exc) if isinstance(exc, RecoveryError) else "STORAGE_UNAVAILABLE"
-                    if admin_setup_pending:
+                    if admin_setup_candidate:
                         try:
                             # This proportional preflight accepts a recorded swap warning
                             # for manual owner intake; it does not authorize pilot #21.
-                            admin_preflight = ceremony.preflight()
-                            admin_preflight_ok = True
+                            candidate = ceremony.preflight()
+                            if isinstance(candidate, dict) and candidate.get("state") in ("NO_SWAP_OBSERVED", "SWAP_DETECTED"):
+                                admin_preflight = candidate
+                                admin_preflight_ok = True
+                                admin_setup_pending = True
                         except (OSError, ValueError, Failure):
                             admin_preflight_ok = False
-                    elif gate is not None:
+                    # The synthetic consumer pilot has its own strict risk gate.
+                    # While a valid owner-only setup is pending, do not let that
+                    # separate gate hide or mutate this ceremony.
+                    if (phase == "BOOTSTRAP_COMPLETE" and gate is not None and
+                            not admin_setup_pending and gate.allowed()):
+                        phase = "PILOT_AUTHORIZED"
+                    if not admin_setup_pending and gate is not None:
                         try:
                             gate.preflight()
                         except RecoveryError:

@@ -1,3 +1,7 @@
+# 0.1.0-test.28
+- Mantém o fallback do painel para integrações de teste cujo preflight simulado não retorna classificação; somente o OwnerAdminPreflight válido ativa o fluxo manual independente do piloto.
+- Preserva a separação owner-only/piloto #21 e mantém fail-closed quando o preflight não fornece estado válido.
+
 # 0.1.0-test.27
 - Corrige o painel de recuperação para preparar a administração manual owner-only sem depender da autorização estrita do piloto #21.
 - Usa o preflight proporcional do cadastro manual: SWAP_DETECTED com amostra atual e incidente registrado gera aviso, não bloqueio.
