@@ -129,10 +129,26 @@ else
 fi
 # Remover aliases e token do shell antes de iniciar o BFF principal.
 unset SUPERVISOR_TOKEN HASSIO_TOKEN SUPERVISOR_API SUPERVISOR_READ_TOKEN
+# The staged consumer uses its own UID, root-owned code, private TLS files and no BFF environment.
+EMBEDDED_CONSUMER=/data/embedded-direct-consumer
+if [ -f "$EMBEDDED_CONSUMER/settings.json" ] && [ ! -L "$EMBEDDED_CONSUMER" ]; then
+  (
+    umask 077
+    ulimit -c 0
+    exec su-exec portal-consumer:portal-consumer env -i PATH=/usr/local/bin:/usr/bin:/bin \
+      node /app/server/direct-consumer-launcher.mjs --embedded
+  ) &
+fi
+# Monitor da Forja: opt-in sem segredo/URL nas opções. Perfil entregue pelo provisionador autorizado.
+FORJA_MONITOR_PROFILE=""
+if [ "$(jq -r '.forja_monitor_live_enabled == true' "$OPTIONS_FILE")" = true ]; then
+  FORJA_MONITOR_PROFILE="/data/forja-monitor/profile.json"
+fi
 # Whitelist explícita: Node principal nunca recebe credenciais do Supervisor.
 exec su-exec portal:portal env -i \
   PATH=/usr/local/bin:/usr/bin:/bin \
   NODE_ENV=production \
+  PORTAL_FORJA_MONITOR_CONFIG="$FORJA_MONITOR_PROFILE" \
   PORTAL_LIVE_DIRECT_QA="$LIVE_DIRECT_QA" \
   PORTAL_MODE=ingress \
   PORTAL_HOST=0.0.0.0 \
@@ -149,6 +165,7 @@ exec su-exec portal:portal env -i \
   PORTAL_GITHUB_CACHE_PATH="$CACHE_FILE" \
   PORTAL_CREDENTIAL_ADMIN_ENABLED="$CREDENTIAL_ADMIN_ENABLED" \
   PORTAL_CREDENTIAL_ADMIN_DIRECTORY="$CREDENTIAL_ADMIN_DIRECTORY" \
+  PORTAL_EXTERNAL_PROFILE_ADMIN_DIRECTORY=/data/external-profile-admin \
   PORTAL_KANBAN_DIRECT_ENABLED="$KANBAN_DIRECT_ENABLED" \
   PORTAL_KANBAN_MCP_MANAGED_GRANTS="$KANBAN_MCP_MANAGED_GRANTS" \
   PORTAL_KANBAN_MCP_TLS_ENABLED="$KANBAN_MCP_TLS_ENABLED" \

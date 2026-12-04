@@ -1,12 +1,12 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.107",
+  "addon_version": "0.1.0-dev.108",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "f65016b3390f1842fc5f1ce5216c873b2940a0fd",
+  "source_commit": "5f5405a0bf04c451b5c023808d54950da50549d6",
   "source_worktree": {
     "state": "not_applicable_git_tree",
     "status_entries": [],
-    "fingerprint_sha256": "5e1a48d20f893bcf263a1861f0254d557187f036c3345318f628c53944fd35e2"
+    "fingerprint_sha256": "d74d5afa0fb17067ea9623a00aadf96c2999d702ceb918b122b4fbd5d412d038"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -17,16 +17,16 @@
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
   "npm_lockfile_sha256": "2c718fdc36e7e124b0685de51fd8171559f0b6ac5a5b1a906fd1ed677a25193c",
-  "package_manifest_sha256": "9af01db9acca8f8cce562a5b806f15aaf7707fae8212df4848e7725e60ead2e2",
-  "build_strategy": "Supervisor ARM64 multi-stage contingency: exact dev.106 base plus scoped GitHub fix, Forja ARM64 correction component qualified at 3f0f2d7; full scoped package built and tested by Supervisor",
+  "package_manifest_sha256": "da03462ebeb59296d888683df975dc3132542016e8bd03019c39f139344f0e53",
+  "build_strategy": "Supervisor ARM64 multi-stage build: npm ci + npm test + npm run build on Raspberry Pi; Forja build investigated separately and not used for this qualification.",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "b61a31d5dcbbcf643a64e7c174fff056d8581f05c150a66179872c6a4bee609c"
+      "sha256": "2555f6a116461d7351475d98cad631b9222ee1d094cc373eef7137766346bbc5"
     },
     {
       "path": "config.yaml",
-      "sha256": "6548444e83afee162d44591896786ab97ae87cf39bd8c7e00c6699cd79899cf0"
+      "sha256": "26f85fcd8ff04714618d9b85b8763f1f33e6e8b568b704c0dd1bfc592d20acfb"
     },
     {
       "path": "config/design-system.lock.json",
@@ -42,7 +42,7 @@
     },
     {
       "path": "Dockerfile",
-      "sha256": "1485eebcd1da2c3a9567ca5880c5280ecbfc94ff216829e25b4337730d281220"
+      "sha256": "5a68a026f6414fd1a3b6eb6e15769edf3a66ceca172d26fd1a4a74571d3af707"
     },
     {
       "path": "icon.png",
@@ -70,19 +70,31 @@
     },
     {
       "path": "README.md",
-      "sha256": "f649195efdc39e489e231e271a9ce58a7f6caa6684f8c59e13aeb22d25a1faf6"
+      "sha256": "4fb167db7c0153605c9baecca2eec0e616a2a27bb34fee3efd5973d634511709"
     },
     {
       "path": "run.sh",
-      "sha256": "9ae4f19fa79533b132976687f33532b70969a40466d2a20b8610b580e20de30e"
+      "sha256": "a76e3cac841edd215199c7957a0ae8a609835bbaaa3fd29436cbe8dae9570b24"
     },
     {
       "path": "scripts/direct-kanban-stdio.mjs",
-      "sha256": "a604b7c98e128ce2b384c7cce85094228b7af8922889824e4b167d118560ac28"
+      "sha256": "b4777d2dc79e18241088db43978f32dd977f8bd7af5ec17613c074a20b11cbbc"
     },
     {
       "path": "scripts/package-addon.mjs",
       "sha256": "4b8c62603c7621ccde4022a50fd6c1ff1e7850e489b808a05e6547ec0f404618"
+    },
+    {
+      "path": "scripts/qa-forja-monitor-live.mjs",
+      "sha256": "41068f8f578646597e79b90c1a37bc7a1f0e5433e63a6ef6f3e9259bfc9cd4f0"
+    },
+    {
+      "path": "scripts/qa-forja-monitor.mjs",
+      "sha256": "708444a99b480adc771fb4a0ff5005772e0173face5052956cbba1e63e364da6"
+    },
+    {
+      "path": "scripts/qa-forja-workflows.mjs",
+      "sha256": "7741135c0dc2debd669dcc976357493ee83f9611af32f31b26974ac8226a9c3d"
     },
     {
       "path": "scripts/update-design-system.mjs",
@@ -97,12 +109,20 @@
       "sha256": "639ef18ea29e223d92d3181c4ecef8965fe317fea4d51e02ce7118fd3fcdac9b"
     },
     {
+      "path": "server/chatgpt-kanban-gateway.mjs",
+      "sha256": "7a650b69bdfd6a62f86af28b3c64b674e1ebbc87dab3b148b7b4ef302faa3437"
+    },
+    {
       "path": "server/credential-admin.mjs",
-      "sha256": "c3cac8b119ceb1bb5484c9a4bde65c1a2f77210b6e54c1544f9bb8b02578508c"
+      "sha256": "8d09a5cda68aeaf943350f1224428159913cf8fb7a82194e69c8e48ff7d20f14"
     },
     {
       "path": "server/credential-catalog.mjs",
       "sha256": "440fe9b243f463bb3395985c29ae4e8eebcf69a703e1eb8d925f8040bad6c723"
+    },
+    {
+      "path": "server/credential-http-client.mjs",
+      "sha256": "44544681025e5d43f9807558a31d5bb99f00d3f3be8e418a56450ace9730d6a6"
     },
     {
       "path": "server/credential-identity-prepare.sh",
@@ -114,7 +134,7 @@
     },
     {
       "path": "server/direct-consumer-launcher.mjs",
-      "sha256": "e8c427fda5699b6d6f15e47e6a907ce9a0fcdd70b70496c8469a7321136f007a"
+      "sha256": "84d2fea9f62453728099fcea94232e42bcb537bd1237b5e67f988e50be430eea"
     },
     {
       "path": "server/direct-consumer-service.mjs",
@@ -129,28 +149,72 @@
       "sha256": "1a10c1b78f67122f848ab9de82834afa14d74d26ab81e2bb4418c66ec3e7f394"
     },
     {
+      "path": "server/external-credential-client.mjs",
+      "sha256": "e19f7f5b591db7b1a702e28b759cd041987891d0ea5cddabfec01c8f192209b1"
+    },
+    {
+      "path": "server/external-profile-admin.mjs",
+      "sha256": "2c142c53de0f844259e342a6c0c8bc45624bcb894cc36225ece5a115a4d0d2b1"
+    },
+    {
+      "path": "server/forja-monitor-live.mjs",
+      "sha256": "bd2f8bdae0012ecd89802360aed8e12d698dde8c12d6a7ef3064839d792d0808"
+    },
+    {
+      "path": "server/forja-monitor.fixtures.json",
+      "sha256": "b9ab37198100a6451862be0119cf2768b3d04215dfc1615baf9064bbba031afe"
+    },
+    {
+      "path": "server/forja-monitor.mjs",
+      "sha256": "969e5eba0027e0c057fe0dd0c0750d0a4c9db0474a5f912ab8d3cd7fec7538f1"
+    },
+    {
+      "path": "server/forja-monitor.openapi.json",
+      "sha256": "612c52c0e664b278612feb8bef847bbb9b2af97164afd4f394b57bd32bcf8277"
+    },
+    {
+      "path": "server/forja-monitor.workflows.json",
+      "sha256": "b4ef40e46c7a0d2fff8265e71c393395611d2672ae780353a304b654ea037858"
+    },
+    {
+      "path": "server/forja-workflows.mjs",
+      "sha256": "a8624c5be6d3c478d4216641bc56775e32b3780516c3200d85bff97882cb2a53"
+    },
+    {
       "path": "server/github.mjs",
       "sha256": "d8c44c887c42516360cc283afd4057b00eeda7cf5824bd24248131bcfcab36e0"
     },
     {
       "path": "server/index.mjs",
-      "sha256": "6f01d55fa47139c0ab5d17c90731db5605daecbe547d26126c8935a6e6dcd37c"
+      "sha256": "f4605f4168b52d8bcaf5547dcdc7c3afef08df319e8badc9d3d591b9b8f45001"
     },
     {
       "path": "server/ingress.mjs",
-      "sha256": "18a7045504a4ab8fd34212ec301c20282c45b969246545ddcde5a5ca78a48648"
+      "sha256": "76a1a2762c734b2bd38d7420d5df292858031307e21ff81702f78c21f80b636e"
+    },
+    {
+      "path": "server/isolated-kanban-preflight.mjs",
+      "sha256": "a2a7a27cf97b9027d51c00cb3514fe65555d375965b381f8c7f0d75548dc2531"
+    },
+    {
+      "path": "server/isolated-kanban.mjs",
+      "sha256": "14c2f0afe7f6de57a731dc86e51fbd3f8f83ce6e35f7d1caf97f42227ab75c1f"
     },
     {
       "path": "server/kanban-agent.mjs",
-      "sha256": "ea35f3d57913fcc6ff57d8b6a88c8dd0e952df2680cc62a9f0a81e9f95d353ec"
+      "sha256": "e0adf346dc0c7265c7e493e4e0ff4f46965ec77642eef839da8b43832781e4d2"
     },
     {
       "path": "server/kanban-mcp.mjs",
       "sha256": "a52d69d86c258427985aded037a1b6b36d72436103b6f9ddef7dd8d903fe0865"
     },
     {
+      "path": "server/kanban-qualification.mjs",
+      "sha256": "a1e78d7432bdb91d1a2e4966d58bfcf250168b060be71a9039d98deda2157cee"
+    },
+    {
       "path": "server/kanban.mjs",
-      "sha256": "78de9ad7088bff2dafd6050ccd6c6f30ac414a64ad6c090edc63ec3c2a21b578"
+      "sha256": "bc8d77b63552300715b285e52a261e261f500ed1b0e815f0c6279c524a2e876a"
     },
     {
       "path": "server/ledger.mjs",
@@ -194,11 +258,15 @@
     },
     {
       "path": "src/api/client.ts",
-      "sha256": "0ae561804e9fb60e680c2e45da64edcaf762ed40cb4187a8d8f46c5bb3ca400b"
+      "sha256": "cbcb945eeba136bae80712b960a783bcbd0346448d68682b658d80f0c06c3088"
     },
     {
       "path": "src/credential-catalog.ts",
-      "sha256": "06fcf1eba58085f06f37158507a30d3ebac1ada29454339bd7fb7dab592d6d3f"
+      "sha256": "17e1d60bb47b2fdcd2fda9abdbc7b1a5d04f8782ae3793c209f7be5eaa3a7ea5"
+    },
+    {
+      "path": "src/credential-operations.ts",
+      "sha256": "d535fc0b8cc34ea414cc51c9c74181ff0583b0766cf96666ba196a3c7232f438"
     },
     {
       "path": "src/data/project-resources.ts",
@@ -207,6 +275,18 @@
     {
       "path": "src/data/projects.ts",
       "sha256": "dd53e1bcfc9e0e4ea9bb9f90360eaa1ae58bb2050edec932047fbb2bbb40e7b7"
+    },
+    {
+      "path": "src/external-profiles.ts",
+      "sha256": "cde1c660193de776aba6ef83f8d63455088c31e293f85ad5776b807654b361b4"
+    },
+    {
+      "path": "src/forja-monitor.css",
+      "sha256": "8cfdc79590f3b78fdd51ca0dc42a58761ce8d5388eca73088d1df0e039ab346e"
+    },
+    {
+      "path": "src/forja-monitor.ts",
+      "sha256": "29688af2379a61aa3a8b093389b291daae6d374105091ed5518dcda5c5325033"
     },
     {
       "path": "src/kanban-api.ts",
@@ -218,7 +298,7 @@
     },
     {
       "path": "src/main.ts",
-      "sha256": "40b885f1dd9685309e23b7e9448009144208f9e86ab533a9894914169754e5e0"
+      "sha256": "35a34054170f8356fc578a27040be6bedce4b1df2d6da481b7031b20739c2b3c"
     },
     {
       "path": "src/project-age.ts",
@@ -238,7 +318,7 @@
     },
     {
       "path": "src/project-navigation.ts",
-      "sha256": "579f20d40ad7fd9329dc906c85e2d36bee88fff1c93fbca3c76eabcdbe447001"
+      "sha256": "588c0731e7fa39e2f9914f43fae7a5214831a3b1488878dcabdcfb1ebd0a2122"
     },
     {
       "path": "src/project-status.ts",
@@ -266,7 +346,7 @@
     },
     {
       "path": "tests/build-architecture.test.mjs",
-      "sha256": "b2c2a5684690e0b5cd628d63eece5d03c62f6269d619efab22699191f1194cf2"
+      "sha256": "96ddcfb9dd07109fc51de21a2564f61b3f75649650a88697959e8340d04cb334"
     },
     {
       "path": "tests/build-evidence.test.mjs",
@@ -281,6 +361,10 @@
       "sha256": "cfc1b877e41a6fceec6cd7cf1fe1606fbe21712b0d2bc1413a843017ed046b02"
     },
     {
+      "path": "tests/credential-operations.test.ts",
+      "sha256": "468a993aab06d44e4185e37dce6d80a10f46a75623654e98875f5c5a04d69350"
+    },
+    {
       "path": "tests/credential-proof.test.mjs",
       "sha256": "61ad1a30f2a2326f7803e1d220bb8dad9212aacc9df73b193cefeacec90bf455"
     },
@@ -290,11 +374,27 @@
     },
     {
       "path": "tests/direct-consumer.test.mjs",
-      "sha256": "4420f5c46ef0ed68e9ded4ed590c579aba8d3c051fcb61aeb464bd44c9957174"
+      "sha256": "a40b1b057da431a8dadc80a37e906317ae151a116c3e98114a8a9fd53b34715d"
     },
     {
       "path": "tests/direct-pilot.test.mjs",
       "sha256": "a1d84d7d9690b72c6571797dcff336c9ab40049950a62345ad63ce3473c663ab"
+    },
+    {
+      "path": "tests/external-profile-admin.test.mjs",
+      "sha256": "6501163f213e6abcd2f8517c92717825ee2127de3ad4ca88f22de6a0334394bd"
+    },
+    {
+      "path": "tests/external-profiles-view.test.ts",
+      "sha256": "8c6c938aacb53f724217a939d994141b4c85ca126b036fda4ce19ac40f1dc4b4"
+    },
+    {
+      "path": "tests/forja-monitor-native.test.mjs",
+      "sha256": "f4f3c7489f449ffefd46bab2cab0f6d0ab4935a1543cfd8f8e59c7e8e41212b5"
+    },
+    {
+      "path": "tests/forja-monitor.test.mjs",
+      "sha256": "302a642c01e266a3b4936f5bf0d05e4ce8ac27bf868d08ab8fb9d8d2efb8bbdb"
     },
     {
       "path": "tests/github-timeline.test.mjs",
@@ -313,8 +413,16 @@
       "sha256": "8e44d8404455ef78308d335a774fdfb4d76de170a3f4754b36e52e33d599307a"
     },
     {
+      "path": "tests/isolated-kanban.test.mjs",
+      "sha256": "9e65e9502d77f8d850834a912819b23cc317b216544faaa3db79de235be6ea49"
+    },
+    {
       "path": "tests/kanban-agent-adapter.test.mjs",
-      "sha256": "e31add3de1481ba915e8753745b95729997ddbc3804fa69513d1075572b7f7e8"
+      "sha256": "3199e93f3c58df817369343a6c0c5e60b6e60916043310e9628c5259f49c4c10"
+    },
+    {
+      "path": "tests/kanban-agent-restart.test.mjs",
+      "sha256": "cdca5ff36004d2da5b8c51bf441274356a91d5d20b8c07af26ffc7ba8825c72a"
     },
     {
       "path": "tests/kanban-agent.test.mjs",
@@ -327,6 +435,10 @@
     {
       "path": "tests/kanban-order.test.mjs",
       "sha256": "81d412c3a3283024c0b36987f150bfbc68be8c22f06877ca0b0dabfd3011e256"
+    },
+    {
+      "path": "tests/kanban-qualification.test.mjs",
+      "sha256": "5d851b304a5ee8fd10a2a4aec84e68f354cbcd7707d795dfc4d0dda00d64e17d"
     },
     {
       "path": "tests/kanban.test.mjs",
@@ -370,7 +482,7 @@
     },
     {
       "path": "tests/project-navigation.test.mjs",
-      "sha256": "bbc1bec54849a3681463933b12fb8b3039d3113f8b5b2f5df94fa5e48702bdf8"
+      "sha256": "446fa56b36e33c74febf45b1acc435275b4d61fada223aad124b44e5a9299217"
     },
     {
       "path": "tests/project-status.test.mjs",
@@ -521,640 +633,5 @@
       "sha256": "5004a1cfd3bad6346e04979f8ffc58cb8e769283dba4705edf32e3438a9e3ae3"
     }
   ],
-  "git_blob_inventory": [
-    {
-      "path": "CHANGELOG.md",
-      "git_blob_sha": "042028b9f9e1f287f48cebf8c9ec26b1902f73f8",
-      "size": 38088
-    },
-    {
-      "path": "config.yaml",
-      "git_blob_sha": "59491675aa93adfd1ee146d556ff9c592a7855ed",
-      "size": 1728
-    },
-    {
-      "path": "config/design-system.lock.json",
-      "git_blob_sha": "31fee647c5faf4f16164e09d180fbb374ee3e4fe",
-      "size": 567
-    },
-    {
-      "path": "config/home-assistant-addons.json",
-      "git_blob_sha": "4b6ff82c74b57ded5fc641928793f3d3e5b30a7a",
-      "size": 1704
-    },
-    {
-      "path": "config/portfolio.json",
-      "git_blob_sha": "a721363f7077d6c343c2df5c10ecc824e2720629",
-      "size": 155
-    },
-    {
-      "path": "Dockerfile",
-      "git_blob_sha": "202fb2919344748d930f320ff32a181f73216edd",
-      "size": 3006
-    },
-    {
-      "path": "icon.png",
-      "git_blob_sha": "a0fdd10938db1b6a65aa60469e83ed1c7c9bd33a",
-      "size": 111228
-    },
-    {
-      "path": "index.html",
-      "git_blob_sha": "e5bc9440db9e9991b33d2adbb907929eaf06ed9a",
-      "size": 326
-    },
-    {
-      "path": "logo.png",
-      "git_blob_sha": "7e500016222b0a5bf395be8ed17447edeb3e2af9",
-      "size": 194750
-    },
-    {
-      "path": "package-lock.json",
-      "git_blob_sha": "d49accb19cdfef06abaaab950322952649e1b79d",
-      "size": 66415
-    },
-    {
-      "path": "package.json",
-      "git_blob_sha": "63bc8c5f5a1fa18c0f7e6a45cf1434f3519b92db",
-      "size": 1180
-    },
-    {
-      "path": "public/brand-icon.png",
-      "git_blob_sha": "a0fdd10938db1b6a65aa60469e83ed1c7c9bd33a",
-      "size": 111228
-    },
-    {
-      "path": "README.md",
-      "git_blob_sha": "f66684a6b9f577a672f214aa92f22ac98ba93ce7",
-      "size": 3617
-    },
-    {
-      "path": "run.sh",
-      "git_blob_sha": "fe86b199a03f93b0b5978c2f730810a62de07bc1",
-      "size": 8476
-    },
-    {
-      "path": "scripts/direct-kanban-stdio.mjs",
-      "git_blob_sha": "93f1f2b9356ac94658b9a03900df0c761cee4455",
-      "size": 5294
-    },
-    {
-      "path": "scripts/package-addon.mjs",
-      "git_blob_sha": "362ab256ccae47d10118e29e50d86c4db6404009",
-      "size": 5834
-    },
-    {
-      "path": "scripts/update-design-system.mjs",
-      "git_blob_sha": "7b83a89b86bd422c69e997f5450188443396f638",
-      "size": 5091
-    },
-    {
-      "path": "server/agent-events.mjs",
-      "git_blob_sha": "6a752b47ee877e07a6a944594599e53669ec8513",
-      "size": 820
-    },
-    {
-      "path": "server/build-evidence.mjs",
-      "git_blob_sha": "dbf9dcf8e3cf44b749df0cfd20fd280575f147dd",
-      "size": 5762
-    },
-    {
-      "path": "server/credential-admin.mjs",
-      "git_blob_sha": "b2c9a73e6d992d780e8861121688a6ab1a4d45e0",
-      "size": 4434
-    },
-    {
-      "path": "server/credential-catalog.mjs",
-      "git_blob_sha": "87263c423e68289e53dafea667d15a7a39d70ca3",
-      "size": 11311
-    },
-    {
-      "path": "server/credential-identity-prepare.sh",
-      "git_blob_sha": "f547d067cefeb405431802a24a06875b93517fb1",
-      "size": 2962
-    },
-    {
-      "path": "server/credential-proof.mjs",
-      "git_blob_sha": "b144e71f4f0115463b934dfcb20eab9b3853f9d6",
-      "size": 2183
-    },
-    {
-      "path": "server/direct-consumer-launcher.mjs",
-      "git_blob_sha": "14fe3ea513678ced07b0e55ee2d341372f9e7eb3",
-      "size": 4382
-    },
-    {
-      "path": "server/direct-consumer-service.mjs",
-      "git_blob_sha": "370232ddf904945a546713922517a14d01926262",
-      "size": 4354
-    },
-    {
-      "path": "server/direct-consumer.mjs",
-      "git_blob_sha": "69f690c072402c5b39d076205fab92142e6a9f66",
-      "size": 3027
-    },
-    {
-      "path": "server/direct-pilot.mjs",
-      "git_blob_sha": "6b37c2b5c44ec1b3531d39da94f864158ba000bd",
-      "size": 1170
-    },
-    {
-      "path": "server/github.mjs",
-      "git_blob_sha": "441465bd383ebc83b3a545d9b7a3a1223eb41299",
-      "size": 46709
-    },
-    {
-      "path": "server/index.mjs",
-      "git_blob_sha": "4381dbad151f09b81c5cccf12bbbac58cf8a8b0d",
-      "size": 45592
-    },
-    {
-      "path": "server/ingress.mjs",
-      "git_blob_sha": "e5f189bf47ca097971df8f220cd1be3a64ae64ff",
-      "size": 3188
-    },
-    {
-      "path": "server/kanban-agent.mjs",
-      "git_blob_sha": "aa532af5cf776c22d6feb727ccfb6435122d482b",
-      "size": 17392
-    },
-    {
-      "path": "server/kanban-mcp.mjs",
-      "git_blob_sha": "916c19a012c17df1173c4b9b8c1df89792448f94",
-      "size": 6333
-    },
-    {
-      "path": "server/kanban.mjs",
-      "git_blob_sha": "94b9bba781ba8cce00e1ece5c9b1fd909e9a9539",
-      "size": 42990
-    },
-    {
-      "path": "server/ledger.mjs",
-      "git_blob_sha": "4ec5ba24af96058250d1f138a9c9e29ab1b55175",
-      "size": 15229
-    },
-    {
-      "path": "server/live-direct-qa.mjs",
-      "git_blob_sha": "7717356dc219deb63fa566466ac786b5c4afc39a",
-      "size": 7329
-    },
-    {
-      "path": "server/n8n.mjs",
-      "git_blob_sha": "dadbfc112ffe17809262dcd427d2a8b32c72b33a",
-      "size": 5130
-    },
-    {
-      "path": "server/owner-pilot-prepare.mjs",
-      "git_blob_sha": "af16f7728862411e1967f42cf80468e8884d62e1",
-      "size": 4207
-    },
-    {
-      "path": "server/portfolio-cache.mjs",
-      "git_blob_sha": "722ef072b35949f305a6574f779a3a7c02b62f0a",
-      "size": 3618
-    },
-    {
-      "path": "server/qa-channel-probe.mjs",
-      "git_blob_sha": "06136b1c52689d3463c814dda82ba16b81863827",
-      "size": 3165
-    },
-    {
-      "path": "server/runner-bridge.mjs",
-      "git_blob_sha": "459083ea9e72add801258551810223aa5b4b6c88",
-      "size": 2433
-    },
-    {
-      "path": "server/supervisor-bridge.mjs",
-      "git_blob_sha": "88c667b3c970645f31f06fe8e21e45a0160c9fd5",
-      "size": 3186
-    },
-    {
-      "path": "server/supervisor-data.mjs",
-      "git_blob_sha": "815ebab23ee84d3605d658d7ecd16f3f16a524ad",
-      "size": 942
-    },
-    {
-      "path": "server/tool-registry.mjs",
-      "git_blob_sha": "85cc4e83c638b017da19a06779df30e1f9acf3fd",
-      "size": 1745
-    },
-    {
-      "path": "src/api/client.ts",
-      "git_blob_sha": "b051ca90742c55cc3a799fc7e039656e5cbcc64f",
-      "size": 15098
-    },
-    {
-      "path": "src/credential-catalog.ts",
-      "git_blob_sha": "a0ab07c9b942fb84045e95b44cb9a0fd84e20b99",
-      "size": 16396
-    },
-    {
-      "path": "src/data/project-resources.ts",
-      "git_blob_sha": "4fec7d2f7c9b94ebdc1c108762cb929575f52639",
-      "size": 2117
-    },
-    {
-      "path": "src/data/projects.ts",
-      "git_blob_sha": "0c7d04a7483e1bbabfe0837b5dcaca6da3f39a58",
-      "size": 291
-    },
-    {
-      "path": "src/kanban-api.ts",
-      "git_blob_sha": "cf705d1f2223c29ac79ef8c59c7119c3a844021d",
-      "size": 4929
-    },
-    {
-      "path": "src/kanban-order.ts",
-      "git_blob_sha": "0b0bcf06e782427f87d582b55e194c0f6d57ad33",
-      "size": 1059
-    },
-    {
-      "path": "src/main.ts",
-      "git_blob_sha": "c0bc9008e99e3aaad603154b0b6b22ed0a3d0e7f",
-      "size": 120606
-    },
-    {
-      "path": "src/project-age.ts",
-      "git_blob_sha": "6ecf3b21d67ef5f879523de1b496dff049af92e5",
-      "size": 1521
-    },
-    {
-      "path": "src/project-chat-link.ts",
-      "git_blob_sha": "3d5b54867a4e22dd87650e83011ec4b498fb0db9",
-      "size": 5879
-    },
-    {
-      "path": "src/project-kanban.css",
-      "git_blob_sha": "1542ce7d8daab6dad52e25d9304885db39305775",
-      "size": 11954
-    },
-    {
-      "path": "src/project-kanban.ts",
-      "git_blob_sha": "ddaac45637ab26d2313a6c136e56eef06ba611b0",
-      "size": 31915
-    },
-    {
-      "path": "src/project-navigation.ts",
-      "git_blob_sha": "77f028520eb8c52036083ebfe710e3b8852ba1b9",
-      "size": 3008
-    },
-    {
-      "path": "src/project-status.ts",
-      "git_blob_sha": "566f07d9b8b267d8214d76c6f24eb94784d098ac",
-      "size": 5053
-    },
-    {
-      "path": "src/record-views.ts",
-      "git_blob_sha": "a957161a4a946d8649b4b47fe69f266eeeb23b74",
-      "size": 1393
-    },
-    {
-      "path": "src/repository-catalog-order.ts",
-      "git_blob_sha": "07e09f515cfda4f04a1c75a4cef1fe8861175378",
-      "size": 547
-    },
-    {
-      "path": "src/styles.css",
-      "git_blob_sha": "81fd06e7463eb77291a323359d10e01a0ab8ab4b",
-      "size": 36822
-    },
-    {
-      "path": "src/tools-view.ts",
-      "git_blob_sha": "ed06a6ddd20cd8b8f521a1fbefb41346c3c481ab",
-      "size": 7384
-    },
-    {
-      "path": "tests/agent-events.test.mjs",
-      "git_blob_sha": "f78171d5f0cb13a553d10eacbdec1027a425e913",
-      "size": 4862
-    },
-    {
-      "path": "tests/build-architecture.test.mjs",
-      "git_blob_sha": "8edde039b48eb7ea149bd47ff58c7fed745ba602",
-      "size": 10147
-    },
-    {
-      "path": "tests/build-evidence.test.mjs",
-      "git_blob_sha": "686444cfa87332fe249b2e63c164e3a26e73f664",
-      "size": 2099
-    },
-    {
-      "path": "tests/credential-catalog-view.test.mjs",
-      "git_blob_sha": "2bbf0ddbe994c152fdf15699ece896f18263ac89",
-      "size": 2814
-    },
-    {
-      "path": "tests/credential-catalog.test.mjs",
-      "git_blob_sha": "55112f1451589d50ca9d9927c173099ca6f7e034",
-      "size": 5759
-    },
-    {
-      "path": "tests/credential-proof.test.mjs",
-      "git_blob_sha": "1adbdc3f4ee9b140bcbb994fa0b05693643c33b2",
-      "size": 1360
-    },
-    {
-      "path": "tests/design-system-snapshot.test.mjs",
-      "git_blob_sha": "b688a0940a8f2ba8c423b161724627b9c037fb57",
-      "size": 1584
-    },
-    {
-      "path": "tests/direct-consumer.test.mjs",
-      "git_blob_sha": "064dec5fbeb84c6897d141665e3409fa10e2e3ac",
-      "size": 1845
-    },
-    {
-      "path": "tests/direct-pilot.test.mjs",
-      "git_blob_sha": "c5079990de93ed652d7ffa6a7b3ab30449028d4b",
-      "size": 1197
-    },
-    {
-      "path": "tests/github-timeline.test.mjs",
-      "git_blob_sha": "fbb2e8b3941b595210d80a290178b52dcb1d828f",
-      "size": 8410
-    },
-    {
-      "path": "tests/github.test.mjs",
-      "git_blob_sha": "8bd88fdc72a884606c2bc656e68071c83a8520a6",
-      "size": 33208
-    },
-    {
-      "path": "tests/ingress.test.mjs",
-      "git_blob_sha": "8a8fbfedac8223b3025f48f815ccab3ef48e026d",
-      "size": 3619
-    },
-    {
-      "path": "tests/initial-loading-overlay.test.mjs",
-      "git_blob_sha": "01ee63ae6ef8623d494a5b7a1b2af44803a98c53",
-      "size": 2340
-    },
-    {
-      "path": "tests/kanban-agent-adapter.test.mjs",
-      "git_blob_sha": "87dce0dd83c277461916eb7ac680e8633ea0f289",
-      "size": 3476
-    },
-    {
-      "path": "tests/kanban-agent.test.mjs",
-      "git_blob_sha": "194fe285a611593f84ddfae8dac69734e779bf4c",
-      "size": 8465
-    },
-    {
-      "path": "tests/kanban-mcp.test.mjs",
-      "git_blob_sha": "1f84bf4b18975370f815a3525f981c630d090626",
-      "size": 6225
-    },
-    {
-      "path": "tests/kanban-order.test.mjs",
-      "git_blob_sha": "45b97b34c61686458de54478fee7a95b9173538c",
-      "size": 1278
-    },
-    {
-      "path": "tests/kanban.test.mjs",
-      "git_blob_sha": "3f033d86095d8820c9bb6ca671aa9873ce9c6fee",
-      "size": 23903
-    },
-    {
-      "path": "tests/layout.test.mjs",
-      "git_blob_sha": "fba063a1f89b59ab29feca630dc6fac55339b8f3",
-      "size": 6956
-    },
-    {
-      "path": "tests/ledger.test.mjs",
-      "git_blob_sha": "66872aa2a3e9dbbb65d8bec24ebda4048d96ef4f",
-      "size": 8854
-    },
-    {
-      "path": "tests/n8n.test.mjs",
-      "git_blob_sha": "7a87478b9218986be063d4f0e8eaf56926f60ede",
-      "size": 3517
-    },
-    {
-      "path": "tests/p0-kanban-credential.test.mjs",
-      "git_blob_sha": "b8129d77f98311fd81c95353a601598d61a3a3af",
-      "size": 6078
-    },
-    {
-      "path": "tests/portfolio-cache.test.mjs",
-      "git_blob_sha": "8c85998b6373193cee511789d49b51cb3c3effde",
-      "size": 8338
-    },
-    {
-      "path": "tests/portfolio.test.ts",
-      "git_blob_sha": "1cc80b7c4b1506a434bd5fc68005cb5f331731bc",
-      "size": 422
-    },
-    {
-      "path": "tests/project-age.test.mjs",
-      "git_blob_sha": "55d15a4d6fb4c81cc1c9f57cfe36a45aebd230a8",
-      "size": 2167
-    },
-    {
-      "path": "tests/project-chat-link.test.mjs",
-      "git_blob_sha": "0b3ec3db3bdb611d2222d7d65e39b18b1356b6da",
-      "size": 5868
-    },
-    {
-      "path": "tests/project-context-ui.test.mjs",
-      "git_blob_sha": "a68503290556a8891807c15b172d75bfa2ae977b",
-      "size": 14409
-    },
-    {
-      "path": "tests/project-navigation.test.mjs",
-      "git_blob_sha": "01777ce37d81da0cbdf3132a4bfdc1e527f3eafa",
-      "size": 2879
-    },
-    {
-      "path": "tests/project-status.test.mjs",
-      "git_blob_sha": "329cd3f772b35691483ce711298d701a44d20ae3",
-      "size": 3675
-    },
-    {
-      "path": "tests/record-views.test.mjs",
-      "git_blob_sha": "82b4049c1e05964d6d908d55035888a0073cb3ed",
-      "size": 1421
-    },
-    {
-      "path": "tests/register-security.test.mjs",
-      "git_blob_sha": "338f54a7370b266d3185e65d97c968a326fdc77c",
-      "size": 1834
-    },
-    {
-      "path": "tests/repository-catalog-order.test.mjs",
-      "git_blob_sha": "c1016ea179206501c916677df738f496df68c2f4",
-      "size": 1885
-    },
-    {
-      "path": "tests/run-sh-env.test.mjs",
-      "git_blob_sha": "934fa790c7e6f534ec01c3891ac77a924b7de8e6",
-      "size": 2545
-    },
-    {
-      "path": "tests/runner-bridge.test.mjs",
-      "git_blob_sha": "fa2e6e7b53575afba0bc6f32aa774774d2b8aa93",
-      "size": 1712
-    },
-    {
-      "path": "tests/supervisor-security.test.mjs",
-      "git_blob_sha": "f07c6992e7232f3019f86c5eeccecff68d09e633",
-      "size": 2031
-    },
-    {
-      "path": "tests/supervisor.test.mjs",
-      "git_blob_sha": "4e33bf010eee541260d2835a418b35c47380d18b",
-      "size": 1407
-    },
-    {
-      "path": "tests/timeline.test.mjs",
-      "git_blob_sha": "1be8340a41e9e55a93efb48195e5e37376a25dcd",
-      "size": 5851
-    },
-    {
-      "path": "tests/tools-integration.test.mjs",
-      "git_blob_sha": "efc77dad46c43cafc1f327b316c7471445d37c8a",
-      "size": 2567
-    },
-    {
-      "path": "tsconfig.json",
-      "git_blob_sha": "de7d3566919d2a48afeb9cada619df22f3a9458c",
-      "size": 393
-    },
-    {
-      "path": "vendor/design-system/docs/design-system/API-COMPONENTES.md",
-      "git_blob_sha": "f40af1b9a27152fc19e26664774b7c0ee68d893f",
-      "size": 13035
-    },
-    {
-      "path": "vendor/design-system/docs/design-system/DS-STD-APP-SHELL.md",
-      "git_blob_sha": "de93ca8e5017c15d30b97da16d81e1504ce2cd8e",
-      "size": 7330
-    },
-    {
-      "path": "vendor/design-system/docs/design-system/GUIA-PRIMEIRO-CONSUMIDOR.md",
-      "git_blob_sha": "99d2e639b5cefe9046fa219ca28f2c58e739d34d",
-      "size": 7177
-    },
-    {
-      "path": "vendor/design-system/packages/components/package.json",
-      "git_blob_sha": "caa3819d3555935c527b3913f5ace74e450f63c7",
-      "size": 969
-    },
-    {
-      "path": "vendor/design-system/packages/components/scripts/copy-css.mjs",
-      "git_blob_sha": "68977b7279569fcf1692675901a76f99d4b4dd6c",
-      "size": 556
-    },
-    {
-      "path": "vendor/design-system/packages/components/src/components/ds-alert.ts",
-      "git_blob_sha": "4a67e401f4060ea24840d0fbae61b6466f9001df",
-      "size": 2711
-    },
-    {
-      "path": "vendor/design-system/packages/components/src/components/ds-app-shell.ts",
-      "git_blob_sha": "3428c7c79c393d1ef3972f960a9655435608261f",
-      "size": 378
-    },
-    {
-      "path": "vendor/design-system/packages/components/src/components/ds-badge.ts",
-      "git_blob_sha": "57ed1c3942bba036704a53de0982d8f29f848530",
-      "size": 1033
-    },
-    {
-      "path": "vendor/design-system/packages/components/src/components/ds-button.ts",
-      "git_blob_sha": "c90e4a83da91c6a74403dee35196a3e80f88aa71",
-      "size": 2709
-    },
-    {
-      "path": "vendor/design-system/packages/components/src/components/ds-card.ts",
-      "git_blob_sha": "2f7a4429c2814ec1af71031d9e4ff7ee1a9cf1af",
-      "size": 1816
-    },
-    {
-      "path": "vendor/design-system/packages/components/src/components/ds-dialog.ts",
-      "git_blob_sha": "e6ff00dc3ac463db77a13bb198db3f839ef13a5a",
-      "size": 4636
-    },
-    {
-      "path": "vendor/design-system/packages/components/src/components/ds-input.ts",
-      "git_blob_sha": "221279857fe15ef0f6c215dbe9d5aad49fef87ce",
-      "size": 5251
-    },
-    {
-      "path": "vendor/design-system/packages/components/src/index.ts",
-      "git_blob_sha": "e9c8d72c5ee65b04a8bf05c6e98d9ea4ec921b9d",
-      "size": 1749
-    },
-    {
-      "path": "vendor/design-system/packages/components/src/styles/components.css",
-      "git_blob_sha": "98c4dad9b67e4c8b9fbba7f251d1116a62f30a7c",
-      "size": 14190
-    },
-    {
-      "path": "vendor/design-system/packages/components/src/testing/app-shell.ts",
-      "git_blob_sha": "df3f06cdad99cff1510f013f66160cb1ad162f13",
-      "size": 2379
-    },
-    {
-      "path": "vendor/design-system/packages/components/src/utils/base-element.ts",
-      "git_blob_sha": "c755727ad9bb8711725e9de33e8645cb73766d96",
-      "size": 856
-    },
-    {
-      "path": "vendor/design-system/packages/components/src/utils/light-slot.ts",
-      "git_blob_sha": "9db4de263902543998bfb75f77233d1f82dc78d2",
-      "size": 1409
-    },
-    {
-      "path": "vendor/design-system/packages/components/tsconfig.json",
-      "git_blob_sha": "d1a86abb82e773b702c50d61386ad5f8b8eb3450",
-      "size": 333
-    },
-    {
-      "path": "vendor/design-system/packages/tokens/package.json",
-      "git_blob_sha": "0b3d956c33da626c8ac69b70c58e76362e0377a5",
-      "size": 528
-    },
-    {
-      "path": "vendor/design-system/packages/tokens/scripts/build-tokens.mjs",
-      "git_blob_sha": "f474414ac04008da56e9874924afbdf170ee75f0",
-      "size": 5452
-    },
-    {
-      "path": "vendor/design-system/packages/tokens/src/ref.json",
-      "git_blob_sha": "d6c4e0afe128af07c9a268985405959e60a86681",
-      "size": 6869
-    },
-    {
-      "path": "vendor/design-system/packages/tokens/src/sys.json",
-      "git_blob_sha": "54de9e938373771419aac3f81c33e032aef52329",
-      "size": 3817
-    },
-    {
-      "path": "vendor/design-system/packages/tokens/src/theme-dark.json",
-      "git_blob_sha": "0d847da501cdc4ac3030c4eb84d2618b25dd3228",
-      "size": 3552
-    },
-    {
-      "path": "vendor/design-system/packages/tokens/src/theme-governance.json",
-      "git_blob_sha": "058f0368de2693c07e49458281c3a6e8c4b2b6c4",
-      "size": 586
-    },
-    {
-      "path": "vendor/design-system/PROVENANCE.json",
-      "git_blob_sha": "07cf7b7562d33408b598d508c37af297c465297c",
-      "size": 3825
-    },
-    {
-      "path": "vite.config.ts",
-      "git_blob_sha": "f09a308a78b0379e35f1af8245548f74e2981002",
-      "size": 170
-    }
-  ],
-  "generated_by": "GitHub Git Data API — scoped export; unchanged files and inventory retained from dev.106",
-  "security_review": {
-    "scope": "Iniciar conversa only; no monitor code or activation, no changes to credentials, Kanban, dependencies or other add-ons",
-    "base_catalog_commit": "3f99074df328e57f8441583d2a1b777cd22f71e0",
-    "base_source_commit": "b81f528d137e0b1778e556f90623456d33eee8a6",
-    "correction_source_commit": "3f0f2d7b639c01cd75d9f4f90bc06e6f733d3ee9",
-    "forja_job": "9c10a8613abd490698a89e11698dbdb6",
-    "rollback": "known prior catalog content retained at base_catalog_commit; if needed prepare higher-version rollback with exact prior code, preserving app data; no uninstall"
-  }
+  "generated_by": "GitHub Git Data API export; package-addon.mjs file selection reproduced"
 }

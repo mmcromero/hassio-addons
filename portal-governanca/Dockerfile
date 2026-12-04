@@ -25,10 +25,12 @@ RUN node server/build-evidence.mjs
 FROM node:22-alpine@sha256:286344ef340c151df65af44a8c8cf2996c1783073d49b88fabcf90a56ea82023 AS runtime
 RUN apk add --no-cache bash su-exec jq openssl \
  && addgroup -S portal \
- && adduser -S -D -H -G portal -s /sbin/nologin portal
+ && adduser -S -D -H -G portal -s /sbin/nologin portal \
+ && addgroup -S portal-consumer \
+ && adduser -S -D -H -G portal-consumer -s /sbin/nologin portal-consumer
 WORKDIR /app
 COPY --from=frontend-build --chown=portal:portal /build/dist/ /app/dist/
-COPY --chown=portal:portal server/ /app/server/
+COPY --chown=root:root server/ /app/server/
 COPY --chown=root:root --chmod=0644 config/portfolio.json /app/config/portfolio.json
 COPY --chown=root:root --chmod=0644 config/home-assistant-addons.json /app/config/home-assistant-addons.json
 COPY --chown=root:root run.sh /app/run.sh

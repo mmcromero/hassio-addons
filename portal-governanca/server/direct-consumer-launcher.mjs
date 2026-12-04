@@ -5,9 +5,10 @@ import {X509Certificate,createPrivateKey,createPublicKey} from "node:crypto";
 import path from "node:path";
 import {createDirectConsumerService} from "./direct-consumer-service.mjs";
 
-const host="45c28620-direct-credential-consumer";
+const embedded=process.argv[2]==="--embedded";
 const destHost="45c28620-portal-governanca";
-const dir="/data/direct-consumer";
+const host=embedded?destHost:"45c28620-direct-credential-consumer";
+const dir=embedded?"/data/embedded-direct-consumer":"/data/direct-consumer";
 const hex=/^[a-f0-9]{64}$/;
 const exact=(o,k)=>o&&typeof o==="object"&&!Array.isArray(o)&&Object.keys(o).sort().join(",")===[...k].sort().join(",");
 function require(v){if(!v)throw Error("CONSUMER_CONFIGURATION")}
@@ -33,9 +34,11 @@ async function identity(kind){
  return {cert,key,pin,public:x.raw.toString("base64")};
 }
 async function run(){
+ require(process.argv.length===(embedded?3:2));
  const s=await lstat(dir);require(s.isDirectory()&&s.uid===process.getuid()&&!(s.mode&0o077));
- const config=JSON.parse(await readFile("/data/direct-consumer-options.json","utf8"));
+ const config=JSON.parse(embedded?await privateFile("settings.json"):await readFile("/data/direct-consumer-options.json","utf8"));
  require(exact(config,["enabled","prepare_identity","delivery_cert","delivery_sha256","agent_cert","agent_sha256","portal_cert","portal_sha256"]));
+ if(embedded)require(process.getuid()!==0&&config.enabled===true&&config.prepare_identity===false);
  if(config.prepare_identity||config.enabled){
   const server=await identity("server"),client=await identity("client");
   require(server.pin!==client.pin);
@@ -49,7 +52,7 @@ async function run(){
    const service=createDirectConsumerService({tls:{cert:server.cert,key:server.key,ca:[delivery,agent]},deliveryFingerprint:config.delivery_sha256,agentFingerprint:config.agent_sha256,destination:"https://"+destHost+":8444/internal/kanban-mcp",destinationTLS:{ca:portal,cert:client.cert,key:client.key}});
    service.requestTimeout=20000;service.headersTimeout=10000;service.maxHeadersCount=32;
    service.on("error",()=>{console.error("DIRECT_CONSUMER=FAIL_LISTENER");process.exit(1)});
-   service.listen(18446,"0.0.0.0",()=>console.log("DIRECT_CONSUMER=READY"));
+   service.listen(embedded?18447:18446,"0.0.0.0",()=>console.log("DIRECT_CONSUMER=READY"));
    for(const sig of ["SIGINT","SIGTERM"])process.on(sig,()=>{service.close(()=>process.exit(0));service.closeAllConnections()});
    return;
   }

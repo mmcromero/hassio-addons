@@ -1,4 +1,5 @@
 import type {CredentialCatalog,CredentialRecord,Project} from "./api/client";
+import {externalProfilesPanel} from "./external-profiles";
 
 export type CredentialFilter={q:string;status:string;type:string};
 export type CredentialCatalogPageOptions={
@@ -102,17 +103,17 @@ function recordCard(item:CredentialRecord,projectNames:Map<string,string>){
 function credentialOperationForm(){
  return '<details class="credential-editor"><summary>Operações de credenciais técnicas</summary>'+
   '<form class="credential-form" data-credential-operation autocomplete="off"><div class="credential-form-grid">'+
-  '<label>Operação<select name="operation"><option value="contracts">Consultar contratos autorizados</option>'+
+  '<label>Operação<select name="operation"><option value="contracts">Consultar contratos autorizados</option><option value="leases" disabled>Consultar emissões do contrato</option>'+
   '<option value="register_consumer">Cadastrar consumidor</option><option value="authorize_consumer">Autorizar consumidor</option><option value="suspend_consumer">Suspender consumidor</option><option value="issue">Emitir</option><option value="status">Consultar emissão</option>'+
   '<option value="history">Consultar histórico</option><option value="lookup">Consultar ID da operação</option><option value="verify">Confirmar uso</option><option value="resume">Retomar entrega</option><option value="renew">Renovar</option>'+
   '<option value="rotate">Rotacionar</option><option value="revoke">Revogar</option></select></label>'+
-  '<label data-operation-field="contract" hidden>Contrato<input name="contract" maxlength="80"></label>'+
+  '<label data-operation-field="contract" hidden>Contrato<input name="contract" maxlength="80" list="credential-contract-options"><datalist id="credential-contract-options"></datalist></label>'+
   '<label data-operation-field="project" hidden>ID do projeto<input name="project" maxlength="80"></label>'+
-  '<label data-operation-field="lease_id" hidden>ID da emissão<input name="lease_id" pattern="[a-f0-9]{32}" maxlength="32"></label>'+
+  '<label data-operation-field="lease_id" hidden>ID da emissão<input name="lease_id" pattern="[a-f0-9]{32}" maxlength="32" list="credential-lease-options"><datalist id="credential-lease-options"></datalist></label>'+
   '<label data-operation-field="operation_id" hidden>ID da operação<input name="operation_id" pattern="[a-f0-9]{32}" maxlength="32" aria-describedby="credential-operation-id"></label>'+
   '<label>Confirmação administrativa<input name="reauth" type="password" required maxlength="256" autocomplete="off"></label>'+
   '</div><p id="credential-operation-id">Em caso de falha, reutilize o ID da operação para consultar a tentativa anterior.</p>'+
-  '<button class="btn primary" type="submit">Executar</button><output class="credential-wide" aria-live="polite" data-credential-result></output></form></details>';
+  '<p class="credential-wide" data-credential-contract-info></p><button class="btn primary" type="submit">Executar</button><button class="btn" type="button" data-credential-next hidden>Próxima página</button><output class="credential-wide" aria-live="polite" data-credential-result></output></form></details>';
 }
 
 export function credentialCatalogPage(options:CredentialCatalogPageOptions):string{
@@ -134,17 +135,17 @@ export function credentialCatalogPage(options:CredentialCatalogPageOptions):stri
   const label=event.action==="created"?"Criada":event.action==="updated"?"Atualizada":event.action.startsWith("status:")?"Situação: "+(STATUS_LABELS[event.action.slice(7)]||event.action.slice(7)):"Alteração";
   return '<li><b>'+esc(label)+'</b> · '+dateLabel(event.at)+' · registro <code>'+esc(event.credentialId.slice(0,8))+'</code></li>';
  }).join("");
- return '<section class="credential-page"><div class="intro"><div><h2>Cofre de Credenciais</h2><p>Catálogo de metadados, dependências e validade. Gerenciador ativo OpenBao em preparação.</p></div></div>'+
-  '<ds-alert variant="warning" title="Onde guardar o segredo">Armazenamento ativo ainda indisponível. Registre somente metadados. Não cole valores secretos aqui.</ds-alert>'+
+ return '<section class="credential-page"><div class="intro"><div><h2>Cofre de Credenciais</h2><p>Catálogo de metadados, dependências e validade.'+(catalog?.externalProfilesEnabled?"":" Gerenciador ativo OpenBao em preparação.")+'</p></div></div>'+
+  '<ds-alert variant="warning" title="Onde guardar o segredo">'+(catalog?.externalProfilesEnabled?"Use o formulário protegido do OpenBao para armazenar segredos. Registre somente metadados no catálogo.":"Armazenamento ativo ainda indisponível. Registre somente metadados. Não cole valores secretos aqui.")+'</ds-alert>'+
   '<div class="credential-metrics"><div><strong>'+items.length+'</strong><span>Registros</span></div><div><strong>'+active+'</strong><span>Ativas</span></div><div><strong>'+expiring+'</strong><span>Vencem em até 30 dias</span></div><div><strong>'+revoked+'</strong><span>Revogadas</span></div></div>'+
   projectContext+
   '<div class="section-head"><div><h2>Catálogo</h2><p>'+filtered.length+' exibidas · '+(catalog?.total??0)+' no contexto atual</p></div><div class="credential-actions"><button class="btn" type="button" data-credential-refresh>Atualizar catálogo</button><button class="btn primary" type="button" data-credential-new>Nova credencial</button></div></div>'+
   (error?'<ds-alert variant="warning" title="Catálogo indisponível">'+esc(error)+'</ds-alert>':'')+
   (message?'<ds-alert variant="success" title="Registro atualizado">'+esc(message)+'</ds-alert>':'')+
-  credentialForm(options)+(catalog?.adminEnabled?credentialOperationForm():"")+
+  credentialForm(options)+(catalog?.externalProfilesEnabled?externalProfilesPanel():"")+(catalog?.adminEnabled?credentialOperationForm():"")+
   '<form class="credential-filters" data-credential-filter><label>Buscar<input name="q" value="'+esc(filter.q)+'" placeholder="Nome, provedor, serviço ou consumidor"></label><label>Tipo<select name="type"><option value="">Todos os tipos</option>'+typeOptions+'</select></label><label>Situação<select name="status"><option value="">Todas as situações</option>'+statusOptions+'</select></label><button class="btn" type="submit">Filtrar</button></form>'+
   (loading?'<ds-card><p>Carregando catálogo de credenciais…</p></ds-card>':filtered.length?'<div class="credential-list">'+filtered.map(item=>recordCard(item,names)).join("")+'</div>':'<ds-card><h3>Nenhuma credencial cadastrada</h3><p>Cadastre metadados não secretos enquanto a integração OpenBao é homologada.</p></ds-card>')+
   '<div class="section-head"><div><h2>Atividade recente</h2><p>Auditoria de metadados; nenhum valor secreto é registrado.</p></div></div>'+
   (audit?'<ul class="credential-audit">'+audit+'</ul>':'<ds-card><p>Nenhuma alteração registrada ainda.</p></ds-card>')+
-  '<p class="credential-footnote">O Portal ainda não lê nem grava segredos no OpenBao. Alterar a situação aqui não executa rotação ou revogação no serviço externo.</p></section>';
+  '<p class="credential-footnote">'+(catalog?.externalProfilesEnabled?"":"O Portal ainda não lê nem grava segredos no OpenBao. ")+'Alterar a situação no catálogo não executa rotação ou revogação no serviço externo.</p></section>';
 }

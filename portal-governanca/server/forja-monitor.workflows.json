@@ -1,0 +1,156 @@
+{
+  "contract": "forja-monitor-workflows-v1",
+  "route": "GET /v1/workflows",
+  "components": {
+    "schemas": {
+      "Workflow": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "repository": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$"
+          },
+          "project_id": {
+            "type": "null"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "commit": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{40}$"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "planned",
+              "blocked",
+              "running",
+              "waiting_for_worker",
+              "submission_unconfirmed",
+              "failed",
+              "succeeded"
+            ]
+          },
+          "phase": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "observation": {
+            "type": "string",
+            "enum": [
+              "fresh",
+              "stale",
+              "unavailable"
+            ]
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "maxLength": 512
+                },
+                "label": {
+                  "type": "string",
+                  "maxLength": 512
+                },
+                "position": {
+                  "type": "string",
+                  "enum": [
+                    "completed",
+                    "current",
+                    "planned",
+                    "unknown"
+                  ]
+                },
+                "job_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^forja-01:(executor|broker|admin):[a-f0-9]{32}$"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "position",
+                "job_ids"
+              ]
+            }
+          },
+          "links_incomplete": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "run_id",
+          "repository",
+          "project_id",
+          "label",
+          "commit",
+          "status",
+          "phase",
+          "observation",
+          "observed_at",
+          "tasks",
+          "links_incomplete"
+        ]
+      },
+      "WorkflowPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Workflow"
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "gap": {
+            "type": "boolean"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor",
+          "has_more",
+          "gap",
+          "observed_at"
+        ]
+      }
+    }
+  }
+}

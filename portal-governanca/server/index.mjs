@@ -10,7 +10,9 @@ import {createAgentJournal} from "./kanban-agent.mjs";
 import {createKanbanMcpHandler,readKanbanGrants,parseKanbanGrants} from "./kanban-mcp.mjs";
 import {createN8nClient} from "./n8n.mjs";
 import {createLedger} from "./ledger.mjs";
+import {createConfiguredPortalMonitor} from "./forja-monitor-live.mjs";
 import {configureCredentialAdmin,readPrivate} from "./credential-admin.mjs";
+import {configureExternalProfileAdmin,externalProfileReceipt,externalProfileRequest,ownerPrincipal} from "./external-profile-admin.mjs";
 import {createCredentialProof} from "./credential-proof.mjs";
 import {runLiveDirectQa} from "./live-direct-qa.mjs";
 import {validateDirectPilotGrants,restrictDirectPilotDomain} from "./direct-pilot.mjs";
@@ -34,6 +36,10 @@ const github=createGitHubClient({token:process.env.GITHUB_TOKEN||"",writeToken:p
 const projectKanban=createProjectKanbanClient({projectsToken:process.env.GITHUB_PROJECTS_TOKEN||"",issuesToken:process.env.GITHUB_TOKEN||"",getPortfolio:()=>github.getPortfolio(registry.projects||[],{force:false}),getAgentPortfolio:()=>github.discoverProjects()});
 const credentialAdmin=await configureCredentialAdmin(process.env).catch(()=>{
  console.warn("[credential-admin] disabled: invalid private transport configuration");
+ return null;
+});
+const externalProfileAdmin=await configureExternalProfileAdmin(process.env.PORTAL_EXTERNAL_PROFILE_ADMIN_DIRECTORY).catch(()=>{
+ console.warn("[external-profile-admin] disabled: invalid private transport configuration");
  return null;
 });
 const directMode=process.env.PORTAL_KANBAN_DIRECT_ENABLED==="true";
@@ -119,6 +125,7 @@ if(kanbanTlsRequested&&kanbanMcp){
 }
 await runLiveDirectQa(process.env,projectKanban,readJson,json).catch(()=>console.warn("LIVE_QA_PORTAL=CONFIGURATION_FAILED"));
 const n8n=createN8nClient({baseUrl:process.env.N8N_BASE_URL||"",apiKey:process.env.N8N_API_KEY||""});
+const forjaMonitor=await createConfiguredPortalMonitor({getPortfolio:()=>github.getPortfolio(registry.projects||[],{force:false})});
 const ledger=createLedger({filePath:process.env.PORTAL_LEDGER_PATH||"/data/portal-ledger.ndjson"});
 const credentials=createCredentialCatalog({filePath:process.env.PORTAL_CREDENTIALS_PATH||"/data/credential-catalog.json"});
 const runnerBridge=createRunnerBridge({token:process.env.FACTORY_RUNNER_DISPATCH_TOKEN||""});
@@ -300,6 +307,9 @@ const server=http.createServer(async(req,res)=>{
  if(pathname.startsWith("/api/")&&req.method!=="GET"&&!(req.method==="POST"&&isAllowedPostPath(pathname))){
   json(res,405,{error:{code:"METHOD_NOT_ALLOWED",message:"Método não permitido para este endpoint."}},{Allow:isAllowedPostPath(pathname)?"GET, POST":"GET"});return;
  }
+ if((pathname==="/api/v1/forja-monitor"||pathname.startsWith("/api/v1/forja-monitor/"))&&req.method==="GET"){
+  try{const result=await forjaMonitor(pathname,requestUrl.searchParams);json(res,result.status,result.body);}catch{json(res,503,{error:{code:"FORJA_MOCK_UNAVAILABLE",message:"Simulador indisponível."}});}return;
+ }
  if(pathname==="/api/v1/tools"&&req.method==="GET"){
   if(!ingressMode){json(res,503,{error:{code:"INGRESS_REQUIRED"}});return;}
   json(res,200,{contract:"1.0",tools:toolRegistry.map(publicTool)});return;
@@ -452,10 +462,22 @@ const server=http.createServer(async(req,res)=>{
   }catch{json(res,503,{error:{code:"ADMIN_UNAVAILABLE_RECONCILE"}});}
   return;
  }
+ if(pathname==="/api/v1/credentials/external-profiles"&&req.method==="POST"){
+  if(!externalProfileAdmin){json(res,404,{error:{code:"ADMIN_DISABLED"}});return;}
+  const principal=ownerPrincipal(req,ingressMode);
+  if(!principal){json(res,403,{error:{code:"ADMIN_FORBIDDEN"}});return;}
+  try{
+   const input=externalProfileRequest(await readJson(req,54000),principal);
+   if(!input){json(res,400,{error:{code:"ADMIN_REQUEST_INVALID"}});return;}
+   const result=await externalProfileAdmin(input);
+   json(res,result.status,result.status===200?externalProfileReceipt(input.operation,result.data):{error:{code:result.error}});
+  }catch{json(res,503,{error:{code:"ADMIN_UNAVAILABLE_RECONCILE"}});}
+  return;
+ }
  if(pathname==="/api/v1/credentials"&&req.method==="GET"){
   const projectId=requestUrl.searchParams.get("project")||null;
   if(projectId&&!/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/.test(projectId)){json(res,400,{error:{code:"INVALID_PROJECT_FILTER",message:"Filtro de projeto inválido."}});return;}
-  try{json(res,200,{...await credentials.list({projectId,status:requestUrl.searchParams.get("status")||null,type:requestUrl.searchParams.get("type")||null,q:requestUrl.searchParams.get("q")||""}),adminEnabled:Boolean(credentialAdmin)});}
+  try{json(res,200,{...await credentials.list({projectId,status:requestUrl.searchParams.get("status")||null,type:requestUrl.searchParams.get("type")||null,q:requestUrl.searchParams.get("q")||""}),adminEnabled:Boolean(credentialAdmin),externalProfilesEnabled:ingressMode&&Boolean(externalProfileAdmin)});}
   catch(error){json(res,error.status||503,{error:{code:error.code||"CREDENTIAL_CATALOG_UNAVAILABLE",message:error.message}});}
   return;
  }

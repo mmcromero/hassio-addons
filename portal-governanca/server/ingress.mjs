@@ -62,6 +62,7 @@ const POST_API_PATHS = new Set([
   "/api/v1/credentials",
   "/api/v1/credentials/status",
   "/api/v1/credentials/admin",
+  "/api/v1/credentials/external-profiles",
   "/api/v1/kanban/diagnostic",
   "/api/v1/kanban/ensure",
   "/api/v1/kanban/move",

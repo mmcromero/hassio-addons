@@ -27,4 +27,22 @@ describe("direct consumer",()=>{
   await expect(run({...base,operation:"deliver",bearer})).rejects.toThrow();
   await expect(run({...base,operation:"used"})).rejects.toThrow();
  });
+ it("keeps the prior consumer available during staged switch, restart and return",async()=>{
+  const probe=async(token,mode)=>mode==="used"&&token===bearer;
+  const prior=createDirectConsumer({probe,now:()=>1000});
+  let candidate=createDirectConsumer({probe,now:()=>1000});
+  const activate=async run=>{
+   await run({...base,operation:"deliver",bearer});
+   await run({...base,operation:"used"});
+  };
+  await activate(prior);
+  expect(()=>candidate.current()).toThrow();
+  await activate(candidate);
+  expect(candidate.current()).toEqual(prior.current());
+  candidate=createDirectConsumer({probe,now:()=>1000});
+  expect(()=>candidate.current()).toThrow();
+  expect(prior.current()).toEqual({lease_id:base.lease_id,expires_at:base.expires_at});
+  await activate(candidate);
+  expect(candidate.current()).toEqual(prior.current());
+ });
 });

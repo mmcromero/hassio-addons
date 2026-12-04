@@ -1,5 +1,5 @@
 name: "Fábrica de Ideias - Portal de Governança"
-version: "0.1.0-dev.107"
+version: "0.1.0-dev.108"
 slug: portal_governanca
 description: "Painel central de portfólio, evidências e homologações do ecossistema mmcromero"
 url: "https://github.com/mmcromero/portal-governanca"
@@ -17,6 +17,7 @@ panel_icon: "mdi:shield-check"
 hassio_api: true
 hassio_role: default
 options:
+  forja_monitor_live_enabled: false
   owner_pilot_prepare: false
   owner_peers_json: '{}'
   live_direct_qa: ""
@@ -38,6 +39,7 @@ options:
   kanban_mcp_allow_n8n: false
   kanban_mcp_grants_json: '{"version":1,"grants":[]}'
 schema:
+  forja_monitor_live_enabled: bool
   owner_pilot_prepare: bool
   owner_peers_json: "str?"
   live_direct_qa: "str?"

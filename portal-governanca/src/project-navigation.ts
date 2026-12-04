@@ -1,9 +1,9 @@
-export type PortalView = "overview" | "agents" | "missions" | "projects" | "register" | "environments" | "automations" | "credentials" | "tools";
-export type ProjectSection = "overview" | "development" | "kanban" | "homologation" | "evidence" | "decisions" | "agents" | "environments" | "resources";
+export type PortalView = "overview" | "agents" | "missions" | "projects" | "register" | "environments" | "automations" | "credentials" | "tools" | "executions";
+export type ProjectSection = "overview" | "development" | "kanban" | "homologation" | "evidence" | "decisions" | "agents" | "environments" | "resources" | "executions";
 export type PortalRoute = { view: PortalView; projectId: string | null; section: ProjectSection; toolId?:string|null };
 
-const views = new Set<PortalView>(["overview","agents","missions","projects","register","environments","automations","credentials","tools"]);
-const sections = new Set<ProjectSection>(["overview","development","kanban","homologation","evidence","decisions","agents","environments","resources"]);
+const views = new Set<PortalView>(["overview","agents","missions","projects","register","environments","automations","credentials","tools","executions"]);
+const sections = new Set<ProjectSection>(["overview","development","kanban","homologation","evidence","decisions","agents","environments","resources","executions"]);
 const idPattern = /^[a-z0-9]+(?:[-_][a-z0-9]+)*$/;
 
 export function parsePortalHash(hash: string): PortalRoute {

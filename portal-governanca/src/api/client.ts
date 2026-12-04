@@ -101,7 +101,15 @@ export type CredentialRecord={
 };
 export type CredentialInput=Omit<CredentialRecord,"createdAt"|"updatedAt">;
 export type CredentialAuditEvent={id:string;credentialId:string;action:string;at:string;actor:string;previousHash:string;itemHash:string;hash:string};
-export type CredentialCatalog={items:CredentialRecord[];total:number;audit:CredentialAuditEvent[];integrity:"valid";adminEnabled?:boolean};
+export type CredentialCatalog={items:CredentialRecord[];total:number;audit:CredentialAuditEvent[];integrity:"valid";adminEnabled?:boolean;externalProfilesEnabled?:boolean};
+export type ExternalProfileReceipt={
+ profiles?:Array<{id:string;label:string;state:string}>;
+ id?:string;
+ state?:string;
+};
+export function applyExternalProfileOperation(input:Record<string,unknown>):Promise<ExternalProfileReceipt>{
+ return apiRequest("api/v1/credentials/external-profiles",{method:"POST",body:JSON.stringify(input)});
+}
 export function getCredentialCatalog(projectId?:string):Promise<CredentialCatalog>{
  return apiRequest<CredentialCatalog>("api/v1/credentials"+(projectId?"?project="+encodeURIComponent(projectId):""));
 }

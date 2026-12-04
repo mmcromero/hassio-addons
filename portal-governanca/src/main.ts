@@ -1,3 +1,4 @@
+import {mountCredentialOperations} from "./credential-operations";
 import {runCredentialOperation} from "./api/client";
 import '@mmcromero/ds-tokens/css';
 import '@mmcromero/ds-components/styles.css';
@@ -48,6 +49,8 @@ import {
   type SystemStatus
 } from './api/client';
 import { credentialCatalogPage, type CredentialFilter } from './credential-catalog';
+import { applyExternalProfileOperation } from './api/client';
+import { mountExternalProfiles } from './external-profiles';
 import { getProjectAge } from './project-age';
 import { getProjectStatus } from './project-status';
 import { buildProjectChatUrl } from './project-chat-link';
@@ -57,6 +60,7 @@ import { projectResourcesFor } from './data/project-resources';
 import { mountProjectKanban } from './project-kanban';
 import { parsePortalHash, buildPortalHash, projectIdsMatch, runnerProjectId, type PortalView, type ProjectSection } from './project-navigation';
 import { mountTools } from './tools-view';
+import { mountForjaMonitor } from './forja-monitor';
 import './styles.css';
 
 type View = PortalView;
@@ -65,6 +69,7 @@ const nav: { id: View; label: string }[] = [
   { id: 'overview', label: 'Visão geral' },
   { id: 'projects', label: 'Portfólio' },
   { id: 'missions', label: 'Missões' },
+  { id: 'executions', label: 'Execuções' },
   { id: 'agents', label: 'Centro de comando' },
   { id: 'automations', label: 'Automações' },
   { id: 'environments', label: 'Ambientes' },
@@ -79,6 +84,8 @@ const initialRoute = parsePortalHash(window.location.hash);
 let view: View = initialRoute.view;
 let selectedToolId:string|null=initialRoute.toolId??null;
 let toolsMount:{id:string|null,dispose:()=>void}|null=null;
+let forjaMonitorDispose:(()=>void)|null=null;
+let forjaMonitorKey:string|null=null;
 let contextProjectId: string | null = initialRoute.projectId;
 let projectSection: ProjectSection = initialRoute.section;
 let selected: Project | null = null;
@@ -564,7 +571,7 @@ function projectDetail(p: Project) {
     {id:'overview',label:'Visão geral'}, {id:'development',label:'Desenvolvimento'}, {id:'kanban',label:'Kanban'},
     {id:'homologation',label:'Homologações'}, {id:'evidence',label:'Evidências'},
     {id:'decisions',label:'Decisões e histórico'}, {id:'resources',label:'Recursos e integrações'},
-    {id:'agents',label:'Agentes'}, {id:'environments',label:'Ambientes'}
+    {id:'agents',label:'Agentes'}, {id:'environments',label:'Ambientes'}, {id:'executions',label:'Execuções'}
   ];
   const section = projectSection === 'homologation' ? recordsPage('homologation',p.id)
     : projectSection === 'evidence' ? recordsPage('evidence',p.id)
@@ -573,6 +580,7 @@ function projectDetail(p: Project) {
     : projectSection === 'environments' ? environments(p.id)
     : projectSection === 'resources' ? projectResourcesPanel(p)
     : projectSection === 'development' ? '<section><div class="section-head"><div><h3>Repositórios e desenvolvimento</h3><p>Branches, commits, Issues, Pull Requests, workflows e releases identificados.</p></div></div><div class="repo-list">' + (p.repositories.length ? p.repositories.map(repoMarkup).join('') : '<ds-card><p>Nenhum repositório vinculado a este projeto.</p></ds-card>') + '</div></section>'
+    : projectSection === 'executions' ? '<div data-forja-monitor></div>'
     : projectSection === 'kanban' ? '<div class="project-kanban-host" data-project-kanban></div>'
     : '<section>' + projectTimelineMarkup(p) + '<div class="section-head"><div><h3>Repositórios vinculados</h3><p>' + p.repositories.length + ' repositório(s) identificados.</p></div></div><div class="repo-list">' + p.repositories.map(repoMarkup).join('') + '</div></section>';
   const primaryRepo = p.repositories[0]?.fullName;
@@ -612,6 +620,7 @@ function overview() {
     '</ds-badge></div>' +
     (lastError ? '<ds-alert variant="warning" title="Integração GitHub">' + esc(lastError) + '</ds-alert>' : '') +
     integrationsPanel() +
+    '<div class="section-head"><div><h2>Execuções da Forja</h2><p>Monitoramento em modo simulado.</p></div><ds-button variant="secondary" data-view="executions">Abrir execuções</ds-button></div>' +
     '<div class="metrics"><ds-card><div class="metric-content"><small>Projetos no escopo</small><strong>' +
     currentProjects.length +
     '</strong><small>Descoberta automática</small></div></ds-card><ds-card><div class="metric-content"><small>Repositórios consultados</small><strong>' +
@@ -1523,6 +1532,7 @@ function recordsPage(type: 'homologation' | 'evidence' | 'decision', projectId: 
 function body() {
   if (view === 'tools') return '<section data-tools-root class="tools-page"></section>';
   if (view === 'overview') return overview();
+  if (view === 'executions') return '<div data-forja-monitor></div>';
   if (view === 'agents') return agentsPage();
   if (view === 'missions') return missionsPage();
   if (view === 'credentials') return credentialCatalogPage({catalog:credentialsSnapshot,projects:projects(),contextProjectId,filter:credentialsFilter,draft:credentialsDraft,formOpen:credentialsFormOpen,loading:credentialsLoading,error:credentialsError,message:credentialsMessage,saving:credentialsSaving});
@@ -1546,6 +1556,7 @@ function navIcon(id: View): string {
     overview:'<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3Z"/>',
     projects:'<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H10l2 2h7.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5Z"/>',
     missions:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>',
+    executions:'<path d="M3 12h4l3-7 4 14 3-7h4"/>',
     agents:'<rect x="4" y="7" width="16" height="13" rx="3"/><path d="M12 3v4M9 12h.01M15 12h.01M8 16h8"/>',
     automations:'<path d="m13 2-9 12h7l-1 8 10-13h-7Z"/>',
     environments:'<rect x="3" y="3" width="18" height="7" rx="1.5"/><rect x="3" y="14" width="18" height="7" rx="1.5"/><path d="M7 6.5h.01M7 17.5h.01"/>',
@@ -1649,6 +1660,7 @@ function render() {
     '<span class="connection"><span class="connection-dot"></span>' + esc(status) + '</span>' +
     '<button class="btn primary" type="button" data-refresh ' + (loading ? 'disabled' : '') + '>' +
     uiIcon('refresh') + (loading ? 'Consultando…' : 'Atualizar GitHub') + '</button></div>';
+  const priorMonitor=main.querySelector<HTMLElement>("[data-forja-monitor]");
   if(view==='tools'){
     if(!toolsMount||toolsMount.id!==selectedToolId){
       toolsMount?.dispose();
@@ -1661,6 +1673,14 @@ function render() {
   }else{
     toolsMount?.dispose();toolsMount=null;
     main.innerHTML = body();
+  }
+  const monitorRoot=main.querySelector<HTMLElement>('[data-forja-monitor]');
+  const monitorProject=view==='projects'?activeProject()?.id||null:null;
+  const monitorKey=monitorRoot?view+":"+String(monitorProject):null;
+  if(monitorRoot&&priorMonitor&&forjaMonitorKey===monitorKey&&forjaMonitorDispose)monitorRoot.replaceWith(priorMonitor);
+  else{
+    forjaMonitorDispose?.();forjaMonitorDispose=null;forjaMonitorKey=monitorKey;
+    if(monitorRoot)forjaMonitorDispose=mountForjaMonitor(monitorRoot,monitorProject);
   }
   main.querySelectorAll<HTMLElement>('[data-project-chat]').forEach(button =>
     button.addEventListener('click', event => {
@@ -1802,48 +1822,9 @@ function render() {
     credentialsFormOpen = (event.currentTarget as HTMLDetailsElement).open;
   });
   const operationForm = main.querySelector<HTMLFormElement>('[data-credential-operation]');
-  function updateCredentialOperationFields() {
-    if (!operationForm) return;
-    const operation = (operationForm.elements.namedItem('operation') as HTMLSelectElement).value;
-    const policy = ['register_consumer','authorize_consumer','suspend_consumer'];
-    const fields: Record<string, boolean> = {
-      contract: operation !== 'contracts',
-      project: operation === 'register_consumer',
-      lease_id: !['contracts','issue','lookup',...policy].includes(operation),
-      operation_id: ['issue','renew','rotate','lookup'].includes(operation),
-    };
-    for (const label of operationForm.querySelectorAll<HTMLElement>('[data-operation-field]')) {
-      const field = label.dataset.operationField!;
-      const input = label.querySelector('input')!;
-      input.disabled = label.hidden = !fields[field];
-      input.required = fields[field] && (field !== 'operation_id' || operation === 'lookup');
-    }
-  }
-  operationForm?.querySelector('select[name=operation]')?.addEventListener('change', updateCredentialOperationFields);
-  updateCredentialOperationFields();
-  operationForm?.addEventListener('submit', async event => {
-    event.preventDefault();
-    const fields = new FormData(operationForm);
-    const read = (name:string) => String(fields.get(name) ?? '');
-    const operation = read('operation');
-    const request = {operation, reauth:read('reauth')} as Record<string,string>;
-    (operationForm.elements.namedItem('reauth') as HTMLInputElement).value = '';
-    if (operation !== 'contracts') request.contract = read('contract').trim();
-    if (operation === 'register_consumer') request.project = read('project').trim();
-    if (!['contracts','issue','lookup','register_consumer','authorize_consumer','suspend_consumer'].includes(operation)) request.lease_id = read('lease_id').trim();
-    if (['issue','renew','rotate','lookup'].includes(operation)) {
-      const id = operationForm.elements.namedItem('operation_id') as HTMLInputElement;
-      if (operation !== 'lookup') id.value ||= crypto.randomUUID().replaceAll('-', '');
-      request.operation_id = id.value;
-    }
-    const submit = operationForm.querySelector<HTMLButtonElement>('button[type="submit"]')!;
-    const output = operationForm.querySelector<HTMLOutputElement>('[data-credential-result]')!;
-    submit.disabled = true;
-    output.textContent = 'Processando…';
-    try { output.textContent = JSON.stringify(await runCredentialOperation(request)); }
-    catch { output.textContent = 'Operação recusada ou indeterminada. Preserve o ID para consultar o estado.'; }
-    finally { submit.disabled = false; }
-  });
+  if (operationForm) mountCredentialOperations(operationForm, runCredentialOperation);
+  const externalForm = main.querySelector<HTMLFormElement>('[data-external-profiles]');
+  if (externalForm) mountExternalProfiles(externalForm, applyExternalProfileOperation);
 
   const credentialForm = main.querySelector<HTMLFormElement>('[data-credential-form]');
   credentialForm?.addEventListener('submit', event => {

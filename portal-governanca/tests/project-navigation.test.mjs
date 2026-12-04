@@ -40,3 +40,6 @@ describe("project-aware portal navigation",()=>{
   expect(buildPortalHash({view:"missions",projectId:"avisaqui",section:"overview"})).toBe("#missions?project=avisaqui");
  });
 });
+
+
+describe("Central de Execuções",()=>{it("restores global and project monitor routes",()=>{expect(parsePortalHash("#executions?project=portal-governanca")).toEqual({view:"executions",projectId:"portal-governanca",section:"overview"});expect(buildPortalHash({view:"projects",projectId:"portal-governanca",section:"executions"})).toBe("#project/portal-governanca/executions");});});

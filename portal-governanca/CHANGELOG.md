@@ -1,6 +1,8 @@
-## 0.1.0-dev.107 — 03/12/2026
+## 0.1.0-dev.108 — 04/12/2026
 
-- Correção prioritária de Iniciar conversa: revalidação de Issues abertas, proteção de paginação, classificação 401/403/429, recuperação limitada e respeito ao intervalo GitHub. Preserva contexto e novas abas. Base instalada dev.106; não inclui novas funções ou ativação do monitor, Kanban ou credenciais.
+- Consolida a administração protegida de perfis de credenciais técnicas, o BFF mTLS e o consumidor embarcado segregado, mantendo o Consumidor Direto anterior como fallback até a homologação operacional.
+- Preserva a correção aprovada de Iniciar conversa da DEV.107. O monitor da Forja permanece desativado por padrão.
+- Candidata destinada ao build ARM64 e à execução integral dos testes pelo Supervisor. Nenhum PAT real é recebido, armazenado ou utilizado nesta etapa.
 
 ## 0.1.0-dev.101 — Entrega 3
 

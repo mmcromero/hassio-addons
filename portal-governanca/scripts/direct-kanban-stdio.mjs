@@ -9,7 +9,7 @@ import {pathToFileURL} from "node:url";
 const protocol="2025-11-25",hex=/^[a-f0-9]{64}$/,lease=/^[a-f0-9]{32}$/;
 const need=v=>{if(!v)throw Error("DIRECT_AGENT_RECONCILE")};
 const error=(id,code,message)=>({jsonrpc:"2.0",id,error:{code,message}});
-export function createBridge(request,now=Date.now){
+export function createBridge(request,now=Date.now,{strictNotifications=false,beforeCall=()=>{}}={}){
  let active=null,initialized=false,ready=false;
  async function choose(){
   const v=await request("/v1/direct-agent/current",{});
@@ -39,11 +39,12 @@ export function createBridge(request,now=Date.now){
    if(!hasId)return undefined;
    if(!["ping","tools/list","tools/call"].includes(message.method))return error(id,-32601,"Method not found");
    need(ready);const s=await choose();
+   beforeCall();
    const r=await request("/v1/direct-agent",{lease_id:s.lease,session_id:s.sid,message});
    need(r.status===200&&r.body?.jsonrpc==="2.0"&&r.body.id===id&&(Object.hasOwn(r.body,"result")||Object.hasOwn(r.body,"error")));
    return r.body;
   }catch{
-   active=null;if(!hasId)return undefined;
+   active=null;if(!hasId){if(strictNotifications)throw Error("DIRECT_NOTIFICATION_UNCONFIRMED");return undefined;}
    return error(id,-32001,"Direct channel unavailable; reconcile using the original operationId");
   }
  };

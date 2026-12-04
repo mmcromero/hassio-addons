@@ -33,7 +33,7 @@ export function createAgentJournal(directory){
  }};
 }
 // Adapter injects the same GraphQL client, project resolution and lock used by the browser.
-export function createKanbanAgentDomain({resolveScope,readInventory,readBoard,readIssue,mutate,withLock,journal,now=()=>Date.now()}){
+export function createKanbanAgentDomain({resolveScope,readInventory,readBoard,readIssue,mutate,withLock,journal,now=()=>Date.now(),requireInitialAbsence=false}){
  const result=(status,extra={})=>({status,...extra,verifiedAt:new Date(now()).toISOString()});
  async function dispatch(scope,op,args={}){
   try{
@@ -46,6 +46,12 @@ export function createKanbanAgentDomain({resolveScope,readInventory,readBoard,re
    const target=await resolveScope(scope);
    guard(target&&nodeId(target.repoId)&&nodeId(target.ownerId)&&target.repository===scope.repository,'TARGET_FORBIDDEN');
    return await withLock('agent:'+target.repoId,()=>journal.lock(target.repoId,async(state,save)=>{
+    // A board created by this journal remains the only authorized board for this repository.
+    // Recover the binding from older journals that already captured an ensure ID.
+    const createdIds=[...new Set(Object.values(state.operations).filter(e=>e?.plan?.kind==='ensure'&&e.boardId).map(e=>e.boardId))];
+    guard(createdIds.length<=1&&createdIds.every(nodeId),'JOURNAL_BOARD_BINDING_INVALID');
+    if(state.boundBoardId!==undefined)guard(nodeId(state.boundBoardId)&&createdIds.length===1&&createdIds[0]===state.boundBoardId,'JOURNAL_BOARD_BINDING_INVALID');
+    if(createdIds.length===1&&state.boundBoardId===undefined){state.boundBoardId=createdIds[0];await save();}
     const inventory=async()=>{
      const i=await readInventory(target);
      guard(i.complete&&Array.isArray(i.boards),'INVENTORY_INDETERMINATE');
@@ -53,6 +59,10 @@ export function createKanbanAgentDomain({resolveScope,readInventory,readBoard,re
      guard(linked.length<=1,'MULTIPLE_BOARDS');
      const b=linked[0];
      if(scope.expectedBoardId!==undefined)guard(b?.id===scope.expectedBoardId,'BOARD_SCOPE_CONFLICT');
+     if(state.boundBoardId!==undefined){
+      const pending=Object.values(state.operations).some(e=>e?.plan?.kind==='ensure'&&e.boardId===state.boundBoardId&&!e.receipt);
+      guard(b?b.id===state.boundBoardId:pending,'BOARD_SCOPE_CONFLICT');
+     }
      if(b)guard(b.public===false&&b.closed===false&&b.repositories.length===1&&b.repositories[0].nodeId===target.repoId,'BOARD_SCOPE_CONFLICT');
      return {all:i.boards,linked:b||null};
     };
@@ -63,7 +73,18 @@ export function createKanbanAgentDomain({resolveScope,readInventory,readBoard,re
      return b;
     };
     const inv=await inventory(),boardId=inv.linked?.id;
-    if(op==='discover')return result('confirmed',{projectId:scope.projectId,repository:target.repository,boardId:boardId||null});
+    if(requireInitialAbsence&&state.boundBoardId===undefined){
+     guard(!boardId,'INITIAL_BOARD_ALREADY_EXISTS');
+     if(state.initialAbsenceVerified!==true){
+      guard(op==='discover','INITIAL_DISCOVERY_REQUIRED');
+      state.initialAbsenceVerified=true;
+      await save();
+     }
+    }
+    if(op==='discover'){
+     if(state.boundBoardId&&!boardId)return result('indeterminate',{reason:'BOARD_PROVISIONING_PENDING'});
+     return result('confirmed',{projectId:scope.projectId,repository:target.repository,boardId:boardId||null});
+    }
     if(op==='get_board'||op==='get_card'){
      guard(boardId,'BOARD_NOT_FOUND');const b=await fresh(boardId);
      if(op==='get_board')return result('confirmed',{board:safeBoard(b)});
@@ -111,10 +132,10 @@ export function createKanbanAgentDomain({resolveScope,readInventory,readBoard,re
       if(entry.plan.kind==='ensure'&&entry.boardId&&!boardId){
        const i=await inventory(),candidate=i.all.find(x=>x.id===entry.boardId);
        guard(candidate?.title===entry.plan.title&&candidate.public===false&&candidate.closed===false&&candidate.repositories.length===0,'RECONCILIATION_REQUIRED');
-       const bb=await readBoard(entry.boardId,target,{allowUnlinked:true});guard(bb.complete&&bb.items.length===0,'RECONCILIATION_REQUIRED');
+       const bb=await readBoard(entry.boardId,target,{allowUnlinked:true});guard(bb?.id===entry.boardId&&bb.complete&&bb.items.length===0,'RECONCILIATION_REQUIRED');
        const names=[['A fazer','BLUE'],['Em execução','YELLOW'],['Concluído','GREEN']];
        if(!same(bb.columns.map(c=>[c.name,c.color]),names))await write('columns',{field:bb.fieldId,options:names.map(([name,color],i)=>({name,color,description:'',...(bb.columns[i]?.id?{id:bb.columns[i].id}:{})}))});
-       const reread=await readBoard(entry.boardId,target,{allowUnlinked:true});guard(reread.complete&&reread.items.length===0&&same(reread.columns.map(c=>[c.name,c.color]),names),'COLUMNS_UNCONFIRMED');
+       const reread=await readBoard(entry.boardId,target,{allowUnlinked:true});guard(reread?.id===entry.boardId&&reread.complete&&reread.items.length===0&&same(reread.columns.map(c=>[c.name,c.color]),names),'COLUMNS_UNCONFIRMED');
        const again=await inventory();guard(!again.linked&&again.all.some(x=>x.id===entry.boardId&&x.repositories.length===0&&x.title===entry.plan.title),'RECONCILIATION_REQUIRED');
        await write('link',{project:entry.boardId,repository:target.repoId});
       }
@@ -137,12 +158,14 @@ export function createKanbanAgentDomain({resolveScope,readInventory,readBoard,re
       guard(!inv.all.some(x=>x.title.toLowerCase()===title.toLowerCase()),'BOARD_TITLE_CONFLICT');
       plan={kind:'ensure',title};apply=async()=>{
        const made=await write('create_board',{ownerId:target.ownerId,title});guard(nodeId(made?.id)&&made.public===false&&made.title===title,'CREATE_UNCONFIRMED');
-       entry.boardId=made.id;await save();
+       entry.boardId=made.id;state.boundBoardId=made.id;await save();
+       const captured=await inventory();
+       guard(!captured.linked&&captured.all.some(x=>x.id===made.id&&x.public===false&&x.closed===false&&x.title===title&&x.repositories.length===0),'RECONCILIATION_REQUIRED');
        const bb=await readBoard(made.id,target,{allowUnlinked:true});
        guard(bb?.complete&&bb.id===made.id&&bb.items.length===0,'NEW_BOARD_NOT_EMPTY');
        const names=[['A fazer','BLUE'],['Em execução','YELLOW'],['Concluído','GREEN']];
        await write('columns',{field:bb.fieldId,options:names.map(([name,color],i)=>({name,color,description:'',...(bb.columns[i]?.id?{id:bb.columns[i].id}:{})}))});
-       const reread=await readBoard(made.id,target,{allowUnlinked:true});guard(reread.complete&&reread.items.length===0&&same(reread.columns.map(c=>[c.name,c.color]),names),'COLUMNS_UNCONFIRMED');
+       const reread=await readBoard(made.id,target,{allowUnlinked:true});guard(reread?.id===made.id&&reread.complete&&reread.items.length===0&&same(reread.columns.map(c=>[c.name,c.color]),names),'COLUMNS_UNCONFIRMED');
        const again=await inventory();guard(!again.linked&&again.all.some(x=>x.id===made.id&&x.repositories.length===0&&x.title===title),'RECONCILIATION_REQUIRED');
        await write('link',{project:made.id,repository:target.repoId});
       };
