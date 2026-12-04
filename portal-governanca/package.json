@@ -15,7 +15,8 @@
     "package:addon": "node scripts/package-addon.mjs",
     "build:design-system": "npm run build --prefix vendor/design-system/packages/tokens && npm run build --prefix vendor/design-system/packages/components",
     "build:portal": "tsc --noEmit && vite build",
-    "update:design-system": "node scripts/update-design-system.mjs"
+    "update:design-system": "node scripts/update-design-system.mjs",
+    "test:credentials": "vitest run tests/credential-catalog.test.mjs tests/credential-inventory.test.mjs"
   },
   "dependencies": {
     "@mmcromero/ds-components": "file:vendor/design-system/packages/components",

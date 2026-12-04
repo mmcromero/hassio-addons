@@ -139,10 +139,40 @@ if [ -f "$EMBEDDED_CONSUMER/settings.json" ] && [ ! -L "$EMBEDDED_CONSUMER" ]; t
       node /app/server/direct-consumer-launcher.mjs --embedded
   ) &
 fi
-# Monitor da Forja: opt-in sem segredo/URL nas opções. Perfil entregue pelo provisionador autorizado.
+# Monitor da Forja: perfil Tailscale sem segredo; opt-in permanece desativado por padrão.
 FORJA_MONITOR_PROFILE=""
 if [ "$(jq -r '.forja_monitor_live_enabled == true' "$OPTIONS_FILE")" = true ]; then
-  FORJA_MONITOR_PROFILE="/data/forja-monitor/profile.json"
+  MONITOR_DIR="/data/forja-monitor-tailscale-v1"
+  MONITOR_PROFILE="$MONITOR_DIR/profile.json"
+  MONITOR_PROFILE_CONTENT='{"mode":"live","authMode":"tailscale-app-capabilities","origin":"https://forja-01.taila6d74.ts.net:8443","connectAddress":"100.91.192.102","cacheFile":"/data/portal-cache/forja-monitor-live-v1.json"}'
+  MONITOR_READY=true
+  if [ -L "$MONITOR_DIR" ] || { [ -e "$MONITOR_DIR" ] && [ ! -d "$MONITOR_DIR" ]; }; then
+    MONITOR_READY=false
+  elif [ ! -e "$MONITOR_DIR" ]; then
+    if ! mkdir -m 0700 "$MONITOR_DIR" || ! chown portal:portal "$MONITOR_DIR"; then
+      MONITOR_READY=false
+    fi
+  fi
+  if [ "$MONITOR_READY" = true ] && [ "$(stat -c '%u:%a' "$MONITOR_DIR" 2>/dev/null || true)" != "$(id -u portal):700" ]; then
+    MONITOR_READY=false
+  fi
+  if [ "$MONITOR_READY" = true ] && [ ! -e "$MONITOR_PROFILE" ] && [ ! -L "$MONITOR_PROFILE" ]; then
+    MONITOR_TMP="$MONITOR_DIR/.profile-$$"
+    if (umask 077; printf '%s\n' "$MONITOR_PROFILE_CONTENT" > "$MONITOR_TMP") && chown portal:portal "$MONITOR_TMP" && chmod 0600 "$MONITOR_TMP"; then
+      mv -n "$MONITOR_TMP" "$MONITOR_PROFILE" || true
+      rm -f "$MONITOR_TMP"
+    else
+      rm -f "$MONITOR_TMP"
+      MONITOR_READY=false
+    fi
+  fi
+  if [ "$MONITOR_READY" = true ] && [ -f "$MONITOR_PROFILE" ] && [ ! -L "$MONITOR_PROFILE" ] &&
+     [ "$(stat -c '%u:%a' "$MONITOR_PROFILE" 2>/dev/null || true)" = "$(id -u portal):600" ] &&
+     jq -e 'type=="object" and (keys|sort)==["authMode","cacheFile","connectAddress","mode","origin"] and .mode=="live" and .authMode=="tailscale-app-capabilities" and .origin=="https://forja-01.taila6d74.ts.net:8443" and .connectAddress=="100.91.192.102" and .cacheFile=="/data/portal-cache/forja-monitor-live-v1.json"' "$MONITOR_PROFILE" >/dev/null 2>&1; then
+    FORJA_MONITOR_PROFILE="$MONITOR_PROFILE"
+  else
+    echo "[WARN] Monitor da Forja permanece desativado: perfil Tailscale ausente ou inválido" >&2
+  fi
 fi
 # Whitelist explícita: Node principal nunca recebe credenciais do Supervisor.
 exec su-exec portal:portal env -i \

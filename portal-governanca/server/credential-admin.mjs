@@ -57,8 +57,38 @@ export async function configureCredentialAdmin(env,{externalProfiles=false}={}){
    return await send(endpoint,{ca,cert,key},operation,8192,requestLimit);
   }finally{busy=false;}
  }
- if(!externalProfiles)dispatch.readGrants=async()=>{
-  const reply=await send(new URL("/v1/credential-grants",origin),{ca,cert,key},{},65536);
+ if(externalProfiles)dispatch.ownerInventory=async(input)=>{
+  if(!input||typeof input!=="object"||Array.isArray(input))return {status:400,error:"OWNER_INVENTORY_REQUEST_INVALID"};
+  const {operation,principal,...payload}=input;
+  if(typeof principal!=="string"||!/^[a-f0-9]{32}$/.test(principal))return {status:400,error:"OWNER_INVENTORY_PRINCIPAL_INVALID"};
+  const keys=Object.keys(input).sort().join(",");
+  if(operation==="inventory_list"&&keys==="operation,principal")return send(endpoint,{ca,cert,key},input,16384,requestLimit);
+  if(operation==="inventory_register"&&keys==="contract,operation,principal"){
+   const c=payload.contract;
+   if(!c||typeof c!=="object"||Array.isArray(c)||Object.keys(c).sort().join(",")!=="consumer,credential,label,purpose,scope,service"||
+    ![c.service,c.consumer,c.credential].every(v=>typeof v==="string"&&/^[a-z0-9][a-z0-9_-]{0,79}$/.test(v))||
+    ![c.label,c.purpose].every(v=>typeof v==="string"&&v.length>0&&v.length<=160)||
+    !Array.isArray(c.scope)||c.scope.length<1||c.scope.length>8||
+    !c.scope.every(v=>typeof v==="string"&&/^[a-z0-9][a-z0-9_-]{0,79}$/.test(v))||
+    [...new Set(c.scope)].sort().join(",")!==c.scope.join(","))return {status:400,error:"OWNER_INVENTORY_CONTRACT_INVALID"};
+   return send(endpoint,{ca,cert,key},input,16384,requestLimit);
+  }
+  if(operation==="inventory_store"&&keys==="operation,principal,profile,value"&&
+    typeof input.profile==="string"&&/^[a-f0-9]{32}$/.test(input.profile)&&
+    typeof input.value==="string"&&input.value.length>0&&input.value.length<=8192){
+   try{return await send(endpoint,{ca,cert,key},input,16384,requestLimit);}
+   finally{input.value="";}
+  }
+  return {status:400,error:"OWNER_INVENTORY_REQUEST_INVALID"};
+ };
+ if(!externalProfiles)dispatch.readGrants=async(contractId)=>{
+  const operation={};
+  if(contractId!==undefined){
+   if(typeof contractId!=="string"||!/^[a-z0-9][a-z0-9_-]{0,79}$/.test(contractId))
+    throw Error("ADMIN_GRANTS_CONTRACT_INVALID");
+   operation.contract=contractId;
+  }
+  const reply=await send(new URL("/v1/credential-grants",origin),{ca,cert,key},operation,65536);
   if(reply.status!==200)throw Error("ADMIN_GRANTS_UNAVAILABLE");
   return reply.data;
  };

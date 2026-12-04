@@ -28,7 +28,9 @@ import {
   getSystemStatus,
   getCredentialCatalog,
   saveCredential,
+  storeCredential,
   setCredentialStatus as updateCredentialStatusApi,
+  storeKanbanCredential,
   type CredentialCatalog,
   type CredentialRecord,
   type CredentialInput,
@@ -51,6 +53,7 @@ import {
 import { credentialCatalogPage, type CredentialFilter } from './credential-catalog';
 import { applyExternalProfileOperation } from './api/client';
 import { mountExternalProfiles } from './external-profiles';
+import { mountKanbanCredentialIntake } from './kanban-credential-intake';
 import { getProjectAge } from './project-age';
 import { getProjectStatus } from './project-status';
 import { buildProjectChatUrl } from './project-chat-link';
@@ -1202,6 +1205,7 @@ async function saveCredentialForm(form: HTMLFormElement) {
     id: String(data.get('id') || ''),
     name: String(data.get('name') || ''),
     type: String(data.get('type') || 'password') as CredentialInput['type'],
+    credentialFormat: String(data.get('credentialFormat') || ''),
     provider: String(data.get('provider') || ''),
     service: String(data.get('service') || ''),
     purpose: String(data.get('purpose') || ''),
@@ -1211,8 +1215,8 @@ async function saveCredentialForm(form: HTMLFormElement) {
     consumers,
     environment: String(data.get('environment') || ''),
     configLocation: String(data.get('configLocation') || ''),
-    vaultItemName: String(data.get('vaultItemName') || ''),
-    vaultItemId: String(data.get('vaultItemId') || ''),
+    vaultItemName: String(data.get('vaultItemName') || credentialsDraft?.vaultItemName || ''),
+    vaultItemId: String(data.get('vaultItemId') || credentialsDraft?.vaultItemId || ''),
     expiresAt: String(data.get('expiresAt') || ''),
     status: String(data.get('status') || 'active') as CredentialStatus,
     responsible: String(data.get('responsible') || ''),
@@ -1220,6 +1224,8 @@ async function saveCredentialForm(form: HTMLFormElement) {
     revokeUrl: String(data.get('revokeUrl') || ''),
     notes: String(data.get('notes') || '')
   };
+  const secretInput = form.querySelector<HTMLInputElement>('[name="secret"]');
+  let secret = String(data.get('secret') || '');
   const timestamp = new Date().toISOString();
   credentialsDraft = {
     ...input,
@@ -1233,12 +1239,14 @@ async function saveCredentialForm(form: HTMLFormElement) {
   credentialsMessage = null;
   render();
   try {
-    const result = await saveCredential(input);
+    const result = secret ? await storeCredential(input, secret) : await saveCredential(input);
     credentialsDraft = null;
     credentialsFormOpen = false;
-    credentialsMessage = result.action === 'created'
-      ? 'Credencial cadastrada no catálogo. Guarde o valor no provedor autorizado.'
-      : 'Metadados da credencial atualizados.';
+    credentialsMessage = secret
+      ? 'Credencial cadastrada e segredo armazenado no OpenBao (versão ' + result.vault.version + '). O valor não será exibido.'
+      : result.action === 'created'
+        ? 'Metadados cadastrados. O segredo ainda não foi armazenado no OpenBao.'
+        : 'Metadados da credencial atualizados.';
     try {
       credentialsSnapshot = await getCredentialCatalog(contextProjectId || undefined);
     } catch {
@@ -1247,6 +1255,8 @@ async function saveCredentialForm(form: HTMLFormElement) {
   } catch (error) {
     credentialsError = error instanceof Error ? error.message : 'Falha ao salvar metadados da credencial';
   } finally {
+    secret = '';
+    if (secretInput) secretInput.value = '';
     credentialsSaving = false;
     render();
   }
@@ -1825,6 +1835,9 @@ function render() {
   if (operationForm) mountCredentialOperations(operationForm, runCredentialOperation);
   const externalForm = main.querySelector<HTMLFormElement>('[data-external-profiles]');
   if (externalForm) mountExternalProfiles(externalForm, applyExternalProfileOperation);
+  main.querySelectorAll<HTMLFormElement>('[data-kanban-credential-form]').forEach(form =>
+    mountKanbanCredentialIntake(form, storeKanbanCredential, () => loadCredentials())
+  );
 
   const credentialForm = main.querySelector<HTMLFormElement>('[data-credential-form]');
   credentialForm?.addEventListener('submit', event => {

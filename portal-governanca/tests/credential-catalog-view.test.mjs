@@ -12,16 +12,21 @@ const item={
 const base={catalog:{items:[item],total:1,audit:[],integrity:"valid"},projects:[project],contextProjectId:null,filter:{q:"",status:"",type:""},draft:null,formOpen:false,loading:false,error:null,message:null,saving:false};
 
 describe("tela do catálogo de credenciais",()=>{
- it("informa que o armazenamento ativo OpenBao está em preparação e proíbe segredos no Portal",()=>{
-  const html=credentialCatalogPage(base);
-  expect(html).toContain("Gerenciador ativo OpenBao em preparação.");
-  expect(html).toContain("Armazenamento ativo ainda indisponível. Registre somente metadados. Não cole valores secretos aqui.");
-  expect(html).toContain("O Portal ainda não lê nem grava segredos no OpenBao.");
+ it("mantém o campo de segredo desabilitado quando o OpenBao não está disponível",()=>{
+  const html=credentialCatalogPage({...base,formOpen:true});
+  expect(html).toContain("OpenBao ainda não está inicializado, deslacrado ou disponível.");
+  expect(html).toContain('name="secret" type="password"');
+  expect(html).toMatch(/name="secret" type="password"[^>]*disabled/);
   expect(html).not.toContain("Vaultwarden");
   expect(html).not.toContain('href="/cofre/"');
-  expect(credentialCatalogPage({...base,formOpen:true})).toContain("Este formulário não armazena senhas, tokens, chaves ou códigos.");
-  expect(html).not.toMatch(/name="(password|token|secret|privateKey)"/i);
-  expect(html).not.toContain('type="password"');
+ });
+ it("habilita o input de segredo no intake owner-only e mostra o aviso de swap sem bloquear",()=>{
+  const catalog={...base.catalog,ownerInventoryStatus:{state:"ready",write_enabled:true,risk_state:"SWAP_DETECTED"}};
+  const html=credentialCatalogPage({...base,catalog,formOpen:true});
+  expect(html).toContain('name="secret" type="password"');
+  expect(html).not.toMatch(/name="secret" type="password"[^>]*disabled/);
+  expect(html).toContain("uso de swap no OpenBao");
+  expect(html).toContain("cadastro manual permanece habilitado");
  });
  it("mostra metadados, projetos e consumidores sem mostrar valores secretos",()=>{
   const html=credentialCatalogPage(base);

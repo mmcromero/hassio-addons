@@ -94,14 +94,18 @@ export function appendPortalRecord(input:Partial<PortalRecord>):Promise<{record:
 export type CredentialType="password"|"api_token"|"api_key"|"ssh_key"|"certificate"|"license"|"database"|"totp"|"other";
 export type CredentialStatus="active"|"rotating"|"compromised"|"revoked"|"unknown";
 export type CredentialRecord={
- id:string;name:string;type:CredentialType;provider:string;service:string;purpose:string;account:string;scope:string;
+ id:string;name:string;type:CredentialType;credentialFormat:string;provider:string;service:string;purpose:string;account:string;scope:string;
  projectIds:string[];consumers:string[];environment:string;configLocation:string;vaultItemName:string;vaultItemId:string;
+ vaultState:"not_stored"|"pending"|"stored"|"unconfirmed";vaultVersion:number;
  expiresAt:string;status:CredentialStatus;responsible:string;rotationMethod:string;revokeUrl:string;notes:string;
  createdAt:string;updatedAt:string;
 };
-export type CredentialInput=Omit<CredentialRecord,"createdAt"|"updatedAt">;
+export type CredentialInput=Omit<CredentialRecord,"createdAt"|"updatedAt"|"vaultState"|"vaultVersion">;
 export type CredentialAuditEvent={id:string;credentialId:string;action:string;at:string;actor:string;previousHash:string;itemHash:string;hash:string};
-export type CredentialCatalog={items:CredentialRecord[];total:number;audit:CredentialAuditEvent[];integrity:"valid";adminEnabled?:boolean;externalProfilesEnabled?:boolean};
+export type KanbanVaultItem={id:string;credentialId:string;label:string;state:string};
+export type OwnerInventoryStatus={state:"ready"|"blocked"|"unavailable"|"disabled";write_enabled:boolean;risk_state?:string};
+export type OwnerInventoryItem={id:string;credential:string;label:string;state:string};
+export type CredentialCatalog={items:CredentialRecord[];total:number;audit:CredentialAuditEvent[];integrity:"valid";adminEnabled?:boolean;externalProfilesEnabled?:boolean;ownerInventoryEnabled?:boolean;ownerInventoryStatus?:OwnerInventoryStatus;ownerInventoryItems?:OwnerInventoryItem[];kanbanManualVaultEnabled?:boolean;kanbanVaultItems?:KanbanVaultItem[]};
 export type ExternalProfileReceipt={
  profiles?:Array<{id:string;label:string;state:string}>;
  id?:string;
@@ -112,6 +116,12 @@ export function applyExternalProfileOperation(input:Record<string,unknown>):Prom
 }
 export function getCredentialCatalog(projectId?:string):Promise<CredentialCatalog>{
  return apiRequest<CredentialCatalog>("api/v1/credentials"+(projectId?"?project="+encodeURIComponent(projectId):""));
+}
+export function storeKanbanCredential(credentialId:"github-pat-positive"|"github-pat-negative",value:string,expiresAt=""):Promise<{credentialId:string;state:"stored";version:1;item:CredentialRecord}>{
+ return apiRequest("api/v1/credentials/kanban-manual",{method:"POST",body:JSON.stringify({credentialId,value,expiresAt})});
+}
+export function storeCredential(input:CredentialInput,secret:string):Promise<{item:CredentialRecord;action:"created"|"updated";vault:{state:"stored";version:1}}>{
+ return apiRequest("api/v1/credentials/store",{method:"POST",body:JSON.stringify({input,secret})});
 }
 export function saveCredential(input:CredentialInput):Promise<{item:CredentialRecord;action:"created"|"updated"}>{
  return apiRequest<{item:CredentialRecord;action:"created"|"updated"}>("api/v1/credentials",{method:"POST",body:JSON.stringify(input)});

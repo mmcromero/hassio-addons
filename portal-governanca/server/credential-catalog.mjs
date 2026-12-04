@@ -11,7 +11,7 @@ const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PROJECT_RE=/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/;
 const TYPES=new Set(["password","api_token","api_key","ssh_key","certificate","license","database","totp","other"]);
 const STATUSES=new Set(["active","rotating","compromised","revoked","unknown"]);
-const FIELDS=new Set(["id","name","type","provider","service","purpose","account","scope","projectIds","consumers","environment","configLocation","vaultItemName","vaultItemId","expiresAt","status","responsible","rotationMethod","revokeUrl","notes"]);
+const FIELDS=new Set(["id","name","type","credentialFormat","provider","service","purpose","account","scope","projectIds","consumers","environment","configLocation","vaultItemName","vaultItemId","vaultState","vaultVersion","expiresAt","status","responsible","rotationMethod","revokeUrl","notes"]);
 const SECRET_PATTERNS=[
  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/i,
  /\bBearer\s+[A-Za-z0-9._~+/=-]{16,}/i,
@@ -47,6 +47,7 @@ function normalize(input){
  const name=safeText(input.name,160,"nome",{required:true});
  const type=safeText(input.type,32,"tipo",{required:true});
  if(!TYPES.has(type))fail("Tipo de credencial inválido.");
+ const credentialFormat=safeText(input.credentialFormat,100,"nomenclatura do provedor");
  const status=safeText(input.status||"active",24,"status");
  if(!STATUSES.has(status))fail("Situação de credencial inválida.");
  if(input.projectIds!==undefined&&!Array.isArray(input.projectIds))fail("Lista de projetos inválida.");
@@ -55,8 +56,14 @@ function normalize(input){
  if(input.consumers!==undefined&&!Array.isArray(input.consumers))fail("Lista de consumidores inválida.");
  const consumers=Array.isArray(input.consumers)?input.consumers.map(value=>safeText(value,180,"consumidor")).filter(Boolean):[];
  if(consumers.length>30)fail("Informe no máximo 30 consumidores.");
- const vaultItemId=safeText(input.vaultItemId,36,"ID do item no cofre");
- if(vaultItemId&&!UUID_RE.test(vaultItemId))fail("O ID do item no cofre deve ser um UUID.");
+ const rawVaultItemId=input.vaultItemId??"";
+ if(typeof rawVaultItemId!=="string")fail("ID do item no cofre inválido.");
+ const vaultItemId=rawVaultItemId.trim();
+ if(vaultItemId.length>36||(vaultItemId&&!UUID_RE.test(vaultItemId)&&!/^[a-f0-9]{32}$/.test(vaultItemId)))fail("O ID do item no cofre deve ser um UUID ou uma referência OpenBao de 32 caracteres hexadecimais.");
+ const vaultState=safeText(input.vaultState??(vaultItemId?"unconfirmed":"not_stored"),20,"estado no cofre");
+ if(!new Set(["not_stored","pending","stored","unconfirmed"]).has(vaultState))fail("Estado do cofre inválido.");
+ const vaultVersion=input.vaultVersion===undefined?0:input.vaultVersion;
+ if(!Number.isInteger(vaultVersion)||vaultVersion<0||vaultVersion>10000)fail("Versão do cofre inválida.");
  const expiresAt=safeText(input.expiresAt,10,"validade");
  if(expiresAt&&!/^\d{4}-\d{2}-\d{2}$/.test(expiresAt))fail("Data de validade inválida.");
  if(expiresAt){const parsed=Date.parse(expiresAt+"T00:00:00.000Z");if(!Number.isFinite(parsed)||new Date(parsed).toISOString().slice(0,10)!==expiresAt)fail("Data de validade inexistente.");}
@@ -68,7 +75,7 @@ function normalize(input){
  }
  return {
   id:id||null,name,type,
-  provider:safeText(input.provider,120,"provedor"),
+  credentialFormat,provider:safeText(input.provider,120,"provedor"),
   service:safeText(input.service,120,"serviço"),
   purpose:safeText(input.purpose,300,"finalidade"),
   account:safeText(input.account,160,"conta/identidade"),
@@ -77,7 +84,7 @@ function normalize(input){
   environment:safeText(input.environment,100,"ambiente"),
   configLocation:safeText(input.configLocation,200,"local de configuração"),
   vaultItemName:safeText(input.vaultItemName,160,"nome do item no cofre"),
-  vaultItemId,expiresAt,status,
+  vaultItemId,vaultState,vaultVersion,expiresAt,status,
   responsible:safeText(input.responsible,100,"responsável"),
   rotationMethod:safeText(input.rotationMethod,300,"procedimento de rotação"),
   revokeUrl,
@@ -154,14 +161,18 @@ export function createCredentialCatalog({filePath="/data/credential-catalog.json
    (!projectId||item.projectIds.includes(projectId))&&
    (!status||item.status===status)&&
    (!type||item.type===type)&&
-   (!query||[item.name,item.provider,item.service,item.purpose,item.account,item.scope,item.environment,item.configLocation,item.vaultItemName,...item.projectIds,...item.consumers].join(" ").toLowerCase().includes(query))
-  ).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
+   (!query||[item.name,item.credentialFormat,item.provider,item.service,item.purpose,item.account,item.scope,item.environment,item.configLocation,item.vaultItemName,...item.projectIds,...item.consumers].join(" ").toLowerCase().includes(query))
+  ).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).map(item=>({...item,
+   credentialFormat:item.credentialFormat||"",vaultState:item.vaultState||(item.vaultItemId?"unconfirmed":"not_stored"),vaultVersion:item.vaultVersion||0
+  }));
   const visibleIds=new Set(items.map(item=>item.id));
   const audit=state.audit.filter(event=>visibleIds.has(event.credentialId)).slice(-50).reverse();
   return {items,total:items.length,audit,integrity:"valid"};
  }
  async function save(input){
-  const normalized=normalize(input);
+  if(!input||typeof input!=="object"||Array.isArray(input))fail("Registro de credencial inválido.");
+  const {createdAt:ignoredCreatedAt,updatedAt:ignoredUpdatedAt,...metadata}=input;
+  const normalized=normalize(metadata);
   const operation=queue.then(async()=>{
    const state=await readState();
    const existing=normalized.id?state.items.find(item=>item.id===normalized.id):null;
@@ -171,9 +182,11 @@ export function createCredentialCatalog({filePath="/data/credential-catalog.json
    const item={...normalized,id:existing?.id||id(),createdAt:existing?.createdAt||timestamp,updatedAt:timestamp};
    if(existing)state.items=state.items.map(current=>current.id===item.id?item:current);
    else state.items.push(item);
-   appendAudit(state,item.id,existing?"updated":"created",item);
+   const previousVaultState=existing?.vaultState||(existing?.vaultItemId?"unconfirmed":"not_stored");
+   const action=existing&&previousVaultState!==item.vaultState?"vault:"+item.vaultState:existing?"updated":"created";
+   appendAudit(state,item.id,action,item);
    await writeState(state);
-   return {item,action:existing?"updated":"created"};
+   return {item,action};
   });
   queue=operation.catch(()=>{});
   return operation;

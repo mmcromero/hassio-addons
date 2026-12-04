@@ -1,6 +1,6 @@
 # Portal de Governança — add-on Home Assistant
 
-**Candidata:** 0.1.0-dev.108.
+**Candidata:** 0.1.0-dev.109.
 
 Add-on independente para Home Assistant OS, acessado exclusivamente pelo Ingress. Esta pasta é o pacote de distribuição gerado a partir do repositório-fonte mmcromero/portal-governanca; não é uma segunda fonte de código.
 
@@ -27,6 +27,16 @@ Add-on independente para Home Assistant OS, acessado exclusivamente pelo Ingress
 - O início não é inferido da data de criação do repositório.
 - Encerramento depende de registro explícito do proprietário; o contador congela nessa data.
 - A coleta e o build/testes são executados no ambiente de destino pelo Supervisor durante a instalação/atualização. A preparação do pacote não exige checkout Git limpo nem Codespaces; a proveniência identifica o HEAD de referência e os hashes do conteúdo efetivamente distribuído.
+
+## Inventário manual de credenciais (Issue #19)
+
+- A página Credenciais oferece cadastro geral de tokens, API keys, PATs, senhas técnicas e identificadores/seriais de uma linha.
+- O valor é enviado pelo BFF do Portal ao OpenBao; o catálogo do Portal conserva somente metadados e referência/versão.
+- O intake é manual e owner-only. Não depende de consumidores, MCP, agentes ou distribuição automática.
+- O OpenBao cria identidade de intake write-only com ACL no caminho KV v2 exato e CAS=0; o valor não é retornado ao Portal, listado ou registrado em logs.
+- O formulário só habilita gravação quando o namespace está preparado e o OpenBao responde inicializado e deslacrado.
+- O monitor de memória/swap permanece ativo. Se detectar swap, o Portal mostra aviso de risco residual, mas não bloqueia o cadastro manual autorizado pelo proprietário. O DirectRiskGate continua aplicado às operações de grants/consumidores.
+- Nesta primeira entrega, valores multilinha (por exemplo, chaves privadas PEM) não são aceitos. Não cadastrar root token ou material de recuperação do próprio OpenBao.
 
 ## Instalação e homologação
 

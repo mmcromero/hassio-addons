@@ -1,5 +1,5 @@
 import type {CredentialCatalog,CredentialRecord,Project} from "./api/client";
-import {externalProfilesPanel} from "./external-profiles";
+import {kanbanCredentialIntakePanel} from "./kanban-credential-intake";
 
 export type CredentialFilter={q:string;status:string;type:string};
 export type CredentialCatalogPageOptions={
@@ -38,8 +38,22 @@ function statusInfo(item:CredentialRecord){
  return {label:"Ativa",variant:"success"};
 }
 function selected(value:string,expected:string){return value===expected?" selected":"";}
-function credentialForm({projects,contextProjectId,draft,formOpen,saving}:CredentialCatalogPageOptions){
+function credentialForm({catalog,projects,contextProjectId,draft,formOpen,saving}:CredentialCatalogPageOptions){
  const current=draft;
+ const vaultReady=catalog?.ownerInventoryStatus?.state==="ready"&&catalog.ownerInventoryStatus.write_enabled;
+ const vaultState=catalog?.ownerInventoryStatus?.state||"unavailable";
+ const riskState=catalog?.ownerInventoryStatus?.risk_state||"";
+ const riskWarning=riskState==="SWAP_DETECTED"
+  ? "Atenção: o monitor detectou uso de swap no OpenBao. Parte da memória do processo pode estar no swap do host. O cadastro manual permanece habilitado conforme decisão do proprietário."
+  : ["MONITOR_UNAVAILABLE","MONITOR_STALE"].includes(riskState)
+   ? "Atenção: o monitor de memória está indisponível ou desatualizado. O cadastro manual permanece habilitado; o estado do risco não está sendo observado."
+   : "";
+ const secretField=current?.vaultState==="stored"
+  ? '<p class="credential-wide repo-detail">Segredo já armazenado no OpenBao (versão '+esc(current.vaultVersion||1)+'). Para substituir, cadastre um novo registro e preserve este histórico.</p>'
+  : '<label class="credential-wide">Segredo (opcional; não será exibido após a gravação)<input name="secret" type="password" maxlength="8192" autocomplete="new-password" spellcheck="false" '+(vaultReady?'':'disabled')+' placeholder="Cole aqui somente quando o cofre estiver liberado"></label>';
+ const vaultWarning=vaultReady
+  ? (riskWarning||"O segredo será enviado ao OpenBao por canal protegido. O Portal guardará somente metadados e referência; o valor não será exibido depois.")
+  : "O OpenBao ainda não está inicializado, deslacrado ou disponível. Não insira segredos; você pode salvar os metadados.";
  const projectIds=current?.projectIds||(contextProjectId?[contextProjectId]:[]);
  const projectOptions=projects.length?projects.map(project=>
   '<label class="credential-project-option"><input type="checkbox" name="projectIds" value="'+esc(project.id)+'"'+(projectIds.includes(project.id)?" checked":"")+'><span>'+esc(project.name)+'</span></label>'
@@ -53,13 +67,14 @@ function credentialForm({projects,contextProjectId,draft,formOpen,saving}:Creden
   '<div class="credential-form-grid">'+
    '<label>Nome do registro <span class="required">*</span><input name="name" maxlength="160" required value="'+value("name")+'" placeholder="Ex.: Token Evolution API — Umdoislab"></label>'+
    '<label>Tipo <select name="type">'+typeOptions+'</select></label>'+
+   '<label>Nomenclatura original <input name="credentialFormat" maxlength="100" value="'+value("credentialFormat")+'" placeholder="Ex.: Classic PAT, Fine-grained PAT, Bearer token"></label>'+
    '<label>Provedor <input name="provider" maxlength="120" value="'+value("provider")+'" placeholder="Ex.: Meta, GitHub, Cloudflare"></label>'+
    '<label>Serviço / sistema <input name="service" maxlength="120" value="'+value("service")+'" placeholder="Ex.: Evolution API"></label>'+
    '<label>Conta / identidade <input name="account" maxlength="160" value="'+value("account")+'" placeholder="Ex.: conta administrativa"></label>'+
    '<label>Ambiente <input name="environment" maxlength="100" value="'+value("environment")+'" placeholder="Ex.: produção, homologação"></label>'+
    '<label>Validade / expiração <input type="date" name="expiresAt" value="'+value("expiresAt")+'"></label>'+
    '<label>Situação <select name="status">'+statusOptions+'</select></label>'+
-  '</div>'+
+  '</div>'+secretField+
   '<fieldset class="credential-projects"><legend>Projetos relacionados</legend><div class="credential-project-options">'+projectOptions+'</div></fieldset>'+
   '<label>Onde esta credencial é utilizada? <span class="repo-detail">(um consumidor por linha)</span><textarea name="consumers" rows="3" maxlength="6000" placeholder="n8n — workflow Roteador Evolution&#10;Home Assistant — add-on Central WhatsApp">'+esc((current?.consumers||[]).join("\n"))+'</textarea></label>'+
   '<details class="credential-advanced"><summary>Mais informações (opcional)</summary><div class="credential-form-grid">'+
@@ -67,14 +82,12 @@ function credentialForm({projects,contextProjectId,draft,formOpen,saving}:Creden
    '<label>Escopo / permissões <input name="scope" maxlength="500" value="'+value("scope")+'" placeholder="Ex.: leitura, escrita, envio"></label>'+
    '<label>Local da configuração <input name="configLocation" maxlength="200" value="'+value("configLocation")+'" placeholder="Nome da opção, variável ou credencial"></label>'+
    '<label>Responsável <input name="responsible" maxlength="100" value="'+(value("responsible")||"Proprietário")+'"></label>'+
-   '<label>Nome de referência do segredo <input name="vaultItemName" maxlength="160" value="'+value("vaultItemName")+'" placeholder="Identificador não secreto"></label>'+
-   '<label>ID de referência do segredo <input name="vaultItemId" maxlength="36" value="'+value("vaultItemId")+'" placeholder="Referência opcional"></label>'+
    '<label>Procedimento de rotação <input name="rotationMethod" maxlength="300" value="'+value("rotationMethod")+'" placeholder="Como substituir sem interromper o serviço"></label>'+
    '<label>Link HTTPS para revogação <input type="url" name="revokeUrl" maxlength="500" value="'+value("revokeUrl")+'" placeholder="https://..."></label>'+
    '<label class="credential-wide">Observações não secretas <textarea name="notes" rows="3" maxlength="1000" placeholder="Somente contexto operacional; nunca cole senhas, tokens ou chaves.">'+value("notes")+'</textarea></label>'+
   '</div></details>'+
-  '<p class="credential-form-warning">Este formulário não armazena senhas, tokens, chaves ou códigos. A integração OpenBao está em preparação. Registre apenas metadados não secretos.</p>'+
-  '<div class="credential-actions"><button class="btn primary" type="submit" '+(saving?"disabled":"")+'>'+(saving?"Salvando…":"Salvar metadados")+'</button>'+
+  '<p class="credential-form-warning">'+esc(vaultWarning)+'</p>'+
+  '<div class="credential-actions"><button class="btn primary" type="submit" '+(saving?"disabled":"")+'>'+(saving?"Salvando…":"Salvar credencial")+'</button>'+
   '<button class="btn" type="button" data-credential-cancel '+(saving?"disabled":"")+'>Cancelar</button>'+
   '</div>'+
   '</form></details>';
@@ -83,9 +96,10 @@ function recordCard(item:CredentialRecord,projectNames:Map<string,string>){
  const status=statusInfo(item);
  const projectLabels=item.projectIds.map(id=>projectNames.get(id)||id);
  const consumers=item.consumers.length?'<ul>'+item.consumers.map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul>':'<span>Consumidores ainda não mapeados</span>';
- const vault=item.vaultItemName?'<span><b>Item no Cofre:</b> '+esc(item.vaultItemName)+(item.vaultItemId?' · <code>'+esc(item.vaultItemId)+'</code>':'')+'</span>':'<span><b>Item no Cofre:</b> referência ainda não preenchida</span>';
+ const vaultLabel=item.vaultState==="stored"?"Segredo armazenado no OpenBao (versão "+(item.vaultVersion||1)+")":item.vaultState==="pending"?"Aguardando gravação no OpenBao":item.vaultState==="unconfirmed"?"Gravação não confirmada":"Segredo ainda não armazenado";
+ const vault='<span><b>Cofre:</b> '+esc(vaultLabel)+(item.vaultItemName?' · '+esc(item.vaultItemName):'')+(item.vaultItemId?' · referência <code>'+esc(item.vaultItemId)+'</code>':'')+'</span>';
  const statusAction=item.status==="revoked"?'<button class="repo-action" type="button" data-credential-status="active" data-credential-id="'+esc(item.id)+'">Reativar no catálogo</button>':'<button class="repo-action" type="button" data-credential-status="revoked" data-credential-id="'+esc(item.id)+'">Registrar revogação</button>';
- return '<article class="credential-record"><div class="credential-record-top"><div><h3>'+esc(item.name)+'</h3><p>'+esc(TYPE_LABELS[item.type]||"Outro")+' · '+esc([item.provider,item.service].filter(Boolean).join(" / ")||"Provedor não informado")+'</p></div><span class="credential-status '+status.variant+'">'+status.label+'</span></div>'+
+ return '<article class="credential-record"><div class="credential-record-top"><div><h3>'+esc(item.name)+'</h3><p>'+esc(TYPE_LABELS[item.type]||"Outro")+(item.credentialFormat?" · "+esc(item.credentialFormat):"")+' · '+esc([item.provider,item.service].filter(Boolean).join(" / ")||"Provedor não informado")+'</p></div><span class="credential-status '+status.variant+'">'+status.label+'</span></div>'+
   '<div class="credential-facts"><span><b>Projetos:</b> '+esc(projectLabels.join(", ")||"Não associados")+'</span><span><b>Conta:</b> '+esc(item.account||"Não informada")+'</span><span><b>Ambiente:</b> '+esc(item.environment||"Não informado")+'</span><span><b>Validade:</b> '+dateLabel(item.expiresAt)+'</span><span><b>Finalidade:</b> '+esc(item.purpose||"Não informada")+'</span><span><b>Local da configuração:</b> '+esc(item.configLocation||"Não informado")+'</span>'+vault+'</div>'+
   '<div class="credential-consumers"><b>Consumidores / locais de uso</b>'+consumers+'</div>'+
   '<details class="credential-advanced"><summary>Impacto da mudança</summary>'+
@@ -100,29 +114,13 @@ function recordCard(item:CredentialRecord,projectNames:Map<string,string>){
   '</div><small class="repo-detail">Atualizada em '+dateLabel(item.updatedAt)+' · Ação de situação altera somente o catálogo; não revoga o token no provedor.</small></article>';
 }
 
-function credentialOperationForm(){
- return '<details class="credential-editor"><summary>Operações de credenciais técnicas</summary>'+
-  '<form class="credential-form" data-credential-operation autocomplete="off"><div class="credential-form-grid">'+
-  '<label>Operação<select name="operation"><option value="contracts">Consultar contratos autorizados</option><option value="leases" disabled>Consultar emissões do contrato</option>'+
-  '<option value="register_consumer">Cadastrar consumidor</option><option value="authorize_consumer">Autorizar consumidor</option><option value="suspend_consumer">Suspender consumidor</option><option value="issue">Emitir</option><option value="status">Consultar emissão</option>'+
-  '<option value="history">Consultar histórico</option><option value="lookup">Consultar ID da operação</option><option value="verify">Confirmar uso</option><option value="resume">Retomar entrega</option><option value="renew">Renovar</option>'+
-  '<option value="rotate">Rotacionar</option><option value="revoke">Revogar</option></select></label>'+
-  '<label data-operation-field="contract" hidden>Contrato<input name="contract" maxlength="80" list="credential-contract-options"><datalist id="credential-contract-options"></datalist></label>'+
-  '<label data-operation-field="project" hidden>ID do projeto<input name="project" maxlength="80"></label>'+
-  '<label data-operation-field="lease_id" hidden>ID da emissão<input name="lease_id" pattern="[a-f0-9]{32}" maxlength="32" list="credential-lease-options"><datalist id="credential-lease-options"></datalist></label>'+
-  '<label data-operation-field="operation_id" hidden>ID da operação<input name="operation_id" pattern="[a-f0-9]{32}" maxlength="32" aria-describedby="credential-operation-id"></label>'+
-  '<label>Confirmação administrativa<input name="reauth" type="password" required maxlength="256" autocomplete="off"></label>'+
-  '</div><p id="credential-operation-id">Em caso de falha, reutilize o ID da operação para consultar a tentativa anterior.</p>'+
-  '<p class="credential-wide" data-credential-contract-info></p><button class="btn primary" type="submit">Executar</button><button class="btn" type="button" data-credential-next hidden>Próxima página</button><output class="credential-wide" aria-live="polite" data-credential-result></output></form></details>';
-}
-
 export function credentialCatalogPage(options:CredentialCatalogPageOptions):string{
  const {catalog,projects,contextProjectId,filter,loading,error,message}=options;
  const items=catalog?.items||[];
  const filtered=items.filter(item=>
   (!filter.status||item.status===filter.status)&&
   (!filter.type||item.type===filter.type)&&
-  (!filter.q||[item.name,item.provider,item.service,item.purpose,item.account,item.scope,item.environment,item.configLocation,item.vaultItemName,...item.projectIds,...item.consumers].join(" ").toLowerCase().includes(filter.q.toLowerCase()))
+  (!filter.q||[item.name,item.credentialFormat,item.provider,item.service,item.purpose,item.account,item.scope,item.environment,item.configLocation,item.vaultItemName,...item.projectIds,...item.consumers].join(" ").toLowerCase().includes(filter.q.toLowerCase()))
  );
  const names=new Map(projects.map(project=>[project.id,project.name]));
  const active=items.filter(item=>item.status==="active"&&(!item.expiresAt||new Date(item.expiresAt+"T23:59:59").getTime()>=Date.now())).length;
@@ -132,20 +130,28 @@ export function credentialCatalogPage(options:CredentialCatalogPageOptions):stri
  const statusOptions=Object.entries(STATUS_LABELS).map(([value,label])=>'<option value="'+value+'"'+selected(filter.status,value)+'>'+label+'</option>').join("");
  const projectContext=contextProjectId?'<p class="repo-detail">Filtro global de projeto: <b>'+esc(names.get(contextProjectId)||contextProjectId)+'</b>. Use o seletor do cabeçalho para trocar o contexto.</p>':'<p class="repo-detail">Exibindo credenciais de todos os projetos.</p>';
  const audit=(catalog?.audit||[]).slice(0,10).map(event=>{
-  const label=event.action==="created"?"Criada":event.action==="updated"?"Atualizada":event.action.startsWith("status:")?"Situação: "+(STATUS_LABELS[event.action.slice(7)]||event.action.slice(7)):"Alteração";
+  const label=event.action==="created"?"Criada":event.action==="updated"?"Atualizada":event.action==="vault:stored"?"Segredo armazenado no OpenBao":event.action==="vault:pending"?"Armazenamento iniciado":event.action==="vault:unconfirmed"?"Armazenamento não confirmado":event.action.startsWith("status:")?"Situação: "+(STATUS_LABELS[event.action.slice(7)]||event.action.slice(7)):"Alteração";
   return '<li><b>'+esc(label)+'</b> · '+dateLabel(event.at)+' · registro <code>'+esc(event.credentialId.slice(0,8))+'</code></li>';
  }).join("");
- return '<section class="credential-page"><div class="intro"><div><h2>Cofre de Credenciais</h2><p>Catálogo de metadados, dependências e validade.'+(catalog?.externalProfilesEnabled?"":" Gerenciador ativo OpenBao em preparação.")+'</p></div></div>'+
-  '<ds-alert variant="warning" title="Onde guardar o segredo">'+(catalog?.externalProfilesEnabled?"Use o formulário protegido do OpenBao para armazenar segredos. Registre somente metadados no catálogo.":"Armazenamento ativo ainda indisponível. Registre somente metadados. Não cole valores secretos aqui.")+'</ds-alert>'+
+ const vaultReady=catalog?.ownerInventoryStatus?.state==="ready"&&catalog.ownerInventoryStatus.write_enabled;
+ const riskState=catalog?.ownerInventoryStatus?.risk_state||"";
+ const vaultAlert=vaultReady&&riskState==="SWAP_DETECTED"
+  ?"OpenBao disponível. Swap detectado: parte da memória do processo pode estar no swap do host. O cadastro manual permanece habilitado conforme decisão do proprietário."
+  :vaultReady&&["MONITOR_UNAVAILABLE","MONITOR_STALE"].includes(riskState)
+   ?"OpenBao disponível, mas o monitor de memória está indisponível ou desatualizado. O cadastro manual permanece habilitado; o risco não está sendo observado."
+   :vaultReady?"OpenBao disponível. Segredos são armazenados no cofre; o Portal mantém apenas metadados e referência."
+   :"OpenBao ainda não está inicializado, deslacrado ou disponível. O cadastro de metadados continua disponível; a gravação de segredos permanece desabilitada.";
+ return '<section class="credential-page"><div class="intro"><div><h2>Inventário de Credenciais</h2><p>Cadastro rastreável de chaves e tokens; segredos protegidos no OpenBao.</p></div></div>'+
+  '<ds-alert variant="warning" title="Estado do cofre">'+esc(vaultAlert)+'</ds-alert>'+
   '<div class="credential-metrics"><div><strong>'+items.length+'</strong><span>Registros</span></div><div><strong>'+active+'</strong><span>Ativas</span></div><div><strong>'+expiring+'</strong><span>Vencem em até 30 dias</span></div><div><strong>'+revoked+'</strong><span>Revogadas</span></div></div>'+
   projectContext+
   '<div class="section-head"><div><h2>Catálogo</h2><p>'+filtered.length+' exibidas · '+(catalog?.total??0)+' no contexto atual</p></div><div class="credential-actions"><button class="btn" type="button" data-credential-refresh>Atualizar catálogo</button><button class="btn primary" type="button" data-credential-new>Nova credencial</button></div></div>'+
   (error?'<ds-alert variant="warning" title="Catálogo indisponível">'+esc(error)+'</ds-alert>':'')+
   (message?'<ds-alert variant="success" title="Registro atualizado">'+esc(message)+'</ds-alert>':'')+
-  credentialForm(options)+(catalog?.externalProfilesEnabled?externalProfilesPanel():"")+(catalog?.adminEnabled?credentialOperationForm():"")+
+  credentialForm(options)+kanbanCredentialIntakePanel(catalog)+
   '<form class="credential-filters" data-credential-filter><label>Buscar<input name="q" value="'+esc(filter.q)+'" placeholder="Nome, provedor, serviço ou consumidor"></label><label>Tipo<select name="type"><option value="">Todos os tipos</option>'+typeOptions+'</select></label><label>Situação<select name="status"><option value="">Todas as situações</option>'+statusOptions+'</select></label><button class="btn" type="submit">Filtrar</button></form>'+
-  (loading?'<ds-card><p>Carregando catálogo de credenciais…</p></ds-card>':filtered.length?'<div class="credential-list">'+filtered.map(item=>recordCard(item,names)).join("")+'</div>':'<ds-card><h3>Nenhuma credencial cadastrada</h3><p>Cadastre metadados não secretos enquanto a integração OpenBao é homologada.</p></ds-card>')+
+  (loading?'<ds-card><p>Carregando catálogo de credenciais…</p></ds-card>':filtered.length?'<div class="credential-list">'+filtered.map(item=>recordCard(item,names)).join("")+'</div>':'<ds-card><h3>Nenhuma credencial cadastrada</h3><p>Cadastre a identificação e os metadados da credencial. Quando o cofre estiver liberado, o segredo poderá ser armazenado pelo mesmo formulário.</p></ds-card>')+
   '<div class="section-head"><div><h2>Atividade recente</h2><p>Auditoria de metadados; nenhum valor secreto é registrado.</p></div></div>'+
   (audit?'<ul class="credential-audit">'+audit+'</ul>':'<ds-card><p>Nenhuma alteração registrada ainda.</p></ds-card>')+
-  '<p class="credential-footnote">'+(catalog?.externalProfilesEnabled?"":"O Portal ainda não lê nem grava segredos no OpenBao. ")+'Alterar a situação no catálogo não executa rotação ou revogação no serviço externo.</p></section>';
+  '<p class="credential-footnote">O Portal não revela segredos armazenados. Alterar a situação no catálogo não executa rotação ou revogação no provedor externo; essa ação continua manual.</p></section>';
 }

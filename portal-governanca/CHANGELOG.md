@@ -1,3 +1,11 @@
+## 0.1.0-dev.109 — 04/12/2026
+
+- Issue #19: habilita cadastro manual owner-only de credenciais técnicas no Portal, com segredo gravado no OpenBao e apenas metadados/referência no catálogo.
+- Separa o intake manual do DirectRiskGate de grants/consumidores; o swap permanece monitorado e é apresentado como aviso de risco residual.
+- Corrige a atualização do catálogo para ignorar timestamps enviados pelo cliente e corrige a leitura do estado do cofre no formulário.
+
+- Prepara o transporte real do monitor pela identidade Tailscale existente: Serve privado em 8443, App Capabilities `monitor:read`, conexão fixada ao IP Tailscale da Forja com SNI/Host verificados, sem Bearer, arquivo de lease, CA privada ou dependência do OpenBao. Funnel 443 preservado; ativação continua opt-in e desativada.
+
 ## 0.1.0-dev.108 — 04/12/2026
 
 - Consolida a administração protegida de perfis de credenciais técnicas, o BFF mTLS e o consumidor embarcado segregado, mantendo o Consumidor Direto anterior como fallback até a homologação operacional.

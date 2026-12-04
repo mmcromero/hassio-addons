@@ -341,3 +341,22 @@ body.portal-initial-loading{overflow:hidden}
 
 /* PORTAL-TOOLS-001: retain tool frame during unrelated Portal renders. */
 .tools-page{min-width:0;display:flex;flex-direction:column;gap:12px}.tools-page h2{margin:0}.tools-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.tools-status{margin:0;color:var(--text-muted,inherit);font-size:.9rem}.tools-content{min-width:0;display:grid;gap:12px}.tools-card{padding:12px;display:flex;flex-direction:column;align-items:flex-start;gap:8px}.tools-card h3,.tools-card p{margin:0}.tools-frame{width:100%;height:calc(100dvh - 185px);min-height:440px;border:1px solid var(--border,#d5dbe2);border-radius:10px;background:white;display:block}@media(max-width:600px){.tools-frame{height:calc(100dvh - 215px);min-height:420px}.tools-actions{gap:6px}.tools-page{gap:8px}}
+
+
+/* Entrada manual do MCP Kanban: somente PATs G6, sem expor valores no catálogo. */
+.kanban-credential-panel{display:grid;gap:.75rem;min-width:0}
+.kanban-credential-panel>.section-head{margin-bottom:0}
+.kanban-credential-card{display:grid;gap:.55rem;min-width:0;padding:.9rem 1rem;border:1px solid #d1dbea;border-radius:.7rem;background:#fff}
+.kanban-credential-card p{margin:0;color:#40516a;font-size:.82rem;line-height:1.5;overflow-wrap:anywhere}
+.kanban-credential-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:.8rem}
+.kanban-credential-heading h3{margin:0 0 .2rem;font-size:.95rem;color:#17263b}
+.kanban-credential-heading p{margin:0;color:#526176;font-size:.76rem}
+.kanban-credential-note,.kanban-credential-warning{margin:0;padding:.7rem .8rem;border:1px solid #d5deea;border-radius:.55rem;background:#f7f9fc;color:#40516a;font-size:.8rem;line-height:1.5}
+.kanban-credential-warning{border-color:#f0d69a;background:#fff8e7;color:#704b0b}
+.kanban-credential-form{display:grid;grid-template-columns:minmax(0,2fr) minmax(10rem,1fr) auto;align-items:end;gap:.6rem}
+.kanban-credential-form label{display:grid;gap:.3rem;min-width:0;font-size:.78rem;font-weight:650;color:#26364c}
+.kanban-credential-form input{width:100%;min-width:0;min-height:2.55rem;border:1px solid #c5d0df;border-radius:.5rem;padding:.55rem .65rem;background:#fff;color:#17263b;font:inherit;font-weight:450}
+.kanban-credential-form input:focus-visible{outline:3px solid #e89a3c;outline-offset:1px}
+.kanban-credential-form button{min-height:2.55rem}
+.kanban-credential-form output{grid-column:1/-1;min-height:1.2rem;color:#40516a;font-size:.78rem}
+@media(max-width:760px){.kanban-credential-heading{align-items:flex-start;flex-direction:column}.kanban-credential-form{grid-template-columns:minmax(0,1fr)}.kanban-credential-form output{grid-column:auto}}

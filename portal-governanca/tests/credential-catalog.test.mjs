@@ -38,6 +38,27 @@ const sample=overrides=>({
 });
 
 describe("catálogo de credenciais",()=>{
+
+ it("preserva a nomenclatura original e rastreia a versão no OpenBao sem guardar o segredo",async()=>{
+  const created=await catalog.save(sample({credentialFormat:"Classic PAT",vaultItemId:"a".repeat(32),vaultState:"pending",vaultVersion:0}));
+  expect(created.item.credentialFormat).toBe("Classic PAT");
+  expect(created.item.vaultState).toBe("pending");
+  const stored=await catalog.save({...created.item,vaultState:"stored",vaultVersion:1});
+  expect(stored.action).toBe("vault:stored");
+  expect(stored.item.vaultVersion).toBe(1);
+  const listed=await catalog.list();
+  expect(listed.items[0]).toMatchObject({credentialFormat:"Classic PAT",vaultState:"stored",vaultVersion:1});
+  const raw=await readFile(filePath,"utf8");
+  expect(raw).not.toMatch(/my-real-secret-value/);
+ });
+
+ it("aceita referência OpenBao determinística sem confundi-la com o valor do segredo",async()=>{
+  const reference="a".repeat(32);
+  const result=await catalog.save(sample({vaultItemId:reference}));
+  expect(result.item.vaultItemId).toBe(reference);
+  await expect(catalog.save(sample({vaultItemId:"g".repeat(32)}))).rejects.toThrow();
+ });
+
  it("persiste somente metadados, com arquivo restrito e auditoria encadeada",async()=>{
   const result=await catalog.save(sample());
   expect(result.action).toBe("created");

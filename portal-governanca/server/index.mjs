@@ -17,6 +17,8 @@ import {createCredentialProof} from "./credential-proof.mjs";
 import {runLiveDirectQa} from "./live-direct-qa.mjs";
 import {validateDirectPilotGrants,restrictDirectPilotDomain} from "./direct-pilot.mjs";
 import {createCredentialCatalog} from "./credential-catalog.mjs";
+import {storeOwnerCredential} from "./credential-inventory.mjs";
+import {kanbanCredentialContract,kanbanCredentialDefinition,kanbanCredentialMetadata,kanbanCredentialProfileId,validateKanbanCredentialRequest} from "./kanban-credential-intake.mjs";
 import {createRunnerBridge} from "./runner-bridge.mjs";
 import {filterUnrecordedAgentEvents} from "./agent-events.mjs";
 import {lookupTool,publicTool,toolRegistry,validateResolvedTool} from "./tool-registry.mjs";
@@ -57,7 +59,9 @@ if(process.env.PORTAL_KANBAN_MCP_ENABLED==="true"||(!ingressMode&&kanbanGrantPat
   if(directMode&&(!managedGrants||!kanbanTlsRequested||!credentialAdmin||process.env.PORTAL_KANBAN_MCP_ALLOW_N8N==="true"))throw Error("DIRECT_MODE_CONFIGURATION");
   if(managedGrants&&(!kanbanTlsRequested||!credentialAdmin))throw Error("MANAGED_GRANTS_TRANSPORT");
   const loadGrants=managedGrants?async()=>{
-   const dynamic=parseKanbanGrants(JSON.stringify(await credentialAdmin.readGrants()));
+   // The existing MCP route remains pinned to its own pilot contract.
+   const grantContract=directMode?"kanban-direct-21":"kanban-fixture-21";
+   const dynamic=parseKanbanGrants(JSON.stringify(await credentialAdmin.readGrants(grantContract)));
    const staticValues=await staticGrants();
    return directMode?validateDirectPilotGrants(staticValues,dynamic):[...staticValues,...dynamic];
   }:staticGrants;
@@ -474,11 +478,100 @@ const server=http.createServer(async(req,res)=>{
   }catch{json(res,503,{error:{code:"ADMIN_UNAVAILABLE_RECONCILE"}});}
   return;
  }
+ if(pathname==="/api/v1/credentials/kanban-manual"&&req.method==="POST"){
+  if(!sameOrigin(req)){json(res,403,{error:{code:"ORIGIN_NOT_ALLOWED",message:"Origem da solicitação não autorizada."}});return;}
+  const principal=ownerPrincipal(req,ingressMode);
+  if(!principal){json(res,403,{error:{code:"ADMIN_FORBIDDEN"}});return;}
+  if(typeof externalProfileAdmin?.ownerInventory!=="function"){json(res,503,{error:{code:"OPENBAO_OWNER_INTAKE_UNAVAILABLE",message:"A entrada segura do OpenBao ainda não está habilitada."}});return;}
+  let body=null,payload=null;
+  try{
+   body=await readJson(req,12000);
+   payload=validateKanbanCredentialRequest(body);
+   if(!payload){json(res,400,{error:{code:"KANBAN_CREDENTIAL_REQUEST_INVALID",message:"Informe um dos PATs G6 e um valor válido."}});return;}
+   const definition=kanbanCredentialDefinition(payload.credentialId);
+   const profileId=kanbanCredentialProfileId(payload.credentialId);
+   const inventory=await externalProfileAdmin.ownerInventory({operation:"inventory_list",principal});
+   if(inventory.status!==200||inventory.data?.write_enabled!==true||!Array.isArray(inventory.data?.credentials))throw Error("OPENBAO_INVENTORY_UNAVAILABLE");
+   const existingVault=inventory.data.credentials.find(row=>row?.credential===definition.credential);
+   if(existingVault?.state==="stored"){json(res,409,{error:{code:"KANBAN_CREDENTIAL_ALREADY_STORED",message:"Esta credencial já está armazenada. Atualize o catálogo antes de qualquer nova ação."}});return;}
+   if(existingVault?.state==="unavailable"){json(res,503,{error:{code:"KANBAN_CREDENTIAL_STATE_UNAVAILABLE",message:"O estado do item no OpenBao não pôde ser confirmado."}});return;}
+   const prepared=await externalProfileAdmin.ownerInventory({operation:"inventory_register",principal,contract:kanbanCredentialContract(payload.credentialId)});
+   if(prepared.status!==200||prepared.data?.id!==profileId)throw Error("OPENBAO_PROFILE_PREPARATION_UNCONFIRMED");
+   const current=await credentials.list();
+   const existingRecord=current.items.find(item=>item.vaultItemId===profileId);
+   const metadata=kanbanCredentialMetadata(payload.credentialId,profileId,payload.expiresAt,existingRecord?.id||"");
+   const saved=await credentials.save(metadata);
+   const stored=await externalProfileAdmin.ownerInventory({operation:"inventory_store",principal,profile:profileId,value:payload.value});
+   payload.value="";
+   if(stored.status!==200||stored.data?.state!=="stored"||stored.data?.version!==1){
+    json(res,503,{error:{code:"KANBAN_CREDENTIAL_STORE_UNCONFIRMED",message:"A gravação não foi confirmada. Atualize o estado antes de tentar novamente."}});
+    return;
+   }
+   const completed=await credentials.save({...metadata,id:saved.item.id,status:"active",
+    notes:"Armazenada no OpenBao (versão 1). O valor não é retornado ao Portal e não há distribuição automática."});
+   res.setHeader("Cache-Control","no-store");
+   json(res,201,{credentialId:payload.credentialId,state:"stored",version:1,item:completed.item});
+  }catch{
+   res.setHeader("Cache-Control","no-store");
+   json(res,503,{error:{code:"KANBAN_CREDENTIAL_STORE_UNCONFIRMED",message:"Não foi possível confirmar a gravação. Atualize o estado antes de tentar novamente."}});
+  }finally{
+   if(payload)payload.value="";
+   if(body&&typeof body==="object")body.value="";
+  }
+  return;
+ }
  if(pathname==="/api/v1/credentials"&&req.method==="GET"){
   const projectId=requestUrl.searchParams.get("project")||null;
   if(projectId&&!/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/.test(projectId)){json(res,400,{error:{code:"INVALID_PROJECT_FILTER",message:"Filtro de projeto inválido."}});return;}
-  try{json(res,200,{...await credentials.list({projectId,status:requestUrl.searchParams.get("status")||null,type:requestUrl.searchParams.get("type")||null,q:requestUrl.searchParams.get("q")||""}),adminEnabled:Boolean(credentialAdmin),externalProfilesEnabled:ingressMode&&Boolean(externalProfileAdmin)});}
+  try{
+   let kanbanManualVaultEnabled=false,kanbanVaultItems=[],ownerInventoryItems=[];
+   let ownerInventoryStatus={state:externalProfileAdmin?"unavailable":"disabled",write_enabled:false};
+   const principal=ownerPrincipal(req,ingressMode);
+   if(principal&&typeof externalProfileAdmin?.ownerInventory==="function"){
+    try{
+     const inventory=await externalProfileAdmin.ownerInventory({operation:"inventory_list",principal});
+     if(inventory.status===200&&Array.isArray(inventory.data?.credentials)){
+      ownerInventoryItems=inventory.data.credentials;
+      const writeEnabled=inventory.data.write_enabled===true;
+      const riskState=typeof inventory.data.risk_state==="string"?inventory.data.risk_state:"MONITOR_UNAVAILABLE";
+      ownerInventoryStatus={state:writeEnabled?"ready":"unavailable",write_enabled:writeEnabled,risk_state:riskState};
+      kanbanManualVaultEnabled=writeEnabled;
+      kanbanVaultItems=ownerInventoryItems.filter(row=>kanbanCredentialDefinition(row?.credential)&&
+       typeof row.label==="string"&&typeof row.state==="string")
+       .map(row=>({credentialId:row.credential,label:row.label,state:row.state}));
+     }else ownerInventoryStatus={state:"unavailable",write_enabled:false};
+    }catch{ownerInventoryStatus={state:"unavailable",write_enabled:false};}
+   }
+   const catalog=await credentials.list({projectId,status:requestUrl.searchParams.get("status")||null,type:requestUrl.searchParams.get("type")||null,q:requestUrl.searchParams.get("q")||""});
+   const items=catalog.items.map(item=>{
+    const stored=ownerInventoryItems.find(row=>row?.id===item.vaultItemId);
+    const vaultState=stored?.state==="stored"?"stored":stored?.state==="unavailable"?"unconfirmed":stored?.state==="empty"?"pending":item.vaultState;
+    return {...item,vaultState};
+   });
+   json(res,200,{...catalog,items,adminEnabled:Boolean(credentialAdmin),externalProfilesEnabled:ingressMode&&Boolean(externalProfileAdmin),
+    ownerInventoryEnabled:ownerInventoryStatus.state==="ready",ownerInventoryStatus,ownerInventoryItems,
+    kanbanManualVaultEnabled,kanbanVaultItems});
+  }
   catch(error){json(res,error.status||503,{error:{code:error.code||"CREDENTIAL_CATALOG_UNAVAILABLE",message:error.message}});}
+  return;
+ }
+ if(pathname==="/api/v1/credentials/store"&&req.method==="POST"){
+  if(!sameOrigin(req)){json(res,403,{error:{code:"ORIGIN_NOT_ALLOWED",message:"Origem da solicitação não autorizada."}});return;}
+  const principal=ownerPrincipal(req,ingressMode);
+  if(!principal){json(res,403,{error:{code:"ADMIN_FORBIDDEN"}});return;}
+  let body=null;
+  try{
+   body=await readJson(req,20_000);
+   if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).sort().join(",")!=="input,secret"||!body.input||typeof body.input!=="object"||typeof body.secret!=="string"){
+    json(res,400,{error:{code:"CREDENTIAL_STORE_REQUEST_INVALID",message:"Solicitação de armazenamento inválida."}});return;
+   }
+   const result=await storeOwnerCredential({catalog:credentials,externalProfileAdmin,principal,input:body.input,secret:body.secret});
+   res.setHeader("Cache-Control","no-store");
+   json(res,result.action==="created"?201:200,result);
+  }catch(error){
+   res.setHeader("Cache-Control","no-store");
+   json(res,error.status||503,{error:{code:error.code||"CREDENTIAL_STORE_FAILED",message:error.message||"Falha ao armazenar credencial no OpenBao."}});
+  }finally{if(body&&typeof body==="object")body.secret="";}
   return;
  }
  if(pathname==="/api/v1/credentials"&&req.method==="POST"){

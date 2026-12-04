@@ -1,12 +1,12 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.108",
+  "addon_version": "0.1.0-dev.109",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "b208360c93cf1858447bc938c4961ffb9462cbca",
+  "source_commit": "ace14fe163e626328aff9b62b35587cfe679681c",
   "source_worktree": {
     "state": "not_applicable_git_tree",
     "status_entries": [],
-    "fingerprint_sha256": "42d7ff7b542b6b9eb43c474a0840b4443f3c8f729e4f4c04ebcb0ed721d265c3"
+    "fingerprint_sha256": "8c9925241c4ccc620ff841551a79913488c051e94eb0b0e36a9c7ef491a0f287"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -17,16 +17,16 @@
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
   "npm_lockfile_sha256": "2c718fdc36e7e124b0685de51fd8171559f0b6ac5a5b1a906fd1ed677a25193c",
-  "package_manifest_sha256": "c5f13f2c472d24900f779a3620bfe5fbc7615491be682420a9f4f8b81c1772aa",
+  "package_manifest_sha256": "e36e9f8d9f5a3372f4c5476de367e4611f6c2b5af154c969f6fc70bb8ffb4d2f",
   "build_strategy": "Supervisor ARM64 multi-stage build: npm ci + npm test + npm run build on Raspberry Pi; Forja build investigated separately and not used for this qualification.",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "2555f6a116461d7351475d98cad631b9222ee1d094cc373eef7137766346bbc5"
+      "sha256": "a30096615d414f3b5cdb0ff12b77ef1ab504159118ade3247f470053e7207097"
     },
     {
       "path": "config.yaml",
-      "sha256": "26f85fcd8ff04714618d9b85b8763f1f33e6e8b568b704c0dd1bfc592d20acfb"
+      "sha256": "f46bc860b08f63a11d4f66b5afcf7aa60a80c740579022dc787dc96313f38d13"
     },
     {
       "path": "config/design-system.lock.json",
@@ -62,7 +62,7 @@
     },
     {
       "path": "package.json",
-      "sha256": "6eb51eaaa3300a8594d7bb91a090884a70664e5f69cdf1253f62c3d2becdd2ee"
+      "sha256": "32b0b6ed99265e4a06b9e25b91e8c9c8e14e489d3ab540f55c515eac59ac8b55"
     },
     {
       "path": "public/brand-icon.png",
@@ -70,11 +70,11 @@
     },
     {
       "path": "README.md",
-      "sha256": "4fb167db7c0153605c9baecca2eec0e616a2a27bb34fee3efd5973d634511709"
+      "sha256": "ba086c1dc33b0e8926aa328c0a1635c2c6e70239f2a425836e53174a7e644424"
     },
     {
       "path": "run.sh",
-      "sha256": "a76e3cac841edd215199c7957a0ae8a609835bbaaa3fd29436cbe8dae9570b24"
+      "sha256": "74b015727b7b6f30be463430928e1a60898a21f4ed9bf89e009b39469ec01f20"
     },
     {
       "path": "scripts/direct-kanban-stdio.mjs",
@@ -114,11 +114,11 @@
     },
     {
       "path": "server/credential-admin.mjs",
-      "sha256": "8d09a5cda68aeaf943350f1224428159913cf8fb7a82194e69c8e48ff7d20f14"
+      "sha256": "3d00003a6dd01052c0bf9528fe8f58d98dfc658acaabaaa3c2314a095277d5d2"
     },
     {
       "path": "server/credential-catalog.mjs",
-      "sha256": "440fe9b243f463bb3395985c29ae4e8eebcf69a703e1eb8d925f8040bad6c723"
+      "sha256": "51c77807ba3e1a707dbadaa32f3512f43931a410c0e25bd30f21ba3240c03f66"
     },
     {
       "path": "server/credential-http-client.mjs",
@@ -127,6 +127,10 @@
     {
       "path": "server/credential-identity-prepare.sh",
       "sha256": "7f3f53d62324237e782a2ba6b8d6ac831a9802e1fc0978ea7d3fab29db5ffb5d"
+    },
+    {
+      "path": "server/credential-inventory.mjs",
+      "sha256": "d5e4d031a7356750054a15ab6d825131a9aafca9533190dc664f4215cc23679f"
     },
     {
       "path": "server/credential-proof.mjs",
@@ -158,7 +162,11 @@
     },
     {
       "path": "server/forja-monitor-live.mjs",
-      "sha256": "bd2f8bdae0012ecd89802360aed8e12d698dde8c12d6a7ef3064839d792d0808"
+      "sha256": "b259b36293f57a3897a421ea7067d25f735ba095b1ca4a1b1a22765f6f413c77"
+    },
+    {
+      "path": "server/forja-monitor-tailscale-http-client.mjs",
+      "sha256": "7aa0de4d61de66e47c46878c50564f0af854b74f7132aa5a90c8f3ce63ae66af"
     },
     {
       "path": "server/forja-monitor.fixtures.json",
@@ -186,11 +194,15 @@
     },
     {
       "path": "server/index.mjs",
-      "sha256": "f4605f4168b52d8bcaf5547dcdc7c3afef08df319e8badc9d3d591b9b8f45001"
+      "sha256": "8c013ef6d0c1ebe2eb0143fb0123c17ca8445be9e8e2ab497fc43e10c9dbe3a2"
     },
     {
       "path": "server/ingress.mjs",
       "sha256": "76a1a2762c734b2bd38d7420d5df292858031307e21ff81702f78c21f80b636e"
+    },
+    {
+      "path": "server/isolated-kanban-mcp.mjs",
+      "sha256": "c73c3980b353eba7dbcb2dfae547cc68c3afa9cee7ca2f3ab5941028c60cb954"
     },
     {
       "path": "server/isolated-kanban-preflight.mjs",
@@ -203,6 +215,10 @@
     {
       "path": "server/kanban-agent.mjs",
       "sha256": "e0adf346dc0c7265c7e493e4e0ff4f46965ec77642eef839da8b43832781e4d2"
+    },
+    {
+      "path": "server/kanban-credential-intake.mjs",
+      "sha256": "d84afdc1b351c206876273a1bc775c704b7352059b592e2b341508441bb1fdc0"
     },
     {
       "path": "server/kanban-mcp.mjs",
@@ -258,11 +274,11 @@
     },
     {
       "path": "src/api/client.ts",
-      "sha256": "cbcb945eeba136bae80712b960a783bcbd0346448d68682b658d80f0c06c3088"
+      "sha256": "fe88d150eaec73d3dee5e67c5ec6b00fc3ca8a4c5aea2f975a656790d75d00b3"
     },
     {
       "path": "src/credential-catalog.ts",
-      "sha256": "17e1d60bb47b2fdcd2fda9abdbc7b1a5d04f8782ae3793c209f7be5eaa3a7ea5"
+      "sha256": "4f9ca640cae349e864bf30e1fa45715cec5961e2ee685668ea9c00fce998015e"
     },
     {
       "path": "src/credential-operations.ts",
@@ -293,12 +309,16 @@
       "sha256": "476f2879899672d2c488ecd7517068e2c0a4a60ae20a2c3f5a2094fa47c0f9ca"
     },
     {
+      "path": "src/kanban-credential-intake.ts",
+      "sha256": "f8bc46aed9f83970e6d90817a7f86eece2c19bba4ffe31f9c81643298c2c4834"
+    },
+    {
       "path": "src/kanban-order.ts",
       "sha256": "5deeee49aa147c0e364b0f48c65bf7dc64553d646a4d81c4072d45aa2d38c7f8"
     },
     {
       "path": "src/main.ts",
-      "sha256": "35a34054170f8356fc578a27040be6bedce4b1df2d6da481b7031b20739c2b3c"
+      "sha256": "2f3761dff77c6c8a77672e2a0f5ff9307c7d9ed1bb29ea4d2db46ed946f0fc98"
     },
     {
       "path": "src/project-age.ts",
@@ -334,7 +354,7 @@
     },
     {
       "path": "src/styles.css",
-      "sha256": "1079e7319b6aaab94dffe282abaacccb4775118a0a6b39191f6884f4ff3a01bd"
+      "sha256": "ebe6d75674a51b23b18b7d77762d557dce9bdb8e286eb3787680e09f9af7cf89"
     },
     {
       "path": "src/tools-view.ts",
@@ -354,11 +374,15 @@
     },
     {
       "path": "tests/credential-catalog-view.test.mjs",
-      "sha256": "2b13c97f409ef271d2b32f043210ce9a0738354dd2ddd52f9c285c9c24304ca4"
+      "sha256": "65102adc8731a375a2f1a29a71a613eece1b74836ff591baea03cfb853e3df17"
     },
     {
       "path": "tests/credential-catalog.test.mjs",
-      "sha256": "cfc1b877e41a6fceec6cd7cf1fe1606fbe21712b0d2bc1413a843017ed046b02"
+      "sha256": "eb003612a8d53b5d3841747213073d3b727f80d9d3532375ad26a8db7b1c73c6"
+    },
+    {
+      "path": "tests/credential-inventory.test.mjs",
+      "sha256": "34c60f89d482af9995f5d8c1cd70e6d9aa4766dd5789b6a80da9a8e8727f9807"
     },
     {
       "path": "tests/credential-operations.test.ts",
@@ -393,6 +417,10 @@
       "sha256": "f4f3c7489f449ffefd46bab2cab0f6d0ab4935a1543cfd8f8e59c7e8e41212b5"
     },
     {
+      "path": "tests/forja-monitor-tailscale-client.test.mjs",
+      "sha256": "ad2d080ecd535a8fe69adc30fe62028b4cdca131651b77008a1f244da0db92e5"
+    },
+    {
       "path": "tests/forja-monitor.test.mjs",
       "sha256": "302a642c01e266a3b4936f5bf0d05e4ce8ac27bf868d08ab8fb9d8d2efb8bbdb"
     },
@@ -413,6 +441,10 @@
       "sha256": "8e44d8404455ef78308d335a774fdfb4d76de170a3f4754b36e52e33d599307a"
     },
     {
+      "path": "tests/isolated-kanban-mcp.test.mjs",
+      "sha256": "3e077f32a571b83d4beca6e5cead548f879327fc378cfda4ce79984b5f6c57f6"
+    },
+    {
       "path": "tests/isolated-kanban.test.mjs",
       "sha256": "9e65e9502d77f8d850834a912819b23cc317b216544faaa3db79de235be6ea49"
     },
@@ -427,6 +459,14 @@
     {
       "path": "tests/kanban-agent.test.mjs",
       "sha256": "d8e69cbb70e6f93b4d815c0190b14b6374958d3775b56bb7c591e79c64038e31"
+    },
+    {
+      "path": "tests/kanban-credential-intake-view.test.ts",
+      "sha256": "e9eb25baef83f86ab16ca223a6d45c99566ebec2b71658197468f53fdca0abcf"
+    },
+    {
+      "path": "tests/kanban-credential-intake.test.mjs",
+      "sha256": "733a7c2db1cde3f4ba5bedc66c4f9d93f4faa7baa4233fdb4fc1e9e25cb33aef"
     },
     {
       "path": "tests/kanban-mcp.test.mjs",
@@ -633,5 +673,7 @@
       "sha256": "5004a1cfd3bad6346e04979f8ffc58cb8e769283dba4705edf32e3438a9e3ae3"
     }
   ],
-  "generated_by": "GitHub Git Data API export; package-addon.mjs file selection reproduced"
+  "generated_by": "GitHub Git Data API export; file selection reproduced from scripts/package-addon.mjs",
+  "source_branch": "desenvolvimento",
+  "export_method": "GitHub Git Data API; file blob SHA verified against source commit"
 }
