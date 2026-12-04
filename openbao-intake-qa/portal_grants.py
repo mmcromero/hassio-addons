@@ -62,8 +62,10 @@ class PortalGrants:
         check(type(ttl) is int and 60<=ttl<=900)
         return {**value,"operations":list(operations)}
 
-    @staticmethod
-    def _scope(target):
+    def _scope(self,target=None):
+        if target is None:
+            check(self.legacy_target_id is not None)
+            target=self.targets[self.legacy_target_id]
         return {"actor":target["actor"],"projectId":target["project_id"],"repository":target["repository"],
                 "repositoryId":target["repository_id"],"operations":list(target["operations"])}
 
@@ -92,7 +94,8 @@ class PortalGrants:
         return self.targets[matches[0]]
 
     def _grant(self,meta):
-        return kanban_grant(meta,self._scope(self._contract_target(meta)))["grants"][0]
+        target=self._contract_target(meta)
+        return kanban_grant(meta,self._scope(target),audience=target["audience"])["grants"][0]
 
     def _read(self):
         try:fd=os.open(self.path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)

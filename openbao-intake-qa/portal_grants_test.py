@@ -32,6 +32,9 @@ class PortalGrantsTests(unittest.TestCase):
  def test_legacy_binding_unchanged(self):
   with tempfile.TemporaryDirectory() as tmp:
    delivery=object();grants=PortalGrants(Path(tmp),"poc-kanban-mcp-001",lambda _meta:True,consumer="portal-direct")
+   self.assertEqual(grants._scope(),{"actor":"homologacao-17","projectId":"poc-kanban-mcp-001",
+    "repository":"mmcromero/poc-kanban-mcp-001","repositoryId":"R_kgDOWD-y9Q",
+    "operations":["discover","get_board","get_card","verify"]})
    actual=grants.contract(delivery,120)
    expected=Contract(Request("portal-kanban-mcp","portal-direct","portal-governanca",120),grants,delivery,
     "kanban-direct-21",("homologacao-17","poc-kanban-mcp-001","mmcromero/poc-kanban-mcp-001","R_kgDOWD-y9Q",

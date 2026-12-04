@@ -1,3 +1,9 @@
+# 0.1.0-test.8
+- Restaura compatibilidade de `PortalGrants._scope()` sem argumentos para o piloto legado #21.
+- Mantém `kanban_grant` com audiência fixa por padrão; contratos multi-target passam explicitamente a audiência vinculada.
+- Preserva a separação das camadas de build da test.7 para diagnóstico preciso.
+- Fonte: `portal-governanca@58f9fa2d2e8e08d04a1cb6943494585a8f20ae7c`.
+
 # 0.1.0-test.7
 - Separa compilação e cada suíte em camadas Docker distintas para identificar precisamente qualquer falha de qualificação ARM64.
 - Mantém os contratos multi-target, o binding legado #21 e os testes sintéticos da test.6.
