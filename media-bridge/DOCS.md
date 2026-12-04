@@ -1,3 +1,11 @@
+## 0.1.39 — Visualizador amplo e carregamento otimizado (04/12/2026)
+
+- Modal da Galeria ocupa praticamente toda a área útil da janela; a mídia usa o espaço restante com `object-fit: contain`, preservando proporção e controles.
+- Ao abrir o visualizador, a geração de miniaturas de vídeo da grade é pausada; a extração em andamento é cancelada e a fila pendente é descartada. Ao fechar, a observação das miniaturas é retomada.
+- O visualizador antecipa somente os metadados do vídeo imediatamente anterior e do próximo, no máximo dois elementos preparados. Ao navegar, reutiliza o elemento já carregado e preserva a mídia imediatamente anterior para retorno rápido.
+- A antecipação usa `preload=metadata`, não baixa o vídeo inteiro nem cria cópia persistente. Mantém o endpoint `/v2/asset`, streaming HTTP Range e reprodução nativa.
+- Nenhum original, classificação, categoria, banco, permissão ou API é alterado.
+
 ## 0.1.38 — Ajustes de UX na Galeria e no Tinder
 
 - A visualização da Galeria ganhou modal maior, botão X, navegação anterior/próxima por botões e setas do teclado, respeitando os filtros ativos; vídeos são interrompidos ao trocar de mídia.

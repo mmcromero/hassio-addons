@@ -1,3 +1,14 @@
+## 0.1.39-rc.1 — visualizador amplo e carregamento otimizado (04/12/2026)
+
+- Fonte do build: `mmcromero/gerenciador-de-midias`, branch `desenvolvimento`, commit `72f39b1bdde8c9c86e5819b2cbc6ba53cf5f499c`. Promovida pela PR #37 à branch `release-candidate`, merge commit `231164f44463c3e5d5f8ea3afef5f80cadd72d1a`. Os arquivos de execução em `addon/` foram conferidos contra o commit usado no build; a única diferença é o documento `addon/PROVENANCE.md`, fora da imagem.
+- Forja OCI offline: job `ed6090f5f00f431d8d22fd1dc2ce3db5`, candidato `9d066bfb132be118677a8ead79226b7f`, plano `c6e7b1369954db33cb52ddf3a06fcfa4ce824ef895339a347007042858e6b621`; rede desabilitada. Build Dockerfile concluído com resultado `passed`, incluindo `py_compile` e `python3 -m unittest -v`.
+- Export/import local e publicação GHCR PASS. Imagem privada `ghcr.io/mmcromero/gerenciador-de-midias:0.1.39-rc.1`; índice `sha256:cc04817a58714882cb631da77cc316cfe3907534a2518181a32ede6e11631857`.
+- Manifestos: AMD64 `sha256:af3a57913f2e0b74713602f0fbff1e640dc9d4d62dbe36f9a0019abdc384f9b6`; ARM64 `sha256:b89a34b3bbdc87d1cafd7497ab4ab4a0c7b6e7e183f1da0aa5efc9b587f0ccca`. Provenance SHA-256 `1d74502661aa3bf0f4f58e2e977f0b89ffd2d388b08ba543b0bfe5fb9642437a`.
+- Modal quase em tela cheia; miniaturas da Galeria pausadas durante visualização; metadados de no máximo dois vídeos vizinhos antecipados e reutilizados. Sem download antecipado integral, cópia persistente ou alteração de arquivos, classificações, credenciais e permissões.
+- Instalação e homologação manual no Home Assistant ainda pendentes neste checkpoint.
+
+---
+
 ## 0.1.38-rc.1 — ajustes de UX na Galeria e no Tinder (04/12/2026)
 
 - Fonte do build: `mmcromero/gerenciador-de-midias`, branch `desenvolvimento`, commit `5ea2a133379eee031f486cbbbc8c0466414a3f7d`. A atualização foi promovida à branch `release-candidate` pela PR #36, merge commit `1efdfbe7e5f0e66a27cd53ee14269d35df181732`. Os arquivos de execução em `addon/` são idênticos; a única diferença entre as árvores é o histórico documental `addon/PROVENANCE.md`, não copiado para a imagem.

@@ -511,6 +511,15 @@ class GalleryStaticTests(unittest.TestCase):
                     self.assertIn('@media(min-width:900px){.stage{height:clamp(360px,66dvh,820px);min-height:360px}}', body)
                     self.assertIn('.filterbar{margin-bottom:18px}', body)
                     self.assertIn('media.onclick=()=>openViewer(i,list)', body)
+                    self.assertIn('.viewer .panel{width:100%;height:100%;max-width:none;max-height:none;min-height:0;overflow:hidden;display:flex;flex-direction:column;margin:0;padding:12px}', body)
+                    self.assertIn('function pauseGalleryThumbs()', body)
+                    self.assertIn('if(thumbCancelActive)thumbCancelActive()', body)
+                    self.assertIn('function warmViewerVideos()', body)
+                    self.assertIn('function releaseViewerCurrent(nextIndex)', body)
+                    self.assertIn('const candidates=[viewerItems[viewerIndex-1],viewerItems[viewerIndex+1]].filter(item=>item?.kind==="video")', body)
+                    self.assertIn('v.preload="metadata";v.muted=true;v.playsInline=true', body)
+                    self.assertIn('function openViewer(item,list){pauseGalleryThumbs();clearViewerVideoCache();', body)
+                    self.assertIn('if(view==="gallery")observeVideos()', body)
             finally:
                 server.shutdown(); server.server_close(); thread.join(timeout=3)
 

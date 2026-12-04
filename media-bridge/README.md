@@ -1,5 +1,9 @@
 # Fábrica de Ideias - Gerenciador de Mídias
 
+## 0.1.39 — Visualizador amplo e carregamento otimizado
+
+A Galeria usa quase toda a tela para exibir a mídia. A geração de miniaturas pausa durante a visualização e o player antecipa metadados apenas das mídias vizinhas, sem baixar vídeos inteiros.
+
 ## 0.1.33 — Bibliotecas e Tinder de Categorias
 
 Cadastre pastas de mídia ou compartilhamentos do Home Assistant em somente leitura, configure categorias por biblioteca e corrija decisões com Voltar. As classificações existentes continuam disponíveis; o acervo original mantém sua Galeria e limpeza restrita. Consulte DOCS.md para os limites operacionais.

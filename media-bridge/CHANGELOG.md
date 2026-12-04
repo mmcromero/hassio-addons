@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.39 — 2026-12-04
+- Expande a visualização da Galeria para quase toda a área útil da tela, mantendo os controles de fechar e navegar.
+- Pausa e cancela a geração de miniaturas de vídeo enquanto o visualizador está aberto, evitando concorrência com a reprodução.
+- Antecipação limitada aos vídeos imediatamente anterior e próximo, carregando somente metadados e reutilizando o elemento preparado ao navegar.
+- Reutiliza o player ao voltar para a mídia imediatamente anterior; libera os vídeos antecipados que saem da vizinhança.
+- Não baixa vídeos inteiros antecipadamente nem altera originais; mantém streaming HTTP Range e fallback de codec.
+
 ## 0.1.38 — 2026-12-04
 - Amplia o preview do Tinder de Categorias em telas desktop.
 - Adiciona espaçamento entre os filtros e a grade da Galeria.
