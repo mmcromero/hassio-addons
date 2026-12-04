@@ -1,3 +1,9 @@
+# 0.1.64 — acionamento automático por evento
+
+- A Central notifica o n8n por Webhook interno autenticado somente após persistir uma nova mensagem válida do Meta. O aviso é genérico, sem conteúdo ou identificadores de clientes; reutiliza a credencial de ponte existente.
+- O adapter drena a fila até não haver trabalho elegível e confirma a conclusão à Central. A Central só aceita a confirmação quando não há claims ativos; se o workflow não concluir, o aviso é repetido após o prazo do claim. Não há Schedule Trigger nem polling periódico de 10 segundos.
+- Mantidas as guardas existentes: modo Testes, allowlist, exclusões, janela de 24 horas, origem webhook, claim, handoff e idempotência. Núcleo compartilhado e workflows WhatsApp preservados. Sem alteração de Meta, NGINX ou credenciais.
+
 # 0.1.63 — confirmação de encaminhamento (Etapa 5)
 
 - Handoff autorizado com notify=true reserva confirmação fixa na mesma transação da mudança para pending, antes de qualquer envio Meta. Se o envio falhar ou for incerto, mantém pending e não reenvia. Resposta separa saved e notified. API legada preservada, sem alteração de permissões.
