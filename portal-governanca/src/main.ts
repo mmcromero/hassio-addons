@@ -1839,7 +1839,28 @@ function render() {
   const externalForm = main.querySelector<HTMLFormElement>('[data-external-profiles]');
   if (externalForm) mountExternalProfiles(externalForm, applyExternalProfileOperation);
   main.querySelectorAll<HTMLFormElement>('[data-kanban-credential-form]').forEach(form =>
-    mountKanbanCredentialIntake(form, storeKanbanCredential, () => loadCredentials())
+    mountKanbanCredentialIntake(form, storeKanbanCredential, async (credentialId, receipt) => {
+      const label = credentialId === 'github-pat-positive' ? 'PAT positivo' : 'PAT negativo';
+      const result = receipt as {alreadyStored?:boolean;recoveredAfterAmbiguousResponse?:boolean};
+      credentialsError = null;
+      credentialsMessage = result.alreadyStored
+        ? label + ' já estava armazenada no OpenBao. Nenhum valor novo foi enviado.'
+        : result.recoveredAfterAmbiguousResponse
+          ? label + ' armazenada no OpenBao após reconciliação; versão 1 confirmada.'
+          : label + ' armazenada no OpenBao; versão 1 confirmada.';
+      await loadCredentials();
+    }, async (credentialId, error) => {
+      const label = credentialId === 'github-pat-positive' ? 'PAT positivo' : 'PAT negativo';
+      const code = (error as {code?:string})?.code;
+      credentialsMessage = null;
+      await loadCredentials();
+      const refreshError = credentialsError;
+      credentialsError = label + ': gravação não confirmada' + (code ? ' (' + code + ')' : '') + '. ' +
+        (refreshError
+          ? 'A releitura do OpenBao também falhou: ' + refreshError
+          : 'O estado foi atualizado; confira o cartão antes de inserir novamente.');
+      render();
+    })
   );
 
   const credentialForm = main.querySelector<HTMLFormElement>('[data-credential-form]');

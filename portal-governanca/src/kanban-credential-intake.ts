@@ -40,7 +40,24 @@ export function kanbanCredentialIntakePanel(catalog:CredentialCatalog|null):stri
 }
 
 export type StoreKanbanCredential=(credentialId:KanbanCredentialId,value:string,expiresAt:string)=>Promise<unknown>;
-export function mountKanbanCredentialIntake(form:HTMLFormElement,store:StoreKanbanCredential,onStored?:()=>void|Promise<void>){
+export type KanbanCredentialStored=(credentialId:KanbanCredentialId,receipt:unknown)=>void|Promise<void>;
+export type KanbanCredentialFailed=(credentialId:KanbanCredentialId,error:unknown)=>void|Promise<void>;
+
+function intakeFailureText(error:unknown):string{
+ const info=error as {status?:number;code?:string;stage?:string;message?:string};
+ const code=typeof info?.code==="string"?info.code:"";
+ const stage=typeof info?.stage==="string"?info.stage:"";
+ const message=typeof info?.message==="string"&&info.message.trim()?info.message:"Resultado do envio não confirmado.";
+ const details=[code,stage?"etapa "+stage:""].filter(Boolean).join(" · ");
+ return message+(details?" ("+details+")":"")+" Não reenvie até conferir o estado atualizado do cartão.";
+}
+
+export function mountKanbanCredentialIntake(
+ form:HTMLFormElement,
+ store:StoreKanbanCredential,
+ onStored?:KanbanCredentialStored,
+ onFailure?:KanbanCredentialFailed
+){
  form.addEventListener("submit",async event=>{
   event.preventDefault();
   const button=form.querySelector<HTMLButtonElement>('button[type="submit"]');
@@ -61,15 +78,14 @@ export function mountKanbanCredentialIntake(form:HTMLFormElement,store:StoreKanb
   button.disabled=true;
   output.textContent="Enviando diretamente ao OpenBao…";
   try{
-   await store(credentialId,value,expiresAt);
-   output.textContent="Credencial armazenada no OpenBao. O valor foi removido do formulário.";
+   const receipt=await store(credentialId,value,expiresAt);
    form.reset();
-   await onStored?.();
+   output.textContent="OpenBao confirmou o armazenamento. O valor foi removido do formulário.";
+   try{await onStored?.(credentialId,receipt);}
+   catch{output.textContent="OpenBao confirmou o armazenamento, mas a atualização visual falhou. Use Atualizar catálogo; não envie o PAT novamente.";}
   }catch(error){
-   const status=(error as {status?:number})?.status;
-   output.textContent=status===409
-    ?"Esta credencial já consta como armazenada. Atualize o estado antes de qualquer nova ação."
-    :"Resultado não confirmado. Atualize o estado antes de tentar novamente; não repita o envio às cegas.";
+   output.textContent=intakeFailureText(error);
+   try{await onFailure?.(credentialId,error);}catch{}
   }finally{
    value="";
    button.disabled=false;

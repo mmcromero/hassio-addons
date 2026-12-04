@@ -4,6 +4,9 @@
 - O recibo informa se há quadro correspondente aguardando vínculo manual, se não existe correspondência ou se a descoberta é ambígua/indeterminada.
 - Não cria nem vincula quadros e não altera colunas; o vínculo continua sendo feito pelo proprietário na interface do GitHub.
 
+- O intake dos PATs Kanban G6 reconcilia respostas ambíguas do OpenBao antes de permitir novo envio e atualiza a tela após falhas.
+- Diagnósticos do intake registram somente etapa, código e status; o valor do PAT não entra em logs, catálogo ou resposta.
+
 ## 0.1.0-dev.123 — 04/12/2026
 
 - Registra um recibo do primeiro ciclo positivo e das recuperações do poller, sem gerar log repetitivo a cada 60 segundos.

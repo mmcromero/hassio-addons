@@ -20,7 +20,7 @@ export async function getPortfolio(refresh=false):Promise<PortfolioSnapshot>{
  if(refresh)endpoint.searchParams.set("refresh","1");
  const response=await fetch(endpoint,{headers:{Accept:"application/json"},cache:"no-store"});
  const data=await response.json();
- if(!response.ok)throw Object.assign(new Error(data.error?.message||"HTTP "+response.status),{code:data.error?.code,status:response.status});
+ if(!response.ok)throw Object.assign(new Error(data.error?.message||"HTTP "+response.status),{code:data.error?.code,status:response.status,stage:data.error?.stage});
  return data as PortfolioSnapshot;
 }
 

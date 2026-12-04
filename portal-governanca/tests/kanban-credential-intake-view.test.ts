@@ -61,4 +61,94 @@ describe("painel manual de credenciais Kanban",()=>{
   expect(output.textContent).toBe("Identificador de credencial inválido.");
  });
 
+
+ it("preserva o recibo de sucesso e identifica quando a gravação foi recuperada",async()=>{
+  let submit:((event:{preventDefault:()=>void})=>void|Promise<void>)|undefined;
+  const button={disabled:false};
+  const secret={value:"synthetic-pat"};
+  const expiry={value:""};
+  const output={textContent:""};
+  const form={
+   dataset:{credentialId:"github-pat-positive"},
+   addEventListener:(_type:string,listener:EventListenerOrEventListenerObject)=>{
+    submit=listener as (event:{preventDefault:()=>void})=>void|Promise<void>;
+   },
+   querySelector:(selector:string)=>{
+    if(selector.includes("button"))return button;
+    if(selector.includes("secret"))return secret;
+    if(selector.includes("expiry"))return expiry;
+    return output;
+   },
+   reset:()=>{}
+  } as unknown as HTMLFormElement;
+  let storedId="";
+  let recovered=false;
+  const store=async()=>({state:"stored",version:1,recoveredAfterAmbiguousResponse:true});
+  mountKanbanCredentialIntake(form,store,async(id,receipt)=>{
+   storedId=id;
+   recovered=(receipt as {recoveredAfterAmbiguousResponse?:boolean}).recoveredAfterAmbiguousResponse===true;
+  });
+  await submit?.({preventDefault(){}});
+  expect(storedId).toBe("github-pat-positive");
+  expect(recovered).toBe(true);
+  expect(secret.value).toBe("");
+  expect(output.textContent).toContain("OpenBao confirmou");
+ });
+ it("mostra código e etapa da falha e solicita releitura antes de novo envio",async()=>{
+  let submit:((event:{preventDefault:()=>void})=>void|Promise<void>)|undefined;
+  const button={disabled:false};
+  const secret={value:"synthetic-pat"};
+  const expiry={value:""};
+  const output={textContent:""};
+  const form={
+   dataset:{credentialId:"github-pat-positive"},
+   addEventListener:(_type:string,listener:EventListenerOrEventListenerObject)=>{
+    submit=listener as (event:{preventDefault:()=>void})=>void|Promise<void>;
+   },
+   querySelector:(selector:string)=>{
+    if(selector.includes("button"))return button;
+    if(selector.includes("secret"))return secret;
+    if(selector.includes("expiry"))return expiry;
+    return output;
+   },
+   reset:()=>{}
+  } as unknown as HTMLFormElement;
+  let failureId="";
+  const store=async()=>{throw Object.assign(new Error("O OpenBao não confirmou a gravação."),{
+   status:503,code:"KANBAN_CREDENTIAL_STORE_UNCONFIRMED",stage:"inventory_store"
+  });};
+  mountKanbanCredentialIntake(form,store,undefined,async id=>{failureId=id;});
+  await submit?.({preventDefault(){}});
+  expect(failureId).toBe("github-pat-positive");
+  expect(secret.value).toBe("");
+  expect(output.textContent).toContain("KANBAN_CREDENTIAL_STORE_UNCONFIRMED");
+  expect(output.textContent).toContain("inventory_store");
+  expect(output.textContent).toContain("Não reenvie");
+ });
+ it("não transforma falha da atualização visual em falha de armazenamento",async()=>{
+  let submit:((event:{preventDefault:()=>void})=>void|Promise<void>)|undefined;
+  const button={disabled:false};
+  const secret={value:"synthetic-pat"};
+  const expiry={value:""};
+  const output={textContent:""};
+  const form={
+   dataset:{credentialId:"github-pat-positive"},
+   addEventListener:(_type:string,listener:EventListenerOrEventListenerObject)=>{
+    submit=listener as (event:{preventDefault:()=>void})=>void|Promise<void>;
+   },
+   querySelector:(selector:string)=>{
+    if(selector.includes("button"))return button;
+    if(selector.includes("secret"))return secret;
+    if(selector.includes("expiry"))return expiry;
+    return output;
+   },
+   reset:()=>{}
+  } as unknown as HTMLFormElement;
+  mountKanbanCredentialIntake(form,async()=>({state:"stored",version:1}),async()=>{throw new Error("refresh failed");});
+  await submit?.({preventDefault(){}});
+  expect(output.textContent).toContain("OpenBao confirmou");
+  expect(output.textContent).toContain("Atualizar catálogo");
+  expect(output.textContent).not.toContain("Resultado não confirmado");
+ });
+
 });

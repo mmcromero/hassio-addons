@@ -2,12 +2,12 @@
   "product": "Portal de Governança",
   "addon_version": "0.1.0-dev.124",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "b251e4e536f2180bdb71b472bfa8dd8f87027a7e",
+  "source_commit": "c5bf3895c7b0cf1d9acb43cff191e155c5fb3b38",
   "source_branch": "desenvolvimento",
   "source_worktree": {
     "state": "clean",
     "status_entries": [],
-    "fingerprint_sha256": "3a07d4d891de7d0f088abd4563f5b7b733b86706e9ae2927b050dc45195f7c4c"
+    "fingerprint_sha256": "d8ec96058df3de5a6630ef968d4918a33fc49b1d79a4bedd6eb1725195ac1e0e"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -18,12 +18,12 @@
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
   "npm_lockfile_sha256": "f6308c4e3e68b536fba3faa64fde27f3a0aa6cf41c86c28dfcc5f7591b9cd843",
-  "package_manifest_sha256": "8d253901ced19e2e7c5ee6336132dd369187805e11d83969c19e51b23c3a077c",
+  "package_manifest_sha256": "e7f96b63a89088efb2ee934cc35cfabad439f44851007d6b9da574c050d50978",
   "build_strategy": "Supervisor Docker multi-stage build; npm ci + npm test + npm run build on target architecture",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "afb160010a320776ae38debd601290a7f3b433614019d083b1314051debc34fa"
+      "sha256": "b0b80f380720d800770b3033e0b7382696d7894c5d3ad431fbcf4c0ea545c541"
     },
     {
       "path": "config.yaml",
@@ -207,7 +207,7 @@
     },
     {
       "path": "server/index.mjs",
-      "sha256": "b63fe444d89e9952c884ce31730fc656228c9103891f28afe5010bc5cb15214e"
+      "sha256": "9d12aa94cec28cdcf518fd48f8f8fee25cd34c31f296d2494555b615ee61e891"
     },
     {
       "path": "server/ingress.mjs",
@@ -231,7 +231,7 @@
     },
     {
       "path": "server/kanban-credential-intake.mjs",
-      "sha256": "d84afdc1b351c206876273a1bc775c704b7352059b592e2b341508441bb1fdc0"
+      "sha256": "5af70c95b048e7a44a08fa97c96ad8f9b6aecb1bbed5fb3913fd19f62dc6833b"
     },
     {
       "path": "server/kanban-g6-runtime.mjs",
@@ -291,7 +291,7 @@
     },
     {
       "path": "src/api/client.ts",
-      "sha256": "fe88d150eaec73d3dee5e67c5ec6b00fc3ca8a4c5aea2f975a656790d75d00b3"
+      "sha256": "0ecebb3553eaf54397b987e22ac8ee75e0538f40325098adfc2e33dae21f8367"
     },
     {
       "path": "src/credential-catalog.ts",
@@ -327,7 +327,7 @@
     },
     {
       "path": "src/kanban-credential-intake.ts",
-      "sha256": "b3f4ac022d5eebfdd74db728d46669194739c591f30d4237dec3877c616bf7ec"
+      "sha256": "46373f2396a4939f927cde2acc655fb909aa5fc1f873635c8dfff05acf5d436c"
     },
     {
       "path": "src/kanban-order.ts",
@@ -335,7 +335,7 @@
     },
     {
       "path": "src/main.ts",
-      "sha256": "fa92e16304b7109ddd08ef0809766d544b8ee56287d6f6ecab18eeaaaf8bc076"
+      "sha256": "65ac627ecb5c909980300234825460c7b3546c3be3fc360986ab33920fd94998"
     },
     {
       "path": "src/project-age.ts",
@@ -487,11 +487,11 @@
     },
     {
       "path": "tests/kanban-credential-intake-view.test.ts",
-      "sha256": "5604047147fa2da50cace73341bae9a1d5958542a01a85350f354068e6d108d7"
+      "sha256": "280b826f3a19a0375b030f8729df36574d88cc763c519d0f5aa25aee7f27b8a4"
     },
     {
       "path": "tests/kanban-credential-intake.test.mjs",
-      "sha256": "733a7c2db1cde3f4ba5bedc66c4f9d93f4faa7baa4233fdb4fc1e9e25cb33aef"
+      "sha256": "29095ca184a3754e720942645f93056f6af3b2a05335ffa71c570eed16edd88b"
     },
     {
       "path": "tests/kanban-g6-runtime.test.mjs",
@@ -705,6 +705,6 @@
   "generated_by": "GitHub Git Data API; deterministic export following scripts/package-addon.mjs file map; npm script not executed",
   "packaging_method": "github_git_data_api",
   "packaging_script_executed": false,
-  "validation": "PENDING: Supervisor ARM64 build, complete test suite, TypeScript/Vite build and runtime validation have not been executed for .124 after correcting the normalized event fixture.",
+  "validation": "PENDING: Supervisor ARM64 build, full npm test suite, TypeScript/Vite build and runtime validation for the refreshed .124 candidate.",
   "fileCount": 170
 }
