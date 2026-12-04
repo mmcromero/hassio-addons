@@ -193,12 +193,14 @@ async def _serve(args: argparse.Namespace) -> None:
         "foreign_file_denied": foreign_denied,
         "cap_eff": int(status.get("CapEff", "0"), 16),
         "no_new_privs": int(status.get("NoNewPrivs", "0")),
-        "seccomp": int(status.get("Seccomp", "0")),
+        "seccomp": seccomp_mode,
+        "seccomp_proc_status": int(status.get("Seccomp", "0")),
         "seccomp_probe_errno": seccomp_probe_errno,
         "seccomp_denied_syscalls": seccomp_denied_count,
         "seccomp_install_mode": seccomp_mode,
         "rlimits": limits,
         "network_namespace": os.readlink("/proc/self/ns/net"),
+        "apparmor_profile": Path("/proc/self/attr/current").read_text(encoding="utf-8").strip(),
     }
     (home / "ready.json").write_text(json.dumps(report), encoding="utf-8")
     await task

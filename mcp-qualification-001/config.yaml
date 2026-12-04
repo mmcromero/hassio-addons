@@ -1,7 +1,7 @@
 name: "Fábrica de Ideias - MCP Qualification (temporário)"
 slug: mcp_qualification_001
 description: "Fixture descartável para qualificar isolamento de workers MCP em ARM64; somente dados sintéticos, sem portas ou acesso aos serviços"
-version: "0.1.0-test.9"
+version: "0.1.0-test.10"
 stage: experimental
 arch:
   - aarch64
