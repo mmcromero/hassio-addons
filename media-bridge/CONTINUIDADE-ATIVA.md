@@ -1,12 +1,23 @@
+## Publicação e instalação da candidata — 04/12/2026
+
+- PR #36 incorporou a atualização à branch `release-candidate`, merge `1efdfbe7e5f0e66a27cd53ee14269d35df181732`.
+- Imagem OCI publicada no GHCR: `ghcr.io/mmcromero/gerenciador-de-midias:0.1.38-rc.1`; índice multiarch `sha256:6994fca0c7ba3d9c52a75c5d55531e4dba79ea361c5dc4831fba1c37ac37827e`. Forja job `b2152f813fc54fc8992ef36d483db28d`, candidato `3010d551527992f19873410574b3b0cc`; publicação confirmada pelo Publicador OCI.
+- Catálogo `mmcromero/hassio-addons` atualizado em `dd476871b32319485959f94409287b5fbbf6bf01`.
+- Home Assistant: add-on `45c28620_umdoislab_media_bridge` atualizado para `0.1.38-rc.1`, estado `started`, sem atualização pendente. Opções existentes preservadas. `GET /health` respondeu HTTP 200: `configured=true`.
+- Logs recentes confirmam `identity_verified` e `ingress_prefix_discovered`. Nenhum arquivo original, mídia, classificação, credencial ou permissão foi alterado.
+- Pendência: aceite manual do proprietário em desktop/mobile para o Tinder ampliado, filtros com espaçamento, modal maior, X, botões anterior/próximo e atalhos ←/→/Escape. Issue #1 permanece aberta até esse aceite.
+
+---
+
 # CONTINUIDADE ATIVA — GERENCIADOR DE MÍDIAS
 
 > Leia este documento primeiro ao retomar o projeto em uma nova janela. Ele registra o estado operacional vigente.
 
-**Atualização:** 28/11/2026  
+**Atualização:** 04/12/2026  
 **Repositório:** `mmcromero/gerenciador-de-midias`  
-**Branch:** `desenvolvimento`  
+**Branch de código:** `release-candidate` · **Catálogo:** `main`  
 **Issue principal:** [#1 — INICIACAO-GERENCIADOR-MIDIAS-001](https://github.com/mmcromero/gerenciador-de-midias/issues/1)  
-**Estado atual (28/11/2026):** Media Bridge implementado, 20/20 testes unitários PASS, imagem ARM64 construída pelo Supervisor e add-on `45c28620_umdoislab_media_bridge` instalado/iniciado no Home Assistant em modo seguro. `GET /health` via HA MCP retorna HTTP 200 `configured=false`; rotas operacionais retornam 503. Porta interna 8090 sem mapeamento no host; `ingress=false`, `host_network=false`, `privileged=[]`, sem mounts. A integração Bearer real e o acesso ao acervo aguardam término da transferência e definição do nome definitivo.
+**Estado atual (04/12/2026):** candidata `0.1.38-rc.1` publicada no GHCR e instalada/iniciada no Home Assistant. `GET /health` retorna HTTP 200 `configured=true`. Opções preservadas; sem alteração de mídias, classificações ou originais. Homologação visual manual desktop/mobile pendente.
 
 ## Objetivo imediato
 
