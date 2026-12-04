@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.38 — 2026-12-04
+- Amplia o preview do Tinder de Categorias em telas desktop.
+- Adiciona espaçamento entre os filtros e a grade da Galeria.
+- Amplia a modal de mídia, adiciona botão X e navegação anterior/próxima por botões e setas esquerda/direita do teclado, respeitando os filtros ativos.
+- Mantém a versão mobile responsiva e interrompe o vídeo anterior ao navegar.
+- Não altera API, banco, classificações, arquivos originais ou permissões.
+
 ## 0.1.37 — 2026-12-02
 - Perfil integrado PORTAL-TOOL-STD-001: mesma UI, API e dados; allowlist exclusiva v2, health autenticado e bloqueio de limpeza/reset no contexto integrado.
 

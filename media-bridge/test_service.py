@@ -502,6 +502,15 @@ class GalleryStaticTests(unittest.TestCase):
                     self.assertNotIn('>Tinder manual<', body)
                     self.assertNotIn('>Tinder de Produtos<', body)
                     self.assertIn('v2/decision', body)
+                    self.assertIn('id="closeViewerX"', body)
+                    self.assertIn('id="viewerPrevious"', body)
+                    self.assertIn('id="viewerNext"', body)
+                    self.assertIn('event.key==="ArrowLeft"', body)
+                    self.assertIn('event.key==="ArrowRight"', body)
+                    self.assertIn('viewerItems=Array.isArray(list)&&list.length?list:items.filter(galleryFilter)', body)
+                    self.assertIn('@media(min-width:900px){.stage{height:clamp(360px,66dvh,820px);min-height:360px}}', body)
+                    self.assertIn('.filterbar{margin-bottom:18px}', body)
+                    self.assertIn('media.onclick=()=>openViewer(i,list)', body)
             finally:
                 server.shutdown(); server.server_close(); thread.join(timeout=3)
 

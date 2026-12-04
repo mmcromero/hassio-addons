@@ -1,3 +1,10 @@
+## 0.1.38 — Ajustes de UX na Galeria e no Tinder
+
+- A visualização da Galeria ganhou modal maior, botão X, navegação anterior/próxima por botões e setas do teclado, respeitando os filtros ativos; vídeos são interrompidos ao trocar de mídia.
+- O preview do Tinder ganha mais altura no desktop; a versão mobile mantém seu dimensionamento próprio.
+- A Galeria separa visualmente os filtros da grade de mídias.
+- Mantidos a mesma API, o mesmo catálogo, o acesso independente e as permissões existentes; nenhuma mídia ou classificação é alterada.
+
 ## 0.1.37 — Perfil integrado v1.0
 
 A mesma UI e o mesmo catálogo SQLite estão em `/embedded/`, com handshake autenticado `/embedded/health` (service, contract, mode, ready). O prefixo é normalizado pelo servidor, com lista explícita GET/POST v2; qualquer rota v1 no modo integrado é negada. Limpeza/reset browser exigem referrer exato da página independente, além dos controles existentes. API key interna permanece como antes. Não é sandbox de origem: a autorização real continua no Supervisor Ingress e o usuário admin mantém acesso direto independente. Nunca encaminhar credenciais do Portal. Testar com sessão HA real antes de considerar a incorporação homologada.

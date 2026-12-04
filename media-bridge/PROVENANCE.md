@@ -1,3 +1,13 @@
+## 0.1.38-rc.1 — ajustes de UX na Galeria e no Tinder (04/12/2026)
+
+- Fonte do build: `mmcromero/gerenciador-de-midias`, branch `desenvolvimento`, commit `5ea2a133379eee031f486cbbbc8c0466414a3f7d`. A atualização foi promovida à branch `release-candidate` pela PR #36, merge commit `1efdfbe7e5f0e66a27cd53ee14269d35df181732`. Os arquivos de execução em `addon/` são idênticos; a única diferença entre as árvores é o histórico documental `addon/PROVENANCE.md`, não copiado para a imagem.
+- Forja OCI offline: job `b2152f813fc54fc8992ef36d483db28d`, candidato `3010d551527992f19873410574b3b0cc`, plano `94797e9d02f1272ecf2cbbcec40dbd1b11a7b3604499cadf2ff18fbcab4a11a9`; rede desabilitada. Build Dockerfile concluído com exit 0, incluindo `py_compile` e `python3 -m unittest -v`.
+- Export/import local e publicação GHCR PASS. Imagem privada `ghcr.io/mmcromero/gerenciador-de-midias:0.1.38-rc.1`; índice `sha256:6994fca0c7ba3d9c52a75c5d55531e4dba79ea361c5dc4831fba1c37ac37827e`.
+- Manifestos: AMD64 `sha256:c83a9efd05a839f3a9166dc1df031cb55b2406c938faf873088c542d27161643`; ARM64 `sha256:4701e5258be6c4f3257f12ef15959d9656faee13119084db4d98c8c5773dbde3`. Provenance SHA-256 `2c54b5c7f5c3d04c3de77b15cec49cb0a6bc1f43f882f6a7d3c4b15c0c36679f`.
+- Candidata mantém opções, API, banco, categorias, permissões, arquivos e mídias originais. Nenhuma alteração de acervo executada. Instalação e teste manual no Home Assistant ainda pendentes.
+
+---
+
 # Proveniência — Media Bridge (histórico de releases)
 
 ## 0.1.37-rc.1 — perfil integrado (02/12/2026)
