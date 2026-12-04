@@ -705,6 +705,6 @@
   "generated_by": "GitHub Git Data API; deterministic export following scripts/package-addon.mjs file map; npm script not executed",
   "packaging_method": "github_git_data_api",
   "packaging_script_executed": false,
-  "validation": "PENDING: Supervisor ARM64 build, complete Vitest suite, TypeScript/Vite build and runtime validation have not been executed for .123.",
+  "validation": "PASS: Supervisor ARM64 build completed at 2026-12-04 11:53:40-03:00; the add-on started at 11:53:58-03:00 and the installed version was confirmed as 0.1.0-dev.123. The Docker build completed all configured stages, including npm test and the frontend build.",
   "fileCount": 170
 }
