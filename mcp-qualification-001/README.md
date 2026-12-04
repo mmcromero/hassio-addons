@@ -1,8 +1,8 @@
-# MCP Qualification 001 — temporário (test.12)
+# MCP Qualification 001 — temporário (test.13)
 
 Uso exclusivo da Issue #18. Não é add-on de produção.
 
-- Fonte: `mmcromero/portal-governanca`, commit `6c891e6eccca053d93a83a4453bf10a028f1a1f1`.
+- Fonte: `mmcromero/portal-governanca`, commit `b33818804cbaa34c3b5a45d8bde2d14b93276b48`.
 - SDK oficial Python `mcp==2.3.0` / `mcp-types==2.3.0`, Python 3.13 e dependências fixadas por hash.
 - Base oficial multiarch pinada: `python:3.13-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3`.
 - Apenas ARM64, boot manual, sem portas, Ingress, host network, APIs HA/Supervisor/Docker, volumes de host ou full_access.

@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import platform
 import tempfile
 import sys
 from contextlib import AsyncExitStack
@@ -10,6 +11,12 @@ from pathlib import Path
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+import pytest
+
+pytestmark = pytest.mark.skipif(
+    platform.machine().lower() not in {"aarch64", "arm64"},
+    reason="AArch64 seccomp/network syscall ABI; execute this isolation suite on ARM64",
+)
 
 HERE = Path(__file__).resolve().parent
 LAUNCHER = HERE / "stdio_launcher.py"
@@ -27,13 +34,13 @@ def _temp_root():
     return temporary, root
 
 
-def _home(root: Path, name: str, uid: int):
+def _home(root: Path, name: str, uid: int, sentinel_value: str | None = None):
     home = root / name
     home.mkdir(mode=0o700)
     os.chown(home, uid, uid)
     os.chmod(home, 0o700)
     sentinel = home / "sentinel.txt"
-    sentinel.write_text(name, encoding="utf-8")
+    sentinel.write_text(sentinel_value if sentinel_value is not None else name, encoding="utf-8")
     os.chown(sentinel, uid, uid)
     os.chmod(sentinel, 0o600)
     return home, sentinel
@@ -178,7 +185,7 @@ def test_stdio_worker_crash_isolated_and_restartable():
             assert (await _report(sessions["alpha"]))["pid"] == alpha_report["pid"]
             assert (await _report(sessions["beta"]))["pid"] == beta_report["pid"]
 
-            restart_home, _ = _home(root, "gamma-restart", uids[2])
+            restart_home, _ = _home(root, "gamma-restart", uids[2], sentinel_value="gamma")
             restart_stack, restart_session = await _open_worker(
                 "gamma", uids[2], restart_home, homes["alpha"][1]
             )

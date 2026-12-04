@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import platform
 import socket
 import subprocess
 import sys
@@ -11,6 +12,12 @@ import time
 from pathlib import Path
 
 from mcp import Client
+import pytest
+
+pytestmark = pytest.mark.skipif(
+    platform.machine().lower() not in {"aarch64", "arm64"},
+    reason="AArch64 seccomp ABI; execute this isolation suite on ARM64",
+)
 
 WORKER = Path(__file__).with_name("mcp_worker.py")
 RLIMIT_AS_MAX = 1024 * 1024 * 1024
@@ -35,13 +42,13 @@ def _free_port() -> int:
         return int(sock.getsockname()[1])
 
 
-def _home(root: Path, name: str, uid: int) -> tuple[Path, Path]:
+def _home(root: Path, name: str, uid: int, sentinel_value: str | None = None) -> tuple[Path, Path]:
     directory = root / name
     directory.mkdir(mode=0o700)
     os.chown(directory, uid, uid)
     os.chmod(directory, 0o700)
     sentinel = directory / "sentinel.txt"
-    sentinel.write_text(name, encoding="utf-8")
+    sentinel.write_text(sentinel_value if sentinel_value is not None else name, encoding="utf-8")
     os.chown(sentinel, uid, uid)
     os.chmod(sentinel, 0o600)
     return directory, sentinel
@@ -195,8 +202,9 @@ def test_one_worker_crash_does_not_stop_peers_and_can_restart():
         gamma["process"].wait(timeout=3)
         assert _call(alpha["url"]) == f'alpha:{alpha["uid"]}'
         assert _call(beta["url"]) == f'beta:{beta["uid"]}'
-        restart_home, _ = _home(root, "gamma-restart", gamma["uid"])
+        restart_home, _ = _home(root, "gamma-restart", gamma["uid"], sentinel_value="gamma")
         restarted.append(_start("gamma", gamma["uid"], restart_home, homes["alpha"][1]))
+        assert restarted[0]["ready"]["own_file_read"] is True
         assert _call(restarted[0]["url"]) == f'gamma:{gamma["uid"]}'
     finally:
         _stop(workers + restarted)
