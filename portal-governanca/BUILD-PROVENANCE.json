@@ -1,12 +1,13 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.118",
+  "addon_version": "0.1.0-dev.120",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "ce33e7cd9eb042e0653088b08a4fe30bb1189de0",
+  "source_commit": "792168a173c583f2548d889faf97a442060820f1",
+  "source_branch": "desenvolvimento",
   "source_worktree": {
     "state": "clean",
     "status_entries": [],
-    "fingerprint_sha256": "6d7e7b6f4b8808d74dc3d12a8673d3dbf0dfe00c24b4df1472926707f0128c22"
+    "fingerprint_sha256": "1a6d685cefb3aa6f7d8874bcadca9dcec49cabcd424938a439f7ccc221fd48bf"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -16,17 +17,17 @@
   },
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
-  "npm_lockfile_sha256": "33b74ca465a1612fa66d9640249dc8f95738cf2ba5d109b908eed4627ed566f5",
-  "package_manifest_sha256": "5786f478050949992b29d324fd90a1312a234ab15804974cd6bbdc5e7d30356c",
+  "npm_lockfile_sha256": "2749ff34fe273030998c47a1762aa3894dcdac77fe21f509016cc8589e99a573",
+  "package_manifest_sha256": "4b1398122719b4beef2c5356c068c6ef27f541cfc60563fe2e50497795336fba",
   "build_strategy": "Supervisor Docker multi-stage build; npm ci + npm test + npm run build on target architecture",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "d171e658a62526445456ee2a6032df95cb835d980100a320ddd05403c95fed8f"
+      "sha256": "bfad67e8590c2b863c22acc01a76321cc5f8dd668e3030daabed0ac15378f012"
     },
     {
       "path": "config.yaml",
-      "sha256": "290a7c5e054630454887d46715f3907c01ba02855470935f7a2f2bbdb3bf958c"
+      "sha256": "31e1849767fb05fd4ac5253d9cc03e2e35f6ee7dfb9fe17278aa08168aec0ecb"
     },
     {
       "path": "config/design-system.lock.json",
@@ -58,11 +59,11 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "33b74ca465a1612fa66d9640249dc8f95738cf2ba5d109b908eed4627ed566f5"
+      "sha256": "2749ff34fe273030998c47a1762aa3894dcdac77fe21f509016cc8589e99a573"
     },
     {
       "path": "package.json",
-      "sha256": "df3924e42507f75f09b6e1e605c76d1cb7ca058716084ce05a16d024ea51a9af"
+      "sha256": "264cc2dccb4a4572ffecf6f6f1e5992214016773a9c28873efeef16043e5dfdc"
     },
     {
       "path": "public/brand-icon.png",
@@ -70,7 +71,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "c70b6d08c52209eab76747d998e3795027f4bc9b359f7522da1c78bfe9d85f84"
+      "sha256": "4d79a05ae9bbbaaf83b5e5da62381b680b28055e10a1e2131028773789e80eab"
     },
     {
       "path": "run.sh",
@@ -206,7 +207,7 @@
     },
     {
       "path": "server/index.mjs",
-      "sha256": "9a5cc29b6adc7c86f36699c9ca6f98a1296e0f73b2e9102f869070350138f812"
+      "sha256": "93ef2fea487df1729cca77606022f55db5bd1cfc5d48ee1b900bae6ed64c325b"
     },
     {
       "path": "server/ingress.mjs",
@@ -226,7 +227,7 @@
     },
     {
       "path": "server/kanban-agent.mjs",
-      "sha256": "e0adf346dc0c7265c7e493e4e0ff4f46965ec77642eef839da8b43832781e4d2"
+      "sha256": "adbb8a0eb4db8bcf5a079c80cb38242b103504a0b259160ced178c125c39916b"
     },
     {
       "path": "server/kanban-credential-intake.mjs",
@@ -246,7 +247,7 @@
     },
     {
       "path": "server/kanban.mjs",
-      "sha256": "81b060d07cf7d77a6d21d49f112a40b156d92a6a4ae116bb21d420e3f0d65775"
+      "sha256": "85c868d4811e751d9df584f53b14849baaeb468a7cf05b3687d0affd5ca325b6"
     },
     {
       "path": "server/ledger.mjs",
@@ -378,7 +379,7 @@
     },
     {
       "path": "tests/agent-event-automation.test.mjs",
-      "sha256": "09d09c33ba32afbd7c91b8b628ddaad23127e0b5126500ba10a968a757ec7ae0"
+      "sha256": "cae79929e8dff4a762e70f25f37a7065008687000006c7a1e12b9b22ee99aaa4"
     },
     {
       "path": "tests/agent-events.test.mjs",
@@ -474,7 +475,7 @@
     },
     {
       "path": "tests/kanban-agent-adapter.test.mjs",
-      "sha256": "ab6d86164948d060a63833a7892793d191fb04592cdfdaa0097cec84ff88faba"
+      "sha256": "8f094057e24f064d123dff3ba6c44098a39b55e5c460d6802d502025fab01728"
     },
     {
       "path": "tests/kanban-agent-restart.test.mjs",
@@ -704,5 +705,5 @@
   "generated_by": "GitHub Git Data API; deterministic export following scripts/package-addon.mjs file map; npm script not executed",
   "packaging_method": "github_git_data_api",
   "packaging_script_executed": false,
-  "validation": "PENDING: Supervisor ARM64 build and runtime validation have not been executed for .118."
+  "validation": "PENDING: Supervisor ARM64 build and runtime validation have not been executed for .120."
 }

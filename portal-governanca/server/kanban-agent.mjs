@@ -27,7 +27,7 @@ export function createAgentJournal(directory){
   try{
    let state;try{state=JSON.parse(await readFile(file,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;state={version:1,repoId,operations:{}};}
    guard(state.version===1&&state.repoId===repoId&&state.operations&&typeof state.operations==='object','JOURNAL_INVALID');
-   const save=async()=>{const tmp=base+'.'+randomUUID()+'.tmp',f=await open(tmp,'wx',0o600);try{await f.writeFile(JSON.stringify(state));await f.sync();}finally{await f.close();}await rename(tmp,file);const d=await open(directory,'r');try{await d.sync();}finally{await d.close();}};
+   const save=async()=>{const tmp=base+'.'+randomUUID()+'.tmp',f=await open(tmp,'wx',0o600);try{await f.writeFile(JSON.stringify(state));await f.sync();}finally{await f.close();}await rename(tmp,file);const d=await open(directory,'r');try{try{await d.sync();}catch(error){if(!['EINVAL','ENOTSUP','EOPNOTSUPP'].includes(error?.code))throw error;}}finally{await d.close();}};
    return await task(state,save);
   }finally{await l.close();await unlink(lock);}
  }};

@@ -6,7 +6,7 @@ const STATUS = "Status";
 const arr = value => Array.isArray(value) ? value : [];
 const text = (value, max = 500) => typeof value === "string" ? value.slice(0, max) : "";
 const Q_PROJECTS = 'query($after:String){user(login:"' + OWNER + '"){projectsV2(first:50,after:$after){pageInfo{hasNextPage endCursor}nodes{id number title public closed url repositories(first:100){pageInfo{hasNextPage endCursor}nodes{id nameWithOwner}}}}}}';
-const Q_REPOSITORY_PROJECTS = 'query($owner:String!,$name:String!,$after:String){repository(owner:$owner,name:$name){id nameWithOwner projectsV2(first:50,after:$after){pageInfo{hasNextPage endCursor}nodes{id number title public closed url}}}}';
+const Q_REPOSITORY_PROJECTS = 'query($owner:String!,$name:String!,$after:String){repository(owner:$owner,name:$name){id nameWithOwner projectsV2(first:50,after:$after){pageInfo{hasNextPage endCursor}nodes{id number title public closed url repositories(first:100){pageInfo{hasNextPage endCursor}nodes{id nameWithOwner}}}}}}';
 const Q_PROJECT_REPOSITORIES = 'query($id:ID!,$after:String!){node(id:$id){... on ProjectV2{id repositories(first:100,after:$after){pageInfo{hasNextPage endCursor}nodes{id nameWithOwner}}}}}';
 const PROJECT_PAGE_LIMIT = 20;
 const REPOSITORY_PAGE_LIMIT = 20;
@@ -498,7 +498,7 @@ export function createProjectKanbanClient({ projectsToken = "", getProjectsToken
 
 
   // Strict agent-only view. No changes to the existing REST/Ingress contract.
-  function agentDomain(journal, {requireInitialAbsence = false, getAgentPortfolioOverride = getAgentPortfolio} = {}) {
+  function agentDomain(journal, {requireInitialAbsence = false, getAgentPortfolioOverride = getAgentPortfolio, repositoryScopedInventory = false} = {}) {
     const need = (ok, code) => { if (!ok) throw Object.assign(new Error(code), {guard:true, code}); };
     const paged = async (read, limit=100) => {
       const rows=[], cursors=new Set(); let after=null;
@@ -524,7 +524,12 @@ export function createProjectKanbanClient({ projectsToken = "", getProjectsToken
       need(v?.login===OWNER&&v.id&&n?.id===repo.nodeId&&n.nameWithOwner===repo.fullName&&n.isPrivate===true&&n.isArchived===false&&n.owner?.login===OWNER&&n.owner.id===v.id,"REPOSITORY_IDENTITY_UNCONFIRMED");
       return {repository:repo.fullName,repoId:repo.nodeId,ownerId:v.id,projectId:p.id};
     }
-    async function readInventory(target) {
+    async function readInventory() {
+      const i=await readProjects({includeClosed:true});
+      const complete=i.complete&&i.readable&&!i.errors.length&&new Set(i.boards.map(b=>b.id)).size===i.boards.length&&i.boards.every(b=>b.repositoriesComplete&&!b.errors.length&&typeof b.public==="boolean"&&typeof b.closed==="boolean"&&b.repositories.every(r=>r.nodeId));
+      return {boards:i.boards,complete};
+    }
+    async function readRepositoryInventory(target) {
       const [owner,name,extra]=String(target?.repository||"").split("/");
       if(owner!==OWNER||!name||extra!==undefined||typeof target?.repoId!=="string"||!target.repoId)
         return {boards:[],complete:false};
@@ -536,13 +541,15 @@ export function createProjectKanbanClient({ projectsToken = "", getProjectsToken
         if(page.errors.length||repository?.id!==target.repoId||repository?.nameWithOwner!==target.repository||!Array.isArray(connection?.nodes))
           return {boards,complete:false};
         readable=true;
-        for(const item of connection.nodes){
+        for(const [index,item] of connection.nodes.entries()){
           if(!item||typeof item.id!=="string"||!item.id||!Number.isSafeInteger(item.number)||
              typeof item.title!=="string"||typeof item.public!=="boolean"||
              typeof item.closed!=="boolean"||typeof item.url!=="string"){
             complete=false;continue;
           }
-          boards.push({...item,repositories:[{nodeId:target.repoId,fullName:target.repository}],repositoriesComplete:true,errors:[]});
+          const relations=await readRepositories(item,[],"repository.projectsV2.nodes."+index+".repositories");
+          if(!relations.repositoriesComplete||relations.errors.length)complete=false;
+          boards.push({...item,...relations});
         }
         const next=nextPage(connection,cursors,PROJECT_PAGE_LIMIT);
         if(next.done)
@@ -588,7 +595,8 @@ export function createProjectKanbanClient({ projectsToken = "", getProjectsToken
       columns:[M_COLUMNS,x=>x.updateProjectV2Field?.projectV2Field]
     };
     async function mutate(op,vars){const m=mutations[op];need(m,"OPERATION_FORBIDDEN");try{const x=m[1](await graphql(m[0],vars));need(x,"MUTATION_UNCONFIRMED");return x;}finally{cache=null;cachedAt=0;}}
-    return createKanbanAgentDomain({resolveScope,readInventory,readBoard:strictBoard,readIssue,mutate,withLock,journal,now,requireInitialAbsence});
+    const inventoryReader=repositoryScopedInventory?readRepositoryInventory:readInventory;
+    return createKanbanAgentDomain({resolveScope,readInventory:inventoryReader,readBoard:strictBoard,readIssue,mutate,withLock,journal,now,requireInitialAbsence});
   }
 
   return { getBoard, ensureBoard, diagnoseProjectLink, getCard, moveCard, reorderCard, updateColumns, createCard, agentDomain, invalidateCache() { cache = null; cachedAt = 0; } };

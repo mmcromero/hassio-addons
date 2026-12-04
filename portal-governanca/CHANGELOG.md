@@ -1,3 +1,14 @@
+## 0.1.0-dev.120 — 04/12/2026
+
+- Compatibiliza o journal com sistemas de arquivos que não suportam fsync de diretório, mantendo fsync do arquivo e rename atômico.
+- Expõe o resultado detalhado nos testes do poller e da sincronização para identificar falhas sem inferência.
+
+## 0.1.0-dev.119 — 04/12/2026
+
+- Isola o inventário restrito por repositório exclusivamente no poller de eventos; preserva o inventário global usado pelos demais domínios de homologação.
+- Inclui e valida a lista completa de repositórios vinculados em cada quadro retornado pela consulta restrita.
+- Mantém a resolução por allowlist e o journal privado do poller.
+
 ## 0.1.0-dev.118 — 04/12/2026
 
 - Corrige a permissão do diário persistente do poller, preparando o diretório privado antes de iniciar o processo `portal`.

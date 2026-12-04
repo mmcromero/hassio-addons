@@ -33,7 +33,8 @@ describe("movimentação automática de eventos de agentes",()=>{
    return{checkedAt:"2026-12-04T08:01:00.000Z",events,eventCount:events.length,warnings:[]};})};
   const poller=createAgentEventPoller({github,targets:[{projectId:"portal-governanca",repository:repo}],
    processEvent:async(p,s)=>{processed.push({p,s});return{status:"recorded"};},journal,now:()=>new Date("2026-12-04T08:01:00.000Z")});
-  expect((await poller.runOnce()).status).toBe("ok");
+  const firstResult=await poller.runOnce();
+  expect(firstResult.status,JSON.stringify(firstResult)).toBe("ok");
   expect(processed).toHaveLength(1);
   expect(calls[0].repositories).toEqual([repo]);
   expect((await poller.runOnce()).status).toBe("ok");
@@ -46,8 +47,10 @@ describe("movimentação automática de eventos de agentes",()=>{
   const processEvent=vi.fn().mockResolvedValueOnce({status:"indeterminate"}).mockResolvedValueOnce({status:"recorded"});
   const poller=createAgentEventPoller({github,targets:[{projectId:"portal-governanca",repository:repo}],processEvent,journal,
    now:()=>new Date("2026-12-04T08:02:00.000Z")});
-  expect((await poller.runOnce()).status).toBe("partial");
-  expect((await poller.runOnce()).status).toBe("ok");
+  const firstResult=await poller.runOnce();
+  expect(firstResult.status,JSON.stringify(firstResult)).toBe("partial");
+  const secondResult=await poller.runOnce();
+  expect(secondResult.status,JSON.stringify(secondResult)).toBe("ok");
   expect(calls[1].since).toBe(calls[0].since);
  });
 
@@ -67,13 +70,15 @@ describe("movimentação automática de eventos de agentes",()=>{
    created_at:"2026-11-26T10:00:00Z",updated_at:"2026-11-26T10:00:00Z",
    issue_url:"https://api.github.com/repos/"+repo+"/issues/17",html_url:"https://github.com/"+repo+"/issues/17#issuecomment-77",
    user:{login:"mmcromero"}};
-  const fetchImpl=vi.fn(async input=>{const u=new URL(String(input));
+  const requestedPaths=[];
+  const fetchImpl=vi.fn(async input=>{const u=new URL(String(input));requestedPaths.push(u.pathname+u.search);
    if(u.pathname==="/repos/"+repo+"/issues/comments")return response([comment]);
    if(u.pathname==="/repos/"+repo+"/issues/17")return response({number:17,title:"Issue 17",html_url:"https://github.com/"+repo+"/issues/17"});
    return response({message:"Not Found"},404);
   });
   const client=createGitHubClient({token:"test-token",fetchImpl,now:()=>new Date("2026-11-26T10:05:00Z")});
-  const result=await client.getRecentAgentComments({since:"2026-11-26T09:55:00Z",repositories:[repo]});
+  let result,failure;try{result=await client.getRecentAgentComments({since:"2026-11-26T09:55:00Z",repositories:[repo]});}catch(error){failure=error;}
+  expect(failure,JSON.stringify({message:failure?.message,requestedPaths})).toBeUndefined();
   expect(result.repositoryCount).toBe(1);expect(result.eventCount).toBe(1);
   expect(fetchImpl.mock.calls.some(([input])=>new URL(String(input)).pathname==="/user/repos")).toBe(false);
   await expect(client.getRecentAgentComments({repositories:["other/repo"]}))
@@ -95,7 +100,7 @@ describe("movimentação automática de eventos de agentes",()=>{
   const getAuthorizedProjects=async targets=>({projects:[{id:"portal-governanca",repositories:[{fullName:repo,nodeId:"REPO"}]}],scannedRepositories:targets.length});
   const sync=createAgentKanbanSync({allowedTargets:[{projectId:"portal-governanca",repository:repo}],getAuthorizedProjects,domain,eventJournal});
   const updated=await sync.sync({event:{eventId:"11111111-2222-4333-8444-555555555555",eventType:"atualizacao",projectId:"portal-governanca",taskId:"issue-17"},source:validateAgentEventSource(source())});
-  expect(updated).toMatchObject({status:"confirmed",columnId:"DOING"});
+  expect(updated,JSON.stringify(updated)).toMatchObject({status:"confirmed",columnId:"DOING"});
   const blocked=await sync.sync({event:{eventId:"22222222-3333-4444-8555-666666666666",eventType:"impedimento",projectId:"portal-governanca",taskId:"issue-17"},source:validateAgentEventSource(source({commentId:78,commentCreatedAt:"2026-12-04T08:01:00.000Z"}))});
   expect(blocked).toMatchObject({status:"confirmed",columnId:"BLOCKED"});
  });
