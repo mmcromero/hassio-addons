@@ -20,7 +20,7 @@ class PortalGrants:
         check(consumer in ("n8n","portal-direct"))
         check(callable(probe_denial) and type(fixture_writes) is bool)
         if targets is None:
-            check(isinstance(project_id,str) and PROJECT.fullmatch(project_id))
+            check(project_id == "poc-kanban-mcp-001")
             check(not fixture_writes or consumer=="portal-direct")
             operations=["discover","get_board","get_card","verify"]
             if fixture_writes: operations += ["ensure_board","add_issue","edit_draft","move","reorder","configure_columns"]

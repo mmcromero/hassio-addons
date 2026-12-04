@@ -1,5 +1,5 @@
 name: "Fábrica de Ideias - OpenBao QA Ingresso"
-version: "0.1.0-test.8"
+version: "0.1.0-test.9"
 slug: openbao_intake_qa
 description: "Qualificação descartável de ingresso administrativo com dados sintéticos"
 url: "https://github.com/mmcromero/portal-governanca/issues/12"

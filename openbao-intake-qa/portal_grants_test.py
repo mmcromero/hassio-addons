@@ -40,6 +40,11 @@ class PortalGrantsTests(unittest.TestCase):
     "kanban-direct-21",("homologacao-17","poc-kanban-mcp-001","mmcromero/poc-kanban-mcp-001","R_kgDOWD-y9Q",
     "/internal/kanban-mcp","discover","get_board","get_card","verify"))
    self.assertEqual(actual.binding(),expected.binding())
+ def test_legacy_constructor_remains_pinned_to_pilot_project(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   with self.assertRaises(ValueError):
+    PortalGrants(Path(tmp),"wrong",lambda _meta:True,consumer="portal-direct")
+
  def test_invalid_targets_rejected(self):
   with tempfile.TemporaryDirectory() as tmp:
    with self.assertRaises(ValueError):PortalGrants(Path(tmp),None,lambda _meta:True,consumer="portal-direct",targets=[dict(TARGETS[0],repository_id="wrong/node")])

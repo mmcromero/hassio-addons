@@ -1,3 +1,8 @@
+# 0.1.0-test.9
+- Restaura o pin do construtor legado para `poc-kanban-mcp-001`; targets adicionais seguem somente pela configuração explícita.
+- Adiciona teste de regressão para impedir que o construtor legado aceite outro projeto.
+- Fonte: `portal-governanca@865176c1014dc708dc107774a78ac142ef327314`.
+
 # 0.1.0-test.8
 - Restaura compatibilidade de `PortalGrants._scope()` sem argumentos para o piloto legado #21.
 - Mantém `kanban_grant` com audiência fixa por padrão; contratos multi-target passam explicitamente a audiência vinculada.
