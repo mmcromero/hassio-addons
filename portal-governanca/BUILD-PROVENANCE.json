@@ -2,12 +2,12 @@
   "product": "Portal de Governança",
   "addon_version": "0.1.0-dev.123",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "a7b00f1d237c8b72d6f136faef0217a23617b795",
+  "source_commit": "28de84c24fd2e5fab38147ca6629265de595fc2d",
   "source_branch": "desenvolvimento",
   "source_worktree": {
     "state": "clean",
     "status_entries": [],
-    "fingerprint_sha256": "8b1594ba05e3bf2c883c7e9ffc9eb4d1695784386580b084a1afa55e83ca9bcb"
+    "fingerprint_sha256": "32b178fadfd2e82272f3e4c83271f8b01b74ab0b271903be0ed257d3162599f3"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -18,7 +18,7 @@
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
   "npm_lockfile_sha256": "f6308c4e3e68b536fba3faa64fde27f3a0aa6cf41c86c28dfcc5f7591b9cd843",
-  "package_manifest_sha256": "1986232a0b09f5f50ad6d93fb3ad12dea85beff6a220ea8a1cef5e7f1bfbcaa6",
+  "package_manifest_sha256": "4e4a955c7e4333e30e1c0de9746f9d301e5ef2cc9cca981c7f504f020acb4802",
   "build_strategy": "Supervisor Docker multi-stage build; npm ci + npm test + npm run build on target architecture",
   "files": [
     {
@@ -71,7 +71,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "0c543d54c9df2af8f5101a361ba8baba7f42fc5390157993d752b352ccfa1244"
+      "sha256": "5a41ba83dce58fbce198b394757f89d230b2b33d8a0675ccefbb36a6d1afcc8a"
     },
     {
       "path": "run.sh",
