@@ -1,13 +1,13 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.123",
+  "addon_version": "0.1.0-dev.124",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "28de84c24fd2e5fab38147ca6629265de595fc2d",
+  "source_commit": "0bc9b8c035f2c3da59c3bbfb9be11011de7a3875",
   "source_branch": "desenvolvimento",
   "source_worktree": {
     "state": "clean",
     "status_entries": [],
-    "fingerprint_sha256": "32b178fadfd2e82272f3e4c83271f8b01b74ab0b271903be0ed257d3162599f3"
+    "fingerprint_sha256": "30217447167732951f317ba18bb27f10ce9f61aaafd480f8d26b343e73cf0d0e"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -18,16 +18,16 @@
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
   "npm_lockfile_sha256": "f6308c4e3e68b536fba3faa64fde27f3a0aa6cf41c86c28dfcc5f7591b9cd843",
-  "package_manifest_sha256": "4e4a955c7e4333e30e1c0de9746f9d301e5ef2cc9cca981c7f504f020acb4802",
+  "package_manifest_sha256": "40f858b868c3718e880213eb9fdcf4ee52640bc3c71f67312f63aa97637f8259",
   "build_strategy": "Supervisor Docker multi-stage build; npm ci + npm test + npm run build on target architecture",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "48bf6a044edf6631f17c6dea98a937805a6e53a758b296eef915b963cd63debb"
+      "sha256": "afb160010a320776ae38debd601290a7f3b433614019d083b1314051debc34fa"
     },
     {
       "path": "config.yaml",
-      "sha256": "af6e3dd0b624b1a61a2f5b38002e1081562e2819200e6a19bf44b33b4ece2d40"
+      "sha256": "76753c5eede948af244e3da044266fed8a78b734df459b9b8a5a079a3036609f"
     },
     {
       "path": "config/design-system.lock.json",
@@ -71,7 +71,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "5a41ba83dce58fbce198b394757f89d230b2b33d8a0675ccefbb36a6d1afcc8a"
+      "sha256": "e93b0ad4daddca1281b1b0108cd7154f27a3db89f51a0440298baf5ef2c927a3"
     },
     {
       "path": "run.sh",
@@ -103,7 +103,7 @@
     },
     {
       "path": "server/agent-event-poller.mjs",
-      "sha256": "e9f09b1340292235fbf36aeed55b4f5294e4cecaba9132a862855e96945061a7"
+      "sha256": "dfa750e592a7545a55684718201c1856d6dc640127ecec932762ad563f911f69"
     },
     {
       "path": "server/agent-event-processor.mjs",
@@ -115,7 +115,7 @@
     },
     {
       "path": "server/agent-kanban-sync.mjs",
-      "sha256": "17b85e53e6443811e4023b6e7332bb1bb51e8208bc5854e2ac5f0b7de052613d"
+      "sha256": "7d157cb307b2bd5ca33d9e5c6bc6fc5e2a0959ddacc57fa82efac5f65e112b76"
     },
     {
       "path": "server/build-evidence.mjs",
@@ -207,7 +207,7 @@
     },
     {
       "path": "server/index.mjs",
-      "sha256": "93ef2fea487df1729cca77606022f55db5bd1cfc5d48ee1b900bae6ed64c325b"
+      "sha256": "b63fe444d89e9952c884ce31730fc656228c9103891f28afe5010bc5cb15214e"
     },
     {
       "path": "server/ingress.mjs",
@@ -247,7 +247,7 @@
     },
     {
       "path": "server/kanban.mjs",
-      "sha256": "85c868d4811e751d9df584f53b14849baaeb468a7cf05b3687d0affd5ca325b6"
+      "sha256": "1337f2cb8e2c368ae63a8f9fba4683dc5943235f5152db55a68e1b0da5a12557"
     },
     {
       "path": "server/ledger.mjs",
@@ -379,7 +379,7 @@
     },
     {
       "path": "tests/agent-event-automation.test.mjs",
-      "sha256": "a1dca14e32e11716cfd018043cfd53f7f4b9b88ae29ee327a2f2744958715ddc"
+      "sha256": "76edf0365f89459845fbe62d83f82862e4aa54a5bede07345b5bc49c78310840"
     },
     {
       "path": "tests/agent-events.test.mjs",
@@ -511,7 +511,7 @@
     },
     {
       "path": "tests/kanban.test.mjs",
-      "sha256": "7964477e909018c8e5aa835488f8d46318e8455241f66c861203bab643298d91"
+      "sha256": "f642f784a83c71a52c3d057139b4911365a64afd98b9432ab261c1db076f4836"
     },
     {
       "path": "tests/layout.test.mjs",
@@ -705,6 +705,6 @@
   "generated_by": "GitHub Git Data API; deterministic export following scripts/package-addon.mjs file map; npm script not executed",
   "packaging_method": "github_git_data_api",
   "packaging_script_executed": false,
-  "validation": "PASS: Supervisor ARM64 build completed at 2026-12-04 11:53:40-03:00; the add-on started at 11:53:58-03:00 and the installed version was confirmed as 0.1.0-dev.123. The Docker build completed all configured stages, including npm test and the frontend build.",
+  "validation": "PENDING: Supervisor ARM64 build, complete test suite, TypeScript/Vite build and runtime validation have not been executed for .124.",
   "fileCount": 170
 }

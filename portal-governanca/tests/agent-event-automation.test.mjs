@@ -151,4 +151,34 @@ describe("movimentação automática de eventos de agentes",()=>{
   }]});
  });
 
+ it("diagnostica quadro existente sem vínculo e não cria nem altera o GitHub",async()=>{
+  const state={version:1,repoId:"REPO",operations:{}};
+  let saved=0;
+  const eventJournal={lock:async(id,task)=>task(state,async()=>{saved++;})};
+  const project={id:"portal-governanca",name:"Portal de Governança",repositories:[{fullName:repo,nodeId:"REPO"}]};
+  const getAuthorizedProjects=async()=>({projects:[project],scannedRepositories:1,warnings:[]});
+  const ensureBoard=vi.fn()
+   .mockResolvedValueOnce({action:"needs_link",projectId:"portal-governanca",boardId:"PVT_EXISTING",boardNumber:9,
+    boardTitle:"Portal de Governança",boardUrl:"https://github.com/users/mmcromero/projects/9",
+    repositoryFullName:repo,repositoryProjectsUrl:"https://github.com/mmcromero/portal-governanca/projects"})
+   .mockResolvedValueOnce({action:"not_found",projectId:"portal-governanca",boardId:null,
+    boardTitle:"Portal de Governança",repositoryFullName:repo,
+    repositoryProjectsUrl:"https://github.com/mmcromero/portal-governanca/projects"});
+  const domain={dispatch:vi.fn(async()=>({status:"blocked",reason:"BOARD_NOT_FOUND"}))};
+  const sync=createAgentKanbanSync({allowedTargets:[{projectId:"portal-governanca",repository:repo}],
+   getAuthorizedProjects,ensureBoard,domain,eventJournal});
+  const first=await sync.sync({event:payload(),source:validateAgentEventSource(source())});
+  expect(first).toMatchObject({status:"blocked",reason:"BOARD_NOT_LINKED",boardAction:"needs_link",
+   boardId:"PVT_EXISTING",boardNumber:9,boardTitle:"Portal de Governança",
+   boardUrl:"https://github.com/users/mmcromero/projects/9",
+   repositoryProjectsUrl:"https://github.com/mmcromero/portal-governanca/projects"});
+  const second=await sync.sync({event:payload({event_id:"22222222-3333-4444-8555-666666666666",event_type:"atualizacao"}),
+   source:validateAgentEventSource(source({commentId:78,commentCreatedAt:"2026-12-04T08:01:00.000Z"}))});
+  expect(second).toMatchObject({status:"blocked",reason:"BOARD_NOT_FOUND",boardAction:"not_found"});
+  expect(ensureBoard).toHaveBeenNthCalledWith(1,{projectId:"portal-governanca",projectOverride:project,refresh:true});
+  expect(ensureBoard).toHaveBeenNthCalledWith(2,{projectId:"portal-governanca",projectOverride:project,refresh:true});
+  expect(domain.dispatch.mock.calls.map(call=>call[1])).toEqual(["get_board","get_board"]);
+  expect(saved).toBe(2);
+ });
+
 });

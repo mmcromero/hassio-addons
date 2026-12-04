@@ -43,7 +43,7 @@ export function validateAgentEventSource(source){
  * owner-authored issue comments, task_id issue-N matching the comment Issue,
  * a unique project/repository/board/card, and fresh canonical Status columns.
  */
-export function createAgentKanbanSync({getAuthorizedProjects,domain,eventJournal,allowedTargets,now=Date.now,owner=OWNER}={}){
+export function createAgentKanbanSync({getAuthorizedProjects,domain,eventJournal,allowedTargets,ensureBoard=null,now=Date.now,owner=OWNER}={}){
  if(typeof getAuthorizedProjects!=="function"||typeof domain?.dispatch!=="function"||
     typeof eventJournal?.lock!=="function")throw Error("AGENT_KANBAN_SYNC_CONFIGURATION");
  const targets=normalizeTargets(allowedTargets);
@@ -81,6 +81,12 @@ export function createAgentKanbanSync({getAuthorizedProjects,domain,eventJournal
      return result("indeterminate","EVENT_CURSOR_INVALID");
     const cursors=state.kanbanEventCursor||{};
     const previous=cursors[cursorKey];
+    const saveBlocked=async blocked=>{
+     cursors[cursorKey]={commentTime,commentId:source.commentId,eventId:event.eventId,status:blocked.status};
+     state.kanbanEventCursor=cursors;
+     await save();
+     return blocked;
+    };
     if(previous&&Number.isFinite(previous.commentTime)&&
        (commentTime<previous.commentTime||
         (commentTime===previous.commentTime&&source.commentId<=previous.commentId)))
@@ -92,11 +98,35 @@ export function createAgentKanbanSync({getAuthorizedProjects,domain,eventJournal
     const boardResult=await domain.dispatch(scope,"get_board",{});
     if(boardResult?.status!=="confirmed"){
      if(boardResult?.status==="indeterminate")return result("indeterminate",boardResult.reason||"BOARD_READ_INDETERMINATE");
-     const blocked=result("blocked",boardResult?.reason||"BOARD_NOT_AVAILABLE");
-     cursors[cursorKey]={commentTime,commentId:source.commentId,eventId:event.eventId,status:blocked.status};
-     state.kanbanEventCursor=cursors;
-     await save();
-     return blocked;
+     if(boardResult?.reason==="BOARD_NOT_FOUND"&&typeof ensureBoard==="function"){
+      let setup;
+      try{setup=await ensureBoard({projectId:event.projectId,projectOverride:project[0],refresh:true});}
+      catch(error){
+       const code=error?.code||"BOARD_DISCOVERY_FAILED";
+       const details={boardAction:"error",boardErrorCode:code,...(Number.isSafeInteger(error?.status)?{boardErrorStatus:error.status}:{})};
+       if(code==="KANBAN_PROJECT_MATCH_AMBIGUOUS")return saveBlocked(result("blocked","BOARD_AMBIGUOUS",details));
+       if(code==="KANBAN_PROJECT_NAME_OWNED_BY_OTHER_REPOSITORY")return saveBlocked(result("blocked","BOARD_NAME_OWNED_BY_OTHER_REPOSITORY",details));
+       if(Number.isSafeInteger(error?.status)&&error.status>=400&&error.status<500)
+        return saveBlocked(result("blocked","BOARD_DISCOVERY_FAILED",details));
+       return result("indeterminate",code,details);
+      }
+      const details={
+       boardAction:setup?.action||"unknown",
+       ...(typeof setup?.boardId==="string"?{boardId:setup.boardId}:{}),
+       ...(Number.isSafeInteger(setup?.boardNumber)?{boardNumber:setup.boardNumber}:{}),
+       ...(typeof setup?.boardTitle==="string"?{boardTitle:setup.boardTitle}:{}),
+       ...(typeof setup?.boardUrl==="string"&&setup.boardUrl?{boardUrl:setup.boardUrl}:{}),
+       ...(typeof setup?.repositoryProjectsUrl==="string"&&setup.repositoryProjectsUrl?{repositoryProjectsUrl:setup.repositoryProjectsUrl}:{}),
+       ...(Number.isSafeInteger(setup?.candidateCount)?{candidateCount:setup.candidateCount}:{})
+      };
+      if(setup?.action==="needs_link")return saveBlocked(result("blocked","BOARD_NOT_LINKED",details));
+      if(setup?.action==="not_found")return saveBlocked(result("blocked","BOARD_NOT_FOUND",details));
+      if(setup?.action==="multiple")return saveBlocked(result("blocked","BOARD_AMBIGUOUS",details));
+      if(setup?.action==="already_linked")return result("indeterminate","BOARD_INVENTORY_MISMATCH",details);
+      if(setup?.action==="indeterminate")return result("indeterminate","BOARD_DISCOVERY_INDETERMINATE",details);
+      return result("indeterminate","BOARD_DISCOVERY_UNKNOWN",details);
+     }
+     return saveBlocked(result("blocked",boardResult?.reason||"BOARD_NOT_AVAILABLE"));
     }
     let board=boardResult.board;
     if(!board||typeof board.id!=="string"||!Array.isArray(board.columns)||!Array.isArray(board.items))

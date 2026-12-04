@@ -16,7 +16,15 @@ const eventReceipt=(payload,source,outcome)=>{
   ...(typeof sync?.boardId==="string"?{boardId:sync.boardId}:{}),
   ...(typeof sync?.itemId==="string"?{itemId:sync.itemId}:{}),
   ...(typeof sync?.columnId==="string"?{columnId:sync.columnId}:{}),
-  ...(typeof sync?.operationId==="string"?{operationId:sync.operationId}:{})
+  ...(typeof sync?.operationId==="string"?{operationId:sync.operationId}:{}),
+  ...(typeof sync?.boardAction==="string"?{boardAction:sync.boardAction}:{}),
+  ...(typeof sync?.boardTitle==="string"?{boardTitle:sync.boardTitle}:{}),
+  ...(typeof sync?.boardUrl==="string"?{boardUrl:sync.boardUrl}:{}),
+  ...(typeof sync?.repositoryProjectsUrl==="string"?{repositoryProjectsUrl:sync.repositoryProjectsUrl}:{}),
+  ...(Number.isSafeInteger(sync?.boardNumber)?{boardNumber:sync.boardNumber}:{}),
+  ...(Number.isSafeInteger(sync?.candidateCount)?{candidateCount:sync.candidateCount}:{}),
+  ...(typeof sync?.boardErrorCode==="string"?{boardErrorCode:sync.boardErrorCode}:{}),
+  ...(Number.isSafeInteger(sync?.boardErrorStatus)?{boardErrorStatus:sync.boardErrorStatus}:{})
  };
 };
 export function createAgentEventPoller({github,targets,processEvent,journal,intervalMs=60_000,now=()=>new Date(),log=()=>{}}={}){

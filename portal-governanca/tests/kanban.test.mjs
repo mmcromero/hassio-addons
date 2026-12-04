@@ -105,6 +105,21 @@ describe("GitHub Projects V2 no detalhe do projeto", () => {
     expect(board.repositories).toEqual([]);
     expect(calls.some(call => JSON.parse(call.init.body || "{}").query?.includes("linkProjectV2ToRepository"))).toBe(false);
   });
+  it("usa o projeto já autorizado pela allowlist ao diagnosticar quadro sem vínculo", async () => {
+    const { client, board, calls } = fixture({ linked: false, title: "Portal Customizado", repositories: [] });
+    const projectOverride = {
+      id: "portal-governanca",
+      name: "Portal Customizado",
+      repositories: [{ fullName: "mmcromero/portal-governanca", nodeId: "REPO_PORTAL" }]
+    };
+    const setup = await client.ensureBoard({ projectId: "portal-governanca", refresh: true, projectOverride });
+    expect(setup.action).toBe("needs_link");
+    expect(setup.boardId).toBe(board.id);
+    expect(setup.boardTitle).toBe("Portal Customizado");
+    expect(setup.repositoryProjectsUrl).toBe("https://github.com/mmcromero/portal-governanca/projects");
+    expect(calls.some(call => JSON.parse(call.init.body || "{}").query?.includes("linkProjectV2ToRepository"))).toBe(false);
+    expect(calls.some(call => JSON.parse(call.init.body || "{}").query?.includes("createProjectV2"))).toBe(false);
+  });
   it("não cria Projects V2 quando o repositório não possui quadro existente", async () => {
     const { client, calls, boards } = fixture({ linked: false, title: "Quadro de outro projeto", repositories: ["mmcromero/outro"] });
     const setup = await client.ensureBoard({ projectId: "portal-governanca" });

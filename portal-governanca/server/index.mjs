@@ -51,6 +51,7 @@ if(kanbanEventSyncEnabled){
   kanbanEventSync=createAgentKanbanSync({
    allowedTargets,
    getAuthorizedProjects:targets=>github.getAuthorizedProjects(targets),
+   ensureBoard:options=>projectKanban.ensureBoard(options),
    domain:eventDomain,
    eventJournal:createAgentJournal(process.env.PORTAL_KANBAN_EVENT_SYNC_JOURNAL_DIR||"/data/kanban-event-sync-journal")
   });

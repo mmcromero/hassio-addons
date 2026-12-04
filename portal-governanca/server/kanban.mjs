@@ -312,9 +312,12 @@ export function createProjectKanbanClient({ projectsToken = "", getProjectsToken
     try { return await task(); } finally { release(); if (locks.get(boardId) === chain) locks.delete(boardId); }
   }
 
-  async function ensureBoard({ projectId, refresh = false } = {}) {
+  async function ensureBoard({ projectId, refresh = false, projectOverride = null } = {}) {
     return withLock("ensure:" + String(projectId || ""), async () => {
-      const project = await resolveProject(projectId);
+      const project = projectOverride === null ? await resolveProject(projectId) : projectOverride;
+      if (!project || project.id !== projectId || !Array.isArray(project.repositories) || project.repositories.length < 1) {
+        throw new ProjectKanbanError("O projeto autorizado não contém um repositório válido para diagnóstico.", 400, "KANBAN_PROJECT_OVERRIDE_INVALID");
+      }
       // A verificação manual acontece depois de uma mudança externa no GitHub.
       // Não reutilizar a lista em cache: ela pode anteceder o vínculo feito na UI.
       const { boards: all, complete } = await listProjects({ forceRefresh: refresh });
@@ -326,12 +329,12 @@ export function createProjectKanbanClient({ projectsToken = "", getProjectsToken
         boardTitle: target?.title || project.name,
         boardUrl: target?.url || "",
         repositoryFullName: repository?.fullName || null,
-        repositoryProjectsUrl: repository?.projectsUrl || null,
+        repositoryProjectsUrl: repository?.projectsUrl || (repository?.fullName ? "https://github.com/" + repository.fullName + "/projects" : null),
         warning
       });
 
       const uncertain = () => response("indeterminate", null, null, "A associação está indeterminada porque a leitura do GitHub ficou incompleta.");
-      if (linked.length > 1) return { action: "multiple", projectId, boardId: null };
+      if (linked.length > 1) return { action: "multiple", projectId, boardId: null, candidateCount: linked.length };
       if (linked.length === 1) {
         const target = linked[0];
         const missing = project.repositories.find(repository => associationFor(target, repository) !== "confirmed");

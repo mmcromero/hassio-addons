@@ -1,3 +1,9 @@
+## 0.1.0-dev.124 — 04/12/2026
+
+- Quando o inventário do repositório não encontra um quadro, o sincronizador consulta a descoberta existente, somente leitura, usando o projeto e repositório exatos da allowlist.
+- O recibo informa se há quadro correspondente aguardando vínculo manual, se não existe correspondência ou se a descoberta é ambígua/indeterminada.
+- Não cria nem vincula quadros e não altera colunas; o vínculo continua sendo feito pelo proprietário na interface do GitHub.
+
 ## 0.1.0-dev.123 — 04/12/2026
 
 - Registra um recibo do primeiro ciclo positivo e das recuperações do poller, sem gerar log repetitivo a cada 60 segundos.
