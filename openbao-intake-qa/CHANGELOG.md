@@ -1,3 +1,8 @@
+# 0.1.0-test.7
+- Separa compilação e cada suíte em camadas Docker distintas para identificar precisamente qualquer falha de qualificação ARM64.
+- Mantém os contratos multi-target, o binding legado #21 e os testes sintéticos da test.6.
+- Fonte: `portal-governanca@e145d7d383c2cd4d64670ed7e71f39a8ce0c501d`.
+
 # 0.1.0-test.6
 - Atualiza a candidata QA para `portal-governanca@e145d7d383c2cd4d64670ed7e71f39a8ce0c501d`.
 - Adiciona qualificação sintética de contratos de grant multi-target, isolamento #21/G6, leitura por contract ID e aplicação do gate de risco por contrato.
