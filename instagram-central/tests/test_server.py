@@ -34,6 +34,31 @@ class InstagramIngressTests(unittest.TestCase):
                             "timestamp": int(time.time() * 1000),
                             "message": {"mid": mid, "text": text}}]}]}
 
+    def claim_next(self, account_id=None):
+        """Test helper: advance only through durable, non-terminal dispatch rows."""
+        while True:
+            with server.database() as conn:
+                if account_id is None:
+                    row = conn.execute("""SELECT dispatch_id FROM automation_outbox
+                        WHERE state NOT IN ('completed','ignored')
+                        ORDER BY created_at,rowid LIMIT 1""").fetchone()
+                else:
+                    row = conn.execute("""SELECT dispatch_id FROM automation_outbox
+                        WHERE recipient_id=? AND state NOT IN ('completed','ignored')
+                        ORDER BY created_at,rowid LIMIT 1""",(account_id,)).fetchone()
+            if row is None:
+                return None
+            dispatch_id = row[0]
+            item = server.claim_message(dispatch_id, account_id=account_id)
+            if item is not None:
+                return item
+            with server.database() as conn:
+                state = conn.execute("SELECT state FROM automation_outbox WHERE dispatch_id=?",
+                                     (dispatch_id,)).fetchone()
+            if state is None or state[0] in ("completed","ignored"):
+                continue
+            return None
+
     def test_signed_payload(self):
         body = b'{"object":"instagram"}'
         sig = "sha256=" + hmac.new(b"secret", body, hashlib.sha256).hexdigest()
@@ -61,14 +86,14 @@ class InstagramIngressTests(unittest.TestCase):
         stale["entry"][0]["messaging"][0]["timestamp"] = int((time.time() - 25 * 3600) * 1000)
         self.assertEqual(server.persist(json.dumps(stale).encode(), "business-1"), 1)
         self.assertEqual(server.list_pending(account_id="business-1"), [])
-        self.assertIsNone(server.claim_message())
+        self.assertIsNone(self.claim_next())
 
     def test_missing_meta_timestamp_fails_closed_for_automation(self):
         event = self.sample()
         del event["entry"][0]["messaging"][0]["timestamp"]
         self.assertEqual(server.persist(json.dumps(event).encode(), "business-1"), 1)
         self.assertEqual(server.list_pending(account_id="business-1"), [])
-        self.assertIsNone(server.claim_message())
+        self.assertIsNone(self.claim_next())
 
     def test_idempotency(self):
         raw = json.dumps(self.sample()).encode()
@@ -175,25 +200,25 @@ class InstagramIngressTests(unittest.TestCase):
     def test_claim_ack_and_no_duplicate(self):
         raw = json.dumps(self.sample()).encode()
         self.assertEqual(server.persist(raw, 'business-1'), 1)
-        first = server.claim_message()
+        first = self.claim_next()
         self.assertIsNotNone(first)
         self.assertEqual(first["messageId"], "message-1")
-        self.assertIsNone(server.claim_message())  # reserved
+        self.assertIsNone(self.claim_next())  # reserved
         ack = {"accountId": first["accountId"], "senderId": first["senderId"],
                "messageId": first["messageId"], "claimToken": first["claimToken"]}
         self.assertFalse(server.acknowledge_message({**ack, "senderId": "other"}))
         self.assertFalse(server.acknowledge_message({**ack, "claimToken": "x" * 43}))
         self.assertTrue(server.acknowledge_message(ack))
         self.assertFalse(server.acknowledge_message(ack))  # no double ACK
-        self.assertIsNone(server.claim_message())
+        self.assertIsNone(self.claim_next())
         self.assertEqual(server.list_pending(), [])
 
     def test_expired_claim_is_recoverable(self):
         self.assertEqual(server.persist(json.dumps(self.sample()).encode(), 'business-1'), 1)
-        first = server.claim_message()
+        first = self.claim_next()
         with server.database() as conn:
             conn.execute("UPDATE inbound SET claim_until='2000-01-01T00:00:00+00:00'")
-        second = server.claim_message()
+        second = self.claim_next()
         self.assertIsNotNone(second)
         self.assertNotEqual(first["claimToken"], second["claimToken"])
         before = {"accountId": first["accountId"], "senderId": first["senderId"],
@@ -204,7 +229,7 @@ class InstagramIngressTests(unittest.TestCase):
 
     def test_claim_does_not_erase_history(self):
         self.assertEqual(server.persist(json.dumps(self.sample()).encode(), 'business-1'), 1)
-        item = server.claim_message()
+        item = self.claim_next()
         self.assertTrue(server.acknowledge_message({
             "accountId": item["accountId"], "senderId": item["senderId"],
             "messageId": item["messageId"], "claimToken": item["claimToken"]}))
@@ -220,7 +245,7 @@ class InstagramIngressTests(unittest.TestCase):
 
     def test_decision_requires_live_claim(self):
         self.assertEqual(server.persist(json.dumps(self.sample()).encode(), 'business-1'), 1)
-        item = server.claim_message()
+        item = self.claim_next()
         claim = {k: item[k] for k in ("accountId", "senderId", "messageId", "claimToken")}
         self.assertEqual(server.evaluate_claim(claim)["action"], "auto")
         self.assertTrue(server.evaluate_claim(claim)["maySend"])
@@ -232,7 +257,7 @@ class InstagramIngressTests(unittest.TestCase):
 
     def test_decision_is_blocked_after_handoff(self):
         self.assertEqual(server.persist(json.dumps(self.sample()).encode(), 'business-1'), 1)
-        item = server.claim_message()
+        item = self.claim_next()
         claim = {k: item[k] for k in ("accountId", "senderId", "messageId", "claimToken")}
         self.assertTrue(server.set_handoff({
             "accountId": "business-1", "senderId": "12345678", "state": "human"}))
@@ -249,7 +274,7 @@ class InstagramIngressTests(unittest.TestCase):
                           ("message-free", "teste 2")):
             self.assertEqual(server.persist(json.dumps(self.sample(mid=mid, text=text)).encode(),
                                             'business-1'), 1)
-            item = server.claim_message()
+            item = self.claim_next()
             claim = {k: item[k] for k in ("accountId", "senderId", "messageId", "claimToken")}
             decision = server.evaluate_claim(claim)
             self.assertEqual(decision["action"], "auto")
@@ -261,7 +286,7 @@ class InstagramIngressTests(unittest.TestCase):
     def test_free_text_send_is_allowed_only_for_authorized_test_contact(self):
         self.assertEqual(server.persist(json.dumps(self.sample(text="teste 2")).encode(),
                                         'business-1'), 1)
-        item = server.claim_message()
+        item = self.claim_next()
         claim = {k: item[k] for k in ("accountId", "senderId", "messageId", "claimToken")}
         calls = []
         def fake_sender(cfg, credential, recipient, text):
@@ -279,7 +304,7 @@ class InstagramIngressTests(unittest.TestCase):
     def test_context_returns_same_conversation_turns_in_order(self):
         self.assertEqual(server.persist(json.dumps(self.sample(text="teste 2")).encode(),
                                         'business-1'), 1)
-        first = server.claim_message()
+        first = self.claim_next()
         first_claim = {k: first[k] for k in ("accountId", "senderId", "messageId", "claimToken")}
         def fake_sender(cfg, credential, recipient, text):
             return {"message_id": "outbound-1"}
@@ -293,7 +318,7 @@ class InstagramIngressTests(unittest.TestCase):
         other = self.sample(mid="other-sender", text="TEXTO DE OUTRA CONVERSA")
         other["entry"][0]["messaging"][0]["sender"]["id"] = "87654321"
         self.assertEqual(server.persist(json.dumps(other).encode(), 'business-1'), 1)
-        second = server.claim_message()
+        second = self.claim_next()
         second_claim = {k: second[k] for k in ("accountId", "senderId", "messageId", "claimToken")}
         context = server.conversation_context(second_claim)
         self.assertIsNotNone(context)
@@ -305,7 +330,7 @@ class InstagramIngressTests(unittest.TestCase):
 
     def _stage4_offer(self, fail=False):
         self.assertEqual(server.persist(json.dumps(self.sample(mid="offer-in", text="produto desconhecido")).encode(), 'business-1'), 1)
-        item = server.claim_message()
+        item = self.claim_next()
         claim = {k: item[k] for k in ("accountId", "senderId", "messageId", "claimToken")}
         captured = []
         def sender(cfg, credential, recipient, text):
@@ -324,12 +349,12 @@ class InstagramIngressTests(unittest.TestCase):
     def _stage4_next(self, mid, text):
         time.sleep(0.004)
         self.assertEqual(server.persist(json.dumps(self.sample(mid=mid,text=text)).encode(), 'business-1'),1)
-        item=server.claim_message()
+        item=self.claim_next()
         return {k:item[k] for k in ("accountId","senderId","messageId","claimToken")}
 
     def _stage5_handoff(self, fail=False):
         self.assertEqual(server.persist(json.dumps(self.sample(mid="handoff-in",text="Quero falar com alguém")).encode(),'business-1'),1)
-        item=server.claim_message()
+        item=self.claim_next()
         pair=(item["messageId"],item["claimToken"])
         data={"accountId":item["accountId"],"senderId":item["senderId"],"state":"pending"}
         calls=[]
@@ -353,7 +378,7 @@ class InstagramIngressTests(unittest.TestCase):
         with server.database() as conn:
             self.assertEqual(conn.execute("SELECT state FROM handoff").fetchone()[0],"pending")
             self.assertEqual(conn.execute("SELECT status FROM automation_sends").fetchone()[0],"failed" if fail else "sent")
-        self.assertIsNone(server.claim_message())
+        self.assertIsNone(self.claim_next())
 
     def test_stage5_handoff_notification_saved_first_and_once(self):
         self._stage5_handoff()
@@ -374,7 +399,7 @@ class InstagramIngressTests(unittest.TestCase):
             claim=(claim["messageId"],claim["claimToken"]),sender=send)
         self.assertTrue(result["saved"] and result["notified"])
         self.assertEqual(calls,[server.HANDOFF_NOTICE])
-        self.assertIsNone(server.claim_message())
+        self.assertIsNone(self.claim_next())
 
     def test_stage4_offer_yes_is_claim_bound(self):
         self._stage4_offer()
@@ -407,16 +432,16 @@ class InstagramIngressTests(unittest.TestCase):
     def test_stage4_only_one_live_claim_per_conversation(self):
         self.assertEqual(server.persist(json.dumps(self.sample(mid="first")).encode(),'business-1'),1)
         self.assertEqual(server.persist(json.dumps(self.sample(mid="second")).encode(),'business-1'),1)
-        item=server.claim_message()
+        item=self.claim_next()
         self.assertIsNotNone(item)
-        self.assertIsNone(server.claim_message())
+        self.assertIsNone(self.claim_next())
         claim={k:item[k] for k in ("accountId","senderId","messageId","claimToken")}
         self.assertTrue(server.acknowledge_message(claim))
-        self.assertIsNotNone(server.claim_message())
+        self.assertIsNotNone(self.claim_next())
 
     def test_stage3_context_excludes_future_and_binds_current(self):
         self.assertEqual(server.persist(json.dumps(self.sample(mid="current", text="texto atual")).encode(), 'business-1'), 1)
-        item = server.claim_message()
+        item = self.claim_next()
         claim = {k: item[k] for k in ("accountId", "senderId", "messageId", "claimToken")}
         self.assertEqual(server.persist(json.dumps(self.sample(mid="later", text="texto posterior")).encode(), 'business-1'), 1)
         ctx = server.conversation_context(claim)
@@ -426,7 +451,7 @@ class InstagramIngressTests(unittest.TestCase):
 
     def test_stage3_handoff_cannot_override_human_or_replay_claim(self):
         self.assertEqual(server.persist(json.dumps(self.sample()).encode(), 'business-1'), 1)
-        item = server.claim_message()
+        item = self.claim_next()
         data = {"accountId": item["accountId"], "senderId": item["senderId"], "state": "pending"}
         pair = (item["messageId"], item["claimToken"])
         self.assertFalse(server.set_handoff(data, actor="bridge", reason="human_review", claim=(item["messageId"], "x"*43)))
@@ -438,7 +463,7 @@ class InstagramIngressTests(unittest.TestCase):
 
     def test_stage3_valid_claim_handoff_once(self):
         self.assertEqual(server.persist(json.dumps(self.sample()).encode(), 'business-1'), 1)
-        item = server.claim_message()
+        item = self.claim_next()
         data = {"accountId": item["accountId"], "senderId": item["senderId"], "state": "pending"}
         pair = (item["messageId"], item["claimToken"])
         self.assertTrue(server.set_handoff(data, actor="bridge", reason="human_review", claim=pair))
@@ -447,7 +472,7 @@ class InstagramIngressTests(unittest.TestCase):
 
     def test_context_requires_live_test_claim_and_bot_control(self):
         self.assertEqual(server.persist(json.dumps(self.sample()).encode(), 'business-1'), 1)
-        item = server.claim_message()
+        item = self.claim_next()
         claim = {k: item[k] for k in ("accountId", "senderId", "messageId", "claimToken")}
         self.assertIsNotNone(server.conversation_context(claim))
         self.assertIsNone(server.conversation_context({**claim, "claimToken": "x" * 43}))
@@ -457,7 +482,7 @@ class InstagramIngressTests(unittest.TestCase):
 
     def test_context_rejects_expired_claim(self):
         self.assertEqual(server.persist(json.dumps(self.sample()).encode(), 'business-1'), 1)
-        item = server.claim_message()
+        item = self.claim_next()
         claim = {k: item[k] for k in ("accountId", "senderId", "messageId", "claimToken")}
         with server.database() as conn:
             conn.execute("""UPDATE inbound SET claim_until=?
@@ -467,7 +492,7 @@ class InstagramIngressTests(unittest.TestCase):
 
     def test_draft_requires_live_claim_and_never_sends(self):
         self.assertEqual(server.persist(json.dumps(self.sample()).encode(), 'business-1'), 1)
-        item = server.claim_message()
+        item = self.claim_next()
         payload = {k: item[k] for k in ("accountId", "senderId", "messageId", "claimToken")}
         payload["draftText"] = "Olá! Como posso ajudar?"
         self.assertTrue(server.save_draft(payload))
@@ -479,7 +504,7 @@ class InstagramIngressTests(unittest.TestCase):
 
     def test_draft_is_blocked_after_handoff(self):
         self.assertEqual(server.persist(json.dumps(self.sample()).encode(), 'business-1'), 1)
-        item = server.claim_message()
+        item = self.claim_next()
         payload = {k: item[k] for k in ("accountId", "senderId", "messageId", "claimToken")}
         payload["draftText"] = "Resposta ainda não enviada"
         self.assertTrue(server.set_handoff({
@@ -499,17 +524,17 @@ class InstagramIngressTests(unittest.TestCase):
 
     def test_human_handoff_blocks_bot_queue(self):
         self.assertEqual(server.persist(json.dumps(self.sample()).encode(), 'business-1'), 1)
-        item = server.claim_message()
+        item = self.claim_next()
         self.assertIsNotNone(item)
         self.assertTrue(server.set_handoff({
             "accountId": "business-1", "senderId": "12345678", "state": "human"}))
-        self.assertIsNone(server.claim_message())
+        self.assertIsNone(self.claim_next())
         self.assertFalse(server.acknowledge_message({
             "accountId": item["accountId"], "senderId": item["senderId"],
             "messageId": item["messageId"], "claimToken": item["claimToken"]}))
         self.assertTrue(server.set_handoff({
             "accountId": "business-1", "senderId": "12345678", "state": "bot"}))
-        self.assertIsNone(server.claim_message())
+        self.assertIsNone(self.claim_next())
         with server.database() as conn:
             row = conn.execute("SELECT processed_at,resume_skipped_at,claim_token,claim_until FROM inbound").fetchone()
         self.assertIsNotNone(row[0])
@@ -538,20 +563,20 @@ class InstagramIngressTests(unittest.TestCase):
             self.assertEqual(server.persist(event("old", resumed - timedelta(minutes=3)), "business-1"), 0)
             self.assertEqual(server.persist(event("late", resumed - timedelta(minutes=1)), "business-1"), 1)
             self.assertEqual(server.persist(event("boundary", resumed), "business-1"), 1)
-            self.assertIsNone(server.claim_message(account_id="business-1"))
+            self.assertIsNone(self.claim_next(account_id="business-1"))
             self.assertIn("Encerrada na retomada", server.render_panel())
             self.assertEqual(server.persist(event("new", resumed + timedelta(seconds=1)), "business-1"), 1)
             # Repeating a bot action does not discard new work.
             self.assertTrue(server.set_handoff({**conversation, "state": "bot"}))
-            item = server.claim_message(account_id="business-1")
+            item = self.claim_next(account_id="business-1")
             self.assertEqual(item["messageId"], "new")
             claim = {k: item[k] for k in ("accountId", "senderId", "messageId", "claimToken")}
             self.assertEqual(server.evaluate_claim(claim)["action"], "auto")
             self.assertTrue(server.acknowledge_message(claim))
-            self.assertIsNone(server.claim_message(account_id="business-1"))
+            self.assertIsNone(self.claim_next(account_id="business-1"))
             # A different sender is not affected by the cutoff.
             self.assertEqual(server.persist(event("other", resumed - timedelta(minutes=2), "87654321"), "business-1"), 1)
-            self.assertEqual(server.claim_message(account_id="business-1")["messageId"], "other")
+            self.assertEqual(self.claim_next(account_id="business-1")["messageId"], "other")
             with server.database() as conn:
                 rows = dict(conn.execute("SELECT message_id,resume_skipped_at FROM inbound"))
                 self.assertEqual(len(rows), 6)
@@ -575,7 +600,7 @@ class InstagramIngressTests(unittest.TestCase):
             payload = self.sample(mid="manual-old")
             payload["entry"][0]["messaging"][0]["timestamp"] = int((resumed - timedelta(minutes=1)).timestamp()*1000)
             self.assertEqual(server.persist(json.dumps(payload).encode(), "business-1"), 1)
-            self.assertIsNone(server.claim_message(account_id="business-1"))
+            self.assertIsNone(self.claim_next(account_id="business-1"))
             with server.database() as conn:
                 row = conn.execute("SELECT source,processed_at,resume_skipped_at FROM inbound WHERE message_id='manual-old'").fetchone()
             self.assertEqual(row[0], "webhook")
@@ -586,7 +611,7 @@ class InstagramIngressTests(unittest.TestCase):
         self.assertEqual(server.persist(json.dumps(self.sample()).encode(), 'business-1'), 1)
         self.assertTrue(server.set_handoff({
             "accountId": "business-1", "senderId": "12345678", "state": "pending"}))
-        self.assertIsNone(server.claim_message())
+        self.assertIsNone(self.claim_next())
 
     def test_bridge_requires_secret(self):
         self.assertFalse(server.bridge_authorized({}, {"bridge_secret": ""}))
@@ -655,7 +680,7 @@ class InstagramIngressTests(unittest.TestCase):
     def test_panel_draft_is_escaped_and_not_sent(self):
         from html import escape
         self.assertEqual(server.persist(json.dumps(self.sample()).encode(), 'business-1'), 1)
-        item = server.claim_message()
+        item = self.claim_next()
         payload = {key: item[key] for key in ("accountId", "senderId", "messageId", "claimToken")}
         payload["draftText"] = '<img src=x onerror=alert(1)>'
         self.assertTrue(server.save_draft(payload))

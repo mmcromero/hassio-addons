@@ -66,12 +66,18 @@ class AutomationPolicyTests(unittest.TestCase):
                       ("business-1", "87654321", "m-other", "hello",
                        datetime.now(timezone.utc).isoformat(), datetime.now(timezone.utc).isoformat()))
                 self.assertEqual(server.list_pending(account_id="business-1"), [])
-                self.assertIsNone(server.claim_message(account_id="business-1"))
+                self.assertIsNone(server.claim_message("a" * 32, account_id="business-1"))
                 with server.database() as db:
                     automation_policy.save(db, "business-1", "tests", "12345678", "")
+                    allowed_dispatch = server.automation_wakeup.enqueue(
+                        db, "business-1", "12345678", "m-test")
+                    excluded_dispatch = server.automation_wakeup.enqueue(
+                        db, "business-1", "87654321", "m-other")
                 pending = server.list_pending(account_id="business-1")
                 self.assertEqual([item["senderId"] for item in pending], ["12345678"])
-                claimed = server.claim_message(account_id="business-1")
+                self.assertIsNone(server.claim_message(
+                    excluded_dispatch, account_id="business-1"))
+                claimed = server.claim_message(allowed_dispatch, account_id="business-1")
                 self.assertEqual(claimed["senderId"], "12345678")
 
     def test_bridge_exclusion_still_applies_in_production(self):
@@ -85,7 +91,11 @@ class AutomationPolicyTests(unittest.TestCase):
                        datetime.now(timezone.utc).isoformat(), datetime.now(timezone.utc).isoformat()))
                     automation_policy.save(db, "business-1", "all", "", "12345678")
                 self.assertEqual(server.list_pending(account_id="business-1"), [])
-                self.assertIsNone(server.claim_message(account_id="business-1"))
+                with server.database() as db:
+                    dispatch_id = server.automation_wakeup.enqueue(
+                        db, "business-1", "12345678", "m-excluded")
+                self.assertIsNone(server.claim_message(
+                    dispatch_id, account_id="business-1"))
 
     def prepare_claim(self, directory, *, sender="12345678", age_minutes=1, handoff="bot"):
         patcher = patch.multiple(server, DATA_DIR=Path(directory),
