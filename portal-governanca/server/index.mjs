@@ -8,6 +8,7 @@ import {createGitHubClient} from "./github.mjs";
 import {createProjectKanbanClient} from "./kanban.mjs";
 import {createAgentJournal} from "./kanban-agent.mjs";
 import {createKanbanMcpHandler,readKanbanGrants,parseKanbanGrants} from "./kanban-mcp.mjs";
+import {createKanbanG6McpHandler,createKanbanMcpComposition} from "./kanban-g6-runtime.mjs";
 import {createN8nClient} from "./n8n.mjs";
 import {createLedger} from "./ledger.mjs";
 import {createConfiguredPortalMonitor} from "./forja-monitor-live.mjs";
@@ -21,6 +22,7 @@ import {storeOwnerCredential} from "./credential-inventory.mjs";
 import {kanbanCredentialContract,kanbanCredentialDefinition,kanbanCredentialMetadata,kanbanCredentialProfileId,validateKanbanCredentialRequest} from "./kanban-credential-intake.mjs";
 import {createRunnerBridge} from "./runner-bridge.mjs";
 import {filterUnrecordedAgentEvents} from "./agent-events.mjs";
+import {createAgentKanbanSync,validateAgentEventSource} from "./agent-kanban-sync.mjs";
 import {lookupTool,publicTool,toolRegistry,validateResolvedTool} from "./tool-registry.mjs";
 import {getIngressBasePath,isIngressPeer,isLoopbackPeer,isN8nPeer,isKanbanMcpPeer,isAllowedPostPath,stripIngressPath} from "./ingress.mjs";
 
@@ -36,6 +38,19 @@ const haConfig=JSON.parse(await readFile(path.join(ROOT,"config/home-assistant-a
 const haMappings=new Map((haConfig.mappings||[]).map(item=>[item.slug,item]));
 const github=createGitHubClient({token:process.env.GITHUB_TOKEN||"",writeToken:process.env.GITHUB_WRITE_TOKEN||"",cacheMs:5*60_000,cacheFilePath:process.env.PORTAL_GITHUB_CACHE_PATH||"/data/portfolio-snapshot.json"});
 const projectKanban=createProjectKanbanClient({projectsToken:process.env.GITHUB_PROJECTS_TOKEN||"",issuesToken:process.env.GITHUB_TOKEN||"",getPortfolio:()=>github.getPortfolio(registry.projects||[],{force:false}),getAgentPortfolio:()=>github.discoverProjects()});
+const kanbanEventSyncEnabled=process.env.PORTAL_KANBAN_EVENT_SYNC_ENABLED==="true";
+let kanbanEventSync=null;
+if(kanbanEventSyncEnabled){
+ try{
+  const eventDomain=projectKanban.agentDomain(createAgentJournal(process.env.PORTAL_KANBAN_EVENT_SYNC_AGENT_JOURNAL_DIR||"/data/kanban-event-sync-operations"));
+  kanbanEventSync=createAgentKanbanSync({
+   discoverProjects:()=>github.discoverProjects(),
+   domain:eventDomain,
+   eventJournal:createAgentJournal(process.env.PORTAL_KANBAN_EVENT_SYNC_JOURNAL_DIR||"/data/kanban-event-sync-journal")
+  });
+  console.log("[kanban-event-sync] enabled; owner-authored issue-N events only");
+ }catch{console.warn("[kanban-event-sync] disabled: private journals unavailable");}
+}
 const credentialAdmin=await configureCredentialAdmin(process.env).catch(()=>{
  console.warn("[credential-admin] disabled: invalid private transport configuration");
  return null;
@@ -52,6 +67,10 @@ const kanbanGrantPath=process.env.PORTAL_KANBAN_MCP_GRANTS_PATH||"";
 const kanbanProof=managedGrants?createCredentialProof():null;
 let readMcpGrants=null;
 let kanbanMcp=null;
+let legacyLoadMcpGrants=null;
+let legacyAgentDomain=null;
+let kanbanG6Mcp=null;
+const kanbanG6Enabled=process.env.PORTAL_KANBAN_G6_MCP_ENABLED==="true";
 if(process.env.PORTAL_KANBAN_MCP_ENABLED==="true"||(!ingressMode&&kanbanGrantPath)){
  try{
   const grantText=process.env.PORTAL_KANBAN_MCP_GRANTS_JSON||(managedGrants?'{"version":1,"grants":[]}':"");
@@ -59,7 +78,6 @@ if(process.env.PORTAL_KANBAN_MCP_ENABLED==="true"||(!ingressMode&&kanbanGrantPat
   if(directMode&&(!managedGrants||!kanbanTlsRequested||!credentialAdmin||process.env.PORTAL_KANBAN_MCP_ALLOW_N8N==="true"))throw Error("DIRECT_MODE_CONFIGURATION");
   if(managedGrants&&(!kanbanTlsRequested||!credentialAdmin))throw Error("MANAGED_GRANTS_TRANSPORT");
   const loadGrants=managedGrants?async()=>{
-   // The existing MCP route remains pinned to its own pilot contract.
    const grantContract=directMode?"kanban-direct-21":"kanban-fixture-21";
    const dynamic=parseKanbanGrants(JSON.stringify(await credentialAdmin.readGrants(grantContract)));
    const staticValues=await staticGrants();
@@ -67,14 +85,37 @@ if(process.env.PORTAL_KANBAN_MCP_ENABLED==="true"||(!ingressMode&&kanbanGrantPat
   }:staticGrants;
   if(managedGrants){const values=await staticGrants();if(directMode)validateDirectPilotGrants(values,[]);}
   else if((ingressMode||!kanbanGrantPath)&&!(await loadGrants()).some(g=>g.expiresAt>Date.now()))throw Error("NO_ACTIVE_GRANTS");
-  readMcpGrants=loadGrants;
+  legacyLoadMcpGrants=loadGrants;
   const agentDomain=projectKanban.agentDomain(createAgentJournal(process.env.PORTAL_KANBAN_MCP_JOURNAL_DIR||"/data/kanban-agent-journal"));
-  kanbanMcp=createKanbanMcpHandler({domain:directMode?restrictDirectPilotDomain(agentDomain):agentDomain,loadGrants,readJson,sendJson:(res,status,value,headers)=>{
-   if(kanbanProof&&res.req.socket.encrypted)kanbanProof.observe(res.req,status);
-   json(res,status,value,headers);
-  }});
-  console.log("[kanban-mcp] enabled, scoped grants configured");
- }catch{console.warn("[kanban-mcp] disabled: grant configuration invalid or inactive");}
+  legacyAgentDomain=directMode?restrictDirectPilotDomain(agentDomain):agentDomain;
+  console.log("[kanban-mcp] legacy grant channel configured");
+ }catch{console.warn("[kanban-mcp] legacy channel disabled: grant configuration invalid or inactive");}
+}
+if(kanbanG6Enabled){
+ try{
+  if(!managedGrants||!kanbanTlsRequested||!credentialAdmin||directMode)throw Error("KANBAN_G6_CONFIGURATION");
+  kanbanG6Mcp=await createKanbanG6McpHandler({
+   directory:process.env.PORTAL_KANBAN_G6_CREDENTIAL_DIRECTORY||"",
+   journalDirectory:process.env.PORTAL_KANBAN_G6_JOURNAL_DIR||"/data/kanban-g6-journal",
+   credentialAdmin,readJson,
+   sendJson:(res,status,value,headers)=>{
+    if(kanbanProof&&res.req?.socket?.encrypted)kanbanProof.observe(res.req,status);
+    json(res,status,value,headers);
+   }
+  });
+  console.log("[kanban-mcp] G6 isolated target configured; preflight remains mandatory");
+ }catch{console.warn("[kanban-mcp] G6 disabled: isolated consumer credential profile unavailable or invalid");}
+}
+if(legacyAgentDomain||kanbanG6Mcp){
+ const composition=createKanbanMcpComposition({
+  legacyDomain:legacyAgentDomain,legacyLoadGrants:legacyLoadMcpGrants,g6Adapter:kanbanG6Mcp
+ });
+ readMcpGrants=composition.loadGrants;
+ kanbanMcp=createKanbanMcpHandler({domain:composition.domain,loadGrants:composition.loadGrants,readJson,sendJson:(res,status,value,headers)=>{
+  if(kanbanProof&&res.req?.socket?.encrypted)kanbanProof.observe(res.req,status);
+  json(res,status,value,headers);
+ }});
+ console.log("[kanban-mcp] enabled, scoped grants configured");
 }
 if(kanbanTlsRequested&&kanbanMcp){
  try{
@@ -654,22 +695,29 @@ const server=http.createServer(async(req,res)=>{
   if(!body||typeof body!=="object"||Array.isArray(body)){
    json(res,400,{error:{code:"INVALID_PAYLOAD",message:"Payload inválido."}});return;
   }
-  if(body.protocol_version!=="1.0"){
+  const envelope=internalAgentEventRequest&&body.payload&&typeof body.payload==="object"&&!Array.isArray(body.payload);
+  const payload=envelope?body.payload:body;
+  let eventSource=null;
+  if(envelope){
+   try{eventSource=validateAgentEventSource(body.source);}
+   catch{json(res,400,{error:{code:"INVALID_AGENT_EVENT_SOURCE",message:"Contexto de origem do evento inválido."}});return;}
+  }
+  if(payload.protocol_version!=="1.0"){
    json(res,400,{error:{code:"INVALID_PROTOCOL_VERSION",message:"protocol_version deve ser '1.0'."}});return;
   }
-  const eventId=typeof body.event_id==="string"?body.event_id.trim():"";
+  const eventId=typeof payload.event_id==="string"?payload.event_id.trim():"";
   if(!eventId||!/^[a-f0-9\-]{8,64}$/i.test(eventId)){
    json(res,400,{error:{code:"INVALID_EVENT_ID",message:"event_id deve ser um identificador válido (UUID)."}});return;
   }
   const validTypes=new Set(["inicio","atualizacao","conclusao","impedimento","bastao"]);
-  const eventType=typeof body.event_type==="string"?body.event_type.trim():"";
+  const eventType=typeof payload.event_type==="string"?payload.event_type.trim():"";
   if(!validTypes.has(eventType)){
    json(res,400,{error:{code:"INVALID_EVENT_TYPE",message:"event_type deve ser: inicio, atualizacao, conclusao, impedimento ou bastao."}});return;
   }
-  const projectId=typeof body.project_id==="string"?body.project_id.trim():"";
-  const agentId=typeof body.agent_id==="string"?body.agent_id.trim():"";
-  const taskId=typeof body.task_id==="string"?body.task_id.trim():"";
-  const summary=typeof body.summary==="string"?body.summary.trim():"";
+  const projectId=typeof payload.project_id==="string"?payload.project_id.trim():"";
+  const agentId=typeof payload.agent_id==="string"?payload.agent_id.trim():"";
+  const taskId=typeof payload.task_id==="string"?payload.task_id.trim():"";
+  const summary=typeof payload.summary==="string"?payload.summary.trim():"";
   if(!projectId||!agentId||!taskId||!summary){
    json(res,400,{error:{code:"REQUIRED_FIELDS",message:"project_id, agent_id, task_id e summary são obrigatórios."}});return;
   }
@@ -677,22 +725,28 @@ const server=http.createServer(async(req,res)=>{
    json(res,409,{error:{code:"DUPLICATE_EVENT",message:"Evento com event_id já registrado anteriormente."}});return;
   }
   try{
+   let kanbanSync={status:eventSource?"disabled":"not_requested",
+    reason:eventSource?"KANBAN_EVENT_SYNC_DISABLED":"SOURCE_CONTEXT_NOT_PROVIDED"};
+   if(eventSource&&kanbanEventSync){
+    kanbanSync=await kanbanEventSync.sync({
+     event:{eventId,eventType,projectId,agentId,taskId,timestamp:payload.timestamp},
+     source:eventSource
+    });
+    if(kanbanSync.status==="indeterminate"){
+     json(res,503,{error:{code:"KANBAN_EVENT_SYNC_INDETERMINATE",message:"A movimentação não pôde ser confirmada; o evento será reprocessado."}});
+     return;
+    }
+   }
    const title="["+eventType.toUpperCase()+"] "+projectId+" · "+taskId;
-   const deliverables=Array.isArray(body.deliverables)?body.deliverables.map(x=>String(x).slice(0,200)):[];
-   const nextAction=typeof body.next_action==="string"?body.next_action.trim():"";
+   const deliverables=Array.isArray(payload.deliverables)?payload.deliverables.map(x=>String(x).slice(0,200)):[];
+   const nextAction=typeof payload.next_action==="string"?payload.next_action.trim():"";
    const row=await ledger.append({
-    type:"agent_event",
-    title,
-    summary,
-    projectId,
-    eventId,
-    eventType,
-    agentId,
-    taskId,
-    deliverables,
-    nextAction,
-    responsible:agentId,
-    origin:"AgentProtocol"
+    type:"agent_event",title,summary,projectId,eventId,eventType,agentId,taskId,deliverables,nextAction,
+    repository:eventSource?.repository||"",
+    sourceUrl:eventSource?.issueUrl||"",
+    sourceCommentId:eventSource?.commentId??null,
+    sourceCommentCreatedAt:eventSource?.commentCreatedAt||"",
+    kanbanSync,responsible:agentId,origin:"AgentProtocol"
    });
    json(res,201,{success:true,event:row});
   }catch(error){

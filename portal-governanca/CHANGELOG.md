@@ -1,3 +1,10 @@
+## 0.1.0-dev.110 — 04/12/2026
+- Ferramentas: remove o cabeçalho redundante da Central de Mídias no modo integrado e amplia a área útil do frame, preservando o fallback de erro.
+- Kanban: sincronização de eventos owner-authored com cards; cursor persistido somente após resultado terminal confirmado.
+
+- Qualificação nativa do monitor compatível com o sandbox do Factory Runner: usa transporte HTTP injetado e instância nova do store, sem abrir loopback nem iniciar subprocessos; mantém asserções de autenticação, rotas, redirects, limites e persistência.
+- Preserva o transporte Tailscale read-only preparado em DEV.109; ativação remota permanece desativada até revisão independente e POC ACL/Serve.
+
 ## 0.1.0-dev.109 — 04/12/2026
 
 - Issue #19: habilita cadastro manual owner-only de credenciais técnicas no Portal, com segredo gravado no OpenBao e apenas metadados/referência no catálogo.

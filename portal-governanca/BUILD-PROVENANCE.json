@@ -1,12 +1,12 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.109",
+  "addon_version": "0.1.0-dev.110",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "ace14fe163e626328aff9b62b35587cfe679681c",
+  "source_commit": "4bb783706849ca5a5a134f5baa32641c87b07824",
   "source_worktree": {
     "state": "not_applicable_git_tree",
     "status_entries": [],
-    "fingerprint_sha256": "8c9925241c4ccc620ff841551a79913488c051e94eb0b0e36a9c7ef491a0f287"
+    "fingerprint_sha256": "469551699f0fdf137dc9190fafc8457465e6411cb6798692bad7c3ef790310d3"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -17,16 +17,16 @@
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
   "npm_lockfile_sha256": "2c718fdc36e7e124b0685de51fd8171559f0b6ac5a5b1a906fd1ed677a25193c",
-  "package_manifest_sha256": "e36e9f8d9f5a3372f4c5476de367e4611f6c2b5af154c969f6fc70bb8ffb4d2f",
-  "build_strategy": "Supervisor ARM64 multi-stage build: npm ci + npm test + npm run build on Raspberry Pi; Forja build investigated separately and not used for this qualification.",
+  "package_manifest_sha256": "1e56cb9e0dcba506c45cc9978ab89e9dd4f75b4a8910bafa008d18e22d370397",
+  "build_strategy": "Supervisor ARM64 multi-stage build: npm ci + npm test + npm run build on Raspberry Pi; Forja OCI planning returned registry_entry_limit, Factory Runner HA does not provide this add-on build, so Supervisor is the approved contingency.",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "a30096615d414f3b5cdb0ff12b77ef1ab504159118ade3247f470053e7207097"
+      "sha256": "5348ca292cd7208eb2b30edbefa77a5db9fd87a815fb9b549e6eb239286106b9"
     },
     {
       "path": "config.yaml",
-      "sha256": "f46bc860b08f63a11d4f66b5afcf7aa60a80c740579022dc787dc96313f38d13"
+      "sha256": "e36c5bcc335a50ed291a760995ad0f6e3c3adb0d87f8bb57e5946d05d771c834"
     },
     {
       "path": "config/design-system.lock.json",
@@ -42,7 +42,7 @@
     },
     {
       "path": "Dockerfile",
-      "sha256": "5a68a026f6414fd1a3b6eb6e15769edf3a66ceca172d26fd1a4a74571d3af707"
+      "sha256": "96737fdfed880ebd1f9c10aaface3befa385eedcfb14667646776baf957dbd82"
     },
     {
       "path": "icon.png",
@@ -70,11 +70,11 @@
     },
     {
       "path": "README.md",
-      "sha256": "ba086c1dc33b0e8926aa328c0a1635c2c6e70239f2a425836e53174a7e644424"
+      "sha256": "58f88baebb615d95ddd1f4b21379aa9535acbf55ae0a904fd90c9d58469c6b0f"
     },
     {
       "path": "run.sh",
-      "sha256": "74b015727b7b6f30be463430928e1a60898a21f4ed9bf89e009b39469ec01f20"
+      "sha256": "f1e70ded2fedaaeba23f9b724174a02c0fac5924c351b200a657b50ec5f3f6ed"
     },
     {
       "path": "scripts/direct-kanban-stdio.mjs",
@@ -90,7 +90,7 @@
     },
     {
       "path": "scripts/qa-forja-monitor.mjs",
-      "sha256": "8001c5d35cd472c28efc8a61fa59c05775360434df1269aa497b37851867b44a"
+      "sha256": "bca64f2500eab0f17d3494ad398b90f239c777bc0bc483b1530f34186e6deab3"
     },
     {
       "path": "scripts/qa-forja-workflows.mjs",
@@ -103,6 +103,10 @@
     {
       "path": "server/agent-events.mjs",
       "sha256": "ef73bb3178e33baf2e1ad0b9fddcdacbf1086b2897bd45126c9b97890c196f91"
+    },
+    {
+      "path": "server/agent-kanban-sync.mjs",
+      "sha256": "0b86b4f2eb9910da63360da3342e871aad4aee311b8c67575566e5f6dc0df82e"
     },
     {
       "path": "server/build-evidence.mjs",
@@ -194,7 +198,7 @@
     },
     {
       "path": "server/index.mjs",
-      "sha256": "8c013ef6d0c1ebe2eb0143fb0123c17ca8445be9e8e2ab497fc43e10c9dbe3a2"
+      "sha256": "47693c955ba360e7c0e5a98936127a61e3f025d88af270e0416cd955d505d81c"
     },
     {
       "path": "server/ingress.mjs",
@@ -202,7 +206,7 @@
     },
     {
       "path": "server/isolated-kanban-mcp.mjs",
-      "sha256": "c73c3980b353eba7dbcb2dfae547cc68c3afa9cee7ca2f3ab5941028c60cb954"
+      "sha256": "93274d950db91d37c200ab768508b0073d79fe74dc68d76e48ea075b09327e7d"
     },
     {
       "path": "server/isolated-kanban-preflight.mjs",
@@ -221,6 +225,10 @@
       "sha256": "d84afdc1b351c206876273a1bc775c704b7352059b592e2b341508441bb1fdc0"
     },
     {
+      "path": "server/kanban-g6-runtime.mjs",
+      "sha256": "32530f7e0cee61b95360485aadbb64d31edd31de1d7f4cd3c47ddae2e95f4bde"
+    },
+    {
       "path": "server/kanban-mcp.mjs",
       "sha256": "a52d69d86c258427985aded037a1b6b36d72436103b6f9ddef7dd8d903fe0865"
     },
@@ -234,7 +242,7 @@
     },
     {
       "path": "server/ledger.mjs",
-      "sha256": "fd30e9544e276fe3c2f2b6da456681082e123d3d619b620cd16c1810bacd219f"
+      "sha256": "bfb4040fcafffb0e34fe102e6eed600a3c836ee9693022b1ea16648404f116ea"
     },
     {
       "path": "server/live-direct-qa.mjs",
@@ -310,7 +318,7 @@
     },
     {
       "path": "src/kanban-credential-intake.ts",
-      "sha256": "f8bc46aed9f83970e6d90817a7f86eece2c19bba4ffe31f9c81643298c2c4834"
+      "sha256": "b3f4ac022d5eebfdd74db728d46669194739c591f30d4237dec3877c616bf7ec"
     },
     {
       "path": "src/kanban-order.ts",
@@ -318,7 +326,7 @@
     },
     {
       "path": "src/main.ts",
-      "sha256": "2f3761dff77c6c8a77672e2a0f5ff9307c7d9ed1bb29ea4d2db46ed946f0fc98"
+      "sha256": "fa92e16304b7109ddd08ef0809766d544b8ee56287d6f6ecab18eeaaaf8bc076"
     },
     {
       "path": "src/project-age.ts",
@@ -354,15 +362,19 @@
     },
     {
       "path": "src/styles.css",
-      "sha256": "ebe6d75674a51b23b18b7d77762d557dce9bdb8e286eb3787680e09f9af7cf89"
+      "sha256": "683fabd3f7c3bade4cf22a0576bf63d11ed5fd31781ef4e18403500f0ffa5c85"
     },
     {
       "path": "src/tools-view.ts",
-      "sha256": "9cd0082f1ce17d612010fbca9caf40b960e24d0b123f323e34e89343ff52e636"
+      "sha256": "8bc9fb5e2798ef86bd33f8b331c63042aaf8196de6389c38a9cebac2b448cc32"
     },
     {
       "path": "tests/agent-events.test.mjs",
-      "sha256": "ef2491e7a44bfabd58bf113e4d010836d95cc56399884ae5c4c8eabb7c084834"
+      "sha256": "3e4b097238c157b1e82898742fa5d9d94d5e6bb7474558dffba2eaed51ba8fed"
+    },
+    {
+      "path": "tests/agent-kanban-sync.test.mjs",
+      "sha256": "0370075b24ab6c1a34fab482ab49a6b336531df339487ba63f86834cc955d64f"
     },
     {
       "path": "tests/build-architecture.test.mjs",
@@ -462,11 +474,15 @@
     },
     {
       "path": "tests/kanban-credential-intake-view.test.ts",
-      "sha256": "e9eb25baef83f86ab16ca223a6d45c99566ebec2b71658197468f53fdca0abcf"
+      "sha256": "5604047147fa2da50cace73341bae9a1d5958542a01a85350f354068e6d108d7"
     },
     {
       "path": "tests/kanban-credential-intake.test.mjs",
       "sha256": "733a7c2db1cde3f4ba5bedc66c4f9d93f4faa7baa4233fdb4fc1e9e25cb33aef"
+    },
+    {
+      "path": "tests/kanban-g6-runtime.test.mjs",
+      "sha256": "bdf45241adcc8faba3d389a74f0da82e9ce845eacac7488335c370992ce95f4a"
     },
     {
       "path": "tests/kanban-mcp.test.mjs",
@@ -562,7 +578,7 @@
     },
     {
       "path": "tests/tools-integration.test.mjs",
-      "sha256": "1935e88c3127621af86de8ad333c32624e1ca09d38bf26e54d106ebe8c946df2"
+      "sha256": "c901cf0024fbd5ea6fe3f4a9ce2933bc8ad12111888438c7bea295eee47c495b"
     },
     {
       "path": "tsconfig.json",
@@ -673,7 +689,5 @@
       "sha256": "5004a1cfd3bad6346e04979f8ffc58cb8e769283dba4705edf32e3438a9e3ae3"
     }
   ],
-  "generated_by": "GitHub Git Data API export; file selection reproduced from scripts/package-addon.mjs",
-  "source_branch": "desenvolvimento",
-  "export_method": "GitHub Git Data API; file blob SHA verified against source commit"
+  "generated_by": "GitHub Git Data API export; file selection reproduced from scripts/package-addon.mjs"
 }

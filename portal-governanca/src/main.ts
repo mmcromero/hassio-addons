@@ -1239,14 +1239,17 @@ async function saveCredentialForm(form: HTMLFormElement) {
   credentialsMessage = null;
   render();
   try {
-    const result = secret ? await storeCredential(input, secret) : await saveCredential(input);
-    credentialsDraft = null;
-    credentialsFormOpen = false;
-    credentialsMessage = secret
-      ? 'Credencial cadastrada e segredo armazenado no OpenBao (versão ' + result.vault.version + '). O valor não será exibido.'
-      : result.action === 'created'
+    if (secret) {
+      const result = await storeCredential(input, secret);
+      credentialsMessage = 'Credencial cadastrada e segredo armazenado no OpenBao (versão ' + result.vault.version + '). O valor não será exibido.';
+    } else {
+      const result = await saveCredential(input);
+      credentialsMessage = result.action === 'created'
         ? 'Metadados cadastrados. O segredo ainda não foi armazenado no OpenBao.'
         : 'Metadados da credencial atualizados.';
+    }
+    credentialsDraft = null;
+    credentialsFormOpen = false;
     try {
       credentialsSnapshot = await getCredentialCatalog(contextProjectId || undefined);
     } catch {

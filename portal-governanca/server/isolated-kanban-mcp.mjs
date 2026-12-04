@@ -45,5 +45,5 @@ export function createIsolatedKanbanMcpHandler({
   if(!preflightReceipt)return sendJson(res,503,{error:{code:"KANBAN_G6_PREFLIGHT_REQUIRED"}},{"Cache-Control":"no-store"});
   return protocol(req,res);
  }
- return {handle,preflight,operations:agentOperations};
+ return {handle,preflight,operations:agentOperations,domain:isolated.domain,loadGrants:scopedGrants};
 }

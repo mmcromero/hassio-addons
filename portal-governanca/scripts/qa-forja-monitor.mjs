@@ -3,28 +3,25 @@ import assert from "node:assert/strict";
 import {mkdtemp,rm,readFile,writeFile,chmod,symlink,stat} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import path from "node:path";
-import http from "node:http";
-import {once} from "node:events";
-import {spawnSync} from "node:child_process";
 import {checkMonitor,createMonitorSimulator,createMonitorClient,createMonitorStore,createMonitorCollector,createMonitorMockHttpTransport,createMonitorScheduler,createPortalMonitor} from "../server/forja-monitor.mjs";
 
 const id="forja-01:broker:00000000000000000000000000000002";
 const fixtures=JSON.parse(await readFile(new URL("../server/forja-monitor.fixtures.json",import.meta.url),"utf8"));
 const simulator=createMonitorSimulator();
 async function lab(fn){const d=await mkdtemp(path.join(tmpdir(),"portal-monitor-native-"));try{await fn(path.join(d,"history.json"),d);}finally{await rm(d,{recursive:true,force:true});}}
-async function httpLab(handler,fn){const server=http.createServer(handler);server.listen(0,"127.0.0.1");await once(server,"listening");try{await fn("http://127.0.0.1:"+server.address().port+"/");}finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}}
 function send(res,status,body){res.writeHead(status,{"Content-Type":"application/json"});res.end(JSON.stringify(body));}
 
 test("all 14 pinned responses validate without mutation",()=>{
  const pairs=[["Health",fixtures.health],["ExecutionPage",fixtures.executions_page1],["ExecutionPage",fixtures.executions_page2],["Execution",fixtures.detail],["EventPage",fixtures.events],["EventPage",fixtures.duplicate_event_page],["LogPage",fixtures.logs],["EventPage",fixtures.gap_page],...Object.values(fixtures.errors).map(x=>["Error",x])];
  assert.equal(pairs.length,14);for(const [schema,value] of pairs)assert.deepEqual(checkMonitor(schema,value),value);
 });
-test("real filesystem: collection before detail, atomic persistence, process restart",()=>lab(async file=>{
+test("real filesystem: collection before detail, atomic persistence, fresh store instance",()=>lab(async file=>{
  const c=createMonitorCollector({store:createMonitorStore(file)});const s=await c.snapshot();
  assert.equal(s.executions.length,8);assert.equal(s.streams[id].events.length,1);assert.equal(s.streams[id].logs.length,1);
  assert.equal((await stat(file)).mode&0o777,0o600);
- const child=spawnSync(process.execPath,["--input-type=module","-e","import {createMonitorStore} from './server/forja-monitor.mjs'; const s=await createMonitorStore(process.argv[1]).read(); console.log(JSON.stringify({records:s.executions.length,events:s.streams[process.argv[2]].events.length}));",file,id],{cwd:new URL("../",import.meta.url),encoding:"utf8",timeout:5000});
- assert.equal(child.status,0,child.stderr);assert.deepEqual(JSON.parse(child.stdout),{records:8,events:1});
+ // A fresh store instance models process restart without spawning a child in the restricted sandbox.
+ const reopened=await createMonitorStore(file).read();
+ assert.deepEqual({records:reopened.executions.length,events:reopened.streams[id].events.length},{records:8,events:1});
  assert.equal((await c.detail(id)).events.length,1);
 }));
 test("failed transaction does not replace committed history",()=>lab(async file=>{
@@ -68,29 +65,39 @@ test("timeout rejects and aborts transport",async()=>{
  let aborted=false;const c=createMonitorClient((_,__,{signal})=>new Promise(()=>signal.addEventListener("abort",()=>{aborted=true;})),{timeoutMs:25});
  await assert.rejects(c("/v1/health","Health"),{message:"monitor_timeout"});assert.equal(aborted,true);
 });
-test("actual loopback HTTP: only five GET paths; synthetic auth; no redirect or oversized response",()=>httpLab(async(req,res)=>{
- const u=new URL(req.url,"http://127.0.0.1");
- if(req.method!=="GET"||req.headers.authorization!=="Bearer synthetic-monitor-read"){send(res,403,fixtures.errors["403"]);return;}
- if(u.searchParams.has("redirect")){res.writeHead(302,{Location:"/v1/health"}).end();return;}
- if(u.searchParams.has("oversize")){res.writeHead(200,{"Content-Type":"application/json"});res.end("x".repeat(16385));return;}
- if(u.searchParams.has("wrongtype")){res.writeHead(200,{"Content-Type":"text/plain"}).end("{}");return;}
- const r=await simulator(u.pathname,u.searchParams);send(res,r.status,r.body);
-},async base=>{
+test("injected HTTP adapter: only five GET paths; synthetic auth; redirect and response bounds",async()=>{
+ const calls=[];
+ const mockFetch=async(url,options={})=>{
+  const u=new URL(url);calls.push({url:u.href,options});
+  if(options.redirect!=="error")throw Error("redirect_policy_missing");
+  if(u.searchParams.has("redirect"))throw Error("redirect_blocked");
+  const headers=options.headers||{};
+  if(options.method!=="GET"||headers.Authorization!=="Bearer synthetic-monitor-read"){
+   return new Response(JSON.stringify(fixtures.errors["403"]),{status:403,headers:{"Content-Type":"application/json"}});
+  }
+  if(u.searchParams.has("oversize"))return new Response("x".repeat(16385),{status:200,headers:{"Content-Type":"application/json"}});
+  if(u.searchParams.has("wrongtype"))return new Response("{}",{status:200,headers:{"Content-Type":"text/plain"}});
+  const r=await simulator(u.pathname,u.searchParams);
+  return new Response(JSON.stringify(r.body),{status:r.status,headers:{"Content-Type":"application/json"}});
+ };
  assert.throws(()=>createMonitorMockHttpTransport({baseUrl:"https://example.invalid/"}),/origin/);
- assert.throws(()=>createMonitorMockHttpTransport({baseUrl:base,fixtureToken:"wrong"}),/identity/);
- const transport=createMonitorMockHttpTransport({baseUrl:base}),c=createMonitorClient(transport);
+ assert.throws(()=>createMonitorMockHttpTransport({baseUrl:"http://127.0.0.1:43123/",fixtureToken:"wrong"}),/identity/);
+ const transport=createMonitorMockHttpTransport({baseUrl:"http://127.0.0.1:43123/",fetchImpl:mockFetch}),c=createMonitorClient(transport);
  assert.equal((await c("/v1/health","Health")).contract_version,"1.0");
  assert.equal((await c("/v1/executions","ExecutionPage")).items.length,4);
  assert.equal((await c("/v1/executions/"+id,"Execution")).id,id);
  assert.equal((await c("/v1/executions/"+id+"/events","EventPage")).items.length,1);
  assert.equal((await c("/v1/executions/"+id+"/logs","LogPage")).items.length,1);
  await assert.rejects(transport("/v1/admin",new URLSearchParams()),/route_denied/);
- await assert.rejects(c("/v1/health","Health",new URLSearchParams({redirect:"1"})));
+ await assert.rejects(c("/v1/health","Health",new URLSearchParams({redirect:"1"})),/redirect_blocked/);
  await assert.rejects(c("/v1/executions/"+id+"/logs","LogPage",new URLSearchParams({oversize:"1"})),/response_limit/);
  await assert.rejects(c("/v1/health","Health",new URLSearchParams({wrongtype:"1"})),/content_type/);
- const unauthorized=await fetch(base+"v1/health");assert.equal(unauthorized.status,403);
- const post=await fetch(base+"v1/health",{method:"POST",headers:{Authorization:"Bearer synthetic-monitor-read"}});assert.equal(post.status,403);
-}));
+ const unauthorized=await mockFetch(new URL("http://127.0.0.1:43123/v1/health"),{method:"GET",redirect:"error",headers:{}});
+ assert.equal(unauthorized.status,403);
+ const post=await mockFetch(new URL("http://127.0.0.1:43123/v1/health"),{method:"POST",redirect:"error",headers:{Authorization:"Bearer synthetic-monitor-read"}});
+ assert.equal(post.status,403);
+ assert.ok(calls.every(x=>x.options.redirect==="error"));
+});
 test("scheduler collects without browser and stops without overlap",async()=>{
  let calls=0,concurrent=0,max=0;
  const collector={async snapshot(){calls++;concurrent++;max=Math.max(max,concurrent);await new Promise(r=>setTimeout(r,8));concurrent--;return {connection:"simulated",executions:[{state:"running"}]};}};

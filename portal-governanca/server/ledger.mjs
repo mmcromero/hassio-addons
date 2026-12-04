@@ -5,6 +5,7 @@ import path from "node:path";
 const APPEND_FLAGS = constants.O_WRONLY | constants.O_CREAT | constants.O_APPEND | (constants.O_NOFOLLOW ?? 0);
 function sameProjectId(left,right){if(left===right)return true;const legacy=new Set(["artesao-digital","artesao_digital"]);return legacy.has(left)&&legacy.has(right);}
 function projectSummaryKey(value){return value==="artesao_digital"?"artesao-digital":value;}
+const KANBAN_SYNC_STATUSES=new Set(["not_requested","disabled","skipped","blocked","confirmed","already_in_target"]);
 const GENESIS="0".repeat(64),TYPES=new Set(["homologation","evidence","decision","agent_event","mission","mission_status","timeline_event"]),STATUSES=new Set(["PASS","FAIL","NAO_EXECUTADO","NAO_VERIFICADO","BLOQUEADO","INDISPONIVEL"]),MISSION_STATUSES=new Set(["received","dispatched","planning","planned","partial","blocked","cancelled","dispatch_blocked"]),PLAN_STATUSES=new Set(["PLANNED","PARTIAL","BLOCKED_SCOPE"]),UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,MAX_FILE=5*1024*1024,MAX_RECORD=40000;
 const text=(v,n)=>typeof v==="string"?v.trim().slice(0,n):"";
 const digest=v=>createHash("sha256").update(JSON.stringify(v)).digest("hex");
@@ -44,7 +45,24 @@ function validate(v){
  if(planStatus){
   if(!PLAN_STATUSES.has(planStatus)||![selectedCount,reusedCount,omittedCount].every(Number.isSafeInteger)||[selectedCount,reusedCount,omittedCount].some(n=>n<0)||!/^([0-9a-f]{64})$/.test(planDigest||"")||!/^([0-9a-f]{64})$/.test(receiptDigest||"")||testsExecutionPerformed!==false||authorizationVerified!==false)throw Object.assign(new Error("Resumo de planejamento inválido ou não read-only."),{status:400,code:"INVALID_RUNNER_PLAN_SUMMARY"});
  }
- const row={type,title,summary,status:type==="homologation"?status:null,projectId:text(v.projectId,type==="timeline_event"?120:64)||null,repository:text(v.repository,160)||null,sha:text(v.sha,64)||null,version:text(v.version,64)||null,environment:text(v.environment,80)||null,responsible:text(v.responsible,80)||null,origin:text(v.origin,80)||"Portal",evidenceKind:type==="evidence"?(v.evidenceKind==="real"?"real":"synthetic"):null,sourceUrl:text(v.sourceUrl,500)||null,eventId:text(v.eventId,64)||null,eventType:text(v.eventType,32)||null,agentId:text(v.agentId,80)||null,taskId:text(v.taskId,80)||null,nextAction:text(v.nextAction,500)||null,deliverables:Array.isArray(v.deliverables)?v.deliverables.map(x=>text(String(x),200)).filter(Boolean).slice(0,50):[],prompt:type==="mission"?prompt:null,missionId,missionStatus,executionId,runnerStatus,dispatchError,planStatus,selectedCount,reusedCount,omittedCount,planDigest,receiptDigest,testsExecutionPerformed,authorizationVerified,nextRunnerAction,eventId:type==="timeline_event"?timelineEventId:text(v.eventId,64)||null,occurredAt:occurredAt?new Date(occurredAt).toISOString():null,confidence,category,sourceName,activeDays};
+ const syncInput=type==="agent_event"&&v.kanbanSync!==undefined?v.kanbanSync:null;
+ if(syncInput!==null&&(!syncInput||typeof syncInput!=="object"||Array.isArray(syncInput)||
+    !KANBAN_SYNC_STATUSES.has(syncInput.status)||
+    (syncInput.reason!==undefined&&syncInput.reason!==null&&!/^[A-Z0-9_]{1,80}$/.test(syncInput.reason))||
+    Object.keys(syncInput).some(k=>!["status","reason","boardId","itemId","columnId","operationId"].includes(k))))
+  throw Object.assign(new Error("Estado de sincronização Kanban inválido."),{status:400,code:"INVALID_KANBAN_SYNC"});
+ const sourceCommentId=type==="agent_event"&&Number.isSafeInteger(v.sourceCommentId)&&v.sourceCommentId>0?v.sourceCommentId:null;
+ let sourceCommentCreatedAt=null;
+ if(type==="agent_event"&&typeof v.sourceCommentCreatedAt==="string"&&v.sourceCommentCreatedAt){
+  if(!Number.isFinite(Date.parse(v.sourceCommentCreatedAt)))throw Object.assign(new Error("Data do comentário de origem inválida."),{status:400,code:"INVALID_AGENT_EVENT_SOURCE_DATE"});
+  sourceCommentCreatedAt=new Date(v.sourceCommentCreatedAt).toISOString();
+ }
+ const kanbanSync=syncInput?{
+  status:syncInput.status,reason:text(syncInput.reason,80)||null,
+  boardId:text(syncInput.boardId,200)||null,itemId:text(syncInput.itemId,200)||null,
+  columnId:text(syncInput.columnId,200)||null,operationId:text(syncInput.operationId,100)||null
+ }:null;
+ const row={type,title,summary,status:type==="homologation"?status:null,projectId:text(v.projectId,type==="timeline_event"?120:64)||null,repository:text(v.repository,160)||null,sha:text(v.sha,64)||null,version:text(v.version,64)||null,environment:text(v.environment,80)||null,responsible:text(v.responsible,80)||null,origin:text(v.origin,80)||"Portal",evidenceKind:type==="evidence"?(v.evidenceKind==="real"?"real":"synthetic"):null,sourceUrl:text(v.sourceUrl,500)||null,sourceCommentId,sourceCommentCreatedAt,kanbanSync,eventId:text(v.eventId,64)||null,eventType:text(v.eventType,32)||null,agentId:text(v.agentId,80)||null,taskId:text(v.taskId,80)||null,nextAction:text(v.nextAction,500)||null,deliverables:Array.isArray(v.deliverables)?v.deliverables.map(x=>text(String(x),200)).filter(Boolean).slice(0,50):[],prompt:type==="mission"?prompt:null,missionId,missionStatus,executionId,runnerStatus,dispatchError,planStatus,selectedCount,reusedCount,omittedCount,planDigest,receiptDigest,testsExecutionPerformed,authorizationVerified,nextRunnerAction,eventId:type==="timeline_event"?timelineEventId:text(v.eventId,64)||null,occurredAt:occurredAt?new Date(occurredAt).toISOString():null,confidence,category,sourceName,activeDays};
  if(row.sha&&!/^[a-f0-9]{7,64}$/i.test(row.sha))throw Object.assign(new Error("SHA inválido."),{status:400,code:"INVALID_SHA"});if(row.sourceUrl){let u;try{u=new URL(row.sourceUrl);}catch{throw Object.assign(new Error("URL de origem inválida."),{status:400,code:"INVALID_SOURCE_URL"});}if(u.protocol!=="https:")throw Object.assign(new Error("A URL de origem deve usar HTTPS."),{status:400,code:"INVALID_SOURCE_URL"});row.sourceUrl=u.toString();}return row;
 }
 export function createLedger({filePath="/data/portal-ledger.ndjson",now=()=>new Date().toISOString(),id=randomUUID}={}){

@@ -121,3 +121,34 @@ describe("Polling de agentes — idempotência antes do despacho",()=>{
   expect(result.events).toHaveLength(1);
  });
 });
+
+describe("Recibo de sincronização automática do Kanban",()=>{
+ let dir,file,ledger;
+ beforeEach(async()=>{
+  dir=await mkdtemp(path.join(os.tmpdir(),"portal-agent-kanban-sync-"));
+  file=path.join(dir,"history.ndjson");
+  ledger=createLedger({filePath:file});
+ });
+ afterEach(async()=>{await rm(dir,{recursive:true,force:true});});
+ it("preserva a origem GitHub e o recibo sem registrar segredos",async()=>{
+  const row=await ledger.append({
+   type:"agent_event",title:"[INICIO] demo · issue-42",summary:"Início de trabalho",
+   projectId:"demo",eventId:"11111111-2222-4333-8444-555555555555",
+   eventType:"inicio",agentId:"agent",taskId:"issue-42",origin:"AgentProtocol",
+   repository:"mmcromero/demo",sourceUrl:"https://github.com/mmcromero/demo/issues/42",
+   sourceCommentId:123,sourceCommentCreatedAt:"2026-12-04T08:00:00.000Z",
+   kanbanSync:{status:"confirmed",boardId:"BOARD",itemId:"ITEM",columnId:"DOING",operationId:"agent-event-11111111"}
+  });
+  expect(row.repository).toBe("mmcromero/demo");
+  expect(row.sourceCommentId).toBe(123);
+  expect(row.kanbanSync).toMatchObject({status:"confirmed",boardId:"BOARD",itemId:"ITEM",columnId:"DOING"});
+  expect((await ledger.listEvents({projectId:"demo"})).events[0].kanbanSync.status).toBe("confirmed");
+ });
+ it("rejeita estados de sincronização desconhecidos",async()=>{
+  await expect(ledger.append({
+   type:"agent_event",title:"Evento",summary:"Resumo",eventId:"22222222-3333-4444-8555-666666666666",
+   eventType:"inicio",projectId:"demo",agentId:"agent",taskId:"issue-42",
+   kanbanSync:{status:"success"}
+  })).rejects.toMatchObject({code:"INVALID_KANBAN_SYNC"});
+ });
+});

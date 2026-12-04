@@ -1,6 +1,7 @@
 import type {CredentialCatalog} from "./api/client";
 
-type Definition={id:string;title:string;kind:string;scope:string;purpose:string;warning?:string};
+export type KanbanCredentialId="github-pat-positive"|"github-pat-negative";
+type Definition={id:KanbanCredentialId;title:string;kind:string;scope:string;purpose:string;warning?:string};
 const definitions:Definition[]=[
  {id:"github-pat-positive",title:"GitHub PAT positivo — Kanban G6",kind:"Classic PAT",scope:"repo + project",
   purpose:"Acesso positivo ao repositório privado de homologação e ao GitHub Projects V2",
@@ -38,7 +39,7 @@ export function kanbanCredentialIntakePanel(catalog:CredentialCatalog|null):stri
   '</section>';
 }
 
-export type StoreKanbanCredential=(credentialId:string,value:string,expiresAt:string)=>Promise<unknown>;
+export type StoreKanbanCredential=(credentialId:KanbanCredentialId,value:string,expiresAt:string)=>Promise<unknown>;
 export function mountKanbanCredentialIntake(form:HTMLFormElement,store:StoreKanbanCredential,onStored?:()=>void|Promise<void>){
  form.addEventListener("submit",async event=>{
   event.preventDefault();
@@ -46,8 +47,13 @@ export function mountKanbanCredentialIntake(form:HTMLFormElement,store:StoreKanb
   const secret=form.querySelector<HTMLInputElement>("[data-kanban-secret]");
   const expiry=form.querySelector<HTMLInputElement>("[data-kanban-expiry]");
   const output=form.querySelector<HTMLOutputElement>("[data-kanban-result]");
-  const credentialId=form.dataset.credentialId||"";
+  const credentialId=form.dataset.credentialId;
   if(!button||!secret||!output||button.disabled)return;
+  if(credentialId!=="github-pat-positive"&&credentialId!=="github-pat-negative"){
+   secret.value="";
+   output.textContent="Identificador de credencial inválido.";
+   return;
+  }
   let value=secret.value;
   const expiresAt=expiry?.value||"";
   secret.value="";

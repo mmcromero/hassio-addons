@@ -70,6 +70,39 @@ KANBAN_DIRECT_ENABLED="$(jq -r '.kanban_direct_enabled == true' "$OPTIONS_FILE")
 KANBAN_MCP_TLS_ENABLED="$(jq -r '.kanban_mcp_tls_enabled == true' "$OPTIONS_FILE")"
 KANBAN_MCP_ENABLED="$(jq -r '.kanban_mcp_enabled == true' "$OPTIONS_FILE")"
 KANBAN_MCP_ALLOW_N8N="$(jq -r '.kanban_mcp_allow_n8n == true' "$OPTIONS_FILE")"
+KANBAN_G6_MCP_ENABLED="$(jq -r '.kanban_g6_mcp_enabled == true' "$OPTIONS_FILE")"
+KANBAN_EVENT_SYNC_ENABLED="$(jq -r '.kanban_event_sync_enabled == true' "$OPTIONS_FILE")"
+KANBAN_EVENT_SYNC_JOURNAL_DIR="/data/kanban-event-sync-journal"
+KANBAN_EVENT_SYNC_AGENT_JOURNAL_DIR="/data/kanban-event-sync-operations"
+if [ "$KANBAN_EVENT_SYNC_ENABLED" = true ]; then
+  prepare_private_directory() {
+    local directory="$1"
+    if [ -L "$directory" ] || { [ -e "$directory" ] && [ ! -d "$directory" ]; }; then return 1; fi
+    mkdir -p "$directory" || return 1
+    chown portal:portal "$directory" || return 1
+    chmod 0700 "$directory" || return 1
+  }
+  if ! prepare_private_directory "$KANBAN_EVENT_SYNC_JOURNAL_DIR" || \
+     ! prepare_private_directory "$KANBAN_EVENT_SYNC_AGENT_JOURNAL_DIR"; then
+    echo "[WARN] Sincronização automática do Kanban desativada: journals privados indisponíveis" >&2
+    KANBAN_EVENT_SYNC_ENABLED=false
+  fi
+fi
+KANBAN_G6_CREDENTIAL_DIRECTORY="/data/kanban-g6-credentials"
+KANBAN_G6_JOURNAL_DIR="/data/kanban-g6-journal"
+if [ "$KANBAN_G6_MCP_ENABLED" = true ]; then
+  if [ "$CREDENTIAL_ADMIN_ENABLED" != true ] || [ "$KANBAN_MCP_MANAGED_GRANTS" != true ] || \
+     [ "$KANBAN_MCP_TLS_ENABLED" != true ] || [ "$KANBAN_DIRECT_ENABLED" = true ]; then
+    echo "[WARN] MCP G6 desativado: exige administração mTLS, grants gerenciados e listener TLS privado" >&2
+    KANBAN_G6_MCP_ENABLED=false
+  elif [ -L "$KANBAN_G6_JOURNAL_DIR" ] || { [ -e "$KANBAN_G6_JOURNAL_DIR" ] && [ ! -d "$KANBAN_G6_JOURNAL_DIR" ]; }; then
+    echo "[WARN] MCP G6 desativado: journal isolado inválido" >&2
+    KANBAN_G6_MCP_ENABLED=false
+  elif ! mkdir -p "$KANBAN_G6_JOURNAL_DIR" || ! chown portal:portal "$KANBAN_G6_JOURNAL_DIR" || ! chmod 0700 "$KANBAN_G6_JOURNAL_DIR"; then
+    echo "[WARN] MCP G6 desativado: journal isolado indisponível" >&2
+    KANBAN_G6_MCP_ENABLED=false
+  fi
+fi
 KANBAN_MCP_GRANTS_JSON=""
 KANBAN_MCP_JOURNAL_DIR="/data/kanban-agent-journal"
 if [ "$KANBAN_MCP_ENABLED" = true ]; then
@@ -203,4 +236,10 @@ exec su-exec portal:portal env -i \
   PORTAL_KANBAN_MCP_ALLOW_N8N="$KANBAN_MCP_ALLOW_N8N" \
   PORTAL_KANBAN_MCP_GRANTS_JSON="$KANBAN_MCP_GRANTS_JSON" \
   PORTAL_KANBAN_MCP_JOURNAL_DIR="$KANBAN_MCP_JOURNAL_DIR" \
+  PORTAL_KANBAN_G6_MCP_ENABLED="$KANBAN_G6_MCP_ENABLED" \
+  PORTAL_KANBAN_G6_CREDENTIAL_DIRECTORY="$KANBAN_G6_CREDENTIAL_DIRECTORY" \
+  PORTAL_KANBAN_G6_JOURNAL_DIR="$KANBAN_G6_JOURNAL_DIR" \
+  PORTAL_KANBAN_EVENT_SYNC_ENABLED="$KANBAN_EVENT_SYNC_ENABLED" \
+  PORTAL_KANBAN_EVENT_SYNC_JOURNAL_DIR="$KANBAN_EVENT_SYNC_JOURNAL_DIR" \
+  PORTAL_KANBAN_EVENT_SYNC_AGENT_JOURNAL_DIR="$KANBAN_EVENT_SYNC_AGENT_JOURNAL_DIR" \
   node /app/server/index.mjs

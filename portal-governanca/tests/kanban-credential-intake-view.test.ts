@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {kanbanCredentialIntakePanel} from "../src/kanban-credential-intake";
+import {kanbanCredentialIntakePanel,mountKanbanCredentialIntake} from "../src/kanban-credential-intake";
 
 const base={items:[],total:0,audit:[],integrity:"valid" as const};
 
@@ -33,4 +33,32 @@ describe("painel manual de credenciais Kanban",()=>{
   expect(html).not.toContain('data-credential-id="github-pat-positive"');
   expect(html).toContain('data-credential-id="github-pat-negative"');
  });
+ it("recusa identificador inesperado antes de encaminhar ou reter o segredo",async()=>{
+  let submit:((event:{preventDefault:()=>void})=>void|Promise<void>)|undefined;
+  const button={disabled:false};
+  const secret={value:"synthetic-invalid-token"};
+  const expiry={value:""};
+  const output={textContent:""};
+  const form={
+   dataset:{credentialId:"github-pat-production"},
+   addEventListener:(_type:string,listener:EventListenerOrEventListenerObject)=>{
+    submit=listener as (event:{preventDefault:()=>void})=>void|Promise<void>;
+   },
+   querySelector:(selector:string)=>{
+    if(selector.includes("button"))return button;
+    if(selector.includes("secret"))return secret;
+    if(selector.includes("expiry"))return expiry;
+    return output;
+   },
+   reset:()=>{}
+  } as unknown as HTMLFormElement;
+  let calls=0;
+  const store=async (_id:"github-pat-positive"|"github-pat-negative",_value:string,_expiresAt:string)=>{calls++;};
+  mountKanbanCredentialIntake(form,store);
+  await submit?.({preventDefault(){}});
+  expect(calls).toBe(0);
+  expect(secret.value).toBe("");
+  expect(output.textContent).toBe("Identificador de credencial inválido.");
+ });
+
 });

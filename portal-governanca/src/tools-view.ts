@@ -29,9 +29,9 @@ async function readJSON(url:URL|string,signal:AbortSignal):Promise<unknown>{
 export function mountTools(root:HTMLElement,id:string|null,navigate:(id:string|null)=>void):()=>void{
  let stopped=false,run=0,controller:AbortController|null=null,frame:HTMLIFrameElement|null=null,watch:ReturnType<typeof setInterval>|null=null,timeout:ReturnType<typeof setTimeout>|null=null;
  let info:ToolInfo|null=null;
- const heading=node("h2",id?"Central de ferramentas":"Ferramentas");
+ const heading=node("h2",id?"Central de ferramentas":"Ferramentas");heading.hidden=!!id;
  const status=node("p","Consultando ferramentas…","tools-status");status.setAttribute("role","status");
- const controls=node("div",undefined,"tools-actions"),content=node("div",undefined,"tools-content");
+ const controls=node("div",undefined,"tools-actions"),content=node("div",undefined,"tools-content");controls.hidden=true;
  root.replaceChildren(heading,controls,status,content);
  function clear(){
   controller?.abort();controller=null;
@@ -40,7 +40,7 @@ export function mountTools(root:HTMLElement,id:string|null,navigate:(id:string|n
   if(frame){frame.remove();frame=null;}
  }
  function fail(message:string){
-  clear();status.textContent=message;content.replaceChildren();
+  clear();root.classList.remove("tools-page-embedded");heading.hidden=false;controls.hidden=false;status.hidden=false;status.textContent=message;content.replaceChildren();
   controls.replaceChildren(action("Tentar novamente",()=>void start()));
   if(id){controls.prepend(action("Voltar às ferramentas",()=>navigate(null)));if(info)controls.append(independent(info));}
  }
@@ -52,8 +52,7 @@ export function mountTools(root:HTMLElement,id:string|null,navigate:(id:string|n
  async function start(){
   clear();const seq=++run;const abort=new AbortController();controller=abort;
   const active=()=>!stopped&&seq===run&&!abort.signal.aborted;
-  content.replaceChildren();controls.replaceChildren();status.textContent="Consultando ferramentas…";
-  if(id)controls.append(action("Voltar às ferramentas",()=>navigate(null)));
+  content.replaceChildren();controls.replaceChildren();root.classList.remove("tools-page-embedded");heading.hidden=!!id;controls.hidden=true;status.hidden=false;status.textContent="Consultando ferramentas…";
   timeout=setTimeout(()=>{if(active())fail("A ferramenta não respondeu. Tente novamente.")},20000);
   try{
    const raw=await readJSON(new URL("api/v1/tools",document.baseURI),abort.signal) as {tools?:unknown};
@@ -72,7 +71,7 @@ export function mountTools(root:HTMLElement,id:string|null,navigate:(id:string|n
    info=list.find(t=>t.id===id)||null;
    if(!info){fail("Ferramenta não cadastrada.");return;}
    const selected=info;
-   heading.textContent=selected.displayName;controls.append(independent(selected));
+   heading.textContent=selected.displayName;heading.hidden=true;
    const target=await readJSON(new URL("api/v1/tools/"+selected.id,document.baseURI),abort.signal);
    if(!active())return;
    if(!isTarget(target,selected))throw new Error("Destino incompatível");
@@ -97,7 +96,7 @@ export function mountTools(root:HTMLElement,id:string|null,navigate:(id:string|n
      const w=embedded.contentWindow,d=embedded.contentDocument;
      if(!w||w.location.origin!==location.origin||w.location.pathname!==base+"embedded/"||d?.body?.dataset.portalEmbedded!=="1")throw new Error("Frame incompatível");
      if(timeout!==null){clearTimeout(timeout);timeout=null;}
-     status.textContent="Conectada · contrato 1.0";
+     heading.hidden=true;controls.replaceChildren();controls.hidden=true;status.hidden=true;root.classList.add("tools-page-embedded");
      if(watch!==null)clearInterval(watch);
      watch=setInterval(()=>{
       if(!active()||document.hidden)return;
