@@ -88,18 +88,27 @@ def record(root, status, metrics, now, *, emit=True):
     if emit:
         print("OPENBAO_MEMORY "+json.dumps(obj,sort_keys=True),flush=True)
 
-def supervise(command,root,*,required_child=None):
+def supervise(command,root,*,required_child=None, managed=None):
     # Same uid, no extra capabilities, no write to cgroups or global swap.
-    proc=subprocess.Popen(command)
+    proc=subprocess.Popen(command) if managed is None else managed.start()
     stopping=False
     def forward(signum,frame):
         nonlocal stopping
         stopping=True
-        if proc.poll() is None:proc.send_signal(signum)
+        if managed is not None:
+            managed.halt(signum)
+        elif proc.poll() is None:proc.send_signal(signum)
     old={s:signal.signal(s,forward) for s in (signal.SIGTERM,signal.SIGINT)}
     previous=None;last=None;last_emit=0
     try:
-        while proc.poll() is None:
+        while True:
+            if managed is not None:
+                proc, moving = managed.snapshot()
+                if moving and not stopping:
+                    time.sleep(0.1)
+                    continue
+            if proc.poll() is not None:
+                break
             children=required_child if isinstance(required_child,tuple) else (() if required_child is None else (required_child,))
             if any(child.poll() is not None for child in children) and not stopping:
                 print("OPENBAO_CREDENTIAL_ADMIN=UNAVAILABLE", flush=True)
@@ -119,7 +128,9 @@ def supervise(command,root,*,required_child=None):
             except subprocess.TimeoutExpired:pass
         return proc.returncode if proc.returncode>=0 else 128-proc.returncode
     finally:
-        if proc.poll() is None:
+        if managed is not None:
+            managed.close()
+        elif proc.poll() is None:
             proc.terminate()
             try:proc.wait(timeout=10)
             except subprocess.TimeoutExpired:proc.kill();proc.wait()

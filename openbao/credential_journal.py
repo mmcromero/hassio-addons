@@ -14,15 +14,17 @@ from provision import HEX, NAME, check, path_for
 
 PHASES = {
     None: {"issuing", "issued"},
-    "issuing": {"issued", "issuance_absent"},
+    "issuing": {"issued", "issuance_absent", "unpublished_revocation_pending"},
     "issuance_absent": set(),
-    "issued": {"delivery_pending"},
-    "delivery_pending": {"consumer_created"},
+    "issued": {"delivery_pending", "unpublished_revocation_pending"},
+    "delivery_pending": {"consumer_created", "unpublished_revocation_pending"},
     "consumer_created": {"grant_published", "revocation_pending"},
     "grant_published": {"revocation_pending"},
     "revocation_pending": {"revocation_pending", "destination_denied"},
     "destination_denied": {"revocation_pending", "consumer_removed"},
     "consumer_removed": {"revocation_pending", "destroyed"},
+    "unpublished_revocation_pending": {"unpublished_revocation_pending", "unpublished_destroyed"},
+    "unpublished_destroyed": set(),
     "destroyed": set(),
 }
 
@@ -140,12 +142,33 @@ class CredentialJournal:
                               "ORDER BY sequence DESC LIMIT 32", (lease_id,)).fetchall()
         return [{"phase": phase, "timestamp_ms": timestamp} for phase, timestamp in reversed(rows)]
 
+    def contract_leases(self, binding, *, before=None, limit=20):
+        """Bounded metadata-only list; cursor is the previous page's lease ID."""
+        check(HEX.fullmatch(binding) and type(limit) is int and 1 <= limit <= 20)
+        if before is not None:
+            path_for("lease", before)
+            check(self.read(before)[0].get("contract_hash") == binding)
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT lease_id,phase,json_extract(meta,'$.issued_at'),json_extract(meta,'$.expires_at') "
+                "FROM lease WHERE json_extract(meta,'$.contract_hash')=? AND (? IS NULL OR lease_id<?) "
+                "ORDER BY lease_id DESC LIMIT ?", (binding,before,before,limit+1)).fetchall()
+        return {"leases":[{"lease_id":lid,"phase":phase,"issued_at":issued,"expires_at":expires}
+                          for lid,phase,issued,expires in rows[:limit]],
+                "next_before":rows[limit-1][0] if len(rows)>limit else None}
+
+    def has_unfinished(self, binding):
+        check(HEX.fullmatch(binding))
+        with self._connect() as db:
+            return db.execute("SELECT 1 FROM lease WHERE json_extract(meta,'$.contract_hash')=? "
+                              "AND phase NOT IN ('destroyed','issuance_absent','unpublished_destroyed') LIMIT 1", (binding,)).fetchone() is not None
+
     def pending(self):
         with self._connect() as db:
             return db.execute(
                 "SELECT lease_id, phase FROM lease WHERE phase IN "
                 "('issuing','delivery_pending','consumer_created','revocation_pending',"
-                "'destination_denied','consumer_removed') ORDER BY lease_id"
+                "'destination_denied','consumer_removed','unpublished_revocation_pending') ORDER BY lease_id"
             ).fetchall()
 
     def reserve_replacement(self, lease_id, operation_id):
@@ -201,7 +224,8 @@ class CredentialJournal:
 
     @staticmethod
     def _receipt(meta, phase, receipt):
-        if phase in ("issuing", "issuance_absent", "issued", "delivery_pending"):
+        if phase in ("issuing", "issuance_absent", "issued", "delivery_pending",
+                     "unpublished_revocation_pending", "unpublished_destroyed"):
             check(receipt is None)
             return None
         check(isinstance(receipt, dict))

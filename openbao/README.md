@@ -1,4 +1,18 @@
 # Fábrica de Ideias - OpenBao
+**Candidata:** 0.1.0-test.24. Backend de segredos técnicos para o Portal, executado em Raspberry Pi / Home Assistant ARM64. Sem portas publicadas, acesso Supervisor, Docker API ou volumes compartilhados. O serviço persistente usa TLS local; bootstrap e unseal permanecem operações administrativas explícitas.
+
+## Intake manual owner-only (Issue #19)
+
+- O Portal permite ao proprietário cadastrar tokens, API keys, PATs, senhas técnicas e valores identificadores de uma linha.
+- Cada registro usa KV v2 em caminho exato e identidade de intake com permissão somente de escrita; CAS=0 impede sobrescrita silenciosa.
+- O catálogo do Portal guarda somente metadados, referência e versão. O valor não volta na resposta, não é listado e não aparece em logs.
+- Não é criada identidade consumidora nem mecanismo de distribuição automática pelo intake manual.
+- O intake exige namespace preparado e OpenBao inicializado/deslacrado. O `DirectRiskGate` permanece aplicado às operações de consumidores/grants, mas não bloqueia o cadastro manual do proprietário.
+- O monitor de memória/swap continua ativo. Swap detectado é aviso de risco residual aceito pelo proprietário para o cadastro manual; não é apresentado como proteção inexistente nem como bloqueio absoluto.
+- Valores multilinha (como chaves privadas PEM), root token e material de recuperação do próprio OpenBao não fazem parte desta primeira entrega.
+
+## Qualificação e segurança
+
 Candidata 0.1.0-test.14 (núcleo e QA test.3 preservados) para a Entrega 3 da Issue #12 do Portal. Não utilizar credenciais reais. Raspberry Pi / HA ARM64 exclusivamente. Sem Ingress, portas publicadas, acesso Supervisor, docker API ou volumes compartilhados. O servidor persistente inicia em loopback TLS e não é inicializado automaticamente.
 
 O script de qualificação cria dois Rafts isolados sob um diretório temporário exclusivo no volume do add-on. Usa Shamir 2/3, valores sintéticos aleatórios, TLS verificado, KV v2 CAS, AppRoles individuais, ACLs de escrita/leitura, TTL, renovação, revogação, audit HMAC e snapshot/restauração em outro Raft. As chaves e tokens da QA ficam em memória; nenhuma saída de API é impressa. O resultado PASS só é emitido após os testes. Se falhar, o serviço persistente não inicia. A cópia do snapshot usada na QA permanece em RAM e não comprova backup Google Drive.
@@ -6,7 +20,7 @@ O script de qualificação cria dois Rafts isolados sob um diretório temporári
 ## Bootstrap e operação
 O servidor de serviço usa /data/openbao/service/raft e certificado próprio local. Não há endpoint de inicialização na rede interna. O operador, em sessão administrativa local autorizada, deve usar o CLI dentro do contêiner: BAO_ADDR=https://localhost:8200 BAO_CACERT=/data/openbao/tls/cert.pem. Nunca usar TLS skip verify. Inicialização Shamir com shares guardadas separadamente e root token de bootstrap protegido por PGP ou entrada interativa fora de logs, histórico, Git e chat. Não executar automaticamente no serviço candidato. Auditoria HMAC declarada no HCL (sem permitir criação via API). Após inicializar, confirmar auditoria ativa, habilitar KV v2 CAS e AppRoles restritos; criar acesso administrativo específico e revogar token root. A abertura do listener somente na rede interna requer revisão do procedimento, SAN e distribuição autenticada do certificado, sem rota WAN. Não guardar shares junto dos dados. Reinícios requerem unseal manual; auto-unseal não aprovado.
 
-A QA não qualifica recuperação off-host, Google Drive, custódia do operador, operação após reinício do add-on ou comunicação entre add-ons. Raft de nó único não oferece HA. A desativação de mlock para Raft é uma limitação a avaliar junto com swap do HA antes de uso real. Certificado de 30 dias exclusivo da candidata; definir renovação confiável antes de liberar acesso. A taxa inicial de 100 req/s é uma hipótese sintética, não dimensionamento definitivo. Nenhum segredo real permitido. Não ativar acesso externo nem alterar outros add-ons.
+A QA não qualifica recuperação off-host, Google Drive, custódia do operador, operação após reinício do add-on ou comunicação entre add-ons. Raft de nó único não oferece HA. A desativação de mlock para Raft mantém risco residual de memória/swap, monitorado e explicitado no painel. Certificado de 30 dias exclusivo da candidata; definir renovação confiável antes de abrir acesso interno adicional. A taxa inicial de 100 req/s é uma hipótese sintética, não dimensionamento definitivo. A QA continua usando somente dados sintéticos; credenciais reais só entram pelo intake manual owner-only descrito acima, após build e homologação. Não ativar acesso externo nem alterar outros add-ons.
 
 Fontes: https://openbao.org/docs/concepts/seal/ ; https://openbao.org/docs/auth/approle/ ; https://openbao.org/docs/commands/operator/raft/ ; https://openbao.org/docs/audit/ ; https://openbao.org/docs/api/system/rate-limit-quotas/ .
 

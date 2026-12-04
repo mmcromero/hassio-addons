@@ -1,38 +1,20 @@
 {
   "source_repository": "mmcromero/portal-governanca",
   "source_branch": "desenvolvimento",
-  "source_commit": "3842851f130e752c500b2157427735571bf2c4a0",
-  "candidate": "0.1.0-test.23",
+  "source_commit": "ace14fe163e626328aff9b62b35587cfe679681c",
+  "candidate": "0.1.0-test.24",
   "export_method": "Git Data API; source blob identity",
-  "validation": "Narrow UI fix; mandatory rendered-script execution in Dockerfile; build pending. Existing test.22 ARM64 evidence preserved.",
+  "validation": "Owner inventory Python tests: 2/2 PASS. Forja OCI build attempt failed while fetching Alpine v3.24 APK indexes because of transient DNS; Supervisor ARM64 build and installation remain pending. No build or runtime homologation is claimed.",
   "security_review": {
-    "baseline_commit": "b1a10fa1faaaeb8374331dd5d795565c6131c7ee",
-    "method": "prior Gitleaks scan; changes limited to marker substitutions, synthetic JS regression, temporary test dependency, version and changelog; no new full scan claimed"
+    "baseline_commit": "3842851f130e752c500b2157427735571bf2c4a0",
+    "method": "Focused review: owner-only intake no longer invokes DirectRiskGate; consumer DirectRiskGate remains unchanged; owner principal, mTLS, exact-path write-only ACL, KV v2 CAS and sanitized receipts remain. No full Gitleaks scan claimed."
   },
   "files": [
     {
-      "path": "CHANGELOG.md",
-      "source_path": "addon-openbao/CHANGELOG.md",
-      "git_blob_sha": "0a1eb2ed9b2f3a694cb92f224c76fe261ad6c409",
-      "size": 2051
-    },
-    {
-      "path": "Dockerfile",
-      "source_path": "addon-openbao/Dockerfile",
-      "git_blob_sha": "098abb46246249ef5eb903c8ab3d0c39eab76042",
-      "size": 1897
-    },
-    {
-      "path": "README.md",
-      "source_path": "addon-openbao/README.md",
-      "git_blob_sha": "f259818aadb6b8bc5a6783159c23de63107d6b17",
-      "size": 4962
-    },
-    {
       "path": "admin_runtime.py",
       "source_path": "addon-openbao/admin_runtime.py",
-      "git_blob_sha": "20a6f81097940971e4348c6ffc6fa94e694d01cb",
-      "size": 11948
+      "git_blob_sha": "2c422535aeae7bac43283a217680af9e382a3d34",
+      "size": 13630
     },
     {
       "path": "backup_delivery.py",
@@ -47,16 +29,22 @@
       "size": 2342
     },
     {
+      "path": "backup_scheduler_test.py",
+      "source_path": "addon-openbao/backup_scheduler_test.py",
+      "git_blob_sha": "e433da3205f17f99194c3a07e8750612728c0f6f",
+      "size": 4579
+    },
+    {
       "path": "backup_scheduler.py",
       "source_path": "addon-openbao/backup_scheduler.py",
       "git_blob_sha": "fea6c3c311f3601af95d42fd25e601fc3cf4e3a4",
       "size": 4851
     },
     {
-      "path": "backup_scheduler_test.py",
-      "source_path": "addon-openbao/backup_scheduler_test.py",
-      "git_blob_sha": "e433da3205f17f99194c3a07e8750612728c0f6f",
-      "size": 4579
+      "path": "bao_maintenance.py",
+      "source_path": "addon-openbao/bao_maintenance.py",
+      "git_blob_sha": "0b455cc999ff3eaa5058d1ecdb8d5ae828fb5940",
+      "size": 3867
     },
     {
       "path": "bootstrap_credentials.py",
@@ -71,6 +59,12 @@
       "size": 4262
     },
     {
+      "path": "CHANGELOG.md",
+      "source_path": "addon-openbao/CHANGELOG.md",
+      "git_blob_sha": "94a727c3b982c798ca77d32362a6b36f4491978c",
+      "size": 2547
+    },
+    {
       "path": "channel_test.py",
       "source_path": "addon-openbao/channel_test.py",
       "git_blob_sha": "11ec25f723c84a64439253c872774f363eb9a49b",
@@ -79,26 +73,20 @@
     {
       "path": "config.yaml",
       "source_path": "addon-openbao/config.yaml",
-      "git_blob_sha": "25c2465ba8320e5b68b537ad99952f991d6c479a",
-      "size": 1069
+      "git_blob_sha": "7c9de1c4d205f1b26ddb47182adc7b78a74d8e5f",
+      "size": 949
     },
     {
       "path": "contract_test.py",
       "source_path": "addon-openbao/contract_test.py",
-      "git_blob_sha": "cb1d43668d7c01f88b9fb13ebd0c72f1be3fc05d",
-      "size": 1266
+      "git_blob_sha": "4b5bef747fccd52fe118e3be52c7413e86ed63fc",
+      "size": 1353
     },
     {
-      "path": "credential-identity-prepare.sh",
-      "source_path": "addon-openbao/credential-identity-prepare.sh",
-      "git_blob_sha": "f547d067cefeb405431802a24a06875b93517fb1",
-      "size": 2962
-    },
-    {
-      "path": "credential_admin.py",
-      "source_path": "addon-openbao/credential_admin.py",
-      "git_blob_sha": "1cad47de8c096fa5422a55f033b3eb401fd642b3",
-      "size": 12913
+      "path": "credential_admin_risk_gates_test.py",
+      "source_path": "addon-openbao/credential_admin_risk_gates_test.py",
+      "git_blob_sha": "b3e993b5d80342733e52b19ce82f6350cb6d4928",
+      "size": 2095
     },
     {
       "path": "credential_admin_test.py",
@@ -107,16 +95,16 @@
       "size": 12993
     },
     {
-      "path": "credential_journal.py",
-      "source_path": "addon-openbao/credential_journal.py",
-      "git_blob_sha": "8044c1cbb55c1d1b3453e080865e1710ffc98809",
-      "size": 10829
+      "path": "credential_admin.py",
+      "source_path": "addon-openbao/credential_admin.py",
+      "git_blob_sha": "732a33b278cf24c0a33629c4ef597cd4d856116c",
+      "size": 14539
     },
     {
-      "path": "credential_lifecycle.py",
-      "source_path": "addon-openbao/credential_lifecycle.py",
-      "git_blob_sha": "158580daf3b9fa090e8c0392f708c4fdc3bd132c",
-      "size": 10740
+      "path": "credential_journal.py",
+      "source_path": "addon-openbao/credential_journal.py",
+      "git_blob_sha": "3b6ed9fa3105c3c3e39b96f2b971d5e8aa0390ac",
+      "size": 12533
     },
     {
       "path": "credential_lifecycle_test.py",
@@ -125,10 +113,16 @@
       "size": 15206
     },
     {
-      "path": "direct_delivery.py",
-      "source_path": "addon-openbao/direct_delivery.py",
-      "git_blob_sha": "ecd3deff78e9c42bdec011be58f197dfadd9395f",
-      "size": 2614
+      "path": "credential_lifecycle.py",
+      "source_path": "addon-openbao/credential_lifecycle.py",
+      "git_blob_sha": "199689dd471cf3de6fbf1a5db4b282b12699d4e9",
+      "size": 12417
+    },
+    {
+      "path": "credential-identity-prepare.sh",
+      "source_path": "addon-openbao/credential-identity-prepare.sh",
+      "git_blob_sha": "f547d067cefeb405431802a24a06875b93517fb1",
+      "size": 2962
     },
     {
       "path": "direct_delivery_test.py",
@@ -137,10 +131,10 @@
       "size": 3101
     },
     {
-      "path": "direct_maintenance.py",
-      "source_path": "addon-openbao/direct_maintenance.py",
-      "git_blob_sha": "6794f620c1813da48d38f6f3c5ace2054e9767e7",
-      "size": 5664
+      "path": "direct_delivery.py",
+      "source_path": "addon-openbao/direct_delivery.py",
+      "git_blob_sha": "ecd3deff78e9c42bdec011be58f197dfadd9395f",
+      "size": 2614
     },
     {
       "path": "direct_maintenance_test.py",
@@ -149,10 +143,10 @@
       "size": 6082
     },
     {
-      "path": "direct_risk_gate.py",
-      "source_path": "addon-openbao/direct_risk_gate.py",
-      "git_blob_sha": "2542a3f9ee5acfa8931398df46bb82a127acb3ee",
-      "size": 4903
+      "path": "direct_maintenance.py",
+      "source_path": "addon-openbao/direct_maintenance.py",
+      "git_blob_sha": "3d89f41660cc85b808be04d0bc7b004de3ae8a46",
+      "size": 6256
     },
     {
       "path": "direct_risk_gate_test.py",
@@ -161,16 +155,88 @@
       "size": 4536
     },
     {
+      "path": "direct_risk_gate.py",
+      "source_path": "addon-openbao/direct_risk_gate.py",
+      "git_blob_sha": "2542a3f9ee5acfa8931398df46bb82a127acb3ee",
+      "size": 4903
+    },
+    {
+      "path": "Dockerfile",
+      "source_path": "addon-openbao/Dockerfile",
+      "git_blob_sha": "d13e8183537ac246092a882494f0cd37db6f0b64",
+      "size": 2967
+    },
+    {
+      "path": "external_admin_recovery.py",
+      "source_path": "addon-openbao/external_admin_recovery.py",
+      "git_blob_sha": "fd834523928f20ff7d9b4cbfcff83cb4a1cfb320",
+      "size": 6314
+    },
+    {
+      "path": "external_credential_store_test.py",
+      "source_path": "addon-openbao/external_credential_store_test.py",
+      "git_blob_sha": "c2d5ee7a646ed8bcd373e063580291cf08b6094a",
+      "size": 3134
+    },
+    {
+      "path": "external_credential_store.py",
+      "source_path": "addon-openbao/external_credential_store.py",
+      "git_blob_sha": "f40021d4405909bf959e08bd67c543cd5af4668b",
+      "size": 2819
+    },
+    {
+      "path": "external_intake_real_test.py",
+      "source_path": "addon-openbao/external_intake_real_test.py",
+      "git_blob_sha": "8ddcaa59146ff316ce7ff4aef0d94fb7d08d1932",
+      "size": 5230
+    },
+    {
+      "path": "external_intake_test.py",
+      "source_path": "addon-openbao/external_intake_test.py",
+      "git_blob_sha": "3ed61e44f3c9bd748a6fd062ab61836feb91b87c",
+      "size": 4707
+    },
+    {
+      "path": "external_intake.py",
+      "source_path": "addon-openbao/external_intake.py",
+      "git_blob_sha": "23732b2ca919e5576b51e7ef4e9361891b1cb17b",
+      "size": 10896
+    },
+    {
+      "path": "external_integration_test.py",
+      "source_path": "addon-openbao/external_integration_test.py",
+      "git_blob_sha": "42752226475eaa1ef3b4ae90149ba6ee52c99033",
+      "size": 19505
+    },
+    {
+      "path": "external_namespace_test.py",
+      "source_path": "addon-openbao/external_namespace_test.py",
+      "git_blob_sha": "a3ce6026cf718acef9a9c26c31748231017599bd",
+      "size": 2792
+    },
+    {
+      "path": "external_namespace.py",
+      "source_path": "addon-openbao/external_namespace.py",
+      "git_blob_sha": "c52133df3964b87b9373b38aa8cce676095e158d",
+      "size": 1521
+    },
+    {
+      "path": "external_profiles.py",
+      "source_path": "addon-openbao/external_profiles.py",
+      "git_blob_sha": "1298ab8f0a1e534258edb40b958938cd2afa2ccb",
+      "size": 13174
+    },
+    {
+      "path": "external_runtime.py",
+      "source_path": "addon-openbao/external_runtime.py",
+      "git_blob_sha": "66a7072bdf1ae4cb06b0fe8dcf95a50795b661e5",
+      "size": 2760
+    },
+    {
       "path": "icon.png",
       "source_path": "addon-openbao/icon.png",
       "git_blob_sha": "a0fdd10938db1b6a65aa60469e83ed1c7c9bd33a",
       "size": 111228
-    },
-    {
-      "path": "init_custody.py",
-      "source_path": "addon-openbao/init_custody.py",
-      "git_blob_sha": "7fdc0fe408d1f3445d30ffb04e55c1db8e8eaa82",
-      "size": 6101
     },
     {
       "path": "init_custody_test.py",
@@ -179,16 +245,22 @@
       "size": 2510
     },
     {
-      "path": "lease_identity.py",
-      "source_path": "addon-openbao/lease_identity.py",
-      "git_blob_sha": "711398f461e92a8f6c7e6dd70fd6ee17def00411",
-      "size": 2815
+      "path": "init_custody.py",
+      "source_path": "addon-openbao/init_custody.py",
+      "git_blob_sha": "7fdc0fe408d1f3445d30ffb04e55c1db8e8eaa82",
+      "size": 6101
     },
     {
       "path": "lease_identity_test.py",
       "source_path": "addon-openbao/lease_identity_test.py",
       "git_blob_sha": "9aa20e48a29aec4f3b1c589a94bb09fbc8ca52a0",
       "size": 2705
+    },
+    {
+      "path": "lease_identity.py",
+      "source_path": "addon-openbao/lease_identity.py",
+      "git_blob_sha": "711398f461e92a8f6c7e6dd70fd6ee17def00411",
+      "size": 2815
     },
     {
       "path": "logo.png",
@@ -199,8 +271,8 @@
     {
       "path": "memory_monitor.py",
       "source_path": "addon-openbao/memory_monitor.py",
-      "git_blob_sha": "72ff5bd186b999756e3b9cd71751b58c0331b7d1",
-      "size": 5843
+      "git_blob_sha": "afd539227c91e582a021765f83e84c7942a78967",
+      "size": 6268
     },
     {
       "path": "memory_test.py",
@@ -215,16 +287,16 @@
       "size": 13972
     },
     {
-      "path": "n8n_lifecycle.py",
-      "source_path": "addon-openbao/n8n_lifecycle.py",
-      "git_blob_sha": "ffb6dbf4b585a54629e7aad25daaf4a7a6dda667",
-      "size": 6971
-    },
-    {
       "path": "n8n_lifecycle_test.py",
       "source_path": "addon-openbao/n8n_lifecycle_test.py",
       "git_blob_sha": "3c5fbecc1b8c6486bd5bbef780be612be20303f2",
       "size": 4722
+    },
+    {
+      "path": "n8n_lifecycle.py",
+      "source_path": "addon-openbao/n8n_lifecycle.py",
+      "git_blob_sha": "ffb6dbf4b585a54629e7aad25daaf4a7a6dda667",
+      "size": 6971
     },
     {
       "path": "n8n_tls_probe.py",
@@ -233,10 +305,40 @@
       "size": 1915
     },
     {
+      "path": "namespace_admin_real_test.py",
+      "source_path": "addon-openbao/namespace_admin_real_test.py",
+      "git_blob_sha": "ae734a7fbb1ad4f1660284606909670bee323013",
+      "size": 6705
+    },
+    {
+      "path": "namespace_admin_test.py",
+      "source_path": "addon-openbao/namespace_admin_test.py",
+      "git_blob_sha": "8ed942deb3ad706b6350fc9b5422cc1740fe5e58",
+      "size": 5741
+    },
+    {
+      "path": "namespace_admin.py",
+      "source_path": "addon-openbao/namespace_admin.py",
+      "git_blob_sha": "7eab1d2b1bdc39dcf72df8ff4d633f188912b365",
+      "size": 6232
+    },
+    {
       "path": "owner_ceremony_test.py",
       "source_path": "addon-openbao/owner_ceremony_test.py",
       "git_blob_sha": "4efe2bf8c202b18886d92af05f4475666a9e75fb",
       "size": 7334
+    },
+    {
+      "path": "owner_credential_inventory_test.py",
+      "source_path": "addon-openbao/owner_credential_inventory_test.py",
+      "git_blob_sha": "28a318dedad9ea18eb96eb654cc19be836df5c81",
+      "size": 5186
+    },
+    {
+      "path": "owner_credential_inventory.py",
+      "source_path": "addon-openbao/owner_credential_inventory.py",
+      "git_blob_sha": "c9c6d67025aa2f8f9db67cdbeffa46aae0fa2320",
+      "size": 8174
     },
     {
       "path": "owner_identity.py",
@@ -245,16 +347,16 @@
       "size": 3698
     },
     {
-      "path": "owner_panel.py",
-      "source_path": "addon-openbao/owner_panel.py",
-      "git_blob_sha": "2f8444eda879804215edcfa50ebc19b60ae69e26",
-      "size": 14705
-    },
-    {
       "path": "owner_panel_js_test.py",
       "source_path": "addon-openbao/owner_panel_js_test.py",
       "git_blob_sha": "651b4a2c0959d13f08209d0eecf0fa26f4d5b05b",
       "size": 2562
+    },
+    {
+      "path": "owner_panel.py",
+      "source_path": "addon-openbao/owner_panel.py",
+      "git_blob_sha": "270d9e3cae1eff587d3e873f49f810fef85e7b44",
+      "size": 23162
     },
     {
       "path": "owner_pilot_gate.py",
@@ -265,14 +367,8 @@
     {
       "path": "owner_recovery.py",
       "source_path": "addon-openbao/owner_recovery.py",
-      "git_blob_sha": "47ebd00707b239520ca059bac0c5985228874d2a",
-      "size": 12386
-    },
-    {
-      "path": "p0_credential_flow.py",
-      "source_path": "addon-openbao/p0_credential_flow.py",
-      "git_blob_sha": "21edc9b9fb51b077fc259cecfa25fe7719658a46",
-      "size": 9867
+      "git_blob_sha": "f20f7ea843888351d37cd36032f44c683d01d2d1",
+      "size": 13018
     },
     {
       "path": "p0_credential_flow_test.py",
@@ -281,16 +377,28 @@
       "size": 12779
     },
     {
-      "path": "portal_grants.py",
-      "source_path": "addon-openbao/portal_grants.py",
-      "git_blob_sha": "1e2ec1e91710cdb17d69859b8b1e7141a4ce244e",
-      "size": 5020
+      "path": "p0_credential_flow.py",
+      "source_path": "addon-openbao/p0_credential_flow.py",
+      "git_blob_sha": "21edc9b9fb51b077fc259cecfa25fe7719658a46",
+      "size": 9867
     },
     {
-      "path": "provision.py",
-      "source_path": "addon-openbao/provision.py",
-      "git_blob_sha": "476f7600e8fe21fda550230df5f24b825ccdf5dd",
-      "size": 6692
+      "path": "portal_grants_test.py",
+      "source_path": "addon-openbao/portal_grants_test.py",
+      "git_blob_sha": "d43f0f66678b8e2e85617d93f7006b71c52776f4",
+      "size": 4001
+    },
+    {
+      "path": "portal_grants.py",
+      "source_path": "addon-openbao/portal_grants.py",
+      "git_blob_sha": "b5b37f6786b1972f4eb06cbc0a34a702985ed424",
+      "size": 9105
+    },
+    {
+      "path": "private_lease_delivery.py",
+      "source_path": "addon-openbao/private_lease_delivery.py",
+      "git_blob_sha": "ee29a47a22feb7ac3d39cdade82f5226709816bd",
+      "size": 4366
     },
     {
       "path": "provision_test.py",
@@ -299,22 +407,46 @@
       "size": 5367
     },
     {
+      "path": "provision.py",
+      "source_path": "addon-openbao/provision.py",
+      "git_blob_sha": "8b997e158e1434f7ef0be7e388b8e8768120f626",
+      "size": 6840
+    },
+    {
+      "path": "pyproject.toml",
+      "source_path": "addon-openbao/pyproject.toml",
+      "git_blob_sha": "c34b4c314b8d91e5758ee881f2642da39208cd7b",
+      "size": 248
+    },
+    {
       "path": "qa_channel.py",
       "source_path": "addon-openbao/qa_channel.py",
       "git_blob_sha": "f532e574618045fc24daac616c7a886e8fa641cd",
       "size": 5130
     },
     {
+      "path": "README.md",
+      "source_path": "addon-openbao/README.md",
+      "git_blob_sha": "589aa111603619b612fb9ab64a06107c015b53f8",
+      "size": 6576
+    },
+    {
+      "path": "requirements.txt",
+      "source_path": "addon-openbao/requirements.txt",
+      "git_blob_sha": "cd620c1181693becdb8649ec942fe08bc0da626c",
+      "size": 549
+    },
+    {
       "path": "run.sh",
       "source_path": "addon-openbao/run.sh",
-      "git_blob_sha": "e2884d3ad7431b195b20816c7a6cad03ee1a9f4f",
-      "size": 2152
+      "git_blob_sha": "7d5a1c700cec690d6ed8b9c81a8363301b30a744",
+      "size": 2409
     },
     {
       "path": "runtime.py",
       "source_path": "addon-openbao/runtime.py",
-      "git_blob_sha": "ff06eba2a3c9397be4a1c97007123e4fbcd5010b",
-      "size": 18824
+      "git_blob_sha": "613460a20bccf2ab43467560fb770dcd37ff9dd1",
+      "size": 20743
     },
     {
       "path": "service_identity.py",
@@ -333,6 +465,30 @@
       "source_path": "addon-openbao/snapshot_test.py",
       "git_blob_sha": "442bdb5d67d325b85f89de4502e428970d91573f",
       "size": 5702
+    },
+    {
+      "path": "tests/test_owner_credential_inventory.py",
+      "source_path": "addon-openbao/tests/test_owner_credential_inventory.py",
+      "git_blob_sha": "8c564e2ebbab123073dbc8ab9e80e4426c2e8182",
+      "size": 99
+    },
+    {
+      "path": "tests/test_universal_consumer.py",
+      "source_path": "addon-openbao/tests/test_universal_consumer.py",
+      "git_blob_sha": "6afb3844e3f174f3340c053d308ac63395343cda",
+      "size": 798
+    },
+    {
+      "path": "universal_consumer_test.py",
+      "source_path": "addon-openbao/universal_consumer_test.py",
+      "git_blob_sha": "37358dc2bcaa9bc9fcb7932be676786027725eb4",
+      "size": 24857
+    },
+    {
+      "path": "universal_consumer.py",
+      "source_path": "addon-openbao/universal_consumer.py",
+      "git_blob_sha": "a061630d9217af2d618780c3c52d0dc0e8f587e6",
+      "size": 10931
     }
   ]
 }

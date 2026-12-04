@@ -108,10 +108,15 @@ class Lifecycle:
     def restore_direct_consumer(self, contract, authenticated_consumer, lease_id):
         """Re-deliver the same still-active lease to its pinned consumer after restart.
         Never publish a new grant or revive a revoked lease."""
+        check(contract.request.consumer == "portal-direct")
+        return self.restore_consumer(contract, authenticated_consumer, lease_id)
+
+    def restore_consumer(self, contract, authenticated_consumer, lease_id):
+        """Trusted caller must explicitly enable idempotent delivery for this contract."""
         with self.journal.operation():
             meta, phase, receipt = self.journal.read(lease_id)
             self._authorize(contract, authenticated_consumer, meta)
-            check(meta["consumer"] == "portal-direct" and phase == "grant_published")
+            check(phase == "grant_published")
             check(meta["expires_at"] > int(time.time() * 1000))
             identity = self.consumer_identity(meta)
             try:
@@ -164,6 +169,28 @@ class Lifecycle:
     def revoke(self, contract, authenticated_consumer, lease_id):
         with self.journal.operation():
             return self._revoke(contract, authenticated_consumer, lease_id)
+
+    def revoke_unpublished(self, contract, authenticated_consumer, lease_id, cleanup, prove_absent=None):
+        """Cancel an uncertain pre-publication lease without publishing any grant.
+        Only a trusted contract adapter may attest exact consumer cleanup.
+        The journal stays pending until destination, consumer and KV are reconciled.
+        """
+        with self.journal.operation():
+            meta, phase, receipt = self.journal.read(lease_id)
+            self._authorize(contract, authenticated_consumer, meta)
+            check(receipt is None)
+            if phase in ("unpublished_destroyed", "issuance_absent"):
+                return {"lease_id": lease_id, "state": phase}
+            check(phase in ("issuing", "issued", "delivery_pending", "unpublished_revocation_pending"))
+            self.journal.record(meta, "unpublished_revocation_pending", None)
+            check(contract.destination.deny(meta) is True)
+            check(cleanup(meta) is True)
+            check(self.revoke_consumer_identity(meta) is True)
+            if prove_absent is None or prove_absent(meta) is not True:
+                with service_token(self.revoker) as revoker:
+                    destroy_after_destination_revoked(self.vault, revoker, meta, True)
+            self.journal.record(meta, "unpublished_destroyed", None)
+            return {"lease_id": lease_id, "state": "unpublished_destroyed"}
 
     def reconcile_legacy(self, contract, consumer, lease_id, fingerprint, prove_owner):
         """Authorize cleanup only, without rewriting the lease or linking it for future use."""

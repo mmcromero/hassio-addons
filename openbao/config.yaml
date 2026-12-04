@@ -1,36 +1,16 @@
-{
-  "name": "Fábrica de Ideias - OpenBao",
-  "version": "0.1.0-test.23",
-  "slug": "openbao",
-  "description": "Gerenciador de credenciais técnicas — candidata sintética, acesso local e TLS obrigatório",
-  "url": "https://github.com/mmcromero/portal-governanca/issues/12",
-  "arch": [
-    "aarch64"
-  ],
-  "startup": "application",
-  "boot": "manual",
-  "init": false,
-  "ingress": true,
-  "options": {
-    "backup_schedule_enabled": false,
-    "credential_admin_enabled": false,
-    "credential_qa_prepare": false,
-    "credential_qa_peer_cert": "",
-    "credential_qa_peer_sha": "",
-    "owner_setup_enabled": false,
-    "owner_peers_json": "{}"
-  },
-  "schema": {
-    "backup_schedule_enabled": "bool",
-    "credential_admin_enabled": "bool",
-    "credential_qa_prepare": "bool",
-    "credential_qa_peer_cert": "str?",
-    "credential_qa_peer_sha": "str?",
-    "owner_setup_enabled": "bool",
-    "owner_peers_json": "str?"
-  },
-  "ingress_port": 8099,
-  "panel_admin": true,
-  "panel_title": "Fábrica de Ideias - OpenBao",
-  "panel_icon": "mdi:key-variant"
-}
+name: "Fábrica de Ideias - OpenBao"
+version: "0.1.0-test.24"
+slug: "openbao"
+description: "Gerenciador de credenciais técnicas — TLS local e ingresso administrativo"
+url: "https://github.com/mmcromero/portal-governanca/issues/12"
+arch: ["aarch64"]
+startup: "application"
+boot: "manual"
+init: false
+ingress: true
+options: {"backup_schedule_enabled":false,"credential_admin_enabled":false,"credential_qa_prepare":false,"credential_qa_peer_cert":"","credential_qa_peer_sha":"","owner_setup_enabled":false,"external_admin_prepare_enabled":false,"owner_peers_json":"{}"}
+schema: {"backup_schedule_enabled":"bool","credential_admin_enabled":"bool","credential_qa_prepare":"bool","credential_qa_peer_cert":"str?","credential_qa_peer_sha":"str?","owner_setup_enabled":"bool","external_admin_prepare_enabled":"bool","owner_peers_json":"str?"}
+ingress_port: 8099
+panel_admin: true
+panel_title: "Fábrica de Ideias - OpenBao"
+panel_icon: "mdi:key-variant"

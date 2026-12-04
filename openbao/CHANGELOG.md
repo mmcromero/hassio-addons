@@ -1,3 +1,9 @@
+# 0.1.0-test.24
+- Issue #19: separa o intake manual owner-only do DirectRiskGate de grants/consumidores.
+- Habilita gravação manual quando namespace está preparado e sys/health confirma OpenBao inicializado/deslacrado; SWAP_DETECTED permanece como aviso visível, não bloqueio do intake.
+- Preserva identidade write-only por caminho KV v2 exato, CAS=0, mTLS e recibos sanitizados.
+- Inclui testes de intake owner-only com swap detectado e bloqueio operacional quando o OpenBao está selado.
+
 # 0.1.0-test.23
 - Corrige substituição de marcador CSRF no JavaScript do painel administrativo. Teste do HTML renderizado executa o script em Node, verifica HTTPS e cabeçalho CSRF. Sem alteração de armazenamento, identidade ou política de memória.
 

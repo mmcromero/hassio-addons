@@ -14,7 +14,7 @@ from provision import HEX, NAME, check, path_for
 class CredentialAdmin:
     """Expose only configured contracts and allowlisted lifecycle receipts."""
 
-    def __init__(self, lifecycle, contracts, access, confirm, reconcile=None, prove_absent=None, *, projects=None, grant_readers=None, prove_legacy=None, risk_gate=None):
+    def __init__(self, lifecycle, contracts, access, confirm, reconcile=None, prove_absent=None, *, projects=None, grant_readers=None, prove_legacy=None, risk_gate=None, risk_gates=None):
         self.lifecycle = lifecycle
         self.contracts = dict(contracts)
         self.access = {fingerprint: frozenset(ids) for fingerprint, ids in access.items()}
@@ -23,6 +23,9 @@ class CredentialAdmin:
         self.prove_absent = prove_absent
         self.prove_legacy = prove_legacy
         self.risk_gate = risk_gate
+        self.risk_gates = dict(risk_gates) if risk_gates is not None else None
+        if self.risk_gates is not None:
+            check(self.risk_gates.keys() <= self.contracts.keys())
         self.projects = dict(projects) if projects is not None else None
         if self.projects is not None:
             check(self.projects.keys() == self.contracts.keys())
@@ -37,15 +40,27 @@ class CredentialAdmin:
         for fingerprint, ids in self.access.items():
             check(HEX.fullmatch(fingerprint) and ids <= self.contracts.keys())
 
+    def _risk_gate_for(self, contract_id):
+        if self.risk_gates is not None:
+            return self.risk_gates.get(contract_id)
+        return self.risk_gate
+
     def read_grants(self, fingerprint, request):
-        check(request == {})
-        keys = self.access.get(fingerprint, frozenset()) & self.grant_readers.keys()
+        check(isinstance(request, dict) and set(request) <= {"contract"})
+        allowed = self.access.get(fingerprint, frozenset())
+        if "contract" in request:
+            contract_id = request["contract"]
+            check(isinstance(contract_id, str) and contract_id in allowed and contract_id in self.grant_readers)
+            keys = {contract_id}
+        else:
+            keys = allowed & self.grant_readers.keys()
         check(keys)
         def enabled(key):
             contract = self.contracts[key]
             if self.projects is None or contract.request.consumer != "portal-direct":
                 return True
-            if self.risk_gate is not None and not self.risk_gate.allowed():
+            gate = self._risk_gate_for(key)
+            if gate is not None and not gate.allowed():
                 return False
             enrollment = self.lifecycle.journal.enrollment(contract.binding())
             return bool(enrollment and enrollment["state"] == "active")
@@ -75,9 +90,10 @@ class CredentialAdmin:
         contract = self.contracts[contract_id]
         consumer = contract.request.consumer
         common = {"operation", "contract"}
-        if (consumer == "portal-direct" and self.risk_gate is not None and
+        gate = self._risk_gate_for(contract_id)
+        if (consumer == "portal-direct" and gate is not None and
                 operation in ("authorize_consumer", "issue", "renew", "rotate", "resume", "verify")):
-            check(self.risk_gate.allowed())
+            check(gate.allowed())
         if self.projects is not None:
             enrollment = self.lifecycle.journal.enrollment(contract.binding())
             if operation == "register_consumer":
@@ -194,9 +210,17 @@ class CredentialAdmin:
                 "credential_id": receipt["credential_id"] if receipt else None}
 
 
-def create_server(address, context, admin):
+def create_server(address, context, admin, *, external=None, profile_admin=None):
     check(context.verify_mode == ssl.CERT_REQUIRED)
+    check(sum(value is not None for value in (admin, external, profile_admin)) == 1)
     context.minimum_version = ssl.TLSVersion.TLSv1_2
+    if profile_admin is not None:
+        allowed = ("/v1/external-profiles",)
+    elif external is not None:
+        allowed = ("/v1/external-credential",)
+    else:
+        allowed = ("/v1/credentials", "/v1/credential-grants")
+    request_limit = 54000 if profile_admin is not None else 4096
 
     class Handler(BaseHTTPRequestHandler):
         def setup(self):
@@ -217,19 +241,27 @@ def create_server(address, context, admin):
             self.wfile.write(payload)
 
         def _dispatch(self):
-            if self.path not in ("/v1/credentials", "/v1/credential-grants") or "Origin" in self.headers:
+            if self.path not in allowed or "Origin" in self.headers:
                 return 403, {"error": "ADMIN_FORBIDDEN"}
             fingerprint = hashlib.sha256(self.connection.getpeercert(binary_form=True)).hexdigest()
-            if fingerprint not in admin.access:
+            if (admin is not None and fingerprint not in admin.access or
+                    profile_admin is not None and fingerprint != profile_admin.fingerprint):
                 return 403, {"error": "ADMIN_FORBIDDEN"}
             try:
                 sizes = self.headers.get_all("Content-Length", [])
                 check(len(sizes) == 1 and "Transfer-Encoding" not in self.headers)
                 size = int(sizes[0])
-                check(0 < size <= 4096 and self.headers.get_content_type() == "application/json")
+                check(0 < size <= request_limit and self.headers.get_content_type() == "application/json")
                 body = self.rfile.read(size)
                 check(len(body) == size)
                 request = json.loads(body)
+                if profile_admin is not None:
+                    return 200, profile_admin.execute(fingerprint, request)
+                if external is not None:
+                    try:
+                        return 200, external.consume(fingerprint, request)
+                    except Exception:
+                        return 409, {"error": "EXTERNAL_CREDENTIAL_UNAVAILABLE"}
                 if self.path == "/v1/credential-grants":
                     return 200, admin.read_grants(fingerprint, request)
                 return 200, admin.execute(fingerprint, request)

@@ -12,11 +12,10 @@ from pathlib import Path
 from provision import check, path_for
 
 
-class DirectMaintenance:
+class LeaseMaintenance:
     def __init__(self, admin, fingerprint, contract, directory, initial_operation_id,
-                 *, now=lambda: int(time.time()*1000), lead_seconds=240):
+                 *, now=lambda: int(time.time()*1000), lead_seconds=240, state_name):
         path_for("operation", initial_operation_id)
-        check(contract.request.consumer == "portal-direct")
         check(type(lead_seconds) is int and 30 <= lead_seconds < contract.request.ttl)
         self.admin, self.fingerprint, self.contract = admin, fingerprint, contract
         self.now, self.lead = now, lead_seconds * 1000
@@ -24,7 +23,8 @@ class DirectMaintenance:
         self.directory = Path(directory)
         st = self.directory.lstat()
         check(stat.S_ISDIR(st.st_mode) and st.st_uid == os.getuid() and not st.st_mode & 0o077)
-        self.path = self.directory / "direct-maintenance.json"
+        check(isinstance(state_name, str) and Path(state_name).name == state_name and state_name not in (".", ".."))
+        self.path = self.directory / state_name
 
     def _call(self, operation, **args):
         return self.admin.execute(self.fingerprint, {"contract": self.contract.contract_id,
@@ -107,3 +107,12 @@ class DirectMaintenance:
         check(self._call("status", lease_id=lease)["phase"] == "destroyed")
         self._save(new["lease_id"])
         return "RENEWED"
+
+
+class DirectMaintenance(LeaseMaintenance):
+    """Compatibility path; the installed pilot retains its original state filename."""
+    def __init__(self, admin, fingerprint, contract, directory, initial_operation_id,
+                 *, now=lambda: int(time.time()*1000), lead_seconds=240):
+        check(contract.request.consumer == "portal-direct")
+        super().__init__(admin, fingerprint, contract, directory, initial_operation_id,
+                         now=now, lead_seconds=lead_seconds, state_name="direct-maintenance.json")
