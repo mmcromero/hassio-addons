@@ -1,3 +1,8 @@
+## 0.1.0-dev.122 — 04/12/2026
+
+- Libera no Ingress as rotas POST de gravação manual do inventário geral de credenciais e do intake Kanban G6.
+- Adiciona regressões para aceitar somente os caminhos exatos; preserva as validações de origem e de proprietário.
+
 ## 0.1.0-dev.121 — 04/12/2026
 
 - Registra estágio, syscall e caminho de falhas do poller para localizar EACCES sem expor credenciais.

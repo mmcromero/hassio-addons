@@ -1,13 +1,13 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.121",
+  "addon_version": "0.1.0-dev.122",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "d0e3e6b2924934f812ad75df2ed2bf3a69e06dc1",
+  "source_commit": "e47832503f01c9a005afa3d9b28bfed43f303756",
   "source_branch": "desenvolvimento",
   "source_worktree": {
     "state": "clean",
     "status_entries": [],
-    "fingerprint_sha256": "075ead7e3bfd87aa0772c0b32cc1c5541f58fa60533249fd38e7e8b0280146e9"
+    "fingerprint_sha256": "ec786128986e125a7598637bbf41d8a55346b0e3522a6b6f291a9c18dc00dfcb"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -17,17 +17,17 @@
   },
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
-  "npm_lockfile_sha256": "255b98485abd24a14bc9f39f9acbc8c9a64a39db0277d0ff30da61010d3e08cf",
-  "package_manifest_sha256": "73ecd37a19d6a129b1742a83569d13289d5ae5200621aa3669f633262a9d4ecc",
+  "npm_lockfile_sha256": "f6308c4e3e68b536fba3faa64fde27f3a0aa6cf41c86c28dfcc5f7591b9cd843",
+  "package_manifest_sha256": "18d7034fd0d80864c5b3c3022f9489b23f272c17321d19cc1f2967a7748800af",
   "build_strategy": "Supervisor Docker multi-stage build; npm ci + npm test + npm run build on target architecture",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "87933050d45cba388f2911f044166b161ec18afd7d6c161ab6961d045b70b4eb"
+      "sha256": "98a94da546bf2d1b8284c691d645db1b42ab7201e3dff9a5fd4a72f8018a9a90"
     },
     {
       "path": "config.yaml",
-      "sha256": "d11bd8f24228ffaf48e3f5933dd1bec42f133182dcd982ff08c653334bbf4bcb"
+      "sha256": "12a4f451bce046be4864b8434ea40eb4bc25896914d66c9e02e6faa9b9e128f4"
     },
     {
       "path": "config/design-system.lock.json",
@@ -59,11 +59,11 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "255b98485abd24a14bc9f39f9acbc8c9a64a39db0277d0ff30da61010d3e08cf"
+      "sha256": "f6308c4e3e68b536fba3faa64fde27f3a0aa6cf41c86c28dfcc5f7591b9cd843"
     },
     {
       "path": "package.json",
-      "sha256": "3710ad637cf5a08d48cf614eeb427ab2d7195196d8dd37c09d58f9d6a1e3712b"
+      "sha256": "b6fb0f23dd35961d25abecb25ef110b85316d24627a1c41693524e6c4af14382"
     },
     {
       "path": "public/brand-icon.png",
@@ -211,7 +211,7 @@
     },
     {
       "path": "server/ingress.mjs",
-      "sha256": "76a1a2762c734b2bd38d7420d5df292858031307e21ff81702f78c21f80b636e"
+      "sha256": "868dbf8c380566da6e51413023f85ff2e30053b78cd55d44eed65a3c8ec3ef72"
     },
     {
       "path": "server/isolated-kanban-mcp.mjs",
@@ -459,7 +459,7 @@
     },
     {
       "path": "tests/ingress.test.mjs",
-      "sha256": "b31fd31ed52ccd50c82fe3278abf59eb1b5656ffb42997dc25571a7ea379c141"
+      "sha256": "d68d4cb4753001a7ab886c715b0666dd2e445f5fbfe71b2fc6534aa799e27903"
     },
     {
       "path": "tests/initial-loading-overlay.test.mjs",
@@ -705,5 +705,5 @@
   "generated_by": "GitHub Git Data API; deterministic export following scripts/package-addon.mjs file map; npm script not executed",
   "packaging_method": "github_git_data_api",
   "packaging_script_executed": false,
-  "validation": "PENDING: Supervisor ARM64 build and runtime validation have not been executed for .121."
+  "validation": "PENDING: Supervisor ARM64 build, complete test suite and runtime validation have not been executed for .122."
 }

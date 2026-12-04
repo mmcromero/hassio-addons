@@ -48,6 +48,12 @@ describe("fronteira de confiança do Home Assistant Ingress",()=>{
   expect(isAllowedPostPath("/api/v1/kanban/diagnostic/extra")).toBe(false);
  });
 
+ it("permite somente as duas rotas exatas de gravação de credenciais",()=>{
+  expect(isAllowedPostPath("/api/v1/credentials/store")).toBe(true);
+  expect(isAllowedPostPath("/api/v1/credentials/kanban-manual")).toBe(true);
+  expect(isAllowedPostPath("/api/v1/credentials/store/extra")).toBe(false);
+  expect(isAllowedPostPath("/api/v1/credentials/kanban-manual/extra")).toBe(false);
+ });
 });
  it("mantém MCP restrito ao loopback ou peer n8n autorizado, nunca Ingress",()=>{
   expect(isKanbanMcpPeer("127.0.0.1")).toBe(true);
