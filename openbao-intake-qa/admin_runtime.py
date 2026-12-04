@@ -64,13 +64,19 @@ def run(directory, bao_port=8200):
     status = directory.lstat()
     check(stat.S_ISDIR(status.st_mode) and status.st_uid == os.getuid() and status.st_mode & 0o077 == 0)
     settings = json.loads(read_private(directory / "admin.json"))
-    common = {"bind", "port", "portal_fingerprint", "jwt_issuer", "jwt_audience", "proof_origin", "project", "ttl"}
+    base = {"bind", "port", "portal_fingerprint", "jwt_issuer", "jwt_audience", "proof_origin"}
+    custom_targets = "grant_targets" in settings
+    common = base if custom_targets else base | {"project", "ttl"}
     direct = settings.get("delivery_mode") == "direct"
     expected = common | ({"delivery_mode", "direct_origin"} if direct else {"n8n_origin"})
     maintain = direct and "maintenance_operation_id" in settings
     fixture_writes = settings.get("direct_fixture_writes", False)
     check(type(fixture_writes) is bool and (direct or "direct_fixture_writes" not in settings))
+    if custom_targets:
+        check(isinstance(settings["grant_targets"], list) and not fixture_writes)
     optional = {"maintenance_operation_id"} if maintain else set()
+    if custom_targets:
+        optional.add("grant_targets")
     if direct and "direct_fixture_writes" in settings:
         optional.add("direct_fixture_writes")
     service_jwt = settings.get("service_identity_mode") == "jwt"
@@ -78,7 +84,7 @@ def run(directory, bao_port=8200):
         check(direct and service_jwt)
         optional.add("service_identity_mode")
     owner_pilot = settings.get("owner_pilot",False)
-    check(type(owner_pilot) is bool and (not owner_pilot or direct and service_jwt and fixture_writes and not maintain))
+    check(type(owner_pilot) is bool and (not owner_pilot or direct and service_jwt and not maintain))
     if "owner_pilot" in settings:optional.add("owner_pilot")
     check(set(settings) == expected | optional)
     check(settings["bind"] in ("0.0.0.0", "127.0.0.1"))
@@ -100,6 +106,8 @@ def run(directory, bao_port=8200):
                                settings["jwt_issuer"], settings["jwt_audience"], service="portal-kanban-mcp")
     proof = ConsumerProof(settings["proof_origin"], directory / "proof-ca.pem",
                           directory / "proof-client.pem", directory / "proof-key.pem")
+    project_id = None if custom_targets else settings["project"]
+    target_configs = settings["grant_targets"] if custom_targets else None
     if direct:
         check(urllib.parse.urlsplit(settings["direct_origin"]).hostname != urllib.parse.urlsplit(settings["proof_origin"]).hostname)
         delivery = DirectDelivery(settings["direct_origin"], directory / "direct-ca.pem",
@@ -107,8 +115,6 @@ def run(directory, bao_port=8200):
         def observe(mode, meta, cid):
             if mode == "used":
                 return delivery.probe(meta, mode) and proof.observe(mode, meta, cid)
-            # A missing/restarted consumer cannot supply a bearer for an HTTP 401.
-            # The destination must independently confirm no active grant instead.
             check(mode == "denied")
             try:
                 if delivery.probe(meta, mode) and proof.observe(mode, meta, cid):
@@ -116,37 +122,68 @@ def run(directory, bao_port=8200):
             except Exception:
                 pass
             return proof.observe("grant_absent", meta, cid)
-        grants = PortalGrants(directory / "grants", settings["project"],
+        grants = PortalGrants(directory / "grants", project_id,
                               lambda meta: observe("denied", meta, meta["lease_id"][:16]),
-                              consumer="portal-direct", fixture_writes=fixture_writes)
+                              consumer="portal-direct",
+                              fixture_writes=fixture_writes if not custom_targets else False,
+                              targets=target_configs)
         reconcile = lambda _, meta: delivery.reconcile(meta)
         legacy = None
     else:
         delivery = SecureN8n(settings["n8n_origin"], read_private(directory / "n8n-key"),
                              ca=directory / "n8n-ca.pem")
         observe = proof.observe
-        grants = PortalGrants(directory / "grants", settings["project"],
-                              lambda meta: observe("denied", meta, delivery.identity(meta)["id"]))
+        grants = PortalGrants(directory / "grants", project_id,
+                              lambda meta: observe("denied", meta, delivery.identity(meta)["id"]),
+                              targets=target_configs)
         reconcile = lambda _, meta: delivery.reconcile(meta, lambda value, cid: proof.observe("delivered", value, cid))
         legacy = lambda _, meta: delivery.prove_ownership(meta, lambda value, cid: proof.observe("delivered", value, cid))
-    contract = grants.contract(delivery, settings["ttl"])
+
+    if custom_targets:
+        contracts = {target_id: grants.contract(delivery, target_id=target_id) for target_id in grants.targets}
+        projects = {target_id: target["project_id"] for target_id, target in grants.targets.items()}
+    else:
+        contract = grants.contract(delivery, settings["ttl"])
+        contracts = {contract.contract_id: contract}
+        projects = {contract.contract_id: settings["project"]}
+    grant_readers = {target_id: (lambda target_id=target_id: grants.read_active(target_id)) for target_id in contracts}
+    maintenance_contract = None
+    if maintain:
+        check(len(contracts) == 1)
+        maintenance_contract = next(iter(contracts.values()))
+
     lifecycle = Lifecycle(client, issuer, revoker, identities.reader, identities.revoke,
                           CredentialJournal(directory), retire_reader=identities.retire)
-    access={settings["portal_fingerprint"]: {contract.contract_id}}
-    owner_fp=None
-    risk=DirectRiskGate(directory.parent,directory) if service_jwt else None
+    access = {settings["portal_fingerprint"]: set(contracts)}
+    owner_fp = None
+    pilot_contract = None
+    pilot_project = None
+    risk = DirectRiskGate(directory.parent, directory) if service_jwt else None
+    risk_gates = None
     if owner_pilot:
-        check(settings["project"]=="poc-kanban-mcp-001" and read_private(directory/"owner-pilot-marker")=="fixture-21")
-        risk=OwnerPilotGate(directory.parent,directory)
-        owner_fp=hashlib.sha256(ssl.PEM_cert_to_DER_cert((directory/"server.pem").read_text())).hexdigest()
-        check(owner_fp not in access);access[owner_fp]={contract.contract_id}
+        pilot_ids = [target_id for target_id, project in projects.items() if project == "poc-kanban-mcp-001"]
+        check(len(pilot_ids) == 1)
+        pilot_id = pilot_ids[0]
+        pilot_contract = contracts[pilot_id]
+        pilot_project = projects[pilot_id]
+        pilot_target = grants.targets[pilot_id]
+        required_write_ops = {"ensure_board", "add_issue", "edit_draft", "move", "reorder", "configure_columns"}
+        check(required_write_ops <= set(pilot_target["operations"]))
+        check(read_private(directory / "owner-pilot-marker") == "fixture-21")
+        risk_gates = {
+            target_id: DirectRiskGate(directory.parent, directory)
+            for target_id in contracts
+        }
+        risk_gates[pilot_id] = OwnerPilotGate(directory.parent, directory)
+        risk = None
+        owner_fp = hashlib.sha256(ssl.PEM_cert_to_DER_cert((directory / "server.pem").read_text())).hexdigest()
+        check(owner_fp not in access)
+        access[owner_fp] = {pilot_id}
     admin = CredentialAdmin(
-        lifecycle, {contract.contract_id: contract},
-        access,
+        lifecycle, contracts, access,
         lambda _, meta, receipt: observe("used", meta, receipt["credential_id"]),
-        reconcile=reconcile, projects={contract.contract_id: settings["project"]},
-        grant_readers={contract.contract_id: grants.read_active}, prove_legacy=legacy,
-        risk_gate=risk,
+        reconcile=reconcile, projects=projects, grant_readers=grant_readers,
+        prove_legacy=legacy, risk_gate=risk, risk_gates=risk_gates,
     )
     tls = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH, cafile=directory / "portal-ca.pem")
     tls.load_cert_chain(directory / "server.pem", directory / "server-key.pem")
@@ -159,9 +196,9 @@ def run(directory, bao_port=8200):
         maintenance = None
         maintenance_thread = None
         if maintain:
-            maintenance = DirectMaintenance(admin, settings["portal_fingerprint"], contract,
+            maintenance = DirectMaintenance(admin, settings["portal_fingerprint"], maintenance_contract,
                                             directory, settings["maintenance_operation_id"],
-                                            lead_seconds=min(240, settings["ttl"] - 30))
+                                            lead_seconds=min(240, maintenance_contract.request.ttl - 30))
             def maintain_loop():
                 while not stopped.is_set():
                     try:
@@ -180,10 +217,10 @@ def run(directory, bao_port=8200):
                     try:
                         op=risk.seed_id()
                         if op and risk.allowed():
-                            cid=contract.contract_id;binding=contract.binding()
+                            cid=pilot_contract.contract_id;binding=pilot_contract.binding()
                             def ac(operation,**args):return admin.execute(owner_fp,{"contract":cid,"operation":operation,**args})
                             e=lifecycle.journal.enrollment(binding)
-                            if e is None:ac("register_consumer",project=settings["project"]);e=lifecycle.journal.enrollment(binding)
+                            if e is None:ac("register_consumer",project=pilot_project);e=lifecycle.journal.enrollment(binding)
                             if e["state"]=="pending":ac("authorize_consumer");e=lifecycle.journal.enrollment(binding)
                             if e["state"]=="active":
                                 lid=lifecycle.journal.issuance(binding,op)
@@ -192,7 +229,7 @@ def run(directory, bao_port=8200):
                                     phase=ac("status",lease_id=lid)["phase"]
                                     if phase in ("issuing","issued","consumer_created"):ac("issue",operation_id=op)
                                     elif phase=="delivery_pending":ac("resume",lease_id=lid)
-                                m=DirectMaintenance(admin,owner_fp,contract,directory,op,lead_seconds=min(240,settings["ttl"]-30))
+                                m=DirectMaintenance(admin,owner_fp,pilot_contract,directory,op,lead_seconds=min(240,pilot_contract.request.ttl-30))
                                 state=m.tick()
                             else:state="SUSPENDED"
                         elif op:state="RISK_BLOCKED"

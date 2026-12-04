@@ -1,5 +1,11 @@
+# 0.1.0-test.6
+- Atualiza a candidata QA para `portal-governanca@e145d7d383c2cd4d64670ed7e71f39a8ce0c501d`.
+- Adiciona qualificação sintética de contratos de grant multi-target, isolamento #21/G6, leitura por contract ID e aplicação do gate de risco por contrato.
+- Preserva o binding legado #21; nenhum grant real, PAT ou serviço operacional é utilizado.
+- Executa os novos testes durante o build ARM64; mantém `boot: manual`, sem Ingress, portas ou credenciais reais.
+
 # 0.1.0-test.5
-- Atualiza a candidata QA para `portal-governanca@b30f20d5`.
+- Atualiza a candidata QA para `portal-governanca@b30f20d5f67ad53cdfe90c0f1128c3309b06caa7`.
 - Qualifica administração de perfis externos protegida por mTLS e consumidor sintético genérico no núcleo universal.
 - Mantém execução descartável no build, `boot: manual`, sem Ingress, portas ou credenciais reais.
 

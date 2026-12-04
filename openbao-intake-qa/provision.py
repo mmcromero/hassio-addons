@@ -88,7 +88,7 @@ def destroy_after_destination_revoked(client,identity,meta,confirmed):
 
 def kanban_grant(meta,scope):
     # Adapter uses DEV.97 wire contract only; no access to value or consumer identity.
-    check(meta["service"]=="portal-kanban-mcp" and meta["consumer"] in ("n8n","portal-direct") and meta["audience"]=="portal-governanca")
+    check(meta["service"]=="portal-kanban-mcp" and meta["consumer"] in ("n8n","portal-direct") and isinstance(meta["audience"],str) and NAME.fullmatch(meta["audience"]))
     required={"actor","projectId","repository","repositoryId","operations"}
     check(set(scope)==required)
     check(all(isinstance(scope[k],str) and len(scope[k])<=200 for k in required-{"operations"}))

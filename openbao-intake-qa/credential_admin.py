@@ -14,7 +14,7 @@ from provision import HEX, NAME, check, path_for
 class CredentialAdmin:
     """Expose only configured contracts and allowlisted lifecycle receipts."""
 
-    def __init__(self, lifecycle, contracts, access, confirm, reconcile=None, prove_absent=None, *, projects=None, grant_readers=None, prove_legacy=None, risk_gate=None):
+    def __init__(self, lifecycle, contracts, access, confirm, reconcile=None, prove_absent=None, *, projects=None, grant_readers=None, prove_legacy=None, risk_gate=None, risk_gates=None):
         self.lifecycle = lifecycle
         self.contracts = dict(contracts)
         self.access = {fingerprint: frozenset(ids) for fingerprint, ids in access.items()}
@@ -23,6 +23,9 @@ class CredentialAdmin:
         self.prove_absent = prove_absent
         self.prove_legacy = prove_legacy
         self.risk_gate = risk_gate
+        self.risk_gates = dict(risk_gates) if risk_gates is not None else None
+        if self.risk_gates is not None:
+            check(self.risk_gates.keys() <= self.contracts.keys())
         self.projects = dict(projects) if projects is not None else None
         if self.projects is not None:
             check(self.projects.keys() == self.contracts.keys())
@@ -37,15 +40,27 @@ class CredentialAdmin:
         for fingerprint, ids in self.access.items():
             check(HEX.fullmatch(fingerprint) and ids <= self.contracts.keys())
 
+    def _risk_gate_for(self, contract_id):
+        if self.risk_gates is not None:
+            return self.risk_gates.get(contract_id)
+        return self.risk_gate
+
     def read_grants(self, fingerprint, request):
-        check(request == {})
-        keys = self.access.get(fingerprint, frozenset()) & self.grant_readers.keys()
+        check(isinstance(request, dict) and set(request) <= {"contract"})
+        allowed = self.access.get(fingerprint, frozenset())
+        if "contract" in request:
+            contract_id = request["contract"]
+            check(isinstance(contract_id, str) and contract_id in allowed and contract_id in self.grant_readers)
+            keys = {contract_id}
+        else:
+            keys = allowed & self.grant_readers.keys()
         check(keys)
         def enabled(key):
             contract = self.contracts[key]
             if self.projects is None or contract.request.consumer != "portal-direct":
                 return True
-            if self.risk_gate is not None and not self.risk_gate.allowed():
+            gate = self._risk_gate_for(key)
+            if gate is not None and not gate.allowed():
                 return False
             enrollment = self.lifecycle.journal.enrollment(contract.binding())
             return bool(enrollment and enrollment["state"] == "active")
@@ -75,9 +90,10 @@ class CredentialAdmin:
         contract = self.contracts[contract_id]
         consumer = contract.request.consumer
         common = {"operation", "contract"}
-        if (consumer == "portal-direct" and self.risk_gate is not None and
+        gate = self._risk_gate_for(contract_id)
+        if (consumer == "portal-direct" and gate is not None and
                 operation in ("authorize_consumer", "issue", "renew", "rotate", "resume", "verify")):
-            check(self.risk_gate.allowed())
+            check(gate.allowed())
         if self.projects is not None:
             enrollment = self.lifecycle.journal.enrollment(contract.binding())
             if operation == "register_consumer":
