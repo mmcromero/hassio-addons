@@ -10,7 +10,6 @@ import tempfile
 import time
 from pathlib import Path
 
-import pytest
 from mcp import Client
 
 WORKER = Path(__file__).with_name("mcp_worker.py")
@@ -80,7 +79,7 @@ def _start(name: str, uid: int, home: Path, foreign: Path):
         close_fds=True,
     )
     ready = home / "ready.json"
-    deadline = time.monotonic() + 30
+    deadline = time.monotonic() + 12
     while time.monotonic() < deadline:
         if process.poll() is not None:
             _, stderr = process.communicate(timeout=2)
@@ -137,18 +136,6 @@ def _three(root: Path):
     return workers, homes
 
 
-@pytest.fixture(scope="module")
-def worker_bundle():
-    temporary, root = _temp_root()
-    workers, homes = _three(root)
-    bundle = {"root": root, "homes": homes, "workers": workers, "all_workers": list(workers)}
-    try:
-        yield bundle
-    finally:
-        _stop(bundle["all_workers"])
-        temporary.cleanup()
-
-
 def test_container_has_no_high_risk_caps_or_host_control_mounts():
     assert os.geteuid() == 0, "temporary harness must run as container root to create isolated UIDs"
     status = _status()
@@ -162,31 +149,49 @@ def test_container_has_no_high_risk_caps_or_host_control_mounts():
     assert not Path("/var/run/docker.sock").exists()
 
 
-def test_three_mcp_workers_have_separate_uids_files_and_limits(worker_bundle):
-    for worker in worker_bundle["workers"]:
-        report = worker["ready"]
-        assert report["uid"] == worker["uid"]
-        assert report["gid"] == worker["uid"]
-        assert report["cap_eff"] == 0
-        assert report["no_new_privs"] == 1
-        assert report["seccomp"] == 2
-        assert report["own_file_read"] is True
-        assert report["foreign_file_denied"] is True
-        assert 0 < report["rlimits"]["cpu"] <= RLIMIT_CPU_MAX
-        assert 256 * 1024 * 1024 <= report["rlimits"]["as"] <= RLIMIT_AS_MAX
-        assert 0 < report["rlimits"]["fsize"] <= RLIMIT_FSIZE_MAX
-        assert 16 <= report["rlimits"]["nofile"] <= RLIMIT_NOFILE_MAX
-        assert _call(worker["url"]) == f'{worker["name"]}:{worker["uid"]}'
+def test_three_mcp_workers_have_separate_uids_files_and_limits():
+    temporary, root = _temp_root()
+    workers = []
+    try:
+        workers, _ = _three(root)
+        for worker in workers:
+            report = worker["ready"]
+            assert report["uid"] == worker["uid"]
+            assert report["gid"] == worker["uid"]
+            assert report["cap_eff"] == 0
+            assert report["no_new_privs"] == 1
+            assert report["seccomp"] == 2
+            assert report["seccomp_install_mode"] == 2
+            assert report["seccomp_probe_errno"] == 1  # EPERM from explicit execve deny rule
+            assert report["seccomp_denied_syscalls"] >= 40
+            assert report["own_file_read"] is True
+            assert report["foreign_file_denied"] is True
+            assert 0 < report["rlimits"]["cpu"] <= RLIMIT_CPU_MAX
+            assert 256 * 1024 * 1024 <= report["rlimits"]["as"] <= RLIMIT_AS_MAX
+            assert 0 < report["rlimits"]["fsize"] <= RLIMIT_FSIZE_MAX
+            assert 16 <= report["rlimits"]["nofile"] <= RLIMIT_NOFILE_MAX
+            assert _call(worker["url"]) == f'{worker["name"]}:{worker["uid"]}'
+    finally:
+        _stop(workers)
+        temporary.cleanup()
 
 
-def test_one_worker_crash_does_not_stop_peers_and_can_restart(worker_bundle):
-    alpha, beta, gamma = worker_bundle["workers"]
-    gamma["process"].kill()
-    gamma["process"].wait(timeout=3)
-    assert _call(alpha["url"]) == f'alpha:{alpha["uid"]}'
-    assert _call(beta["url"]) == f'beta:{beta["uid"]}'
-    restart_home, _ = _home(worker_bundle["root"], "gamma-restart", gamma["uid"])
-    restarted = _start("gamma", gamma["uid"], restart_home, worker_bundle["homes"]["alpha"][1])
-    worker_bundle["all_workers"].append(restarted)
-    worker_bundle["workers"][2] = restarted
-    assert _call(restarted["url"]) == f'gamma:{gamma["uid"]}'
+def test_one_worker_crash_does_not_stop_peers_and_can_restart():
+    temporary, root = _temp_root()
+    workers = []
+    restarted = []
+    try:
+        workers, homes = _three(root)
+        alpha, beta, gamma = workers
+        assert _call(alpha["url"]) == f'alpha:{alpha["uid"]}'
+        assert _call(beta["url"]) == f'beta:{beta["uid"]}'
+        gamma["process"].kill()
+        gamma["process"].wait(timeout=3)
+        assert _call(alpha["url"]) == f'alpha:{alpha["uid"]}'
+        assert _call(beta["url"]) == f'beta:{beta["uid"]}'
+        restart_home, _ = _home(root, "gamma-restart", gamma["uid"])
+        restarted.append(_start("gamma", gamma["uid"], restart_home, homes["alpha"][1]))
+        assert _call(restarted[0]["url"]) == f'gamma:{gamma["uid"]}'
+    finally:
+        _stop(workers + restarted)
+        temporary.cleanup()
