@@ -1,3 +1,7 @@
+## 0.1.0-dev.111 — 04/12/2026
+- Kanban: sincronização evento→card protegida por allowlist obrigatória de projeto/repositório, vazia por padrão; adiciona a Issue ao quadro existente de forma idempotente quando ausente e só então movimenta o card.
+- Mantém a sincronização desativada por padrão; não cria quadros, não altera colunas e não atua fora dos alvos explicitamente autorizados.
+
 ## 0.1.0-dev.110 — 04/12/2026
 - Ferramentas: remove o cabeçalho redundante da Central de Mídias no modo integrado e amplia a área útil do frame, preservando o fallback de erro.
 - Kanban: sincronização de eventos owner-authored com cards; cursor persistido somente após resultado terminal confirmado.

@@ -42,14 +42,16 @@ const kanbanEventSyncEnabled=process.env.PORTAL_KANBAN_EVENT_SYNC_ENABLED==="tru
 let kanbanEventSync=null;
 if(kanbanEventSyncEnabled){
  try{
+  const allowedTargets=JSON.parse(process.env.PORTAL_KANBAN_EVENT_SYNC_TARGETS||"[]");
   const eventDomain=projectKanban.agentDomain(createAgentJournal(process.env.PORTAL_KANBAN_EVENT_SYNC_AGENT_JOURNAL_DIR||"/data/kanban-event-sync-operations"));
   kanbanEventSync=createAgentKanbanSync({
+   allowedTargets,
    discoverProjects:()=>github.discoverProjects(),
    domain:eventDomain,
    eventJournal:createAgentJournal(process.env.PORTAL_KANBAN_EVENT_SYNC_JOURNAL_DIR||"/data/kanban-event-sync-journal")
   });
-  console.log("[kanban-event-sync] enabled; owner-authored issue-N events only");
- }catch{console.warn("[kanban-event-sync] disabled: private journals unavailable");}
+  console.log("[kanban-event-sync] enabled; allowlisted targets="+allowedTargets.length+"; owner-authored issue-N events only");
+ }catch{console.warn("[kanban-event-sync] disabled: invalid target allowlist or private journals unavailable");}
 }
 const credentialAdmin=await configureCredentialAdmin(process.env).catch(()=>{
  console.warn("[credential-admin] disabled: invalid private transport configuration");

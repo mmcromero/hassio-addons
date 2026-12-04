@@ -1,12 +1,12 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.110",
+  "addon_version": "0.1.0-dev.111",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "4bb783706849ca5a5a134f5baa32641c87b07824",
+  "source_commit": "4a76042e4a17e2f53dc5e36b51cc82258b67903e",
   "source_worktree": {
     "state": "not_applicable_git_tree",
     "status_entries": [],
-    "fingerprint_sha256": "469551699f0fdf137dc9190fafc8457465e6411cb6798692bad7c3ef790310d3"
+    "fingerprint_sha256": "03dfa08bc402abb400405764352315c6a60b7f202d32372beff3ae355b52f7aa"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -17,16 +17,16 @@
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
   "npm_lockfile_sha256": "2c718fdc36e7e124b0685de51fd8171559f0b6ac5a5b1a906fd1ed677a25193c",
-  "package_manifest_sha256": "1e56cb9e0dcba506c45cc9978ab89e9dd4f75b4a8910bafa008d18e22d370397",
-  "build_strategy": "Supervisor ARM64 multi-stage build: npm ci + npm test + npm run build on Raspberry Pi; Forja OCI planning returned registry_entry_limit, Factory Runner HA does not provide this add-on build, so Supervisor is the approved contingency.",
+  "package_manifest_sha256": "33571d1b854606e75eaa0375e3e9b8ab4e27bc421b3a620a06e61ecaad53be94",
+  "build_strategy": "Supervisor ARM64 multi-stage build: npm ci + npm test + npm run build on Raspberry Pi. Factory Runner Agent 0.1.30 project_onboard and autonomy_plan returned registry_entry_limit (352 existing candidate records); Factory Runner HA 0.1.0-rc.72 has execution/publication disabled. Supervisor is the documented contingency.",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "5348ca292cd7208eb2b30edbefa77a5db9fd87a815fb9b549e6eb239286106b9"
+      "sha256": "7c72934e557502e21d0caaf3b172c2bf75885f60916d26d47751fdc7e7411219"
     },
     {
       "path": "config.yaml",
-      "sha256": "e36c5bcc335a50ed291a760995ad0f6e3c3adb0d87f8bb57e5946d05d771c834"
+      "sha256": "bad52ac413460da62faa5b51dff3b3a23cc4ead923bfc9e120ee17f99165228e"
     },
     {
       "path": "config/design-system.lock.json",
@@ -70,11 +70,11 @@
     },
     {
       "path": "README.md",
-      "sha256": "58f88baebb615d95ddd1f4b21379aa9535acbf55ae0a904fd90c9d58469c6b0f"
+      "sha256": "c4f0b6b8c8fc9da92a507d4567d4e061822578c9ac35fbbc352d745560f1e0d4"
     },
     {
       "path": "run.sh",
-      "sha256": "f1e70ded2fedaaeba23f9b724174a02c0fac5924c351b200a657b50ec5f3f6ed"
+      "sha256": "47550732be41ee5f16208d7f1d109141275d49fd770bd8e738f2d0d85c5d3703"
     },
     {
       "path": "scripts/direct-kanban-stdio.mjs",
@@ -106,7 +106,7 @@
     },
     {
       "path": "server/agent-kanban-sync.mjs",
-      "sha256": "0b86b4f2eb9910da63360da3342e871aad4aee311b8c67575566e5f6dc0df82e"
+      "sha256": "86f02ef010b4037038c5b4c5e79b90529a7c5e46e0291a1462f0b4d9fcd12f68"
     },
     {
       "path": "server/build-evidence.mjs",
@@ -198,7 +198,7 @@
     },
     {
       "path": "server/index.mjs",
-      "sha256": "47693c955ba360e7c0e5a98936127a61e3f025d88af270e0416cd955d505d81c"
+      "sha256": "e511402199c5272ddea0639976f1dbdc2b2bc1d83ec8df1d11d01a223d029d63"
     },
     {
       "path": "server/ingress.mjs",
@@ -374,7 +374,7 @@
     },
     {
       "path": "tests/agent-kanban-sync.test.mjs",
-      "sha256": "0370075b24ab6c1a34fab482ab49a6b336531df339487ba63f86834cc955d64f"
+      "sha256": "fd333cb2975c01eec357f602d7242f49c8b6864d55e720337e78c1b02db6e44d"
     },
     {
       "path": "tests/build-architecture.test.mjs",

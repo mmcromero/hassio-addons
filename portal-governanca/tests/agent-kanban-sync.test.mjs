@@ -11,7 +11,7 @@ const event=(overrides={})=>({
  projectId:"demo",taskId:"issue-42",...overrides
 });
 function fixture({columns=[{id:"TODO",name:"A fazer"},{id:"DOING",name:"Em execução"},{id:"DONE",name:"Concluído"}],
- items=[{id:"ITEM-42",kind:"issue",number:42,columnId:"TODO"}],moveStatus="confirmed"}={}){
+ items=[{id:"ITEM-42",kind:"issue",number:42,columnId:"TODO"}],moveStatus="confirmed",addIssueStatus="confirmed"}={}){
  const board={id:"BOARD",columns,items};
  const state={version:1,repoId:"REPO",operations:{}};
  const eventJournal={lock:async(repo,task)=>task(state,async()=>{})};
@@ -19,6 +19,12 @@ function fixture({columns=[{id:"TODO",name:"A fazer"},{id:"DOING",name:"Em execu
  const domain={dispatch:vi.fn(async(scope,operation,args)=>{
   calls.push({scope,operation,args});
   if(operation==="get_board")return {status:"confirmed",board:structuredClone(board)};
+  if(operation==="add_issue"){
+   if(["confirmed","already_present"].includes(addIssueStatus)&&
+      !board.items.some(item=>item?.kind==="issue"&&item.number===args.issueNumber))
+    board.items.push({id:"ITEM-"+args.issueNumber,kind:"issue",number:args.issueNumber,columnId:"TODO"});
+   return {status:addIssueStatus,reason:addIssueStatus==="blocked"?"ISSUE_ADD_BLOCKED":undefined};
+  }
   if(operation==="move"){
    if(moveStatus==="confirmed")board.items.find(x=>x.id===args.itemId).columnId=args.columnId;
    return {status:moveStatus,reason:moveStatus==="blocked"?"ITEM_CONFLICT":undefined};
@@ -26,7 +32,9 @@ function fixture({columns=[{id:"TODO",name:"A fazer"},{id:"DOING",name:"Em execu
   throw Error("unexpected operation");
  })};
  const discoverProjects=vi.fn(async()=>({projects:[{id:"demo",repositories:[{fullName:"mmcromero/demo",nodeId:"REPO"}]}]}));
- return {sync:createAgentKanbanSync({discoverProjects,domain,eventJournal}),board,calls,domain,discoverProjects,state};
+ return {sync:createAgentKanbanSync({
+  allowedTargets:[{projectId:"demo",repository:"mmcromero/demo"}],discoverProjects,domain,eventJournal
+ }),board,calls,domain,discoverProjects,state};
 }
 
 it("maps owner-authored issue start and completion to fresh canonical column IDs",async()=>{
@@ -43,6 +51,51 @@ it("maps owner-authored issue start and completion to fresh canonical column IDs
  });
  expect(done).toMatchObject({status:"confirmed",columnId:"DONE"});
  expect(f.board.items[0].columnId).toBe("DONE");
+});
+
+it("rejects empty or duplicate allowlists at construction",()=>{
+ const dependencies={
+  discoverProjects:async()=>({projects:[]}),
+  domain:{dispatch:async()=>({status:"blocked"})},
+  eventJournal:{lock:async()=>{}}
+ };
+ expect(()=>createAgentKanbanSync({...dependencies,allowedTargets:[]}))
+  .toThrow("AGENT_KANBAN_SYNC_TARGETS_INVALID");
+ expect(()=>createAgentKanbanSync({...dependencies,allowedTargets:[
+  {projectId:"demo",repository:"mmcromero/demo"},
+  {projectId:"demo",repository:"mmcromero/demo"}
+ ]})).toThrow("AGENT_KANBAN_SYNC_TARGETS_INVALID");
+});
+
+it("skips projects and repositories outside the explicit allowlist before discovery",async()=>{
+ const f=fixture();
+ const project=await f.sync.sync({event:event({projectId:"other"}),source:validateAgentEventSource(source())});
+ expect(project.reason).toBe("PROJECT_REPOSITORY_NOT_ALLOWLISTED");
+ const repository=await f.sync.sync({
+  event:event(),source:validateAgentEventSource(source({
+   repository:"mmcromero/other",issueUrl:"https://github.com/mmcromero/other/issues/42"
+  }))
+ });
+ expect(repository.reason).toBe("PROJECT_REPOSITORY_NOT_ALLOWLISTED");
+ expect(f.discoverProjects).not.toHaveBeenCalled();
+ expect(f.calls).toHaveLength(0);
+});
+
+it("adds a missing Issue to the existing board before moving it",async()=>{
+ const f=fixture({items:[]});
+ const moved=await f.sync.sync({event:event(),source:validateAgentEventSource(source())});
+ expect(moved).toMatchObject({status:"confirmed",boardId:"BOARD",itemId:"ITEM-42",columnId:"DOING"});
+ expect(f.calls.map(call=>call.operation)).toEqual(["get_board","add_issue","get_board","move"]);
+ expect(f.board.items).toHaveLength(1);
+ expect(f.board.items[0].columnId).toBe("DOING");
+});
+
+it("leaves the event retryable when adding the Issue is indeterminate",async()=>{
+ const f=fixture({items:[],addIssueStatus:"indeterminate"});
+ const result=await f.sync.sync({event:event(),source:validateAgentEventSource(source())});
+ expect(result.status).toBe("indeterminate");
+ expect(f.state.kanbanEventCursor).toBeUndefined();
+ expect(f.calls.map(call=>call.operation)).toEqual(["get_board","add_issue"]);
 });
 
 it("does not mutate for non-issue task IDs, mismatched source issues, or non-owner comments",async()=>{

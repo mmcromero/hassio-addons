@@ -3,6 +3,19 @@ const ISSUE_TASK=/^issue-([1-9][0-9]*)$/;
 const exactKeys=(value,keys)=>value&&typeof value==="object"&&!Array.isArray(value)&&
  Object.keys(value).sort().join(",")===[...keys].sort().join(",");
 const normalize=value=>String(value||"").normalize("NFC").trim().toLocaleLowerCase("pt-BR");
+function normalizeTargets(values){
+ if(!Array.isArray(values)||values.length<1||values.length>50)throw Error("AGENT_KANBAN_SYNC_TARGETS_INVALID");
+ const targets=values.map(value=>{
+  if(!exactKeys(value,["projectId","repository"])||
+     typeof value.projectId!=="string"||!/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/.test(value.projectId)||
+     typeof value.repository!=="string"||!/^mmcromero\/[A-Za-z0-9_.-]{1,100}$/.test(value.repository))
+   throw Error("AGENT_KANBAN_SYNC_TARGETS_INVALID");
+  return {projectId:value.projectId,repository:value.repository};
+ });
+ if(new Set(targets.map(value=>JSON.stringify([value.projectId,value.repository]))).size!==targets.length)
+  throw Error("AGENT_KANBAN_SYNC_TARGETS_INVALID");
+ return targets;
+}
 const result=(status,reason,extra={})=>({status,...(reason?{reason}:{}),...extra});
 
 export function validateAgentEventSource(source){
@@ -30,9 +43,10 @@ export function validateAgentEventSource(source){
  * owner-authored issue comments, task_id issue-N matching the comment Issue,
  * a unique project/repository/board/card, and fresh canonical Status columns.
  */
-export function createAgentKanbanSync({discoverProjects,domain,eventJournal,now=Date.now,owner=OWNER}={}){
+export function createAgentKanbanSync({discoverProjects,domain,eventJournal,allowedTargets,now=Date.now,owner=OWNER}={}){
  if(typeof discoverProjects!=="function"||typeof domain?.dispatch!=="function"||
     typeof eventJournal?.lock!=="function")throw Error("AGENT_KANBAN_SYNC_CONFIGURATION");
+ const targets=normalizeTargets(allowedTargets);
  async function sync({event,source}={}){
   if(!event||!source)return result("skipped","SOURCE_CONTEXT_NOT_PROVIDED");
   if(!["inicio","conclusao"].includes(event.eventType))return result("skipped","EVENT_TYPE_NOT_MAPPED");
@@ -43,6 +57,8 @@ export function createAgentKanbanSync({discoverProjects,domain,eventJournal,now=
    return result("skipped","SOURCE_ISSUE_MISMATCH");
   if(String(source.authorLogin||"").toLowerCase()!==owner.toLowerCase()||source.authorAssociation!=="OWNER")
    return result("skipped","SOURCE_NOT_OWNER");
+  if(!targets.some(target=>target.projectId===event.projectId&&target.repository===source.repository))
+   return result("skipped","PROJECT_REPOSITORY_NOT_ALLOWLISTED");
   let discovery;
   try{discovery=await discoverProjects();}
   catch{return result("indeterminate","PROJECT_DISCOVERY_UNAVAILABLE");}
@@ -69,7 +85,7 @@ export function createAgentKanbanSync({discoverProjects,domain,eventJournal,now=
      return result("skipped","STALE_EVENT");
     const scope={
      actor:"agent-event-router",projectId:event.projectId,repository:source.repository,repositoryId,
-     expiresAt:now()+120000,operations:["get_board","move"]
+     expiresAt:now()+120000,operations:["get_board","add_issue","move"]
     };
     const boardResult=await domain.dispatch(scope,"get_board",{});
     if(boardResult?.status!=="confirmed"){
@@ -80,20 +96,56 @@ export function createAgentKanbanSync({discoverProjects,domain,eventJournal,now=
      await save();
      return blocked;
     }
-    const board=boardResult.board;
+    let board=boardResult.board;
     if(!board||typeof board.id!=="string"||!Array.isArray(board.columns)||!Array.isArray(board.items))
      return result("indeterminate","BOARD_RESPONSE_INVALID");
-    const columns=board.columns.filter(c=>normalize(c.name)===normalize(targetName));
-    if(columns.length!==1){
-     const blocked=result("blocked",columns.length?"STATUS_COLUMN_AMBIGUOUS":"STATUS_COLUMN_NOT_FOUND",{boardId:board.id});
+    let cards=board.items.filter(item=>item?.kind==="issue"&&item.number===issueNumber);
+    if(cards.length>1){
+     const blocked=result("blocked","ISSUE_CARD_AMBIGUOUS",{boardId:board.id});
      cursors[cursorKey]={commentTime,commentId:source.commentId,eventId:event.eventId,status:blocked.status};
      state.kanbanEventCursor=cursors;
      await save();
      return blocked;
     }
-    const cards=board.items.filter(item=>item?.kind==="issue"&&item.number===issueNumber);
-    if(cards.length!==1){
-     const blocked=result("blocked",cards.length?"ISSUE_CARD_AMBIGUOUS":"ISSUE_CARD_NOT_FOUND",{boardId:board.id});
+    if(cards.length===0){
+     const added=await domain.dispatch(scope,"add_issue",{
+      operationId:"agent-event-add-"+event.eventId,issueNumber
+     });
+     if(added?.status==="indeterminate")
+      return result("indeterminate",added.reason||"ISSUE_ADD_INDETERMINATE",{boardId:board.id});
+     if(!["confirmed","already_present"].includes(added?.status)){
+      const blocked=result("blocked",added?.reason||"ISSUE_ADD_NOT_CONFIRMED",{boardId:board.id});
+      cursors[cursorKey]={commentTime,commentId:source.commentId,eventId:event.eventId,status:blocked.status};
+      state.kanbanEventCursor=cursors;
+      await save();
+      return blocked;
+     }
+     const refreshed=await domain.dispatch(scope,"get_board",{});
+     if(refreshed?.status==="indeterminate")
+      return result("indeterminate",refreshed.reason||"BOARD_RECHECK_AFTER_ADD_INDETERMINATE",{boardId:board.id});
+     if(refreshed?.status!=="confirmed"||refreshed.board?.id!==board.id||
+        !Array.isArray(refreshed.board.columns)||!Array.isArray(refreshed.board.items)){
+      const blocked=result("blocked",refreshed?.reason||"BOARD_CHANGED_AFTER_ISSUE_ADD",{boardId:board.id});
+      cursors[cursorKey]={commentTime,commentId:source.commentId,eventId:event.eventId,status:blocked.status};
+      state.kanbanEventCursor=cursors;
+      await save();
+      return blocked;
+     }
+     board=refreshed.board;
+     cards=board.items.filter(item=>item?.kind==="issue"&&item.number===issueNumber);
+     if(cards.length===0)
+      return result("indeterminate","ISSUE_CARD_NOT_VISIBLE_AFTER_ADD",{boardId:board.id});
+     if(cards.length>1){
+      const blocked=result("blocked","ISSUE_CARD_AMBIGUOUS_AFTER_ADD",{boardId:board.id});
+      cursors[cursorKey]={commentTime,commentId:source.commentId,eventId:event.eventId,status:blocked.status};
+      state.kanbanEventCursor=cursors;
+      await save();
+      return blocked;
+     }
+    }
+    const columns=board.columns.filter(c=>normalize(c.name)===normalize(targetName));
+    if(columns.length!==1){
+     const blocked=result("blocked",columns.length?"STATUS_COLUMN_AMBIGUOUS":"STATUS_COLUMN_NOT_FOUND",{boardId:board.id});
      cursors[cursorKey]={commentTime,commentId:source.commentId,eventId:event.eventId,status:blocked.status};
      state.kanbanEventCursor=cursors;
      await save();

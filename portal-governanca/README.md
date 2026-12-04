@@ -1,6 +1,6 @@
 # Portal de Governança — add-on Home Assistant
 
-**Candidata:** 0.1.0-dev.110.
+**Candidata:** 0.1.0-dev.111.
 
 Add-on independente para Home Assistant OS, acessado exclusivamente pelo Ingress. Esta pasta é o pacote de distribuição gerado a partir do repositório-fonte mmcromero/portal-governanca; não é uma segunda fonte de código.
 
@@ -17,6 +17,7 @@ Add-on independente para Home Assistant OS, acessado exclusivamente pelo Ingress
 - A integração Supervisor usa exclusivamente hassio_api com hassio_role default e um bridge isolado que consulta slugs allowlisted por GET. Não usa manager/admin, homeassistant_api, Docker API, host network ou portas públicas.
 - O token Supervisor permanece isolado no processo bridge; o processo Node principal não recebe SUPERVISOR_TOKEN, HASSIO_TOKEN ou SUPERVISOR_API.
 - Integração n8n é somente leitura e não executa nem ativa workflows.
+- Sincronização evento→card permanece opt-in e exige allowlist explícita de pares `projectId + repository`; padrão vazio/fail-closed. Eventos owner-authored podem incluir a Issue no quadro existente quando ausente e então mover o card; não criam quadros nem colunas.
 - O health check local /healthz não retorna configuração nem credenciais.
 
 ## Histórico dos projetos

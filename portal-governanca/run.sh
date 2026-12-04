@@ -72,6 +72,7 @@ KANBAN_MCP_ENABLED="$(jq -r '.kanban_mcp_enabled == true' "$OPTIONS_FILE")"
 KANBAN_MCP_ALLOW_N8N="$(jq -r '.kanban_mcp_allow_n8n == true' "$OPTIONS_FILE")"
 KANBAN_G6_MCP_ENABLED="$(jq -r '.kanban_g6_mcp_enabled == true' "$OPTIONS_FILE")"
 KANBAN_EVENT_SYNC_ENABLED="$(jq -r '.kanban_event_sync_enabled == true' "$OPTIONS_FILE")"
+KANBAN_EVENT_SYNC_TARGETS="$(jq -r '.kanban_event_sync_targets // "[]"' "$OPTIONS_FILE")"
 KANBAN_EVENT_SYNC_JOURNAL_DIR="/data/kanban-event-sync-journal"
 KANBAN_EVENT_SYNC_AGENT_JOURNAL_DIR="/data/kanban-event-sync-operations"
 if [ "$KANBAN_EVENT_SYNC_ENABLED" = true ]; then
@@ -240,6 +241,7 @@ exec su-exec portal:portal env -i \
   PORTAL_KANBAN_G6_CREDENTIAL_DIRECTORY="$KANBAN_G6_CREDENTIAL_DIRECTORY" \
   PORTAL_KANBAN_G6_JOURNAL_DIR="$KANBAN_G6_JOURNAL_DIR" \
   PORTAL_KANBAN_EVENT_SYNC_ENABLED="$KANBAN_EVENT_SYNC_ENABLED" \
+  PORTAL_KANBAN_EVENT_SYNC_TARGETS="$KANBAN_EVENT_SYNC_TARGETS" \
   PORTAL_KANBAN_EVENT_SYNC_JOURNAL_DIR="$KANBAN_EVENT_SYNC_JOURNAL_DIR" \
   PORTAL_KANBAN_EVENT_SYNC_AGENT_JOURNAL_DIR="$KANBAN_EVENT_SYNC_AGENT_JOURNAL_DIR" \
   node /app/server/index.mjs
