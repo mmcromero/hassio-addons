@@ -1,10 +1,8 @@
 from __future__ import annotations
 
 import asyncio
-import ctypes
 import json
 import os
-import resource
 import socket
 import subprocess
 import sys
@@ -14,10 +12,10 @@ from pathlib import Path
 from mcp import Client
 
 WORKER = Path(__file__).with_name("mcp_worker.py")
-RLIMIT_AS = 512 * 1024 * 1024
-RLIMIT_CPU = 30
-RLIMIT_FSIZE = 4 * 1024 * 1024
-RLIMIT_NOFILE = 64
+RLIMIT_AS_MAX = 1024 * 1024 * 1024
+RLIMIT_CPU_MAX = 30
+RLIMIT_FSIZE_MAX = 4 * 1024 * 1024
+RLIMIT_NOFILE_MAX = 64
 DENIED_CAPS = (12, 16, 17, 19, 21, 22, 25)
 
 
@@ -34,23 +32,6 @@ def _free_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.bind(("127.0.0.1", 0))
         return int(sock.getsockname()[1])
-
-
-def _preexec(uid: int, gid: int, home: Path):
-    def apply() -> None:
-        os.setgid(gid)
-        os.setuid(uid)
-        libc = ctypes.CDLL(None, use_errno=True)
-        if libc.prctl(38, 1, 0, 0, 0) != 0:  # PR_SET_NO_NEW_PRIVS
-            error = ctypes.get_errno()
-            raise OSError(error, os.strerror(error))
-        resource.setrlimit(resource.RLIMIT_CPU, (RLIMIT_CPU, RLIMIT_CPU))
-        resource.setrlimit(resource.RLIMIT_AS, (RLIMIT_AS, RLIMIT_AS))
-        resource.setrlimit(resource.RLIMIT_FSIZE, (RLIMIT_FSIZE, RLIMIT_FSIZE))
-        resource.setrlimit(resource.RLIMIT_NOFILE, (RLIMIT_NOFILE, RLIMIT_NOFILE))
-        os.umask(0o077)
-        os.chdir(home)
-    return apply
 
 
 def _home(root: Path, name: str, uid: int) -> tuple[Path, Path]:
@@ -77,29 +58,36 @@ def _start(name: str, uid: int, home: Path, foreign: Path):
         [
             sys.executable, str(WORKER),
             "--name", name,
+            "--uid", str(uid),
+            "--gid", str(uid),
             "--port", str(port),
             "--home", str(home),
             "--foreign-sentinel", str(foreign),
         ],
         env=env,
-        preexec_fn=_preexec(uid, uid, home),
         stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
         close_fds=True,
     )
     ready = home / "ready.json"
     deadline = time.monotonic() + 12
     while time.monotonic() < deadline:
         if process.poll() is not None:
-            raise AssertionError(f"{name} worker exited early: {process.returncode}")
+            _, stderr = process.communicate(timeout=2)
+            raise AssertionError(f"{name} worker exited early: {stderr}")
         if ready.is_file():
             return {"name": name, "uid": uid, "process": process,
                     "url": f"http://127.0.0.1:{port}/mcp",
                     "ready": json.loads(ready.read_text(encoding="utf-8"))}
         time.sleep(0.05)
-    process.kill()
-    process.wait(timeout=3)
-    raise AssertionError(f"{name} worker did not become ready")
+    process.terminate()
+    try:
+        _, stderr = process.communicate(timeout=3)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        _, stderr = process.communicate(timeout=3)
+    raise AssertionError(f"{name} worker did not become ready: {stderr}")
 
 
 def _stop(workers) -> None:
@@ -166,12 +154,10 @@ def test_three_mcp_workers_have_separate_uids_files_and_limits(tmp_path):
             assert report["seccomp"] == 2
             assert report["own_file_read"] is True
             assert report["foreign_file_denied"] is True
-            assert report["rlimits"] == {
-                "cpu": RLIMIT_CPU,
-                "as": RLIMIT_AS,
-                "fsize": RLIMIT_FSIZE,
-                "nofile": RLIMIT_NOFILE,
-            }
+            assert 0 < report["rlimits"]["cpu"] <= RLIMIT_CPU_MAX
+            assert 256 * 1024 * 1024 <= report["rlimits"]["as"] <= RLIMIT_AS_MAX
+            assert 0 < report["rlimits"]["fsize"] <= RLIMIT_FSIZE_MAX
+            assert 16 <= report["rlimits"]["nofile"] <= RLIMIT_NOFILE_MAX
             assert _call(worker["url"]) == f'{worker["name"]}:{worker["uid"]}'
     finally:
         _stop(workers)

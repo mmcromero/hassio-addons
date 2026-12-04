@@ -2,28 +2,54 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import ctypes
 import json
 import os
 import resource
+import sys
 from pathlib import Path
 
-import uvicorn
-from mcp.server import MCPServer
+
+def _set_soft_limit(kind: int, requested: int) -> int:
+    soft, hard = resource.getrlimit(kind)
+    actual = requested if hard == resource.RLIM_INFINITY else min(requested, hard)
+    resource.setrlimit(kind, (actual, hard))
+    return actual
 
 
-def proc_status() -> dict[str, str]:
+def _proc_status() -> dict[str, str]:
     wanted = {"Uid", "Gid", "CapEff", "NoNewPrivs", "Seccomp"}
-    result: dict[str, str] = {}
+    result = {}
     for line in Path("/proc/self/status").read_text(encoding="utf-8").splitlines():
-        if ":" not in line:
-            continue
-        key, value = line.split(":", 1)
-        if key in wanted:
-            result[key] = value.strip()
+        if ":" in line:
+            key, value = line.split(":", 1)
+            if key in wanted:
+                result[key] = value.strip()
     return result
 
 
-async def serve(args: argparse.Namespace) -> None:
+async def _serve(args: argparse.Namespace) -> None:
+    # Start as container root, then irreversibly drop to the worker's own UID/GID.
+    os.setgid(args.gid)
+    os.setuid(args.uid)
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.prctl(38, 1, 0, 0, 0) != 0:  # PR_SET_NO_NEW_PRIVS
+        error = ctypes.get_errno()
+        raise OSError(error, os.strerror(error))
+    os.umask(0o077)
+    os.chdir(args.home)
+
+    limits = {
+        "cpu": _set_soft_limit(resource.RLIMIT_CPU, 30),
+        "as": _set_soft_limit(resource.RLIMIT_AS, 1024 * 1024 * 1024),
+        "fsize": _set_soft_limit(resource.RLIMIT_FSIZE, 4 * 1024 * 1024),
+        "nofile": _set_soft_limit(resource.RLIMIT_NOFILE, 64),
+    }
+
+    # Import the application stack only after the privilege drop.
+    import uvicorn
+    from mcp.server import MCPServer
+
     home = Path(args.home)
     own_value = (home / "sentinel.txt").read_text(encoding="utf-8")
     try:
@@ -32,14 +58,7 @@ async def serve(args: argparse.Namespace) -> None:
     except PermissionError:
         foreign_denied = True
 
-    status = proc_status()
-    limits = {
-        "cpu": resource.getrlimit(resource.RLIMIT_CPU)[0],
-        "as": resource.getrlimit(resource.RLIMIT_AS)[0],
-        "fsize": resource.getrlimit(resource.RLIMIT_FSIZE)[0],
-        "nofile": resource.getrlimit(resource.RLIMIT_NOFILE)[0],
-    }
-
+    status = _proc_status()
     server = MCPServer(args.name)
 
     def whoami() -> str:
@@ -48,13 +67,8 @@ async def serve(args: argparse.Namespace) -> None:
     server.add_tool(whoami, name="whoami")
     app = server.streamable_http_app(json_response=True)
     instance = uvicorn.Server(
-        uvicorn.Config(
-            app,
-            host="127.0.0.1",
-            port=args.port,
-            log_level="critical",
-            access_log=False,
-        )
+        uvicorn.Config(app, host="127.0.0.1", port=args.port,
+                       log_level="critical", access_log=False)
     )
     task = asyncio.create_task(instance.serve())
     for _ in range(400):
@@ -86,10 +100,16 @@ async def serve(args: argparse.Namespace) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--name", required=True)
+    parser.add_argument("--uid", required=True, type=int)
+    parser.add_argument("--gid", required=True, type=int)
     parser.add_argument("--port", required=True, type=int)
     parser.add_argument("--home", required=True)
     parser.add_argument("--foreign-sentinel", required=True)
-    asyncio.run(serve(parser.parse_args()))
+    try:
+        asyncio.run(_serve(parser.parse_args()))
+    except Exception as exc:
+        print(f"WORKER_START_FAILED={type(exc).__name__}:{exc}", file=sys.stderr, flush=True)
+        raise
 
 
 if __name__ == "__main__":

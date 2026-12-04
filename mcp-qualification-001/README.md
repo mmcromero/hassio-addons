@@ -1,4 +1,4 @@
-# MCP Qualification 001 — temporário (test.4)
+# MCP Qualification 001 — temporário (test.5)
 
 Uso exclusivo da Issue #18. Não é add-on de produção.
 
