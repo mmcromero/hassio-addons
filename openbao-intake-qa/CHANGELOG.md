@@ -1,3 +1,8 @@
+# 0.1.0-test.11
+- Preserva separadamente os pins legados: n8n fixture `fixture-21` e consumidor direto `poc-kanban-mcp-001`.
+- Inclui regressões para ambos os construtores legados; mantém targets universais apenas pela configuração explícita.
+- Fonte: `portal-governanca@2ccd62d94de4a19d872b7b8ab17a7415fdefd4f9`.
+
 # 0.1.0-test.10
 - Invalida explicitamente as camadas de build anteriores usando BUILD_VERSION para garantir cópia da fonte atual.
 - Adiciona preflight ARM64 para confirmar que o construtor legado rejeita projeto diferente do piloto #21.

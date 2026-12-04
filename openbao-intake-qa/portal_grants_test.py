@@ -45,6 +45,12 @@ class PortalGrantsTests(unittest.TestCase):
    with self.assertRaises(ValueError):
     PortalGrants(Path(tmp),"wrong",lambda _meta:True,consumer="portal-direct")
 
+ def test_legacy_n8n_fixture_project_remains_pinned(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   PortalGrants(Path(tmp),"fixture-21",lambda _meta:True,consumer="n8n")
+   with self.assertRaises(ValueError):
+    PortalGrants(Path(tmp),"wrong",lambda _meta:True,consumer="n8n")
+
  def test_invalid_targets_rejected(self):
   with tempfile.TemporaryDirectory() as tmp:
    with self.assertRaises(ValueError):PortalGrants(Path(tmp),None,lambda _meta:True,consumer="portal-direct",targets=[dict(TARGETS[0],repository_id="wrong/node")])
