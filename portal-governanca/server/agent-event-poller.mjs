@@ -24,7 +24,9 @@ const eventReceipt=(payload,source,outcome)=>{
   ...(Number.isSafeInteger(sync?.boardNumber)?{boardNumber:sync.boardNumber}:{}),
   ...(Number.isSafeInteger(sync?.candidateCount)?{candidateCount:sync.candidateCount}:{}),
   ...(typeof sync?.boardErrorCode==="string"?{boardErrorCode:sync.boardErrorCode}:{}),
-  ...(Number.isSafeInteger(sync?.boardErrorStatus)?{boardErrorStatus:sync.boardErrorStatus}:{})
+  ...(Number.isSafeInteger(sync?.boardErrorStatus)?{boardErrorStatus:sync.boardErrorStatus}:{}),
+  ...(sync?.cursorDiagnostics&&typeof sync.cursorDiagnostics==="object"&&!Array.isArray(sync.cursorDiagnostics)?
+   {cursorDiagnostics:sync.cursorDiagnostics}:{})
  };
 };
 export function createAgentEventPoller({github,targets,processEvent,journal,intervalMs=60_000,now=()=>new Date(),log=()=>{}}={}){

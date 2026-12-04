@@ -151,6 +151,26 @@ describe("movimentação automática de eventos de agentes",()=>{
   }]});
  });
 
+ it("propaga o diagnóstico do cursor stale no recibo do poller",async()=>{
+  const cursorDiagnostics={
+   previous:{commentTime:"2026-12-04T08:01:00.000Z",commentId:78,
+    eventId:"22222222-3333-4444-8555-666666666666",status:"blocked"},
+   incoming:{commentTime:"2026-12-04T08:00:00.000Z",commentId:77,
+    eventId:"11111111-2222-4333-8444-555555555555"},
+   deltaMs:-60_000
+  };
+  const github={getRecentAgentComments:vi.fn(async()=>({
+   checkedAt:"2026-12-04T08:02:00.000Z",events:[commentEvent()],eventCount:1,warnings:[]
+  }))};
+  const poller=createAgentEventPoller({github,targets:[{projectId:"portal-governanca",repository:repo}],
+   processEvent:async()=>({status:"recorded",kanbanSync:{status:"skipped",reason:"STALE_EVENT",cursorDiagnostics}}),
+   journal,now:()=>new Date("2026-12-04T08:02:00.000Z")});
+  const result=await poller.runOnce();
+  expect(result).toMatchObject({status:"ok",targets:[{eventReceipts:[{
+   kanbanSyncStatus:"skipped",kanbanSyncReason:"STALE_EVENT",cursorDiagnostics
+  }]}]});
+ });
+
  it("diagnostica quadro existente sem vínculo e não cria nem altera o GitHub",async()=>{
   const state={version:1,repoId:"REPO",operations:{}};
   let saved=0;

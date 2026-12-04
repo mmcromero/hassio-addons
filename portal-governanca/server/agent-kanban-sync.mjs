@@ -3,6 +3,10 @@ const ISSUE_TASK=/^issue-([1-9][0-9]*)$/;
 const exactKeys=(value,keys)=>value&&typeof value==="object"&&!Array.isArray(value)&&
  Object.keys(value).sort().join(",")===[...keys].sort().join(",");
 const normalize=value=>String(value||"").normalize("NFC").trim().toLocaleLowerCase("pt-BR");
+const toIsoTime=value=>{
+ const date=new Date(value);
+ return Number.isFinite(date.getTime())?date.toISOString():null;
+};
 function normalizeTargets(values){
  if(!Array.isArray(values)||values.length<1||values.length>50)throw Error("AGENT_KANBAN_SYNC_TARGETS_INVALID");
  const targets=values.map(value=>{
@@ -89,8 +93,24 @@ export function createAgentKanbanSync({getAuthorizedProjects,domain,eventJournal
     };
     if(previous&&Number.isFinite(previous.commentTime)&&
        (commentTime<previous.commentTime||
-        (commentTime===previous.commentTime&&source.commentId<=previous.commentId)))
-     return result("skipped","STALE_EVENT");
+        (commentTime===previous.commentTime&&source.commentId<=previous.commentId))){
+     return result("skipped","STALE_EVENT",{
+      cursorDiagnostics:{
+       previous:{
+        commentTime:toIsoTime(previous.commentTime),
+        commentId:Number.isSafeInteger(previous.commentId)?previous.commentId:null,
+        eventId:typeof previous.eventId==="string"?previous.eventId:null,
+        status:typeof previous.status==="string"?previous.status:null
+       },
+       incoming:{
+        commentTime:toIsoTime(commentTime),
+        commentId:source.commentId,
+        eventId:event.eventId
+       },
+       deltaMs:commentTime-previous.commentTime
+      }
+     });
+    }
     const scope={
      actor:"agent-event-router",projectId:event.projectId,repository:source.repository,repositoryId,
      expiresAt:now()+120000,operations:["get_board","add_issue","move"]

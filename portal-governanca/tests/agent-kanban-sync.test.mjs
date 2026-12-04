@@ -131,7 +131,20 @@ it("does not repeat a card already in target and ignores out-of-order events",as
   event:event({eventId:"22222222-3333-4444-8555-666666666666",eventType:"inicio"}),
   source:validateAgentEventSource(source({commentId:99,commentCreatedAt:"2026-12-04T07:59:00.000Z"}))
  });
- expect(stale.reason).toBe("STALE_EVENT");
+ expect(stale).toMatchObject({
+  status:"skipped",reason:"STALE_EVENT",
+  cursorDiagnostics:{
+   previous:{
+    commentTime:"2026-12-04T08:00:00.000Z",commentId:100,
+    eventId:"11111111-2222-4333-8444-555555555555",status:"already_in_target"
+   },
+   incoming:{
+    commentTime:"2026-12-04T07:59:00.000Z",commentId:99,
+    eventId:"22222222-3333-4444-8555-666666666666"
+   },
+   deltaMs:-60_000
+  }
+ });
  expect(f.calls.filter(x=>x.operation==="move")).toHaveLength(0);
 });
 

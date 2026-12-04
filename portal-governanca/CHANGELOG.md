@@ -1,8 +1,8 @@
-## 0.1.0-dev.126 — 04/12/2026
+## 0.1.0-dev.127 — 04/12/2026
 
-- Corrige o intake dos PATs G6 para reconciliar o inventário antes de qualquer reenvio: só envia quando confirma `empty`, reconhece `stored` mesmo sem permissão para novas gravações e interrompe quando o estado é `unavailable`.
-- Após preparar um perfil `unconfirmed`, relê o OpenBao antes de enviar; se a releitura falhar ou não confirmar `empty`, o formulário permanece bloqueado.
-- Preserva o valor do PAT fora do catálogo, das respostas e dos logs; falha de atualização visual não transforma armazenamento confirmado em falha.
+- Instrumenta recusas `STALE_EVENT` com cursor anterior, evento recebido e diferença temporal, sem alterar nem resetar o journal.
+- Propaga o diagnóstico no recibo do poller para permitir identificar a origem de um cursor futuro.
+- Adiciona testes de regressão para os campos de diagnóstico e sua propagação.
 
 ## 0.1.0-dev.125 — 04/12/2026
 
