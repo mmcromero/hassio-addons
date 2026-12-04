@@ -79,6 +79,7 @@ KANBAN_EVENT_SYNC_ENABLED="$(jq -r '.kanban_event_sync_enabled == true' "$OPTION
 KANBAN_EVENT_SYNC_TARGETS="$(jq -r '.kanban_event_sync_targets // "[]"' "$OPTIONS_FILE")"
 KANBAN_EVENT_SYNC_JOURNAL_DIR="/data/kanban-event-sync-journal"
 KANBAN_EVENT_SYNC_AGENT_JOURNAL_DIR="/data/kanban-event-sync-operations"
+AGENT_EVENT_POLL_JOURNAL_DIR="/data/agent-event-poll-journal"
 if [ "$KANBAN_EVENT_SYNC_ENABLED" = true ]; then
   prepare_private_directory() {
     local directory="$1"
@@ -88,7 +89,8 @@ if [ "$KANBAN_EVENT_SYNC_ENABLED" = true ]; then
     chmod 0700 "$directory" || return 1
   }
   if ! prepare_private_directory "$KANBAN_EVENT_SYNC_JOURNAL_DIR" || \
-     ! prepare_private_directory "$KANBAN_EVENT_SYNC_AGENT_JOURNAL_DIR"; then
+     ! prepare_private_directory "$KANBAN_EVENT_SYNC_AGENT_JOURNAL_DIR" || \
+     ! prepare_private_directory "$AGENT_EVENT_POLL_JOURNAL_DIR"; then
     echo "[WARN] Sincronização automática do Kanban desativada: journals privados indisponíveis" >&2
     KANBAN_EVENT_SYNC_ENABLED=false
   fi
@@ -248,4 +250,5 @@ exec su-exec portal:portal env -i \
   PORTAL_KANBAN_EVENT_SYNC_TARGETS="$KANBAN_EVENT_SYNC_TARGETS" \
   PORTAL_KANBAN_EVENT_SYNC_JOURNAL_DIR="$KANBAN_EVENT_SYNC_JOURNAL_DIR" \
   PORTAL_KANBAN_EVENT_SYNC_AGENT_JOURNAL_DIR="$KANBAN_EVENT_SYNC_AGENT_JOURNAL_DIR" \
+  PORTAL_AGENT_EVENT_POLL_JOURNAL_DIR="$AGENT_EVENT_POLL_JOURNAL_DIR" \
   node /app/server/index.mjs

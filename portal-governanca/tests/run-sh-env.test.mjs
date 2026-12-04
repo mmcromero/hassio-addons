@@ -39,4 +39,12 @@ describe("isolamento do ambiente do Portal e do bridge",()=>{
   expect(entrypoint).not.toContain('chmod 0777 /data');
  });
 
+
+ it("prepara o journal privado do poller de eventos",async()=>{
+  const entrypoint=await readFirst(["addon/run.sh","run.sh"]);
+  expect(entrypoint).toContain('AGENT_EVENT_POLL_JOURNAL_DIR="/data/agent-event-poll-journal"');
+  expect(entrypoint).toContain('! prepare_private_directory "$AGENT_EVENT_POLL_JOURNAL_DIR"');
+  expect(entrypoint).toContain('PORTAL_AGENT_EVENT_POLL_JOURNAL_DIR="$AGENT_EVENT_POLL_JOURNAL_DIR"');
+ });
+
 });

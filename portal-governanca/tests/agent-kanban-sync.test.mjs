@@ -31,16 +31,17 @@ function fixture({columns=[{id:"TODO",name:"A fazer"},{id:"DOING",name:"Em execu
   }
   throw Error("unexpected operation");
  })};
- const discoverProjects=vi.fn(async()=>({projects:[{id:"demo",repositories:[{fullName:"mmcromero/demo",nodeId:"REPO"}]}]}));
+ const getAuthorizedProjects=vi.fn(async targets=>({projects:[{id:"demo",repositories:[{fullName:"mmcromero/demo",nodeId:"REPO"}]}],scannedRepositories:targets.length}));
  return {sync:createAgentKanbanSync({
-  allowedTargets:[{projectId:"demo",repository:"mmcromero/demo"}],discoverProjects,domain,eventJournal
- }),board,calls,domain,discoverProjects,state};
+  allowedTargets:[{projectId:"demo",repository:"mmcromero/demo"}],getAuthorizedProjects,domain,eventJournal
+ }),board,calls,domain,getAuthorizedProjects,state};
 }
 
 it("maps owner-authored issue start and completion to fresh canonical column IDs",async()=>{
  const f=fixture();
  const started=await f.sync.sync({event:event(),source:validateAgentEventSource(source())});
  expect(started).toMatchObject({status:"confirmed",boardId:"BOARD",itemId:"ITEM-42",columnId:"DOING"});
+ expect(f.getAuthorizedProjects).toHaveBeenCalledWith([{projectId:"demo",repository:"mmcromero/demo"}]);
  expect(f.calls[1].args).toEqual({
   operationId:"agent-event-11111111-2222-4333-8444-555555555555",
   itemId:"ITEM-42",expectedColumnId:"TODO",columnId:"DOING"
@@ -55,7 +56,7 @@ it("maps owner-authored issue start and completion to fresh canonical column IDs
 
 it("rejects empty or duplicate allowlists at construction",()=>{
  const dependencies={
-  discoverProjects:async()=>({projects:[]}),
+  getAuthorizedProjects:async()=>({projects:[]}),
   domain:{dispatch:async()=>({status:"blocked"})},
   eventJournal:{lock:async()=>{}}
  };
@@ -77,7 +78,7 @@ it("skips projects and repositories outside the explicit allowlist before discov
   }))
  });
  expect(repository.reason).toBe("PROJECT_REPOSITORY_NOT_ALLOWLISTED");
- expect(f.discoverProjects).not.toHaveBeenCalled();
+ expect(f.getAuthorizedProjects).not.toHaveBeenCalled();
  expect(f.calls).toHaveLength(0);
 });
 

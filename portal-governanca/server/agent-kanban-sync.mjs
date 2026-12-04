@@ -43,8 +43,8 @@ export function validateAgentEventSource(source){
  * owner-authored issue comments, task_id issue-N matching the comment Issue,
  * a unique project/repository/board/card, and fresh canonical Status columns.
  */
-export function createAgentKanbanSync({discoverProjects,domain,eventJournal,allowedTargets,now=Date.now,owner=OWNER}={}){
- if(typeof discoverProjects!=="function"||typeof domain?.dispatch!=="function"||
+export function createAgentKanbanSync({getAuthorizedProjects,domain,eventJournal,allowedTargets,now=Date.now,owner=OWNER}={}){
+ if(typeof getAuthorizedProjects!=="function"||typeof domain?.dispatch!=="function"||
     typeof eventJournal?.lock!=="function")throw Error("AGENT_KANBAN_SYNC_CONFIGURATION");
  const targets=normalizeTargets(allowedTargets);
  async function sync({event,source}={}){
@@ -60,11 +60,12 @@ export function createAgentKanbanSync({discoverProjects,domain,eventJournal,allo
    return result("skipped","SOURCE_NOT_OWNER");
   if(!targets.some(target=>target.projectId===event.projectId&&target.repository===source.repository))
    return result("skipped","PROJECT_REPOSITORY_NOT_ALLOWLISTED");
+  const target=targets.find(value=>value.projectId===event.projectId&&value.repository===source.repository);
   let discovery;
-  try{discovery=await discoverProjects();}
-  catch{return result("indeterminate","PROJECT_DISCOVERY_UNAVAILABLE");}
+  try{discovery=await getAuthorizedProjects([target]);}
+  catch(error){return result("indeterminate",error?.code||"PROJECT_DISCOVERY_UNAVAILABLE");}
   const projects=Array.isArray(discovery?.projects)?discovery.projects:[];
-  const project=projects.filter(p=>p?.id===event.projectId);
+  const project=projects.filter(p=>p?.id===target.projectId);
   if(project.length!==1)return result("blocked",project.length?"PROJECT_ID_AMBIGUOUS":"PROJECT_NOT_FOUND");
   const repositories=(Array.isArray(project[0].repositories)?project[0].repositories:[])
    .filter(r=>r?.fullName===source.repository&&typeof r.nodeId==="string"&&r.nodeId.length>0);

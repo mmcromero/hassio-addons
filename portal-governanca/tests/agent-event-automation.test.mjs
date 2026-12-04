@@ -92,8 +92,8 @@ describe("movimentação automática de eventos de agentes",()=>{
    if(operation==="move"){board.items[0].columnId=args.columnId;return{status:"confirmed"};}
    throw Error("unexpected operation "+operation);
   })};
-  const discoverProjects=async()=>({projects:[{id:"portal-governanca",repositories:[{fullName:repo,nodeId:"REPO"}]}]});
-  const sync=createAgentKanbanSync({allowedTargets:[{projectId:"portal-governanca",repository:repo}],discoverProjects,domain,eventJournal});
+  const getAuthorizedProjects=async targets=>({projects:[{id:"portal-governanca",repositories:[{fullName:repo,nodeId:"REPO"}]}],scannedRepositories:targets.length});
+  const sync=createAgentKanbanSync({allowedTargets:[{projectId:"portal-governanca",repository:repo}],getAuthorizedProjects,domain,eventJournal});
   const updated=await sync.sync({event:{eventId:"11111111-2222-4333-8444-555555555555",eventType:"atualizacao",projectId:"portal-governanca",taskId:"issue-17"},source:validateAgentEventSource(source())});
   expect(updated).toMatchObject({status:"confirmed",columnId:"DOING"});
   const blocked=await sync.sync({event:{eventId:"22222222-3333-4444-8555-666666666666",eventType:"impedimento",projectId:"portal-governanca",taskId:"issue-17"},source:validateAgentEventSource(source({commentId:78,commentCreatedAt:"2026-12-04T08:01:00.000Z"}))});

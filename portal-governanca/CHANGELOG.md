@@ -1,3 +1,9 @@
+## 0.1.0-dev.118 — 04/12/2026
+
+- Corrige a permissão do diário persistente do poller, preparando o diretório privado antes de iniciar o processo `portal`.
+- Restringe a resolução do projeto e do quadro ao repositório explicitamente autorizado.
+- Mantém a consulta de eventos direta ao GitHub, sem dependência do n8n.
+
 ## 0.1.0-dev.117 — 04/12/2026
 
 - Corrige a divergência entre fonte e pacote distribuído que fazia a suíte de automação de eventos falhar: o exportador passa a distribuir os módulos atuais do repositório, incluindo parser, poller, processador e sincronização Kanban.

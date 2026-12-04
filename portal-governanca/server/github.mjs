@@ -199,6 +199,49 @@ export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=
   }
   return{projects:[...projects.values()].sort((a,b)=>a.name.localeCompare(b.name,"pt-BR")),scannedRepositories:repos.length,warnings};
  }
+ async function getAuthorizedProjects(targets){
+  if(!token)throw new GitHubApiError("Integração GitHub ainda não configurada no servidor.",503,"GITHUB_NOT_CONFIGURED");
+  if(!Array.isArray(targets)||targets.length<1||targets.length>50)
+   throw new GitHubApiError("A lista de alvos autorizados é inválida.",400,"GITHUB_INVALID_AGENT_EVENT_REPOSITORIES");
+  const projectsById=new Map(),seenRepositories=new Set();
+  for(const target of targets){
+   const keys=target&&typeof target==="object"&&!Array.isArray(target)?Object.keys(target).sort().join(","):"";
+   if(keys!=="projectId,repository"||typeof target.projectId!=="string"||
+      !/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/.test(target.projectId)||
+      typeof target.repository!=="string"||!/^mmcromero\/[A-Za-z0-9_.-]{1,100}$/.test(target.repository))
+    throw new GitHubApiError("A lista de alvos autorizados é inválida.",400,"GITHUB_INVALID_AGENT_EVENT_REPOSITORIES");
+   const [owner,name,extra]=target.repository.split("/");
+   if(owner!==OWNER||!name||extra!==undefined||seenRepositories.has(target.repository))
+    throw new GitHubApiError("A lista de alvos autorizados contém referências duplicadas ou inválidas.",400,"GITHUB_INVALID_AGENT_EVENT_REPOSITORIES");
+   seenRepositories.add(target.repository);
+   const repositoryResult=await request("/repos/"+encodeURIComponent(owner)+"/"+encodeURIComponent(name));
+   const repository=repositoryResult.data;
+   if(repository?.full_name!==target.repository||repository?.owner?.login?.toLowerCase()!==OWNER||
+      typeof repository.node_id!=="string"||!repository.node_id||typeof repository.default_branch!=="string"||!repository.default_branch)
+    throw new GitHubApiError("O repositório autorizado não pôde ser confirmado.",409,"GITHUB_AGENT_REPOSITORY_UNCONFIRMED");
+   let marker;
+   try{
+    marker=await request("/repos/"+encodeURIComponent(owner)+"/"+encodeURIComponent(name)+"/contents/"+MARKER+"?ref="+encodeURIComponent(repository.default_branch));
+   }catch(error){
+    if(error.status===404)throw new GitHubApiError("O marcador do projeto não existe no repositório autorizado.",404,"GITHUB_AGENT_PROJECT_MARKER_NOT_FOUND");
+    throw error;
+   }
+   if(marker.data?.type!=="file"||typeof marker.data.content!=="string")
+    throw new GitHubApiError("O marcador do projeto não é um arquivo válido.",422,"GITHUB_INVALID_PROJECT_MANIFEST");
+   const project=parseManifest(marker.data.content,repository);
+   if(!project||project.id!==target.projectId)
+    throw new GitHubApiError("O marcador do repositório não corresponde ao projectId autorizado.",409,"GITHUB_AGENT_TARGET_MISMATCH");
+   let grouped=projectsById.get(project.id);
+   if(!grouped){
+    grouped={id:project.id,name:project.name,domain:project.domain,summary:project.summary,repositories:[]};
+    projectsById.set(project.id,grouped);
+   }else if(grouped.name!==project.name||grouped.domain!==project.domain||grouped.summary!==project.summary){
+    throw new GitHubApiError("Os marcadores do mesmo projeto apresentam metadados divergentes.",409,"GITHUB_AGENT_PROJECT_METADATA_CONFLICT");
+   }
+   grouped.repositories.push({fullName:target.repository,nodeId:repository.node_id,role:project.role});
+  }
+  return{projects:[...projectsById.values()],scannedRepositories:targets.length,warnings:[]};
+ }
  async function getRepositoryCatalog(){
   if(!token)throw new GitHubApiError("Integração GitHub ainda não configurada no servidor.",503,"GITHUB_NOT_CONFIGURED");
   const repos=await listOwnedRepositories();
@@ -524,5 +567,5 @@ export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=
   logCache("serve",{outcome:force?"FORCE":"MISS",durationMs:Date.now()-started});
   return refreshPortfolio();
  }
- return{getPortfolio,discoverProjects,getRepositoryCatalog,registerProject,quickRegisterProject,unregisterProject,getLatestIssues,getProjectOpenIssues,getRecentAgentComments,getProjectHistory};
+ return{getPortfolio,discoverProjects,getAuthorizedProjects,getRepositoryCatalog,registerProject,quickRegisterProject,unregisterProject,getLatestIssues,getProjectOpenIssues,getRecentAgentComments,getProjectHistory};
 }

@@ -385,3 +385,33 @@ describe("GitHub — resiliência de leitura e contexto completo",()=>{
   await expect(client.getProjectOpenIssues([repo("mmcromero/demo")])).rejects.toMatchObject({status:401});
  });
 });
+
+describe("resolução de projeto explicitamente autorizado",()=>{
+ it("consulta somente o repositório permitido e seu marcador",async()=>{
+  const manifest={schema_version:1,project:{id:"demo",name:"Demo",domain:"Produto",description:"Projeto demo"}};
+  const fetchImpl=vi.fn(async input=>{
+   const u=new URL(String(input));
+   if(u.pathname==="/repos/mmcromero/demo")return response({full_name:"mmcromero/demo",owner:{login:"mmcromero"},node_id:"REPO_NODE",default_branch:"main",private:true,archived:false});
+   if(u.pathname==="/repos/mmcromero/demo/contents/.portal-governanca.json")return response({type:"file",content:Buffer.from(JSON.stringify(manifest)).toString("base64")});
+   return response({message:"Not Found"},404);
+  });
+  const result=await createGitHubClient({token:"test-token",fetchImpl}).getAuthorizedProjects([{projectId:"demo",repository:"mmcromero/demo"}]);
+  expect(result.projects).toEqual([{id:"demo",name:"Demo",domain:"Produto",summary:"Projeto demo",repositories:[{fullName:"mmcromero/demo",nodeId:"REPO_NODE",role:"Repositório do projeto"}]}]);
+  expect(result.scannedRepositories).toBe(1);
+  expect(fetchImpl.mock.calls.map(([input])=>new URL(String(input)).pathname)).toEqual([
+   "/repos/mmcromero/demo","/repos/mmcromero/demo/contents/.portal-governanca.json"
+  ]);
+  expect(fetchImpl.mock.calls.some(([input])=>new URL(String(input)).pathname==="/user/repos")).toBe(false);
+ });
+ it("bloqueia um marcador que não corresponde ao projectId permitido",async()=>{
+  const manifest={schema_version:1,project:{id:"other",name:"Other",domain:"Produto",description:"Outro projeto"}};
+  const fetchImpl=vi.fn(async input=>{
+   const u=new URL(String(input));
+   if(u.pathname==="/repos/mmcromero/demo")return response({full_name:"mmcromero/demo",owner:{login:"mmcromero"},node_id:"REPO_NODE",default_branch:"main",private:true,archived:false});
+   if(u.pathname==="/repos/mmcromero/demo/contents/.portal-governanca.json")return response({type:"file",content:Buffer.from(JSON.stringify(manifest)).toString("base64")});
+   return response({message:"Not Found"},404);
+  });
+  await expect(createGitHubClient({token:"test-token",fetchImpl}).getAuthorizedProjects([{projectId:"demo",repository:"mmcromero/demo"}]))
+   .rejects.toMatchObject({code:"GITHUB_AGENT_TARGET_MISMATCH",status:409});
+ });
+});

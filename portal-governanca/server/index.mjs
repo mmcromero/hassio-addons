@@ -47,10 +47,10 @@ if(kanbanEventSyncEnabled){
  try{
   const allowedTargets=JSON.parse(process.env.PORTAL_KANBAN_EVENT_SYNC_TARGETS||"[]");
   kanbanEventSyncTargets=allowedTargets;
-  const eventDomain=projectKanban.agentDomain(createAgentJournal(process.env.PORTAL_KANBAN_EVENT_SYNC_AGENT_JOURNAL_DIR||"/data/kanban-event-sync-operations"));
+  const eventDomain=projectKanban.agentDomain(createAgentJournal(process.env.PORTAL_KANBAN_EVENT_SYNC_AGENT_JOURNAL_DIR||"/data/kanban-event-sync-operations"),{getAgentPortfolioOverride:()=>github.getAuthorizedProjects(allowedTargets)});
   kanbanEventSync=createAgentKanbanSync({
    allowedTargets,
-   discoverProjects:()=>github.discoverProjects(),
+   getAuthorizedProjects:targets=>github.getAuthorizedProjects(targets),
    domain:eventDomain,
    eventJournal:createAgentJournal(process.env.PORTAL_KANBAN_EVENT_SYNC_JOURNAL_DIR||"/data/kanban-event-sync-journal")
   });

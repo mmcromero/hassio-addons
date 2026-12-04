@@ -6,6 +6,7 @@ const STATUS = "Status";
 const arr = value => Array.isArray(value) ? value : [];
 const text = (value, max = 500) => typeof value === "string" ? value.slice(0, max) : "";
 const Q_PROJECTS = 'query($after:String){user(login:"' + OWNER + '"){projectsV2(first:50,after:$after){pageInfo{hasNextPage endCursor}nodes{id number title public closed url repositories(first:100){pageInfo{hasNextPage endCursor}nodes{id nameWithOwner}}}}}}';
+const Q_REPOSITORY_PROJECTS = 'query($owner:String!,$name:String!,$after:String){repository(owner:$owner,name:$name){id nameWithOwner projectsV2(first:50,after:$after){pageInfo{hasNextPage endCursor}nodes{id number title public closed url}}}}';
 const Q_PROJECT_REPOSITORIES = 'query($id:ID!,$after:String!){node(id:$id){... on ProjectV2{id repositories(first:100,after:$after){pageInfo{hasNextPage endCursor}nodes{id nameWithOwner}}}}}';
 const PROJECT_PAGE_LIMIT = 20;
 const REPOSITORY_PAGE_LIMIT = 20;
@@ -497,7 +498,7 @@ export function createProjectKanbanClient({ projectsToken = "", getProjectsToken
 
 
   // Strict agent-only view. No changes to the existing REST/Ingress contract.
-  function agentDomain(journal, {requireInitialAbsence = false} = {}) {
+  function agentDomain(journal, {requireInitialAbsence = false, getAgentPortfolioOverride = getAgentPortfolio} = {}) {
     const need = (ok, code) => { if (!ok) throw Object.assign(new Error(code), {guard:true, code}); };
     const paged = async (read, limit=100) => {
       const rows=[], cursors=new Set(); let after=null;
@@ -513,7 +514,7 @@ export function createProjectKanbanClient({ projectsToken = "", getProjectsToken
     };
     async function resolveScope(scope) {
       // Fresh marker discovery, never cached portfolio for grants.
-      const p=await resolveProject(scope.projectId,getAgentPortfolio);
+      const p=await resolveProject(scope.projectId,getAgentPortfolioOverride);
       const repo=p.repositories.find(r=>r.fullName===scope.repository);
       need(repo?.nodeId&&repo.nodeId===scope.repositoryId,"REPOSITORY_NOT_AUTHORIZED");
       const probe=await readGraphql('query($id:ID!){viewer{id login} node(id:$id){... on Repository{id nameWithOwner isPrivate isArchived owner{id login}}}}',{id:repo.nodeId});
@@ -523,10 +524,33 @@ export function createProjectKanbanClient({ projectsToken = "", getProjectsToken
       need(v?.login===OWNER&&v.id&&n?.id===repo.nodeId&&n.nameWithOwner===repo.fullName&&n.isPrivate===true&&n.isArchived===false&&n.owner?.login===OWNER&&n.owner.id===v.id,"REPOSITORY_IDENTITY_UNCONFIRMED");
       return {repository:repo.fullName,repoId:repo.nodeId,ownerId:v.id,projectId:p.id};
     }
-    async function readInventory() {
-      const i=await readProjects({includeClosed:true});
-      const complete=i.complete&&i.readable&&!i.errors.length&&new Set(i.boards.map(b=>b.id)).size===i.boards.length&&i.boards.every(b=>b.repositoriesComplete&&!b.errors.length&&typeof b.public==="boolean"&&typeof b.closed==="boolean"&&b.repositories.every(r=>r.nodeId));
-      return {boards:i.boards,complete};
+    async function readInventory(target) {
+      const [owner,name,extra]=String(target?.repository||"").split("/");
+      if(owner!==OWNER||!name||extra!==undefined||typeof target?.repoId!=="string"||!target.repoId)
+        return {boards:[],complete:false};
+      const boards=[],cursors=new Set();
+      let after=null,complete=true,readable=false;
+      for(let pageNumber=0;pageNumber<PROJECT_PAGE_LIMIT;pageNumber++){
+        const page=await readGraphql(Q_REPOSITORY_PROJECTS,{owner,name,after});
+        const repository=page.data?.repository,connection=repository?.projectsV2;
+        if(page.errors.length||repository?.id!==target.repoId||repository?.nameWithOwner!==target.repository||!Array.isArray(connection?.nodes))
+          return {boards,complete:false};
+        readable=true;
+        for(const item of connection.nodes){
+          if(!item||typeof item.id!=="string"||!item.id||!Number.isSafeInteger(item.number)||
+             typeof item.title!=="string"||typeof item.public!=="boolean"||
+             typeof item.closed!=="boolean"||typeof item.url!=="string"){
+            complete=false;continue;
+          }
+          boards.push({...item,repositories:[{nodeId:target.repoId,fullName:target.repository}],repositoriesComplete:true,errors:[]});
+        }
+        const next=nextPage(connection,cursors,PROJECT_PAGE_LIMIT);
+        if(next.done)
+          return {boards,complete:complete&&readable&&new Set(boards.map(b=>b.id)).size===boards.length};
+        if(next.invalid)return {boards,complete:false};
+        after=next.cursor;
+      }
+      return {boards,complete:false};
     }
     async function strictBoard(id,target,{allowUnlinked=false}={}) {
       const meta=(await graphql('query($id:ID!){node(id:$id){... on ProjectV2{id title public closed owner{... on User{id login}} repositories(first:100){nodes{id nameWithOwner} pageInfo{hasNextPage endCursor}}}}}',{id})).node;
