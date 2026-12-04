@@ -1,3 +1,13 @@
+# 0.1.65 — outbox SQLite durável e assinatura HMAC temporária
+
+- Cria um registro de outbox na mesma transação que persiste cada inbound elegível.
+- Vincula cada claim ao dispatchId correspondente. Inbound antigo sem outbox não entra na automação.
+- Retoma eventos pendentes após reinício e aplica retry com backoff. O SQLite é a fonte de verdade.
+- Envia ao Webhook somente evento, dispatchId, timestamp e assinatura HMAC temporária. Não envia o segredo mestre no header.
+- Valida a assinatura na Central por uma chamada autenticada com a credencial Instagram já existente no n8n.
+- Mantém modo Testes, allowlist/exclusões, janela de 24 horas, handoff, claim, ACK, idempotência e núcleo compartilhado.
+- Não altera workflows ou credenciais do WhatsApp, Meta, OAuth, NGINX ou publicação Editorial.
+
 # 0.1.64 — acionamento automático por evento
 
 - A Central notifica o n8n por Webhook interno autenticado somente após persistir uma nova mensagem válida do Meta. O aviso é genérico, sem conteúdo ou identificadores de clientes; reutiliza a credencial de ponte existente.

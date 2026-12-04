@@ -84,11 +84,22 @@ class HTTPContractTests(unittest.TestCase):
         return {"X-Instagram-Bridge-Secret": self.config["bridge_secret"],
                 "Content-Type": "application/json"}
 
+    def dispatch_id(self):
+        with server.database() as conn:
+            row = conn.execute("""SELECT dispatch_id FROM automation_outbox
+                ORDER BY created_at DESC LIMIT 1""").fetchone()
+        return row[0] if row else None
+
+    def claim(self):
+        dispatch_id = self.dispatch_id()
+        body = json.dumps({"dispatchId": dispatch_id}).encode()
+        return self.request("/bridge/claim", "POST", body, self.bridge_header())
+
     def test_get_routes_do_not_shadow_urlsplit(self):
         # Regression: v0.1.2 crashed every GET with UnboundLocalError on urlsplit.
         health_status, _, health_body = self.request("/health")
         self.assertEqual(health_status, 200)
-        self.assertEqual(json.loads(health_body)["version"], "0.1.64")
+        self.assertEqual(json.loads(health_body)["version"], "0.1.65")
         status, headers, body = self.request("/panel")
         self.assertEqual(status, 200)
         self.assertNotIn("WWW-Authenticate", headers)
@@ -270,7 +281,7 @@ class HTTPContractTests(unittest.TestCase):
                 "/oauth/meta/callback?" + probe_query, headers=public_headers)
         self.assertEqual(status, 200)
         self.assertIn(b"Teste aprovado", body)
-        self.assertIn(b"0.1.64", body)
+        self.assertIn(b"0.1.65", body)
         self.assertNotIn(nonce.encode("ascii"), body)
         # Missing browser cookie fails before any Meta request.
         with self.assertLogs(server.LOGGER, level="ERROR") as captured:
@@ -288,7 +299,7 @@ class HTTPContractTests(unittest.TestCase):
                     "/oauth/meta/callback?" + probe_query,
                     headers={**public_headers, **changes})
             self.assertEqual(status, 400)
-            self.assertIn(b"0.1.64", body)
+            self.assertIn(b"0.1.65", body)
 
     def test_meta_oauth_link_opens_in_new_tab(self):
         cfg = {
@@ -608,7 +619,7 @@ class HTTPContractTests(unittest.TestCase):
     def test_bridge_secret_required_for_claim(self):
         self.assertEqual(self.request("/bridge/claim", "POST")[0], 403)
         self.assertEqual(self.post_event()[0], 200)
-        status, _, data = self.request("/bridge/claim", "POST", headers=self.bridge_header())
+        status, _, data = self.claim()
         self.assertEqual(status, 200)
         message = json.loads(data)["message"]
         self.assertEqual(message["messageId"], "m1")
@@ -616,7 +627,8 @@ class HTTPContractTests(unittest.TestCase):
         self.assertTrue(server.within_messaging_window(message["messageAt"]))
 
     def test_bridge_wakeup_completion_requires_secret_and_current_dispatch(self):
-        dispatch_id = "d" * 32
+        self.assertEqual(self.post_event()[0], 200)
+        dispatch_id = self.dispatch_id()
         body = json.dumps({"dispatchId": dispatch_id}).encode()
         self.assertEqual(self.request("/bridge/wakeup/complete", "POST", body,
                                       {"Content-Type": "application/json"})[0], 403)
@@ -631,13 +643,56 @@ class HTTPContractTests(unittest.TestCase):
 
     def test_bridge_wakeup_completion_waits_for_live_claims(self):
         self.assertEqual(self.post_event()[0], 200)
-        self.assertIsNotNone(server.claim_message())
-        body = json.dumps({"dispatchId": "e" * 32}).encode()
+        dispatch_id = self.dispatch_id()
+        self.assertIsNotNone(server.claim_message(dispatch_id))
+        body = json.dumps({"dispatchId": dispatch_id}).encode()
         with patch.object(server.AUTOMATION_WAKEUP, "complete") as complete:
             status, _, raw = self.request("/bridge/wakeup/complete", "POST", body, self.bridge_header())
         self.assertEqual(status, 409)
         self.assertEqual(json.loads(raw), {"completed": False, "reason": "claims_active"})
         complete.assert_not_called()
+
+    def test_bridge_wakeup_verify_requires_existing_credential_and_valid_hmac(self):
+        self.assertEqual(self.post_event()[0], 200)
+        dispatch_id = self.dispatch_id()
+        timestamp = str(int(time.time()))
+        canonical = "instagram.inbound.available\n%s\n%s" % (dispatch_id, timestamp)
+        signature = hmac.new(self.config["bridge_secret"].encode(),
+                             canonical.encode(), hashlib.sha256).hexdigest()
+        payload = {"event":"instagram.inbound.available","dispatchId":dispatch_id,
+                   "timestamp":timestamp,"signature":signature}
+        body = json.dumps(payload).encode()
+        self.assertEqual(self.request("/bridge/wakeup/verify","POST",body,
+                         {"Content-Type":"application/json"})[0],403)
+        invalid = dict(payload, signature="0" * 64)
+        self.assertEqual(self.request("/bridge/wakeup/verify","POST",
+                         json.dumps(invalid).encode(),self.bridge_header())[0],403)
+        status, _, raw = self.request("/bridge/wakeup/verify","POST",body,self.bridge_header())
+        self.assertEqual(status,200)
+        self.assertEqual(json.loads(raw),{"valid":True})
+        old_timestamp = str(int(time.time()) - 301)
+        old_canonical = "instagram.inbound.available\n%s\n%s" % (dispatch_id, old_timestamp)
+        old_signature = hmac.new(self.config["bridge_secret"].encode(),
+                                 old_canonical.encode(), hashlib.sha256).hexdigest()
+        expired = dict(payload,timestamp=old_timestamp,signature=old_signature)
+        self.assertEqual(self.request("/bridge/wakeup/verify","POST",
+                         json.dumps(expired).encode(),self.bridge_header())[0],403)
+
+    def test_claim_cannot_process_inbound_without_outbox_dispatch(self):
+        old_at = server._utc_now().isoformat()
+        with server.database() as conn:
+            conn.execute("""INSERT INTO inbound
+                (recipient_id,sender_id,message_id,message_text,received_at,message_at,source)
+                VALUES(?,?,?,?,?,?, 'webhook')""",
+                ("business-1","12345678","old-no-outbox","old message",old_at,old_at))
+        self.assertEqual(self.post_event()[0],200)
+        dispatch_id = self.dispatch_id()
+        claimed = server.claim_message(dispatch_id)
+        self.assertEqual(claimed["messageId"],"m1")
+        with server.database() as conn:
+            old = conn.execute("""SELECT processed_at FROM inbound
+                WHERE message_id='old-no-outbox'""").fetchone()
+            self.assertEqual(old,(None,))
 
     def test_bridge_context_requires_secret(self):
         self.assertEqual(self.request("/bridge/context", "POST", b"{}",
@@ -651,7 +706,7 @@ class HTTPContractTests(unittest.TestCase):
 
     def test_decision_with_valid_claim_test_send_authorized(self):
         self.assertEqual(self.post_event()[0], 200)
-        status, _, raw = self.request("/bridge/claim", "POST", headers=self.bridge_header())
+        status, _, raw = self.claim()
         item = json.loads(raw)["message"]
         claim = {key: item[key] for key in ("accountId", "senderId", "messageId", "claimToken")}
         status, _, data = self.request("/bridge/decision", "POST", json.dumps(claim).encode(), self.bridge_header())
@@ -664,7 +719,7 @@ class HTTPContractTests(unittest.TestCase):
 
     def test_stage5_bridge_handoff_notice_http(self):
         self.assertEqual(self.post_event()[0], 200)
-        status, _, raw = self.request("/bridge/claim", "POST", headers=self.bridge_header())
+        status, _, raw = self.claim()
         self.assertEqual(status, 200)
         item = json.loads(raw)["message"]
         claim = {key: item[key] for key in ("accountId", "senderId", "messageId", "claimToken")}
@@ -689,7 +744,7 @@ class HTTPContractTests(unittest.TestCase):
 
     def test_stage3_bridge_handoff_requires_live_claim_when_supplied(self):
         self.assertEqual(self.post_event()[0], 200)
-        status, _, raw = self.request("/bridge/claim", "POST", headers=self.bridge_header())
+        status, _, raw = self.claim()
         self.assertEqual(status, 200)
         item = json.loads(raw)["message"]
         claim = {key: item[key] for key in ("accountId", "senderId", "messageId", "claimToken")}
@@ -700,7 +755,7 @@ class HTTPContractTests(unittest.TestCase):
 
     def test_bridge_context_returns_only_claimed_contact_turns(self):
         self.assertEqual(self.post_event()[0], 200)
-        status, _, raw = self.request("/bridge/claim", "POST", headers=self.bridge_header())
+        status, _, raw = self.claim()
         self.assertEqual(status, 200)
         item = json.loads(raw)["message"]
         claim = {key: item[key] for key in ("accountId", "senderId", "messageId", "claimToken")}
@@ -717,7 +772,7 @@ class HTTPContractTests(unittest.TestCase):
 
     def test_draft_endpoint_disabled_by_default(self):
         self.assertEqual(self.post_event()[0], 200)
-        status, _, raw = self.request("/bridge/claim", "POST", headers=self.bridge_header())
+        status, _, raw = self.claim()
         item = json.loads(raw)["message"]
         draft = {key: item[key] for key in ("accountId", "senderId", "messageId", "claimToken")}
         draft["draftText"] = "Olá, como posso ajudar?"

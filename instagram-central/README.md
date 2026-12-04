@@ -1,4 +1,6 @@
-# Central Instagram — 0.1.64 (acionamento por evento)
+# Central Instagram — 0.1.65 (outbox durável e assinatura HMAC)
+
+**Acionamento por evento (0.1.65):** cada inbound elegível cria um registro de outbox SQLite na mesma transação. O worker retoma eventos pendentes após reinício e aplica retry com backoff. Cada claim usa o dispatchId do evento; mensagens antigas sem outbox não entram na automação. O Webhook recebe apenas um evento genérico, um identificador de despacho, um timestamp e uma assinatura HMAC temporária. A Central valida a assinatura por uma chamada autenticada com a credencial Instagram já existente no n8n. O segredo mestre não é enviado no Webhook.
 
 **Voltar ao bot:** encerra a fila anterior da conversa sem enviar respostas retroativas. O histórico mostra quais mensagens foram encerradas sem resposta automática; somente um novo evento posterior à retomada pode entrar na fila. As demais guardas de atendimento permanecem. O operador não precisa apagar o histórico.
 

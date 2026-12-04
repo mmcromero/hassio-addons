@@ -33,20 +33,27 @@ class BuildSmoke(unittest.TestCase):
                 "message": {"mid": "test-1", "text": text}
             }]}]}).encode("utf-8")
 
+    def dispatch_id(self):
+        with server.database() as conn:
+            row = conn.execute("""SELECT dispatch_id FROM automation_outbox
+                ORDER BY created_at DESC LIMIT 1""").fetchone()
+        return row[0] if row else None
+
     def test_inbound_sqlite_schema_and_deduplication(self):
         body = self.sample()
         self.assertEqual(server.persist(body, "business-1"), 1)
         self.assertEqual(server.persist(body, "business-1"), 0)
         with server.database() as conn:
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM inbound").fetchone()[0], 1)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM automation_outbox").fetchone()[0], 1)
 
     def test_claim_decision_and_ack(self):
         self.assertEqual(server.persist(self.sample(), "business-1"), 1)
-        claimed = server.claim_message()
+        claimed = server.claim_message(self.dispatch_id())
         self.assertEqual(claimed["messageId"], "test-1")
         self.assertTrue(claimed["messageAt"])
         self.assertTrue(server.within_messaging_window(claimed["messageAt"]))
-        self.assertIsNone(server.claim_message())
+        self.assertIsNone(server.claim_message(self.dispatch_id()))
         keys = ("accountId", "senderId", "messageId", "claimToken")
         reference = {key: claimed[key] for key in keys}
         decision = server.evaluate_claim(reference)
@@ -56,10 +63,15 @@ class BuildSmoke(unittest.TestCase):
         self.assertTrue(decision["mayCallGemini"])
         self.assertTrue(server.acknowledge_message(reference))
         self.assertFalse(server.acknowledge_message(reference))
+        self.assertIsNone(server.claim_message(self.dispatch_id()))
+        with server.database() as conn:
+            state = conn.execute("SELECT state FROM automation_outbox WHERE dispatch_id=?",
+                                 (self.dispatch_id(),)).fetchone()
+        self.assertEqual(state, ("completed",))
 
     def test_free_text_reaches_shared_core(self):
         self.assertEqual(server.persist(self.sample("teste 2"), "business-1"), 1)
-        claimed = server.claim_message()
+        claimed = server.claim_message(self.dispatch_id())
         reference = {key: claimed[key] for key in ("accountId", "senderId", "messageId", "claimToken")}
         decision = server.evaluate_claim(reference)
         self.assertEqual(decision["action"], "auto")
@@ -73,7 +85,7 @@ class BuildSmoke(unittest.TestCase):
             "accountId": "business-1",
             "senderId": "12345678",
             "state": "human"}))
-        self.assertIsNone(server.claim_message())
+        self.assertIsNone(server.claim_message(self.dispatch_id()))
 
     def test_meta_signature_and_bridge_secret(self):
         body = self.sample()

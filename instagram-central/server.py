@@ -48,7 +48,7 @@ DB_PATH = DATA_DIR / "instagram.sqlite3"
 OPTIONS_PATH = Path(os.environ.get("INSTAGRAM_OPTIONS", "/data/options.json"))
 MAX_BODY = 256 * 1024
 LOGGER = logging.getLogger("instagram-central")
-APP_VERSION = "0.1.64"
+APP_VERSION = "0.1.65"
 HANDOFF_NOTICE = "Não consegui resolver sua solicitação agora. Vou encaminhar seu atendimento para uma pessoa da Umdoislab. Assim que possível, alguém entra em contato. 😊"
 HUMAN_OFFER_PROMPT = "Quer que eu encaminhe sua dúvida para um atendente? Responda SIM ou NÃO."
 _INBOX_LOCK = threading.Lock()
@@ -170,6 +170,7 @@ def _open_database():
     conn.execute("""CREATE TABLE IF NOT EXISTS human_offers (
       recipient_id TEXT NOT NULL, sender_id TEXT NOT NULL, message_id TEXT NOT NULL,
       created_at TEXT NOT NULL, PRIMARY KEY(recipient_id,sender_id))""")
+    automation_wakeup.ensure_schema(conn)
     return conn
 
 
@@ -247,8 +248,11 @@ def list_pending(limit=50, *, account_id=None):
              "receivedAt": r[4], "handoffState": r[5]} for r in rows]
 
 
-def claim_message(lease_seconds=120, *, account_id=None):
-    """Reserve a message only within the authorized recipient queue."""
+def claim_message(dispatch_id, lease_seconds=120, *, account_id=None):
+    """Reserve only the inbound message linked to this durable dispatch."""
+    if (not isinstance(dispatch_id, str) or
+            not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", dispatch_id)):
+        return None
     if account_id is None:
         account_id = primary_meta_id()
     now = _utc_now()
@@ -257,19 +261,19 @@ def claim_message(lease_seconds=120, *, account_id=None):
     token = secrets.token_urlsafe(32)
     with database() as conn:
         conn.execute("BEGIN IMMEDIATE")
-        rows = conn.execute("""SELECT i.recipient_id, i.sender_id, i.message_id,
-          i.message_text, i.received_at, i.message_at, COALESCE(h.state, 'bot')
-          FROM inbound i LEFT JOIN handoff h
-            ON i.recipient_id=h.recipient_id AND i.sender_id=h.sender_id
-          LEFT JOIN automation_policy ap ON ap.recipient_id=i.recipient_id
-          LEFT JOIN automation_contacts ex ON ex.recipient_id=i.recipient_id
-            AND ex.sender_id=i.sender_id AND ex.category='excluded'
-          LEFT JOIN automation_contacts te ON te.recipient_id=i.recipient_id
-            AND te.sender_id=i.sender_id AND te.category='test'
-          WHERE i.processed_at IS NULL AND i.source='webhook' AND i.recipient_id=?
-            AND COALESCE(h.state, 'bot')='bot' AND ex.sender_id IS NULL
-            AND (COALESCE(ap.mode,'tests')='all' OR te.sender_id IS NOT NULL)
-            AND (i.claim_until IS NULL OR i.claim_until <= ?)
+        row = conn.execute("""SELECT i.recipient_id,i.sender_id,i.message_id,
+              i.message_text,i.received_at,i.message_at,COALESCE(h.state,'bot'),
+              o.state,i.claim_until
+          FROM automation_outbox o
+          JOIN inbound i ON i.recipient_id=o.recipient_id
+            AND i.sender_id=o.sender_id AND i.message_id=o.message_id
+          LEFT JOIN handoff h ON h.recipient_id=i.recipient_id
+            AND h.sender_id=i.sender_id
+          WHERE o.dispatch_id=? AND o.state IN ('pending','sending','awaiting_ack','claimed')
+            AND i.processed_at IS NULL AND i.source='webhook' AND i.recipient_id=?
+            AND (i.claim_until IS NULL OR i.claim_until<=?)
+            AND (o.state!='claimed' OR o.lease_until IS NULL OR o.lease_until<=?
+                 OR i.claim_until IS NULL OR i.claim_until<=?)
             AND NOT EXISTS (SELECT 1 FROM inbound active
               WHERE active.recipient_id=i.recipient_id AND active.sender_id=i.sender_id
                 AND active.message_id<>i.message_id AND active.processed_at IS NULL
@@ -277,21 +281,55 @@ def claim_message(lease_seconds=120, *, account_id=None):
             AND i.message_at IS NOT NULL
             AND datetime(i.message_at)>=datetime(?)
             AND datetime(i.message_at)<=datetime(?)
-          ORDER BY i.received_at, i.rowid LIMIT 50""",
-          (account_id, now_iso, now_iso, (now-timedelta(hours=24)).isoformat(),
-           (now+timedelta(minutes=1)).isoformat())).fetchall()
-        row = next((candidate for candidate in rows
-                    if automation_policy.allowed(conn, candidate[0], candidate[1])
-                    and within_messaging_window(candidate[5], now)), None)
-        if row is None:
-            return None
-        conn.execute("""UPDATE inbound SET claim_token=?, claim_until=?
-          WHERE recipient_id=? AND sender_id=? AND message_id=? AND processed_at IS NULL""",
-          (token, until_iso, row[0], row[1], row[2]))
-    return {"channel": "instagram", "accountId": row[0], "senderId": row[1],
-            "messageId": row[2], "messageText": row[3], "receivedAt": row[4],
-            "messageAt": row[5], "handoffState": row[6],
-            "claimToken": token, "claimUntil": until_iso}
+          LIMIT 1""",
+          (dispatch_id,account_id,now_iso,now_iso,now_iso,now_iso,
+           (now-timedelta(hours=24)).isoformat(),
+           (now+timedelta(minutes=1)).isoformat())).fetchone()
+        if row is not None:
+            eligible = (row[6] == "bot" and
+                        automation_policy.allowed(conn,row[0],row[1]) and
+                        within_messaging_window(row[5],now))
+            if eligible:
+                cur = conn.execute("""UPDATE inbound SET claim_token=?,claim_until=?
+                    WHERE recipient_id=? AND sender_id=? AND message_id=?
+                      AND processed_at IS NULL AND (claim_until IS NULL OR claim_until<=?)""",
+                    (token,until_iso,row[0],row[1],row[2],now_iso))
+                if cur.rowcount == 1:
+                    conn.execute("""UPDATE automation_outbox SET state='claimed',
+                        lease_until=?,updated_at=? WHERE dispatch_id=?
+                        AND state NOT IN ('completed','ignored')""",
+                        (until_iso,now_iso,dispatch_id))
+                    return {"channel":"instagram","accountId":row[0],"senderId":row[1],
+                            "messageId":row[2],"messageText":row[3],"receivedAt":row[4],
+                            "messageAt":row[5],"handoffState":row[6],
+                            "claimToken":token,"claimUntil":until_iso}
+        pending = conn.execute("""SELECT o.state,i.processed_at,i.claim_until,
+                i.message_at,i.source,COALESCE(h.state,'bot'),o.recipient_id,o.sender_id
+            FROM automation_outbox o
+            LEFT JOIN inbound i ON i.recipient_id=o.recipient_id
+              AND i.sender_id=o.sender_id AND i.message_id=o.message_id
+            LEFT JOIN handoff h ON h.recipient_id=o.recipient_id
+              AND h.sender_id=o.sender_id
+            WHERE o.dispatch_id=?""",(dispatch_id,)).fetchone()
+        if pending and pending[0] not in ("completed","ignored"):
+            state,processed_at,claim_until,message_at,source,handoff_state,rid,sid = pending
+            active = None
+            if rid and sid:
+                active = conn.execute("""SELECT 1 FROM inbound
+                    WHERE recipient_id=? AND sender_id=? AND source='webhook'
+                      AND processed_at IS NULL AND claim_until>? LIMIT 1""",
+                    (rid,sid,now_iso)).fetchone()
+            if processed_at is not None:
+                conn.execute("""UPDATE automation_outbox SET state='completed',
+                    lease_until=NULL,last_error=NULL,completed_at=?,updated_at=?
+                    WHERE dispatch_id=?""",(now_iso,now_iso,dispatch_id))
+            elif active is None and (source != "webhook" or handoff_state != "bot" or
+                    not message_at or not within_messaging_window(message_at,now) or
+                    not automation_policy.allowed(conn,rid,sid)):
+                conn.execute("""UPDATE automation_outbox SET state='ignored',
+                    lease_until=NULL,last_error=NULL,completed_at=?,updated_at=?
+                    WHERE dispatch_id=?""",(now_iso,now_iso,dispatch_id))
+    return None
 
 
 def active_automation_claim_exists(account_id):
@@ -777,7 +815,7 @@ def webhook_message_times(payload, account_id):
 
 
 def persist(body, account_id=None):
-    """Route signed events by known recipient, never by caller-provided business_id."""
+    """Persist signed inbound data and its eligible dispatch in one transaction."""
     try:
         payload = json.loads(body)
     except (ValueError, UnicodeDecodeError):
@@ -822,6 +860,17 @@ def persist(body, account_id=None):
                       AND (inbound.message_at IS NULL OR
                            julianday(inbound.message_at)<=julianday(h.updated_at))""",
                     (rid, sid, mid))
+                eligible = conn.execute("""SELECT i.processed_at,i.message_at,
+                        COALESCE(h.state,'bot')
+                    FROM inbound i LEFT JOIN handoff h
+                      ON h.recipient_id=i.recipient_id AND h.sender_id=i.sender_id
+                    WHERE i.recipient_id=? AND i.sender_id=? AND i.message_id=?""",
+                    (rid,sid,mid)).fetchone()
+                if (eligible and eligible[0] is None and eligible[1] and
+                        eligible[2] == "bot" and
+                        within_messaging_window(eligible[1]) and
+                        automation_policy.allowed(conn,rid,sid)):
+                    automation_wakeup.enqueue(conn,rid,sid,mid)
     return inserted
 
 
@@ -2502,8 +2551,26 @@ class Handler(BaseHTTPRequestHandler):
             cfg = settings()
             if not bridge_authorized(self.headers, cfg):
                 return self.respond(403, {"error": "access denied"})
-            return self.respond(200, {"message": claim_message(account_id=primary_meta_id(cfg))})
-        if self.path in ("/bridge/handoff", "/bridge/ack", "/bridge/context", "/bridge/decision", "/bridge/draft", "/bridge/reply", "/bridge/wakeup/complete"):
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                return self.respond(400, {"error": "invalid length"})
+            if size <= 0 or size > 4096:
+                return self.respond(413, {"error": "size not allowed"})
+            try:
+                data = json.loads(self.rfile.read(size))
+            except (ValueError, UnicodeDecodeError):
+                return self.respond(400, {"error": "invalid JSON"})
+            dispatch_id = data.get("dispatchId") if isinstance(data, dict) else None
+            if (not isinstance(data, dict) or set(data) != {"dispatchId"} or
+                    not isinstance(dispatch_id, str) or
+                    not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", dispatch_id)):
+                return self.respond(422, {"error": "invalid dispatch"})
+            return self.respond(200, {"message": claim_message(
+                dispatch_id, account_id=primary_meta_id(cfg))})
+        if self.path in ("/bridge/handoff", "/bridge/ack", "/bridge/context", "/bridge/decision",
+                         "/bridge/draft", "/bridge/reply", "/bridge/wakeup/verify",
+                         "/bridge/wakeup/complete"):
             cfg = settings()
             if not bridge_authorized(self.headers, cfg):
                 return self.respond(403, {"error": "access denied"})
@@ -2517,6 +2584,10 @@ class Handler(BaseHTTPRequestHandler):
                 data = json.loads(self.rfile.read(size))
             except (ValueError, UnicodeDecodeError):
                 return self.respond(400, {"error": "invalid JSON"})
+            if self.path == "/bridge/wakeup/verify":
+                if not AUTOMATION_WAKEUP.verify(data, cfg):
+                    return self.respond(403, {"valid": False, "error": "invalid event signature"})
+                return self.respond(200, {"valid": True})
             if self.path == "/bridge/wakeup/complete":
                 dispatch_id = data.get("dispatchId") if isinstance(data, dict) else None
                 if (not isinstance(data, dict) or set(data) != {"dispatchId"} or
@@ -2526,7 +2597,7 @@ class Handler(BaseHTTPRequestHandler):
                 if active_automation_claim_exists(primary_meta_id(cfg)):
                     return self.respond(409, {"completed": False, "reason": "claims_active"})
                 if not AUTOMATION_WAKEUP.complete(dispatch_id):
-                    return self.respond(409, {"completed": False, "reason": "stale_dispatch"})
+                    return self.respond(409, {"completed": False, "reason": "dispatch_not_processed"})
                 return self.respond(200, {"completed": True})
             # The existing bridge_secret belongs to Umdoislab only.
             # Per-account bridge secrets are a future feature, not enabled here.
@@ -2643,7 +2714,7 @@ PUBLICATIONS = editorial_publishing.PublisherHub(
     meta_configuration_for_business, _meta_credential, editorial_store_for_business,
     publication_businesses, PUBLICATION_DELIVERY)
 HISTORY = editorial_history.HistoryHub(PUBLICATIONS)
-AUTOMATION_WAKEUP = automation_wakeup.AutomationWakeup(lambda: settings())
+AUTOMATION_WAKEUP = automation_wakeup.AutomationWakeup(lambda: settings(), database)
 
 
 if __name__ == "__main__":
