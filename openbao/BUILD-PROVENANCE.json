@@ -5,7 +5,7 @@
   "candidate": "0.1.0-test.34",
   "export_method": "Git Data API; exact addon-openbao package files exported to openbao/; unchanged blobs reused; only openbao/ changed",
   "validation": {
-    "status": "PENDING_SUPERVISOR_REBUILD",
+    "status": "PASS_BUILD_INSTALL",
     "architecture": "aarch64",
     "previous_installed_version": "0.1.0-test.32",
     "target_version": "0.1.0-test.34",
@@ -28,11 +28,31 @@
         "reason": "The isolated Docker build attempted to fetch Alpine v3.24 APK indexes/packages while build networking was disabled. The APK depot preparation route returned apk_depot_declaration_required because this candidate has no predeclared APK depot pin."
       }
     },
-    "supervisor_build": "PENDING — test.33 reached external_integration_test.py and failed because /unseal consumed the same CSRF nonce twice; test.34 moves the owner/origin/CSRF validation into one branch.",
-    "supervisor_update": "PENDING",
-    "dockerfile_tests": "PENDING — test.34 will run the complete Dockerfile test gates on Supervisor ARM64.",
-    "runtime_state": "0.1.0-test.32 remains installed and started; test.33 was not installed; test.34 not installed.",
-    "update_available": true
+    "supervisor_build": "PASS — Build 45c28620/aarch64-addon-openbao:0.1.0-test.34 done at 2026-12-05 01:56:43-03:00.",
+    "supervisor_update": "PASS — App successfully updated at 2026-12-05 01:56:46-03:00; version 0.1.0-test.34 started; update_available=false.",
+    "dockerfile_tests": "PASS — Supervisor completed all Dockerfile RUN gates: Python compilation and unit tests, owner-panel JavaScript test, owner ceremony, namespace-admin real test, external integration test (including sealed-state mTLS pairing and single-use CSRF unseal), and external identity mTLS test. Exact test count not exposed.",
+    "runtime_state": "0.1.0-test.34 installed and started. The prior test.32 remains the rollback baseline; test.33 was never installed.",
+    "update_available": false,
+    "observed_at": "2026-12-05T01:56:50-03:00",
+    "installed_version": "0.1.0-test.34",
+    "local_image": "45c28620/aarch64-addon-openbao:0.1.0-test.34",
+    "image_digest": "not exposed by the Supervisor evidence used for this local build",
+    "runtime_evidence": [
+      "OPENBAO_QA ARM64=PASS",
+      "OPENBAO_CREDENTIAL_ADMIN=READY",
+      "OWNER_RECOVERY_PANEL=READY",
+      "OWNER_BAO_IDENTITIES=READY",
+      "EXTERNAL_NAMESPACE=READY",
+      "EXTERNAL_PORTAL_ADMIN=LISTENING",
+      "OPENBAO_RUNTIME LOCAL_TLS_ONLY; manual bootstrap; no real secrets"
+    ],
+    "gates_preserved": {
+      "credential_qa_prepare": false,
+      "backup_schedule_enabled": false,
+      "central_metadata_writes_enabled": false,
+      "central_secret_writes_enabled": false
+    },
+    "browser_visual_verification": "PENDING — synthetic integration verifies rendered owner panel and mTLS pairing; the browser tab was not on the OpenBao ingress panel and direct add-on proxy returned 403. No authentication or network setting was weakened."
   },
   "security_review": {
     "baseline_candidate": "0.1.0-test.33",
@@ -43,7 +63,7 @@
       "The owner-only unseal endpoint checks the Home Assistant principal, Ingress origin, CSRF token, and content type exactly once before calling unseal_only.",
       "Interrupted pending custody-envelope promotion is recovered atomically before unseal; the existing bootstrap and authorization routes remain separate."
     ],
-    "tests": "Supervisor ARM64 test.33 attempt 1 failed on a wording-only assertion; attempt 2 reached external_integration_test.py and found duplicate CSRF consumption on /unseal. test.34 fixes the endpoint order. Full suite and installation pending."
+    "tests": "PASS — Supervisor ARM64 completed every Dockerfile test gate and installed test.34. The external integration test exercises owner-only certificate enrollment while sealed, the single-use CSRF unseal path, and separation from pilot #21."
   },
   "files": [
     {
@@ -629,11 +649,44 @@
     }
   },
   "previous_supervisor_attempt_test33": {
-    "status": "FAIL_INTEGRATION_TEST",
+    "status": "FAIL_TESTS_RESOLVED_IN_TEST34",
     "target_version": "0.1.0-test.33",
     "attempt_1": "Reached central_identity_test.py; assertion expected 'não autoriza' while the rendered panel correctly says 'nem autoriza'. Fixed in source commit 53d15ca20716d40c163b8d23e5a9f901f95e7eff.",
     "attempt_2": "Reached external_integration_test.py; POST /unseal returned 403 because the shared POST path consumed the CSRF nonce before the owner-only /unseal branch attempted to consume it again.",
     "source_correction_commit": "89f9f2cbcce2eceedc6c95cb887065feba6e13d4",
-    "disposition": "test.33 was not installed. test.34 moves /unseal before the shared CSRF validation and validates the owner/origin/CSRF once. Runtime remains test.32."
+    "disposition": "test.33 was not installed. test.34 moves /unseal before shared CSRF validation; the full ARM64 suite then passed and test.34 was installed. No real vault data was changed by either failed build."
+  },
+  "test34": {
+    "status": "PASS_BUILD_INSTALL",
+    "source_repository": "mmcromero/portal-governanca",
+    "source_branch": "desenvolvimento",
+    "source_commit": "89f9f2cbcce2eceedc6c95cb887065feba6e13d4",
+    "distribution_repository": "mmcromero/hassio-addons",
+    "distribution_branch": "main",
+    "distribution_commit": "616d497b68c433a034d51d42df46718e5d2e57ac",
+    "candidate": "0.1.0-test.34",
+    "architecture": "aarch64",
+    "observed_at": "2026-12-05T01:56:50-03:00",
+    "supervisor_build": "PASS",
+    "supervisor_update": "PASS",
+    "installed_version": "0.1.0-test.34",
+    "runtime_state": "started",
+    "update_available": false,
+    "full_dockerfile_test_suite": "PASS",
+    "gates_preserved": {
+      "credential_qa_prepare": false,
+      "backup_schedule_enabled": false,
+      "central_metadata_writes_enabled": false,
+      "central_secret_writes_enabled": false
+    },
+    "runtime_evidence": [
+      "OPENBAO_QA ARM64=PASS",
+      "OPENBAO_CREDENTIAL_ADMIN=READY",
+      "OWNER_RECOVERY_PANEL=READY",
+      "OWNER_BAO_IDENTITIES=READY",
+      "EXTERNAL_NAMESPACE=READY",
+      "EXTERNAL_PORTAL_ADMIN=LISTENING"
+    ],
+    "visual_ingress_check": "Pending manual browser verification; no direct-port or authentication workaround applied."
   }
 }
