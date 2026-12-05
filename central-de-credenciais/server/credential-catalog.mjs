@@ -155,10 +155,10 @@ export function createCredentialCatalog({filePath="/data/credential-catalog.json
   }
   try{const dir=await open(directory,constants.O_RDONLY);try{await dir.sync();}finally{await dir.close();}}catch{}
  }
- function appendAudit(state,credentialId,action,item){
+ function appendAudit(state,credentialId,action,item,actor="owner-session"){
   if(state.audit.length>=MAX_AUDIT)fail("Limite do histórico de auditoria atingido.",507,"CREDENTIAL_AUDIT_LIMIT");
   const previousHash=state.audit.at(-1)?.hash||GENESIS;
-  const payload={id:id(),credentialId,action,at:now(),actor:"owner-session",previousHash,itemHash:digest(item)};
+  const payload={id:id(),credentialId,action,at:now(),actor,previousHash,itemHash:digest(item)};
   state.audit.push({...payload,hash:digest(payload)});
  }
  async function list({projectId=null,status=null,type=null,q=""}={}){
@@ -211,7 +211,7 @@ export function createCredentialCatalog({filePath="/data/credential-catalog.json
   }
   const expectedKeys="action,actor,at,credentialId,hash,id,itemHash,previousHash";
   for(const event of state.audit){
-   if(!event||typeof event!=="object"||Object.keys(event).sort().join(",")!==expectedKeys||!UUID_RE.test(event.id||"")||!UUID_RE.test(event.credentialId||"")||event.actor!=="owner-session"||typeof event.at!=="string"||!Number.isFinite(Date.parse(event.at))||!/^(?:created|updated|vault:(?:stored|pending|unconfirmed)|status:(?:active|rotating|compromised|revoked|unknown))$/.test(event.action||"")||!/^[a-f0-9]{64}$/.test(event.hash||"")||!/^[a-f0-9]{64}$/.test(event.itemHash||"")||!/^[a-f0-9]{64}$/.test(event.previousHash||""))
+   if(!event||typeof event!=="object"||Object.keys(event).sort().join(",")!==expectedKeys||!UUID_RE.test(event.id||"")||!UUID_RE.test(event.credentialId||"")||!["owner-session","mcp-metadata","assisted-migration"].includes(event.actor)||typeof event.at!=="string"||!Number.isFinite(Date.parse(event.at))||!/^(?:created|updated|vault:(?:stored|pending|unconfirmed)|status:(?:active|rotating|compromised|revoked|unknown))$/.test(event.action||"")||!/^[a-f0-9]{64}$/.test(event.hash||"")||!/^[a-f0-9]{64}$/.test(event.itemHash||"")||!/^[a-f0-9]{64}$/.test(event.previousHash||""))
     fail("Histórico de auditoria da origem inválido.",400,"CREDENTIAL_IMPORT_AUDIT_INVALID");
   }
   return state;
@@ -260,5 +260,34 @@ export function createCredentialCatalog({filePath="/data/credential-catalog.json
   queue=operation.catch(()=>{});
   return operation;
  }
- return {list,save,setStatus,importFrom};
+ async function prepare(input,actor="mcp-metadata"){
+  if(!["mcp-metadata","assisted-migration"].includes(actor))fail("Origem inválida.");
+  const allowed=new Set(["name","type","credentialFormat","provider","service","purpose","account","scope","projectIds","consumers","environment","configLocation","expiresAt","responsible","rotationMethod","revokeUrl","notes"]);
+  if(!input||typeof input!=="object"||Array.isArray(input)||Object.keys(input).some(k=>!allowed.has(k)))fail("Somente metadados permitidos.");
+  const normalized=normalize({...input,status:"unknown",vaultItemId:"",vaultItemName:"",vaultState:"not_stored",vaultVersion:0});
+  const identity=x=>JSON.stringify([x.provider,x.service,x.account,x.environment,x.configLocation||x.name].map(v=>String(v||"").trim().toLowerCase()));
+  const operation=queue.then(async()=>{
+   const state=await readState();
+   const existing=state.items.find(x=>identity(x)===identity(normalized));
+   if(existing){
+    const first=state.audit.find(e=>e.credentialId===existing.id);
+    if(actor==="assisted-migration")return {id:existing.id,state:"existing"};
+    if(first?.actor!==actor)fail("Registro já existe; revisão do proprietário necessária.",409,"CREDENTIAL_REQUEST_CONFLICT");
+    if([...allowed].some(k=>digest(existing[k])!==digest(normalized[k])))fail("Solicitação divergente; revisão do proprietário necessária.",409,"CREDENTIAL_REQUEST_CONFLICT");
+    return {id:existing.id,state:"existing"};
+   }
+   if(state.items.length>=MAX_ITEMS)fail("Limite de registros atingido.",507,"CREDENTIAL_CATALOG_LIMIT");
+   const timestamp=now(),item={...normalized,id:id(),createdAt:timestamp,updatedAt:timestamp};
+   state.items.push(item);appendAudit(state,item.id,"created",item,actor);await writeState(state);
+   return {id:item.id,state:"awaiting_owner"};
+  });queue=operation.catch(()=>{});return operation;
+ }
+ async function requestStatus(requestId){
+  if(typeof requestId!=="string"||!UUID_RE.test(requestId))fail("Identificador inválido.");
+  const state=await readState(),item=state.items.find(x=>x.id===requestId);
+  const first=state.audit.find(e=>e.credentialId===requestId);
+  if(!item||first?.actor!=="mcp-metadata")fail("Solicitação não encontrada.",404,"CREDENTIAL_REQUEST_NOT_FOUND");
+  return {id:item.id,state:["revoked","compromised"].includes(item.status)?"closed":item.vaultState==="stored"?"stored":item.vaultState==="not_stored"?"awaiting_owner":"unconfirmed"};
+ }
+ return {list,save,setStatus,importFrom,prepare,requestStatus};
 }

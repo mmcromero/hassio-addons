@@ -1,0 +1,38 @@
+[
+  {
+    "name": "Central-Kanban-Repo-Read",
+    "type": "api_token",
+    "credentialFormat": "Fine-grained PAT",
+    "provider": "GitHub",
+    "service": "GitHub API",
+    "account": "mmcromero",
+    "purpose": "Leitura de repositórios, conteúdo, Issues, Pull Requests e Actions pelo MCP Kanban.",
+    "scope": "All repositories; Actions: read-only; Contents: read-only; Issues: read-only; Metadata: read-only (automatic); Pull requests: read-only; all other permissions: no access.",
+    "configLocation": "github_read_token",
+    "consumers": [
+      "MCP Kanban — leitura de repositórios"
+    ],
+    "environment": "produção",
+    "responsible": "Proprietário",
+    "revokeUrl": "https://github.com/settings/personal-access-tokens",
+    "notes": "Validade solicitada: 90 dias a partir da emissão. Data exata ainda não informada."
+  },
+  {
+    "name": "Central-Kanban-Projects",
+    "type": "api_token",
+    "credentialFormat": "Personal access token (classic)",
+    "provider": "GitHub",
+    "service": "GitHub API",
+    "account": "mmcromero",
+    "purpose": "Administrar GitHub Projects V2 e vincular repositórios privados utilizados pelo MCP Kanban.",
+    "scope": "Somente os scopes repo e project. O scope repo concede leitura e escrita nos repositórios acessíveis à conta.",
+    "configLocation": "github_projects_token",
+    "consumers": [
+      "MCP Kanban — administração de GitHub Projects V2"
+    ],
+    "environment": "produção",
+    "responsible": "Proprietário",
+    "revokeUrl": "https://github.com/settings/tokens",
+    "notes": "Validade solicitada: 90 dias a partir da emissão. Data exata ainda não informada. Atenção: repo concede leitura e escrita."
+  }
+]

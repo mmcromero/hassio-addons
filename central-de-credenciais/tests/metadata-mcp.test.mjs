@@ -1,0 +1,17 @@
+import {describe,it,expect,afterEach} from "vitest";
+import {mkdtemp,rm,readFile} from "node:fs/promises";
+import path from "node:path";import {tmpdir} from "node:os";
+import {createCredentialCatalog} from "../server/credential-catalog.mjs";
+import {createMetadataDispatch,metadataTools} from "../server/metadata-tools.mjs";
+import {initializeAssistedRequests} from "../server/assisted-initial.mjs";
+const roots=[];afterEach(async()=>{await Promise.all(roots.splice(0).map(p=>rm(p,{recursive:true,force:true})))});
+async function fixture(){const root=await mkdtemp(path.join(tmpdir(),"central-meta-"));roots.push(root);const file=path.join(root,"catalog.json"),catalog=createCredentialCatalog({filePath:file});const dispatch=createMetadataDispatch({prepare:a=>catalog.prepare(a),status:id=>catalog.requestStatus(id)});return {root,file,catalog,dispatch};}
+const meta={name:"API synthetic",type:"api_key",provider:"Fixture",service:"Service",scope:"read"};
+const call=(d,name,args)=>d({jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}});
+const receipt=r=>JSON.parse(r.result.content[0].text);
+describe("MCP metadados exclusivo",()=>{
+ it("persiste uma solicitação, idempotência e auditoria sem OpenBao",async()=>{const {catalog,dispatch,file}=await fixture();const r=receipt(await call(dispatch,"credential_prepare",meta));expect(r.state).toBe("awaiting_owner");expect(receipt(await call(dispatch,"credential_prepare",meta)).id).toBe(r.id);expect(receipt(await call(dispatch,"credential_request_status",{id:r.id}))).toEqual({id:r.id,state:"awaiting_owner"});expect((await catalog.list()).total).toBe(1);expect(await readFile(file,"utf8")).toContain("mcp-metadata");expect(receipt(await call(dispatch,"credential_prepare",{...meta,scope:"write"})).error).toBe("CREDENTIAL_REQUEST_CONFLICT");});
+ it("recusa campos de segredo, vault, alteração, e padrões secretos sem ecoar entrada",async()=>{const {catalog,dispatch}=await fixture();for(const extra of [{secret:"fixture"},{vaultItemId:"fixture"},{id:"fixture"},{status:"active"}])expect((await call(dispatch,"credential_prepare",{...meta,...extra})).error.code).toBe(-32602);const fake="github_pat_"+"x".repeat(25);const r=await call(dispatch,"credential_prepare",{...meta,notes:fake});expect(receipt(r).error).toBe("SECRET_LIKE_CONTENT");expect(JSON.stringify(r)).not.toContain(fake);expect((await catalog.list()).total).toBe(0);expect((await call(dispatch,"credential_store",{...meta})).error.code).toBe(-32602);expect(metadataTools.map(t=>t.name)).toEqual(["credential_prepare","credential_request_status"]);});
+ it("não permite editar nem consultar registro manual",async()=>{const {catalog,dispatch}=await fixture();const {item}=await catalog.save(meta);expect(receipt(await call(dispatch,"credential_prepare",meta)).error).toBe("CREDENTIAL_REQUEST_CONFLICT");expect(receipt(await call(dispatch,"credential_request_status",{id:item.id})).error).toBe("CREDENTIAL_REQUEST_NOT_FOUND");});
+ it("migra os dois pedidos conhecidos uma vez e preserva os existentes",async()=>{const {catalog,root}=await fixture();const marker=path.join(root,"done");await initializeAssistedRequests(catalog,marker);await initializeAssistedRequests(catalog,marker);const items=(await catalog.list()).items;expect(items.map(x=>x.configLocation).sort()).toEqual(["github_projects_token","github_read_token"]);expect(items.every(x=>x.vaultState==="not_stored"&&x.expiresAt==="")).toBe(true);});
+});

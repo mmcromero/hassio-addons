@@ -4,8 +4,8 @@ import '@mmcromero/ds-components';
 import './styles.css';
 import './central.css';
 import {getCredentialCatalog,saveCredential,storeCredential,setCredentialStatus as updateCredentialStatusApi,type CredentialCatalog,type CredentialRecord,type CredentialInput,type CredentialStatus,type Project} from './api/client';
-import {credentialCatalogPage,createGithubCredentialPreset,type CredentialFilter,type GithubCredentialPresetId} from './credential-catalog';
-import {createOpenBaoClientIdentity,configureOpenBaoConnection,type OpenBaoClientIdentity} from './api/client';
+import {credentialCatalogPage,type CredentialFilter} from './credential-catalog';
+import {metadataMcpAction,createOpenBaoClientIdentity,configureOpenBaoConnection,type OpenBaoClientIdentity} from './api/client';
 const main=document.querySelector<HTMLElement>('#app')!;
 const contextProjectId=null;
 let credentialsSnapshot: CredentialCatalog | null = null;
@@ -16,7 +16,7 @@ let credentialsMessage: string | null = null;
 let credentialsSaving = false;
 let credentialsDraft: CredentialRecord | null = null;
 let credentialsFormOpen = false;
-let credentialsQuickPreset: GithubCredentialPresetId | null = null;
+let credentialsQuickPreset: string | null = null;
 let credentialsFilter: CredentialFilter = { q: '', status: '', type: '' };
 let openBaoIdentity:OpenBaoClientIdentity|null=null;
 let openBaoIdentityLoading=false;
@@ -187,19 +187,39 @@ function renderOpenBaoIdentityPanel():HTMLElement{
  }
  return panel;
 }
+let metadataPairingCode="";
+let metadataPairingUntil=0;
+let metadataMcpNotice="";
+function renderMetadataMcpPanel():HTMLElement{
+ const panel=document.createElement("section");panel.className="credential-identity-panel";
+ const title=document.createElement("h2");title.textContent="Cadastro assistido por IA";panel.append(title);
+ const status=credentialsSnapshot?.metadataMcp;
+ const info=document.createElement("p");info.textContent=!status?.configured?"Conexão MCP ainda não configurada. Os cadastros existentes continuam disponíveis.":status.connected?"Assistente autorizado a preparar metadados.":"MCP configurado; conexão do assistente pendente.";panel.append(info);
+ if(!status?.configured)return panel;
+ const endpoint=document.createElement("p");endpoint.textContent="Endereço MCP: "+status.endpoint;panel.append(endpoint);
+ const response=document.createElement("p");response.setAttribute("role","status");
+ if(metadataPairingUntil>Date.now()&&metadataPairingCode){response.textContent="Código de uso único (10 minutos): "+metadataPairingCode;}else{metadataPairingCode="";response.textContent=metadataMcpNotice;}
+ for(const [action,label] of [["pair","Gerar código de conexão"],["revoke","Revogar conexão"]] as const){
+  const button=document.createElement("button");button.type="button";button.className="btn";button.textContent=label;button.addEventListener("click",async()=>{
+   if(action==="revoke"&&!window.confirm("Revogar a conexão do assistente de IA?"))return;
+   button.disabled=true;try{const r=await metadataMcpAction(action);metadataPairingCode=r.pairingCode||"";metadataPairingUntil=r.pairingCode?Date.now()+600000:0;metadataMcpNotice=r.pairingCode?"":"Conexão revogada.";await loadCredentials();}catch{response.textContent="Não foi possível confirmar a operação.";}finally{button.disabled=false;}
+  });panel.append(button);
+ }
+ panel.append(response);return panel;
+}
 function render(){
  main.innerHTML=credentialCatalogPage({catalog:credentialsSnapshot,projects:projects(),contextProjectId,filter:credentialsFilter,draft:credentialsDraft,formOpen:credentialsFormOpen,loading:credentialsLoading,error:credentialsError,message:credentialsMessage,saving:credentialsSaving,quickMode:credentialsQuickPreset!==null});
  const page=main.querySelector<HTMLElement>(".credential-page");if(page){const panel=renderOpenBaoIdentityPanel();const intro=page.querySelector(".intro");if(intro?.nextSibling)page.insertBefore(panel,intro.nextSibling);else page.prepend(panel);}
+ const assisted=main.querySelector<HTMLElement>(".credential-presets");if(assisted)assisted.after(renderMetadataMcpPanel());
  const diagnostic=(credentialsSnapshot?.ownerInventoryStatus as {code?:string;stage?:string;remoteStatus?:number}|undefined);
  if(diagnostic?.code){const notice=document.createElement('p');notice.setAttribute('role','status');notice.textContent='Diagnóstico do cofre: '+diagnostic.code+(diagnostic.remoteStatus?' (HTTP '+diagnostic.remoteStatus+')':'');main.prepend(notice);}
    main.querySelector<HTMLElement>('[data-credential-refresh]')?.addEventListener('click', () => void loadCredentials());
   main.querySelectorAll<HTMLButtonElement>('[data-credential-preset]').forEach(button => {
     button.addEventListener('click', () => {
-      const presetId=button.dataset.credentialPreset as GithubCredentialPresetId|undefined;
-      if(!presetId)return;
-      const prepared=createGithubCredentialPreset(presetId);
-      const existing=credentialsSnapshot?.items.find(item=>item.configLocation===prepared.configLocation);
-      credentialsDraft=existing||prepared;
+      const presetId=button.dataset.credentialPreset;
+      const existing=credentialsSnapshot?.items.find(item=>item.id===presetId);
+      if(!presetId||!existing)return;
+      credentialsDraft=existing;
       credentialsQuickPreset=presetId;
       credentialsFormOpen=true;
       render();
@@ -258,3 +278,6 @@ function render(){
  if(credentialsLoading||credentialsSaving||credentialsSnapshot?.centralMetadataWritesEnabled!==true){main.querySelectorAll<HTMLButtonElement>('[data-credential-new],[data-credential-preset],[data-credential-edit],[data-credential-status],[data-credential-form] button[type="submit"]').forEach(b=>b.disabled=true);const note=document.createElement('p');note.setAttribute('role','status');note.textContent='Alterações no catálogo estão pausadas durante a migração. A consulta permanece disponível.';main.prepend(note);}
 }
 render();void loadCredentials();
+function refreshWhenIdle(){if(document.visibilityState==="visible"&&!credentialsFormOpen&&!credentialsLoading&&!credentialsSaving&&!openBaoIdentityLoading&&!openBaoConnectionLoading&&!(metadataPairingCode&&metadataPairingUntil>Date.now())&&!document.activeElement?.matches("input,textarea,select,button"))void loadCredentials();}
+window.addEventListener("focus",refreshWhenIdle);
+window.setInterval(refreshWhenIdle,60000);

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-dev.14
+
+- Cadastros assistidos dinâmicos a partir do catálogo persistente; migração idempotente dos dois pedidos iniciais.
+- MCP exclusivo de metadados: criação sem sobrescrita e consulta de estado de solicitação, com OAuth PKCE separado, sem ferramentas de segredo.
+- Conexão remota desabilitada por padrão; configurar entrada HTTPS dedicada e parear no painel privado.
+
 ## 0.1.0-dev.13
 
 - Verifica automaticamente identidade persistida, confiança e leitura autenticada do OpenBao; exibe estado, validade e horário da consulta.

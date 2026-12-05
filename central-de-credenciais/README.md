@@ -17,6 +17,14 @@ A Central prepara dois cadastros sem exigir o preenchimento manual dos metadados
 
 A interface apresenta somente o campo protegido do token. O GitHub emite os PATs; o proprietário insere cada valor diretamente na Central. Nenhum terceiro token é previsto.
 
+## Cadastro assistido dinâmico e MCP
+
+O catálogo é a fonte única: registros sem segredo aparecem no cadastro assistido, independentemente do provedor. Os dois pedidos já autorizados são migrados uma vez como metadados (sem segredo nem data de expiração presumida). Novas solicitações não exigem compilação.
+
+O MCP tem somente `credential_prepare` (cria metadados; idempotente, não sobrescreve) e `credential_request_status` (estado local pelo ID de uma solicitação criada pelo MCP). O proprietário revisa e insere o valor na interface HTTPS. Não há rota MCP de emissão, leitura, gravação, rotação ou distribuição de segredos.
+
+O listener separado 8100 não abre porta de host. O parâmetro `mcp_public_origin` inicia vazio. Para conectar ChatGPT: configurar uma origem HTTPS dedicada e um proxy TLS confiável que encaminhe exclusivamente para o listener 8100 (nunca para a interface Ingress 8099), preservando Host; informar a origem no parâmetro; conectar o endpoint /mcp no cliente via OAuth code+PKCE e gerar o código de autorização de uso único no painel privado da Central. A revogação é local. Nenhuma chave do OpenBao ou PAT é usada nessa conexão. A configuração do proxy e a autorização real do proprietário precisam ser homologadas; não considerar a conexão ativa só pela instalação do add-on. Outros clientes OAuth precisam de qualificação própria.
+
 ## Desenvolvimento
 
 ```sh

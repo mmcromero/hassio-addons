@@ -27,40 +27,6 @@ const dateLabel=(value?:string|null)=>{
  const parsed=new Date(value.length===10?value+"T12:00:00":value);
  return Number.isNaN(parsed.getTime())?"Data inválida":new Intl.DateTimeFormat("pt-BR",{dateStyle:"short"}).format(parsed);
 };
-export type GithubCredentialPresetId="github-repo-read"|"github-projects";
-function dateAfterDays(days:number){
- const date=new Date();
- date.setHours(12,0,0,0);
- date.setDate(date.getDate()+days);
- return [date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
-}
-export function createGithubCredentialPreset(id:GithubCredentialPresetId):CredentialRecord{
- const now=new Date().toISOString();
- const common={
-  id:"",type:"api_token" as const,provider:"GitHub",service:"GitHub API",account:"mmcromero",
-  environment:"produção",expiresAt:dateAfterDays(90),status:"active" as const,responsible:"Proprietário",
-  rotationMethod:"Gerar um token substituto no GitHub, atualizar o campo no Home Assistant, validar o MCP Kanban e revogar o token anterior.",
-  projectIds:[],vaultItemName:"",vaultItemId:"",vaultState:"not_stored" as const,vaultVersion:0,
-  createdAt:now,updatedAt:now
- };
- const values=id==="github-repo-read"?{
-  name:"Central-Kanban-Repo-Read",credentialFormat:"Fine-grained PAT",
-  purpose:"Leitura de repositórios, conteúdo, Issues, Pull Requests e Actions pelo MCP Kanban.",
-  scope:"All repositories; Actions: read-only; Contents: read-only; Issues: read-only; Metadata: read-only (automatic); Pull requests: read-only; all other permissions: no access.",
-  configLocation:"github_read_token",consumers:["MCP Kanban — leitura de repositórios"],
-  revokeUrl:"https://github.com/settings/personal-access-tokens",
-  notes:"Conta mmcromero. Fine-grained PAT com validade de 90 dias e somente as permissões de leitura especificadas. Todas as demais permissões ficam em No access. Data de expiração calculada para 90 dias a partir da preparação deste cadastro."
- }:{
-  name:"Central-Kanban-Projects",credentialFormat:"Personal access token (classic)",
-  purpose:"Administrar GitHub Projects V2 e vincular repositórios privados utilizados pelo MCP Kanban.",
-  scope:"Somente os scopes repo e project. O scope repo concede leitura e escrita nos repositórios acessíveis à conta; project permite administrar GitHub Projects.",
-  configLocation:"github_projects_token",consumers:["MCP Kanban — administração de GitHub Projects V2"],
-  revokeUrl:"https://github.com/settings/tokens",
-  notes:"Conta mmcromero. Classic PAT com validade de 90 dias e somente os scopes repo e project. Atenção: repo concede leitura e escrita nos repositórios acessíveis à conta. Data de expiração calculada para 90 dias a partir da preparação deste cadastro."
- };
- return {...common,...values} as CredentialRecord;
-}
-
 function statusInfo(item:CredentialRecord){
  if(item.status!=="active")return {label:STATUS_LABELS[item.status]||"Desconhecida",variant:item.status==="revoked"?"neutral":item.status==="compromised"?"danger":item.status==="rotating"?"warning":"neutral"};
  if(item.expiresAt){
@@ -94,37 +60,35 @@ function quickCredentialForm({catalog,draft:current,saving}:CredentialCatalogPag
   hidden("service",current.service),hidden("purpose",current.purpose),hidden("account",current.account),
   hidden("scope",current.scope),hidden("environment",current.environment),hidden("configLocation",current.configLocation),
   hidden("vaultItemName",current.vaultItemName),hidden("vaultItemId",current.vaultItemId),
-  hidden("expiresAt",current.expiresAt),hidden("status",current.status),hidden("responsible",current.responsible),
+  hidden("expiresAt",current.expiresAt),hidden("status",current.status==="unknown"?"active":current.status),hidden("responsible",current.responsible),
   hidden("rotationMethod",current.rotationMethod),hidden("revokeUrl",current.revokeUrl),hidden("notes",current.notes),
   ...current.projectIds.map(id=>hidden("projectIds",id)),hidden("consumers",current.consumers.join("\n"))
  ].join("");
  const secretField=canStore
-  ?'<label class="credential-quick-secret">Token gerado no GitHub<input name="secret" type="password" maxlength="8192" required autocomplete="new-password" spellcheck="false" placeholder="Cole aqui o token gerado no GitHub"></label>'
+  ?'<label class="credential-quick-secret">Valor secreto<input name="secret" type="password" maxlength="8192" required autocomplete="new-password" spellcheck="false" placeholder="Insira o valor somente neste campo"></label>'
   :state==="stored"
-   ?'<p class="credential-form-warning">Este token já está armazenado no OpenBao. Não é necessário inseri-lo novamente.</p>'
+   ?'<p class="credential-form-warning">Este segredo já está armazenado no OpenBao. Não é necessário inseri-lo novamente.</p>'
    :["pending","unconfirmed"].includes(state)
     ?'<p class="credential-form-warning">O estado deste cadastro ainda não permite novo envio. Atualize o catálogo antes de qualquer tentativa.</p>'
     :'<p class="credential-form-warning">'+esc(vaultWarning)+'</p>';
- const repoScopeWarning=current.configLocation==="github_projects_token"
-  ?'<p class="credential-risk-warning"><b>Atenção:</b> o scope <code>repo</code> concede leitura e escrita nos repositórios acessíveis à conta. Essa permissão foi solicitada para administrar Projects V2 e vincular repositórios privados.</p>'
-  :"";
+ const repoScopeWarning=current.notes?'<p class="credential-risk-warning">'+esc(current.notes)+'</p>':"";
  const summary='<dl class="credential-quick-summary">'+
-  '<div><dt>Token</dt><dd>'+esc(current.name)+'</dd></div>'+
+  '<div><dt>Credencial</dt><dd>'+esc(current.name)+'</dd></div>'+
   '<div><dt>Formato</dt><dd>'+esc(current.credentialFormat)+'</dd></div>'+
-  '<div><dt>Conta GitHub</dt><dd>'+esc(current.account)+'</dd></div>'+
+  '<div><dt>Conta</dt><dd>'+esc(current.account)+'</dd></div>'+
   '<div><dt>Serviço</dt><dd>'+esc(current.service)+'</dd></div>'+
   '<div><dt>Ambiente</dt><dd>'+esc(current.environment)+'</dd></div>'+
-  '<div><dt>Validade</dt><dd>90 dias · até '+dateLabel(current.expiresAt)+'</dd></div>'+
-  '<div><dt>Campo no Home Assistant</dt><dd><code>'+esc(current.configLocation)+'</code></dd></div>'+
+  '<div><dt>Validade</dt><dd>'+dateLabel(current.expiresAt)+'</dd></div>'+
+  '<div><dt>Local da configuração</dt><dd><code>'+esc(current.configLocation)+'</code></dd></div>'+
   '<div class="credential-quick-wide"><dt>Permissões</dt><dd>'+esc(current.scope)+'</dd></div>'+
   '<div class="credential-quick-wide"><dt>Finalidade</dt><dd>'+esc(current.purpose)+'</dd></div>'+
   '</dl>';
- return '<section class="credential-quick-editor"><div><p class="eyebrow">CADASTRO PREPARADO</p><h2>'+esc(current.name)+'</h2><p>Todos os metadados já estão preenchidos. Você só precisa inserir o token gerado no GitHub.</p></div>'+
+ return '<section class="credential-quick-editor"><div><p class="eyebrow">CADASTRO PREPARADO</p><h2>'+esc(current.name)+'</h2><p>Todos os metadados já estão preenchidos. Confira os metadados. Insira somente o valor secreto.</p></div>'+
   summary+repoScopeWarning+
   '<form class="credential-form credential-quick-form" data-credential-form autocomplete="off">'+hiddenFields+
   secretField+
   '<p class="credential-form-warning">'+esc(canStore?(riskWarning||"O token não será exibido nem registrado na auditoria após a gravação."):vaultWarning)+'</p>'+
-  '<div class="credential-actions"><button class="btn primary" type="submit" '+(saving||!canStore?"disabled":"")+'>'+(saving?"Salvando…":"Salvar token no OpenBao")+'</button><button class="btn" type="button" data-credential-cancel '+(saving?"disabled":"")+'>Cancelar</button></div></form></section>';
+  '<div class="credential-actions"><button class="btn primary" type="submit" '+(saving||!canStore?"disabled":"")+'>'+(saving?"Salvando…":"Salvar segredo no OpenBao")+'</button><button class="btn" type="button" data-credential-cancel '+(saving?"disabled":"")+'>Cancelar</button></div></form></section>';
 }
 
 function credentialForm(options:CredentialCatalogPageOptions){
@@ -231,18 +195,13 @@ export function credentialCatalogPage(options:CredentialCatalogPageOptions):stri
  }).join("");
  const metadataWritesEnabled=catalog?.centralMetadataWritesEnabled===true;
  const secretWritesEnabled=catalog?.centralSecretWritesEnabled===true;
- const githubPresetCards=[
-  {id:"github-repo-read",name:"Central-Kanban-Repo-Read",format:"Fine-grained PAT",target:"github_read_token",detail:"All repositories · somente Actions, Contents, Issues, Metadata e Pull requests em leitura."},
-  {id:"github-projects",name:"Central-Kanban-Projects",format:"Personal access token (classic)",target:"github_projects_token",detail:"Somente repo e project. O scope repo concede leitura e escrita nos repositórios acessíveis."}
- ].map(preset=>{
-  const existing=items.find(item=>item.configLocation===preset.target);
-  const stored=existing?.vaultState==="stored";
-  const pending=existing&&["pending","unconfirmed"].includes(existing.vaultState);
-  const action=stored?"Já armazenado":pending?"Verificar estado":existing?"Continuar cadastro":"Preparar cadastro";
-  const disabled=!metadataWritesEnabled||loading||options.saving||stored;
-  return '<article class="credential-preset"><div><h3>'+esc(preset.name)+'</h3><p>'+esc(preset.format)+' · <code>'+esc(preset.target)+'</code></p><p>'+esc(preset.detail)+'</p></div><button class="btn" type="button" data-credential-preset="'+preset.id+'" '+(disabled?"disabled":"")+'>'+action+'</button></article>';
+ const prepared=items.filter(item=>!["revoked","compromised"].includes(item.status)&&item.vaultState!=="stored");
+ const preparedCards=prepared.map(item=>{
+  const pending=["pending","unconfirmed"].includes(item.vaultState);
+  const disabled=!metadataWritesEnabled||loading||options.saving||pending;
+  return '<article class="credential-preset"><div><h3>'+esc(item.name)+'</h3><p>'+esc(item.credentialFormat||TYPE_LABELS[item.type]||"Credencial")+' · '+esc(item.provider||item.service||"")+'</p><p>'+esc(item.scope||item.purpose||"")+'</p></div><button class="btn" type="button" data-credential-preset="'+esc(item.id)+'" '+(disabled?"disabled":"")+'>'+(pending?"Gravação não confirmada":"Abrir cadastro")+'</button></article>';
  }).join("");
- const quickPresets='<section class="credential-presets"><div><p class="eyebrow">CADASTRO ASSISTIDO</p><h2>Tokens GitHub do Kanban</h2><p>Os metadados já estão preparados. Gere cada token no GitHub e cole somente no campo protegido.</p></div><div class="credential-preset-list">'+githubPresetCards+'</div></section>';
+ const quickPresets='<section class="credential-presets"><div><p class="eyebrow">CADASTRO ASSISTIDO</p><h2>Solicitações de credenciais</h2><p>Metadados preparados no catálogo. Revise e insira somente o valor secreto.</p></div><div class="credential-preset-list">'+(preparedCards||'<p>Nenhum cadastro pendente.</p>')+'</div></section>';
  const vaultReady=secretWritesEnabled&&catalog?.ownerInventoryStatus?.state==="ready"&&catalog.ownerInventoryStatus.write_enabled;
  const riskState=catalog?.ownerInventoryStatus?.risk_state||"";
  const vaultAlert=vaultReady&&riskState==="SWAP_DETECTED"

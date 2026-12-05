@@ -1,20 +1,16 @@
 {
   "source_repository": "mmcromero/central-de-credenciais",
   "source_branch": "desenvolvimento",
-  "source_commit": "18468bc288e90601d8fdaf6040b6e5c4b88b461a",
-  "candidate": "0.1.0-dev.13",
+  "source_commit": "db1ddd4716918091ca18933589c19d79ba563f1b",
+  "candidate": "0.1.0-dev.14",
   "export_method": "Git Data API; exact development source; all blobs and modes verified",
   "execution_plan": "Plan C — Supervisor ARM64, authorized contingency: Forja validation blocked by job_archive_retention_limit; HA Factory Runner remains rc.72 read-only",
   "validation": {
-    "status": "PASS_BUILD_INSTALL",
+    "status": "PENDING_BUILD_INSTALL",
     "architecture": "aarch64",
     "image_prebuilt": false,
-    "supervisor_build": "PASS — Build 45c28620/aarch64-addon-central_de_credenciais:0.1.0-dev.13 done, 16:45:10 BRT",
-    "dockerfile_gates": "PASS — required npm test && npm run build && node --check server/index.mjs; detailed count not exposed",
-    "installed_version": "0.1.0-dev.13",
-    "runtime_state": "started",
-    "update_available": false,
-    "ingress_homologation": "PENDING — owner must open HTTPS Ingress; verify mTLS confirmation and no generation button"
+    "ingress_homologation": "PENDING",
+    "remote_mcp": "DISABLED_PENDING_HTTPS_AND_OWNER_PAIRING"
   },
   "gates": {
     "metadata_writes_enabled": true,
@@ -42,8 +38,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "git_blob_sha": "6f1dd4781014d99c53fa6b4c66dc8ceb38f7c094",
-      "size": 2682
+      "git_blob_sha": "7a4ef2b8cbeefe36699545d6166b2bfb2f5f4ae2",
+      "size": 3073
     },
     {
       "path": "Dockerfile",
@@ -52,13 +48,13 @@
     },
     {
       "path": "README.md",
-      "git_blob_sha": "1c858d599b6b277932c963450b6fc84388690735",
-      "size": 6889
+      "git_blob_sha": "a9f474b6edddc5821b98932e517b7f3c326e748e",
+      "size": 8299
     },
     {
       "path": "config.yaml",
-      "git_blob_sha": "37da712d4110a906491142de6d95a33379a8fb24",
-      "size": 599
+      "git_blob_sha": "ebc035faaa734011d298f3a46bc0f0e286214e87",
+      "size": 649
     },
     {
       "path": "config/design-system.lock.json",
@@ -87,18 +83,18 @@
     },
     {
       "path": "package-lock.json",
-      "git_blob_sha": "a4f769bd7dee336dc242d1a84961c38c8eabc19b",
+      "git_blob_sha": "fa06d9d723b6ec45bd88f5b0ef16abed30bf3b6d",
       "size": 66423
     },
     {
       "path": "package.json",
-      "git_blob_sha": "6aa56ecc64295e02d26de9bae6a72e7a3563a23d",
+      "git_blob_sha": "ec578426182c15e812400f3544dd155c0fbb3791",
       "size": 959
     },
     {
       "path": "run.sh",
-      "git_blob_sha": "c308de2b025dd832202b73076b680564205deade",
-      "size": 737
+      "git_blob_sha": "47c5ee6693f96bc9b722468532280ca8e9714cb1",
+      "size": 843
     },
     {
       "path": "scripts/import-catalog.mjs",
@@ -109,6 +105,16 @@
       "path": "scripts/prepare-addon-manifest.mjs",
       "git_blob_sha": "b2b16cf619eba42b1b2337a506d7fbc6c9233640",
       "size": 3327
+    },
+    {
+      "path": "server/assisted-initial.json",
+      "git_blob_sha": "4c993df100795f359e3ad56060820c6023f02e5a",
+      "size": 1706
+    },
+    {
+      "path": "server/assisted-initial.mjs",
+      "git_blob_sha": "8ec62ef7b49c8e51ebb0da7e5a343af08a8d7ba4",
+      "size": 573
     },
     {
       "path": "server/connection-verification.mjs",
@@ -122,8 +128,8 @@
     },
     {
       "path": "server/credential-catalog.mjs",
-      "git_blob_sha": "e1a950fe836e05152f0cabcb6bf9e9048ed7ed37",
-      "size": 16699
+      "git_blob_sha": "a9a42ff6b96fdf5a5d60dc13955d088207b21ade",
+      "size": 19223
     },
     {
       "path": "server/credential-inventory.mjs",
@@ -137,8 +143,8 @@
     },
     {
       "path": "server/index.mjs",
-      "git_blob_sha": "788de38b7052d4a93fd78a0d031ffc9b53c7bebc",
-      "size": 10399
+      "git_blob_sha": "be626f3b190b2464807e41f1ba592b7a10081b28",
+      "size": 12517
     },
     {
       "path": "server/ingress.mjs",
@@ -149,6 +155,16 @@
       "path": "server/inventory-read.mjs",
       "git_blob_sha": "e9b1b13e8cf24363906454ea4bbe6c2cf5080829",
       "size": 3096
+    },
+    {
+      "path": "server/metadata-mcp.mjs",
+      "git_blob_sha": "2912b2150991f9ce16cd15c37e82bda655e603a1",
+      "size": 15559
+    },
+    {
+      "path": "server/metadata-tools.mjs",
+      "git_blob_sha": "209ddf60ba6103a547b004c3d0aa0f17adf4d92c",
+      "size": 3657
     },
     {
       "path": "server/openbao-identity.mjs",
@@ -162,8 +178,8 @@
     },
     {
       "path": "src/api/client.ts",
-      "git_blob_sha": "6f82bf0ac14c768dd4677183bb68527a539099df",
-      "size": 4344
+      "git_blob_sha": "cd1a9b53504ec229c67da40b3f11fc8a5f2d69ae",
+      "size": 4681
     },
     {
       "path": "src/central.css",
@@ -172,13 +188,13 @@
     },
     {
       "path": "src/credential-catalog.ts",
-      "git_blob_sha": "b705fa64d97e05a1cc09258f920820808436d001",
-      "size": 27383
+      "git_blob_sha": "14e2a780752ee5ecc42d3bc2df3e99cafc48683f",
+      "size": 24137
     },
     {
       "path": "src/main.ts",
-      "git_blob_sha": "1e621ab7b7be7bd2049f314dd326cbca11bec11f",
-      "size": 18538
+      "git_blob_sha": "852a1a7d467cc62a4003677b63b3426e34d191fd",
+      "size": 20810
     },
     {
       "path": "src/styles.css",
@@ -212,8 +228,8 @@
     },
     {
       "path": "tests/credential-presets.test.mjs",
-      "git_blob_sha": "d24ca14fb0e40e1e84b571e834b968c0d1552f3e",
-      "size": 3615
+      "git_blob_sha": "c295fb04c82ffc308f53c64c7c283f8ee9405a76",
+      "size": 2224
     },
     {
       "path": "tests/fixtures/openbao-e2e.mjs",
@@ -224,6 +240,16 @@
       "path": "tests/inventory-read.test.mjs",
       "git_blob_sha": "22e4dfa873c0716b7fac2b1b34ed63a92b8467ee",
       "size": 2598
+    },
+    {
+      "path": "tests/metadata-mcp-http.test.mjs",
+      "git_blob_sha": "c2f19b75b85b4b04c32c24425e6c24a46c388595",
+      "size": 4497
+    },
+    {
+      "path": "tests/metadata-mcp.test.mjs",
+      "git_blob_sha": "57c56092b4e3c7b897981f26677e55caa9e4f312",
+      "size": 3449
     },
     {
       "path": "tests/openbao-identity.test.mjs",
@@ -382,8 +408,8 @@
     }
   ],
   "factory_runner": {
-    "candidate_id": "f81ce9882cfb4c2e7e7a56eb88e0b99b",
-    "plan_sha256": "807104c94bc6e67e4e1c27614a05fb0c6a7bec5695e46ffdb084370b9c8a742d",
+    "candidate_id": "6f02e937a6f89ada834a7080967626e7",
+    "plan_sha256": "2b49e088c5fac824dae7d1f7a05ad009217512393d726720b4a3eeae6b37f338",
     "validation_status": "NOT_STARTED",
     "reason": "job_archive_retention_limit",
     "ha_factory_runner": "0.1.0-rc.72; read-only"

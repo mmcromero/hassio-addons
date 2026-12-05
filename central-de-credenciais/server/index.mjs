@@ -8,6 +8,8 @@ import {getIngressBasePath,isIngressPeer,isLoopbackPeer,stripIngressPath} from "
 import {storeOwnerCredential} from "./credential-inventory.mjs";
 import {inventoryDiagnostic,reconcileVaultState} from "./inventory-read.mjs";
 import {verifyOwnerConnection} from "./connection-verification.mjs";
+import {initializeAssistedRequests} from "./assisted-initial.mjs";
+import {OwnerOAuth,createPublicGateway} from "./metadata-mcp.mjs";
 import {resolveWritePolicy} from "./write-policy.mjs";
 import {ensureCentralClientIdentity,configureOpenBaoConnection} from "./openbao-identity.mjs";
 
@@ -17,6 +19,9 @@ const {metadataWritesEnabled,secretWritesEnabled}=resolveWritePolicy(process.env
 const report=record=>console.log("[central-credentials] "+JSON.stringify(record));
 let admin=null;
 try{admin=await configureExternalProfileAdmin(process.env.CENTRAL_OPENBAO_ADMIN_DIRECTORY);}catch{report({stage:"admin_configuration",code:"OPENBAO_ADMIN_CONFIGURATION_INVALID"});}
+let metadataOAuth=null;
+const dataDirectory=path.dirname(process.env.CENTRAL_CATALOG_PATH||"/data/central/credential-catalog.json");
+if(metadataWritesEnabled)try{await initializeAssistedRequests(catalog,path.join(dataDirectory,"assisted-initial-v1.done"));}catch{report({stage:"assisted_initial",code:"ASSISTED_INITIAL_FAILED"});}
 const allowedWrites=new Set(["/api/v1/credentials","/api/v1/credentials/status","/api/v1/credentials/store","/api/v1/openbao/identity","/api/v1/openbao/configure"]);
 const headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"};
 function json(res,status,body){res.writeHead(status,{...headers,"Content-Type":"application/json; charset=utf-8"});res.end(JSON.stringify(body));}
@@ -29,6 +34,16 @@ async function readJson(req,max=20000){
 }
 let queue=Promise.resolve();
 function serialize(fn){const next=queue.then(fn);queue=next.catch(()=>{});return next;}
+const publicOrigin=process.env.CENTRAL_MCP_PUBLIC_ORIGIN||"";
+if(publicOrigin)try{
+ metadataOAuth=new OwnerOAuth(publicOrigin,path.join(dataDirectory,"metadata-oauth.json"));
+ const mcp=createPublicGateway(metadataOAuth,{
+  prepare:input=>serialize(()=>{if(!metadataWritesEnabled)fail(503,"METADATA_WRITES_DISABLED");return catalog.prepare(input);}),
+  status:id=>catalog.requestStatus(id)
+ });
+ mcp.on("error",()=>{metadataOAuth=null;report({stage:"metadata_mcp",code:"MCP_LISTENER_FAILED"});});
+ mcp.listen(8100,"0.0.0.0",()=>report({stage:"metadata_mcp",code:"MCP_METADATA_READY"}));
+}catch{metadataOAuth=null;report({stage:"metadata_mcp",code:"MCP_CONFIGURATION_INVALID"});}
 function safeCode(value,fallback){return typeof value==="string"&&/^[A-Z][A-Z0-9_]{1,63}$/.test(value)?value:fallback;}
 async function metadataOnly(body){
  if(!body||typeof body!=="object"||Array.isArray(body))fail(400,"INVALID_CREDENTIAL");
@@ -62,6 +77,14 @@ createServer(async(req,res)=>{
   if(pathname==="/embedded/health"&&req.method==="GET")return json(res,200,{service:"central-de-credenciais",contract:"1.0",mode:"embedded",ready:true});
   const embedded=pathname.startsWith("/embedded/");
   if(embedded)pathname=pathname.slice("/embedded".length);
+  if(pathname==="/api/v1/metadata-mcp"&&req.method==="GET")return json(res,200,{configured:Boolean(metadataOAuth),connected:Boolean(metadataOAuth?.state?.grant&&metadataOAuth.state.grant.until>Date.now()),endpoint:metadataOAuth?metadataOAuth.resource:null});
+  if(pathname==="/api/v1/metadata-mcp"&&req.method==="POST"){
+   if(!metadataOAuth)return error(res,503,"MCP_NOT_CONFIGURED","Conexão MCP ainda não configurada.");
+   const input=await readJson(req,1024);
+   if(!input||Object.keys(input).join(",")!=="action"||!["pair","revoke"].includes(input.action))return error(res,400,"MCP_ACTION_INVALID");
+   if(input.action==="revoke"){metadataOAuth.revoke();return json(res,200,{connected:false});}
+   return json(res,200,{pairingCode:metadataOAuth.makePair(),expiresIn:600});
+  }
   if(pathname==="/api/v1/openbao/identity"&&req.method==="POST"){
    const directory=process.env.CENTRAL_OPENBAO_ADMIN_DIRECTORY;
    if(!directory)return error(res,503,"OPENBAO_IDENTITY_DIRECTORY_UNAVAILABLE","A identidade mTLS não está configurada.","openbao_identity");
@@ -97,7 +120,7 @@ createServer(async(req,res)=>{
    const items=listed.items.map(item=>{const row=live.items.find(r=>r.id===item.vaultItemId);return {...item,vaultState:reconcileVaultState(item.vaultState,row?.state)};});
    const status={...live.status,write_enabled:secretWritesEnabled&&live.status.write_enabled};
    if(!secretWritesEnabled&&status.state==="ready")status.state="blocked";
-   return json(res,200,{...listed,items,centralMetadataWritesEnabled:metadataWritesEnabled,centralSecretWritesEnabled:secretWritesEnabled,openBaoVerification:verification,ownerInventoryStatus:status,ownerInventoryItems:live.items,ownerInventoryEnabled:status.write_enabled});
+   return json(res,200,{...listed,items,centralMetadataWritesEnabled:metadataWritesEnabled,centralSecretWritesEnabled:secretWritesEnabled,openBaoVerification:verification,metadataMcp:{configured:Boolean(metadataOAuth),connected:Boolean(metadataOAuth?.state?.grant&&metadataOAuth.state.grant.until>Date.now()),endpoint:metadataOAuth?metadataOAuth.resource:null},ownerInventoryStatus:status,ownerInventoryItems:live.items,ownerInventoryEnabled:status.write_enabled});
   }
   if(pathname.startsWith("/api/")){
    if(req.method!=="POST"||!allowedWrites.has(pathname))return error(res,404,"ROUTE_NOT_ALLOWED");
