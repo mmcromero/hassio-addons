@@ -1,6 +1,6 @@
 {
   "name": "Fábrica de Ideias - SSH MCP",
-  "version": "0.1.0-test.2",
+  "version": "0.1.0-test.3",
   "slug": "ssh_mcp",
   "description": "Servidor SSH MCP open source, qualificação isolada e túnel privado.",
   "url": "https://github.com/n0madic/ssh-mcp",

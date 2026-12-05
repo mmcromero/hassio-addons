@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-test.3 — 05/12/2026
+
+- Corrige leitura de notificações assíncronas durante qualificação MCP, sem relaxar os testes.
+- Test.2 instalada, mas inicialização bloqueada pelo teste de protocolo em runtime.
+
 ## 0.1.0-test.2 — 05/12/2026
 
 - Corrige lista de ferramentas desabilitadas: um argumento separado por vírgulas, evitando sobrescrita na leitura de flags repetidas.

@@ -1,7 +1,6 @@
 """Offline qualification of the real upstream MCP binary."""
 import json
 import os
-import selectors
 import subprocess
 import tempfile
 from pathlib import Path
@@ -15,8 +14,6 @@ with tempfile.TemporaryDirectory() as temp:
     proc = subprocess.Popen(arguments("192.0.2.1/32", directory),
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                             stderr=subprocess.DEVNULL, text=True, env=env)
-    selector = selectors.DefaultSelector()
-    selector.register(proc.stdout, selectors.EVENT_READ)
     seq = 0
     def request(method, params, notification=False):
         global seq
@@ -28,12 +25,18 @@ with tempfile.TemporaryDirectory() as temp:
         proc.stdin.flush()
         if notification:
             return None
-        if not selector.select(timeout=10):
-            raise RuntimeError("MCP response timeout: " + method)
-        response = json.loads(proc.stdout.readline())
-        if response.get("id") != seq or "error" in response:
-            raise RuntimeError("Unexpected MCP response: " + method)
-        return response["result"]
+        # The caller enforces a 60-second process timeout. Read through
+        # protocol notifications until the corresponding response arrives.
+        while True:
+            line = proc.stdout.readline()
+            if not line:
+                raise RuntimeError("MCP stream closed: " + method)
+            response = json.loads(line)
+            if "method" in response and "id" not in response:
+                continue
+            if response.get("id") != seq or "error" in response:
+                raise RuntimeError("Unexpected qualification response: " + method + ": " + repr(response))
+            return response["result"]
     try:
         init = request("initialize", {"protocolVersion":"2025-06-18","capabilities":{},
                                       "clientInfo":{"name":"ha-qualification","version":"1.0"}})
@@ -47,7 +50,6 @@ with tempfile.TemporaryDirectory() as temp:
         assert denial.get("isError") and "allowlist" in json.dumps(denial).lower(), "Host restriction failed"
         print("QUALIFICATION PASS: initialize, exact tool list, list_sessions, forbidden host rejected", flush=True)
     finally:
-        selector.close()
         proc.terminate()
         try:
             proc.wait(timeout=5)

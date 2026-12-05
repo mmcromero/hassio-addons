@@ -1,6 +1,6 @@
 # Fábrica de Ideias - SSH MCP
 
-Candidata de qualificação ARM64: 0.1.0-test.1. Empacotamento do software original, sem implementação nova de servidor MCP.
+Candidata de qualificação ARM64: 0.1.0-test.3. Empacotamento do software original, sem implementação nova de servidor MCP.
 
 - SSH MCP MIT: https://github.com/n0madic/ssh-mcp/tree/abd195efc633d6b61891be00b28c1e07c2e60098
 - Secure MCP Tunnel: https://github.com/openai/tunnel-client/releases/tag/v0.0.22
