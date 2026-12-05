@@ -5,14 +5,32 @@
   "candidate": "0.1.0-test.32",
   "export_method": "Git Data API; exact addon-openbao package files exported to openbao/; unchanged blobs reused; only openbao/ changed",
   "validation": {
-    "status": "PENDING_SUPERVISOR_BUILD",
+    "status": "PASS_BUILD_INSTALL",
+    "observed_at": "2026-12-05T00:31:43-03:00",
     "architecture": "aarch64",
     "previous_installed_version": "0.1.0-test.31",
-    "target_version": "0.1.0-test.32",
-    "supervisor_build": "PENDING",
-    "dockerfile_tests": "PENDING — Dockerfile RUN gates include Python compilation, contract, memory, credential lifecycle, owner panel JS, external integration and mTLS tests",
-    "runtime_state": "not yet updated",
-    "update_available": "PENDING"
+    "installed_version": "0.1.0-test.32",
+    "supervisor_build": "PASS — Build 45c28620/aarch64-addon-openbao:0.1.0-test.32 done",
+    "supervisor_update": "PASS — App successfully updated; version 0.1.0-test.32 started; update_available=false",
+    "local_image": "45c28620/aarch64-addon-openbao:0.1.0-test.32",
+    "image_digest": "not exposed by the Supervisor evidence used for this local build",
+    "dockerfile_tests": "PASS — Supervisor completed all Dockerfile RUN layers: Python compile/tests, owner-panel Node test, owner ceremony, namespace-admin real test, external integration and mTLS tests. Exact test count not exposed.",
+    "runtime_evidence": [
+      "OPENBAO_QA ARM64=PASS",
+      "OPENBAO_CREDENTIAL_ADMIN=READY",
+      "OWNER_RECOVERY_PANEL=READY",
+      "OWNER_BAO_IDENTITIES=READY",
+      "EXTERNAL_PORTAL_ADMIN=LISTENING"
+    ],
+    "update_available": false,
+    "gates_preserved": {
+      "credential_qa_prepare": false,
+      "backup_schedule_enabled": false,
+      "central_metadata_writes_enabled": false,
+      "central_secret_writes_enabled": false,
+      "pilot_21_authorized": false
+    },
+    "note": "No GHCR publication; Supervisor built and installed the ARM64 image locally from the hassio-addons catalog."
   },
   "security_review": {
     "baseline_candidate": "0.1.0-test.31",
@@ -23,7 +41,7 @@
       "Inventory request size is bounded in bytes; Central inventory operations remain limited to inventory_list, inventory_register and inventory_store.",
       "Existing Portal certificate/fingerprint, Portal-only grants and consumer administration paths remain unchanged in the reviewed delta."
     ],
-    "tests": "Build-time tests and real Supervisor ARM64 build pending"
+    "tests": "Supervisor ARM64 build and all Dockerfile test layers PASS. This remains a focused implementer review, not an independent security audit."
   },
   "files": [
     {
