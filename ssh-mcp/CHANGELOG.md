@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-test.2 — 05/12/2026
+
+- Corrige lista de ferramentas desabilitadas: um argumento separado por vírgulas, evitando sobrescrita na leitura de flags repetidas.
+- Mantém teste obrigatório de exposição de exatamente quatro ferramentas.
+- Test.1 rejeitada pelo teste de segurança; nenhum serviço instalado.
+
 ## 0.1.0-test.1 — 05/12/2026
 
 - Empacotamento ARM64 dos dois componentes upstream fixados.

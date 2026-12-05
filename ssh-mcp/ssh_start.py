@@ -20,8 +20,7 @@ def arguments(cidr, directory):
               "--command-allowlist", "hostname|id|uname -m",
               "--max-connections", "1", "--rate-limit", "10",
               "--command-timeout", "20s", "--max-output-size", "32768"]
-    for tool in DISABLED:
-        result.extend(("--disable-tools", tool))
+    result.extend(("--disable-tools", ",".join(DISABLED)))
     return result
 
 if __name__ == "__main__":
