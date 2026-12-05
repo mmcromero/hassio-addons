@@ -99,7 +99,7 @@ def self_signed_certificate(root, name, usage):
 
 
 class Integration(TestCase):
-    def test_central_identity_pairing_and_unseal_are_independent_of_pilot_bootstrap(self):
+    def test_central_identity_pairing_does_not_unseal_or_bootstrap_pilot(self):
         with tempfile.TemporaryDirectory(prefix="sealed-central-pairing-") as folder:
             directory = Path(folder) / "credential-admin"
             directory.mkdir(mode=0o700)
@@ -195,21 +195,9 @@ class Integration(TestCase):
                 self.assertIn("copy-openbao-server-cert", page)
                 self.assertNotIn("central-identity-form", page)
                 self.assertIn("ainda não foi testada", page)
-                status, result = request(
-                    "/unseal", body=b"synthetic-recovery-file",
-                    csrf=token(page), content_type="application/octet-stream"
-                )
-                self.assertEqual(status, 200, result)
-                self.assertIn("Nenhum bootstrap ou autorização do piloto #21", result)
-                self.assertEqual(recovery.unseal_calls, 1)
+                self.assertEqual(recovery.unseal_calls, 0)
                 self.assertEqual(recovery.bootstrap_calls, 0)
-                self.assertEqual(recovery.phase, "INITIALIZED_UNSEALED")
-
-                status, page = request()
-                self.assertEqual(status, 200)
-                self.assertIn("Central de Credenciais — identidade mTLS", page)
-                self.assertIn("Identidade da Central cadastrada e validada", page)
-                self.assertIn("A configuração do piloto #21 permanece separada", page)
+                self.assertEqual(recovery.phase, "INITIALIZED_SEALED")
                 self.assertNotIn("central-identity-form", page)
                 self.assertNotIn('data-action="activate"', page)
 
@@ -223,6 +211,61 @@ class Integration(TestCase):
                 )
                 self.assertEqual(status, 403)
                 self.assertEqual((directory / "central-client.pem").read_text(), central)
+
+    def test_owner_unseal_route_is_separate_from_mtls_pairing(self):
+        class SealedRecovery:
+            def __init__(self):
+                self.phase = "INITIALIZED_SEALED"
+                self.unseal_calls = 0
+                self.bootstrap_calls = 0
+
+            def state(self):
+                return {"phase": self.phase, "initialized": True, "sealed": self.phase == "INITIALIZED_SEALED"}
+
+            def unseal_only(self, raw):
+                assert raw == b"synthetic-recovery-file"
+                self.unseal_calls += 1
+                self.phase = "INITIALIZED_UNSEALED"
+                return "UNSEALED_ONLY"
+
+        class OwnerProfiles:
+            def owns(self, principal):
+                return principal == OWNER
+
+        recovery = SealedRecovery()
+        server_app = make_server(
+            recovery, True, peer="127.0.0.1", bind=("127.0.0.1", 0),
+            profile_admin=OwnerProfiles()
+        )
+        with served(server_app) as port:
+            def request(path="/", *, body=None, csrf=None, content_type=None):
+                headers = {"X-Ingress-Path": INGRESS, "Host": HOST, "Origin": "https://" + HOST,
+                           "X-Remote-User-Id": OWNER}
+                if body is not None:
+                    headers["Content-Type"] = content_type
+                    headers["X-Owner-CSRF"] = csrf or ""
+                connection = http.client.HTTPConnection("127.0.0.1", port, timeout=15)
+                try:
+                    connection.request("GET" if body is None else "POST", path, body, headers)
+                    response = connection.getresponse()
+                    return response.status, response.read().decode()
+                finally:
+                    connection.close()
+
+            status, page = request()
+            self.assertEqual(status, 200)
+            self.assertIn('data-action="unseal"', page)
+            match = re.search(r'const csrf="([A-Za-z0-9_-]+)"', page)
+            self.assertIsNotNone(match, "owner panel did not issue CSRF")
+            status, result = request(
+                "/unseal", body=b"synthetic-recovery-file", csrf=match.group(1),
+                content_type="application/octet-stream"
+            )
+            self.assertEqual(status, 200, result)
+            self.assertIn("Nenhum bootstrap ou autorização do piloto #21", result)
+            self.assertEqual(recovery.unseal_calls, 1)
+            self.assertEqual(recovery.bootstrap_calls, 0)
+            self.assertEqual(recovery.phase, "INITIALIZED_UNSEALED")
 
     def test_namespace_owner_panel_and_external_delivery(self):
         with tempfile.TemporaryDirectory(prefix="credential-final-") as folder:

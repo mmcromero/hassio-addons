@@ -1,14 +1,14 @@
 {
   "source_repository": "mmcromero/portal-governanca",
   "source_branch": "desenvolvimento",
-  "source_commit": "40ebb4d37548819883aec07926c5b254fc572de1",
-  "candidate": "0.1.0-test.35",
+  "source_commit": "a21a08af2ce4748c18aebeba2ad3320e421fd2da",
+  "candidate": "0.1.0-test.36",
   "export_method": "Git Data API; exact addon-openbao package files exported to openbao/; unchanged blobs reused; only openbao/ changed",
   "validation": {
     "status": "PENDING_BUILD_INSTALL",
     "architecture": "aarch64",
     "previous_installed_version": "0.1.0-test.34",
-    "target_version": "0.1.0-test.35",
+    "target_version": "0.1.0-test.36",
     "executor_selection": {
       "plan_a": "Not used: the Forja 01 build worker is ready, but portal-governanca is not an authorized project/recipe in the Forja project catalog.",
       "plan_b": "Not used: Factory Runner HA 0.1.0-rc.72 is installed and started in planning read-only mode; execution and publication are disabled.",
@@ -17,11 +17,11 @@
     "supervisor_build": "PENDING — not yet executed.",
     "supervisor_update": "PENDING — not yet executed.",
     "dockerfile_tests": "PENDING — all Dockerfile RUN gates must complete during the Supervisor build.",
-    "runtime_state": "0.1.0-test.34 remains installed and started; test.35 is not yet built or installed.",
+    "runtime_state": "0.1.0-test.34 remains installed and started; test.36 is not yet built or installed.",
     "update_available": null,
-    "observed_at": "2026-12-05T12:40:00-03:00",
+    "observed_at": "2026-12-05T12:55:00-03:00",
     "installed_version": "0.1.0-test.34",
-    "local_image": "45c28620/aarch64-addon-openbao:0.1.0-test.35",
+    "local_image": "45c28620/aarch64-addon-openbao:0.1.0-test.36",
     "image_digest": "not available before Supervisor build",
     "runtime_evidence": [],
     "gates_preserved": {
@@ -31,16 +31,17 @@
       "central_secret_writes_enabled": false,
       "pilot_21_authorized": false
     },
-    "browser_visual_verification": "PENDING — verify the guided two-step mTLS flow in the OpenBao Ingress after test.35 installation."
+    "browser_visual_verification": "PENDING — verify the guided two-step flow in the OpenBao Ingress after test.36 installation."
   },
   "security_review": {
     "baseline_candidate": "0.1.0-test.34",
-    "method": "Focused source review of the test.35 UI delta; not an independent security audit.",
+    "method": "Focused source review of the test.36 UI delta; not an independent security audit.",
     "findings": [
       "The owner panel validates the persisted Central public certificate again before showing the completed state and its SHA-256 fingerprint.",
       "After a valid certificate is registered, the Central certificate input is removed; the panel presents only the next step and the public OpenBao server certificate.",
       "The server-certificate copy control is independent of the registration form and remains active in step 2.",
       "Successful registration triggers a page reload; HTTP errors are shown explicitly and the typed certificate remains in the form.",
+      "The pairing integration test now asserts that certificate enrollment leaves the vault sealed; the HTTP unseal route is covered by a separate owner-only test.",
       "No private key, vault data, pilot #21 authorization, metadata-write gate or secret-write gate is changed by this UI correction."
     ],
     "tests": "PENDING — Supervisor ARM64 Dockerfile test gates."
@@ -97,20 +98,20 @@
     {
       "path": "central_identity_test.py",
       "source_path": "addon-openbao/central_identity_test.py",
-      "git_blob_sha": "a7ee4a4ceedbe2f98ef261065ccd1ab0d5849f21",
-      "size": 5472
+      "git_blob_sha": "febcee42574172dc416bd3044056fc204dd8bbd1",
+      "size": 5492
     },
     {
       "path": "central_identity.py",
       "source_path": "addon-openbao/central_identity.py",
-      "git_blob_sha": "6b815ebf5ccb0e51b57a26b86553ea1a67d1030e",
+      "git_blob_sha": "687e941651df10ec43811a230c40b1f22c8a0549",
       "size": 6670
     },
     {
       "path": "CHANGELOG.md",
       "source_path": "addon-openbao/CHANGELOG.md",
-      "git_blob_sha": "2b4c326924877e409b93e5694f6f474ae1199742",
-      "size": 7440
+      "git_blob_sha": "a43787f37b4cc0386a99d523ca28e1e654693b93",
+      "size": 7697
     },
     {
       "path": "channel_test.py",
@@ -121,7 +122,7 @@
     {
       "path": "config.yaml",
       "source_path": "addon-openbao/config.yaml",
-      "git_blob_sha": "0880015b86c4a597ddb1253c92e039c0a3726d66",
+      "git_blob_sha": "03d019f93a350121968ab91bf67edebae839d426",
       "size": 949
     },
     {
@@ -259,8 +260,8 @@
     {
       "path": "external_integration_test.py",
       "source_path": "addon-openbao/external_integration_test.py",
-      "git_blob_sha": "344c7d78fe2232de060357a4c70af78de73adcf7",
-      "size": 32842
+      "git_blob_sha": "329a16df17928db76e1639a0ab31801dd488c7e1",
+      "size": 34678
     },
     {
       "path": "external_namespace_test.py",
@@ -493,7 +494,7 @@
     {
       "path": "README.md",
       "source_path": "addon-openbao/README.md",
-      "git_blob_sha": "46a9461de76a31ba08dcaa9af8c44fd7eb632514",
+      "git_blob_sha": "178f0a5c17a74618ca05549afcd1692f1c674f24",
       "size": 10203
     },
     {
@@ -670,7 +671,7 @@
     "visual_ingress_check": "Pending manual browser verification; no direct-port or authentication workaround applied."
   },
   "test35": {
-    "status": "PENDING_BUILD_INSTALL",
+    "status": "FAIL_BUILD_NOT_INSTALLED",
     "source_repository": "mmcromero/portal-governanca",
     "source_branch": "desenvolvimento",
     "source_commit": "40ebb4d37548819883aec07926c5b254fc572de1",
@@ -678,11 +679,27 @@
     "distribution_branch": "main",
     "candidate": "0.1.0-test.35",
     "architecture": "aarch64",
+    "supervisor_build": "FAIL — Dockerfile tests stopped in central_identity_test.py due a case-sensitive expected-message mismatch and external_integration_test.py due the combined pairing/unseal sequence returning HTTP 403.",
+    "supervisor_update": "NOT INSTALLED — failed build; 0.1.0-test.34 remains started.",
+    "dockerfile_tests": "FAIL — no install was attempted after the build failure.",
+    "installed_version": "0.1.0-test.34",
+    "runtime_state": "0.1.0-test.34 remains started.",
+    "disposition": "The UI confirmation text was aligned with the test. The pairing test was separated from the independent owner-only unseal route test to keep both flows isolated."
+  },
+  "test36": {
+    "status": "PENDING_BUILD_INSTALL",
+    "source_repository": "mmcromero/portal-governanca",
+    "source_branch": "desenvolvimento",
+    "source_commit": "a21a08af2ce4748c18aebeba2ad3320e421fd2da",
+    "distribution_repository": "mmcromero/hassio-addons",
+    "distribution_branch": "main",
+    "candidate": "0.1.0-test.36",
+    "architecture": "aarch64",
     "supervisor_build": "PENDING",
     "supervisor_update": "PENDING",
     "dockerfile_tests": "PENDING",
     "installed_version": "0.1.0-test.34",
-    "runtime_state": "test.34 remains started; test.35 not yet installed",
+    "runtime_state": "test.34 remains started; test.36 not yet installed",
     "gates_preserved": {
       "credential_qa_prepare": false,
       "backup_schedule_enabled": false,

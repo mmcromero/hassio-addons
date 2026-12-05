@@ -43,7 +43,7 @@ class CentralIdentityTest(unittest.TestCase):
             self.assertEqual(second["state"], "already_trusted")
             panel = render_central_identity_panel(directory)
             central_fingerprint = hashlib.sha256(ssl.PEM_cert_to_DER_cert(central)).hexdigest()
-            self.assertIn("Identidade da Central cadastrada e validada", panel)
+            self.assertIn("Etapa 1 concluída: Identidade da Central cadastrada e validada", panel)
             self.assertIn(central_fingerprint, panel)
             self.assertIn("Etapa 2 de 2", panel)
             self.assertIn("Configurar conexão mTLS", panel)

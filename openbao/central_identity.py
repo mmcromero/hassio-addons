@@ -96,7 +96,7 @@ def render_central_identity_panel(directory):
     )
     if central_fingerprint:
         panel += (
-            '<p role="status"><strong>Etapa 1 concluída: identidade da Central cadastrada e validada.</strong></p>'
+            '<p role="status"><strong>Etapa 1 concluída: Identidade da Central cadastrada e validada.</strong></p>'
             '<p>Fingerprint SHA-256 da identidade da Central <code>'
             + central_fingerprint + '</code></p>'
             '<h3>Etapa 2 de 2 — Configurar a Central para confiar no OpenBao</h3>'

@@ -1,12 +1,12 @@
 # Fábrica de Ideias - OpenBao
-**Candidata:** 0.1.0-test.35. Backend de segredos técnicos para o Portal, executado em Raspberry Pi / Home Assistant ARM64. Sem portas publicadas, acesso Supervisor, Docker API ou volumes compartilhados. O serviço persistente usa TLS local; bootstrap e unseal permanecem operações administrativas explícitas.
+**Candidata:** 0.1.0-test.36. Backend de segredos técnicos para o Portal, executado em Raspberry Pi / Home Assistant ARM64. Sem portas publicadas, acesso Supervisor, Docker API ou volumes compartilhados. O serviço persistente usa TLS local; bootstrap e unseal permanecem operações administrativas explícitas.
 
 ## Correção do endpoint de desbloqueio (test.34)
 
 - O endpoint `/unseal` valida origem, identidade owner e CSRF uma única vez; evita consumir o nonce antes da segunda validação.
 - A operação continua sem ler o token root, criar identidades do piloto #21 ou autorizar o piloto.
 
-## Pareamento mTLS guiado (test.35)
+## Pareamento mTLS guiado (test.36)
 
 1. **Etapa 1 — OpenBao confiar na Central:** a Central já deve ter gerado sua identidade. Cole somente o certificado público da Central no OpenBao e clique em **Cadastrar e confiar certificado da Central**. O OpenBao valida e grava o certificado; após sucesso, a tela recarrega sozinha, mostra o fingerprint da Central e remove o formulário para evitar novo envio.
 2. **Etapa 2 — Central confiar no OpenBao:** copie o certificado público do servidor OpenBao exibido após a Etapa 1. Na Central, cole-o no campo de certificado do servidor e clique em **Configurar conexão mTLS**.

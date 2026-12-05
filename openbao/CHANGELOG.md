@@ -1,3 +1,7 @@
+# 0.1.0-test.36
+- Ajusta a confirmação de cadastro para usar a mesma capitalização do status validado.
+- Mantém o teste do pareamento mTLS com o cofre selado e separa a regressão HTTP de desbloqueio em um teste próprio, sem misturar as duas etapas.
+
 # 0.1.0-test.35
 - Transforma o pareamento mTLS em duas etapas explícitas: cadastro do certificado da Central e configuração da Central com o certificado público do servidor OpenBao.
 - Após o cadastro, valida novamente o certificado persistido, exibe seu fingerprint, remove o formulário vazio e avança automaticamente para a etapa seguinte.
