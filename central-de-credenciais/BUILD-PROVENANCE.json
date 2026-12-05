@@ -14,7 +14,7 @@
     "docker_linux_arm64": "PASS",
     "node_check_server_index": "PASS",
     "rc_delta": "Only version metadata and documentation changed after the validated development commit.",
-    "supervisor_runtime": "PENDING — candidate not yet installed.",
+    "supervisor_runtime": "PASS — RC.1 installed and started; mTLS pairing is the remaining runtime check.",
     "supervisor_install": "PASS",
     "installed_version": "0.1.0-rc.1",
     "runtime_state": "started",
