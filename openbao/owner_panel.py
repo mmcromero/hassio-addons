@@ -76,23 +76,31 @@ PROFILE_FORM = '''<form id="external-registration" autocomplete="off">
 </form>'''
 
 CENTRAL_IDENTITY_SCRIPT = '''
-const centralForm=document.getElementById("central-identity-form");
-if(centralForm && window.isSecureContext && location.protocol==="https:" && csrf){
- const button=centralForm.querySelector("button");
- button.disabled=false;
- centralForm.addEventListener("submit",async event=>{
-  event.preventDefault();
-  const certificate=String(new FormData(centralForm).get("certificate")||"");
-  button.disabled=true;
-  try{
-   const response=await fetch(base+"/central-identity",{method:"POST",credentials:"same-origin",
-    redirect:"error",cache:"no-store",headers:{"Content-Type":"application/json","X-Owner-CSRF":csrf},
-    body:JSON.stringify({certificate})});
-   out.textContent=response.ok?"Certificado público da Central registrado. Consulte o estado atualizado.":
-    "Não foi possível registrar a identidade. Consulte o estado antes de repetir.";
-  }catch{out.textContent="Conexão interrompida. Consulte o estado atualizado.";}
-  finally{button.disabled=false;}
- });
+if(window.isSecureContext && location.protocol==="https:"){
+ const centralForm=document.getElementById("central-identity-form");
+ if(centralForm && csrf){
+  const button=centralForm.querySelector("button");
+  button.disabled=false;
+  centralForm.addEventListener("submit",async event=>{
+   event.preventDefault();
+   const certificate=String(new FormData(centralForm).get("certificate")||"");
+   button.disabled=true;
+   try{
+    const response=await fetch(base+"/central-identity",{method:"POST",credentials:"same-origin",
+     redirect:"error",cache:"no-store",headers:{"Content-Type":"application/json","X-Owner-CSRF":csrf},
+     body:JSON.stringify({certificate})});
+    const message=await response.text();
+    if(response.ok){
+     out.textContent=message;
+     window.location.reload();
+     return;
+    }
+    out.textContent=message||"O certificado não foi aceito. Confira a mensagem e o estado antes de tentar novamente.";
+   }catch{
+    out.textContent="A resposta foi interrompida. Atualize o estado antes de repetir; a identidade pode já ter sido salva.";
+   }finally{button.disabled=false;}
+  });
+ }
  const copyServer=document.getElementById("copy-openbao-server-cert");
  if(copyServer)copyServer.addEventListener("click",async()=>{
   const field=document.getElementById("openbao-server-certificate");
@@ -360,7 +368,9 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                     '<title>OpenBao</title><style>body{font:16px system-ui;margin:24px;max-width:700px}'
                     'button,input{font:inherit;margin:8px;padding:10px}</style>'
                     '<h1>Ativação do cofre</h1><p>' + display_message + '</p>' + ''.join(forms) +
-                    f'<p id="result" role="status"></p><p><a href="{b}/">Consultar estado atualizado</a></p>'
+                    f'<p id="result" role="status"></p>'
+                    f'<p>Atualizar o estado apenas recarrega esta tela; não remove certificados já cadastrados. '
+                    f'<a href="{b}/">Atualizar estado do cofre</a></p>'
                     '<p><a target="_top" href="/hassio/ingress/45c28620_kanban_chatgpt_gateway">'
                     'Conectividade Tailscale no painel MCP Kanban</a></p>'
                     f'<script nonce="{nonce}">{script}</script></html>').encode()
@@ -406,9 +416,13 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                         check(isinstance(payload, dict) and set(payload) == {"certificate"})
                         try:
                             register_central_client_certificate(credential_admin_directory, payload["certificate"])
+                        except ValueError as error:
+                            if str(error) == "CENTRAL_IDENTITY_ALREADY_REGISTERED":
+                                return self.reply(409, b"Ja existe uma identidade cadastrada. O certificado existente foi preservado.")
+                            return self.reply(400, b"Certificado recusado. Use o certificado publico gerado pela Central.")
                         except Exception:
-                            return self.reply(409, b"Identidade nao confirmada. Consulte o estado.")
-                        return self.reply(200, b"Certificado publico da Central confiado. Consulte o estado atualizado.")
+                            return self.reply(500, b"Nao foi possivel salvar a identidade. Consulte o estado antes de repetir.")
+                        return self.reply(200, b"Identidade da Central cadastrada e validada.")
                     if path in ("/external-intake", "/external-admin"):
                         check(external is not None and self.headers.get_content_type() == "application/json")
                         if profile_admin is not None:

@@ -1,3 +1,10 @@
+# 0.1.0-test.35
+- Transforma o pareamento mTLS em duas etapas explícitas: cadastro do certificado da Central e configuração da Central com o certificado público do servidor OpenBao.
+- Após o cadastro, valida novamente o certificado persistido, exibe seu fingerprint, remove o formulário vazio e avança automaticamente para a etapa seguinte.
+- Mantém o botão de cópia do certificado do servidor funcional após a remoção do formulário; erros HTTP mostram a mensagem específica e não apagam o campo digitado.
+- Renomeia a atualização manual para “Atualizar estado do cofre” e esclarece que ela não remove certificados cadastrados.
+- Acrescenta testes de renderização, transição de estado, cópia do certificado e fluxo integrado owner-only.
+
 # 0.1.0-test.34
 - Corrige a validação CSRF duplicada no endpoint owner-only `/unseal`; a operação valida origem, proprietário e token uma única vez antes de chamar `unseal_only`.
 - Mantém o desbloqueio separado do bootstrap e da autorização do piloto #21.

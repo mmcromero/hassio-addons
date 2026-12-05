@@ -4,7 +4,7 @@ import re
 import subprocess
 import threading
 import urllib.request
-from owner_panel import make_server
+from owner_panel import CENTRAL_IDENTITY_SCRIPT, make_server
 
 BASE = "/api/hassio_ingress/test-session"
 class Recovery:
@@ -155,3 +155,61 @@ finally:
     admin_server.server_close()
     admin_thread.join(timeout=5)
 print("OWNER_ADMIN_PANEL_INDEPENDENT_OF_PILOT=PASS", flush=True)
+
+# Central mTLS pairing UI: successful save advances automatically; the server
+# certificate copy button remains usable after the registration form disappears.
+central_harness = r"""
+const vm=require("node:vm"), assert=require("node:assert/strict");
+const source=JSON.parse(require("node:fs").readFileSync(0,"utf8"));
+async function run({formPresent,responseOk=true}){
+ const handlers={}, out={textContent:""}, button={disabled:true}, copyButton={};
+ let reloads=0, copied="";
+ const form=formPresent?{
+  querySelector:()=>button,
+  addEventListener:(name,fn)=>{handlers[name]=fn;}
+ }:null;
+ copyButton.addEventListener=(name,fn)=>{handlers.copy=fn;};
+ const field={value:"PUBLIC SERVER CERTIFICATE"};
+ const nodes={
+  "central-identity-form":form,
+  "copy-openbao-server-cert":copyButton,
+  "openbao-server-certificate":field
+ };
+ const context={
+  document:{getElementById:id=>nodes[id]||null},
+  window:{isSecureContext:true,location:{reload:()=>{reloads++;}}},
+  location:{protocol:"https:"},
+  csrf:"owner-csrf",base:"/ingress",out,
+  FormData:class{get(name){assert.equal(name,"certificate");return "PUBLIC CENTRAL CERTIFICATE";}},
+  fetch:async(url,options)=>{
+   assert.equal(url,"/ingress/central-identity");
+   assert.equal(options.credentials,"same-origin");
+   assert.equal(JSON.parse(options.body).certificate,"PUBLIC CENTRAL CERTIFICATE");
+   return {ok:responseOk,text:async()=>responseOk?"Identidade da Central cadastrada e validada.":"Certificado recusado."};
+  },
+  navigator:{clipboard:{writeText:async(value)=>{copied=value;}}}
+ };
+ new vm.Script(source).runInNewContext(context);
+ if(formPresent){
+  assert.equal(button.disabled,false);
+  await handlers.submit({preventDefault:()=>{}});
+  assert.equal(reloads,responseOk?1:0);
+  assert.equal(button.disabled,false);
+  if(!responseOk)assert.match(out.textContent,/Certificado recusado/);
+ }
+ assert.equal(typeof handlers.copy,"function");
+ await handlers.copy();
+ assert.equal(copied,"PUBLIC SERVER CERTIFICATE");
+}
+(async()=>{
+ await run({formPresent:true,responseOk:true});
+ await run({formPresent:true,responseOk:false});
+ await run({formPresent:false});
+})().catch(error=>{console.error(error);process.exitCode=1});
+"""
+subprocess.run(
+    ["node", "-e", central_harness],
+    input=json.dumps(CENTRAL_IDENTITY_SCRIPT),
+    text=True, check=True, timeout=15
+)
+print("CENTRAL_IDENTITY_PAIRING_UI=PASS", flush=True)

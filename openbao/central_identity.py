@@ -74,23 +74,61 @@ def register_central_client_certificate(directory, certificate):
 
 def render_central_identity_panel(directory):
     directory = Path(directory)
-    certificate = private_read(directory / "server.pem", 8192).decode("ascii")
-    fingerprint = hashlib.sha256(ssl.PEM_cert_to_DER_cert(certificate)).hexdigest()
-    registered = os.path.lexists(directory / "central-client.pem")
-    status = "Identidade da Central já cadastrada" if registered else "Aguardando certificado público da Central"
-    return (
-        '<section class="central-identity"><h2>Central de Credenciais — identidade mTLS</h2>'
-        '<p>' + html.escape(status) + '</p>'
-        '<p>Copie o certificado público do servidor abaixo para configurar a Central. '
-        'Depois cole aqui o certificado público gerado pela Central. A chave privada nunca sai do outro add-on.</p>'
-        '<p>Este cadastro grava somente o certificado público. Pode ser concluído com o cofre selado; não desbloqueia o OpenBao nem autoriza o piloto #21.</p>'
-        '<label>Fingerprint SHA-256 do servidor OpenBao <code>' + fingerprint + '</code></label>'
-        '<textarea id="openbao-server-certificate" readonly rows="7" aria-label="Certificado público do servidor OpenBao">'
-        + html.escape(certificate) + '</textarea>'
-        '<button id="copy-openbao-server-cert" type="button">Copiar certificado público do OpenBao</button>'
-        '<form id="central-identity-form" autocomplete="off">'
-        '<label>Certificado público da Central <textarea name="certificate" rows="7" maxlength="8192" required></textarea></label>'
-        '<button type="submit" disabled>Confiar identidade da Central</button></form>'
-        '<p>Somente a rota /v1/external-profiles aceitará esta identidade. Grants e consumidores continuam exclusivos do Portal.</p>'
-        '</section>'
+    server_certificate = private_read(directory / "server.pem", 8192).decode("ascii")
+    server_fingerprint = hashlib.sha256(
+        ssl.PEM_cert_to_DER_cert(server_certificate)
+    ).hexdigest()
+    central_path = directory / "central-client.pem"
+    registered = os.path.lexists(central_path)
+    central_fingerprint = None
+    invalid_existing = False
+    if registered:
+        try:
+            central_certificate = private_read(central_path, 8192).decode("ascii")
+            central_fingerprint = validate_central_certificate(directory, central_certificate)
+        except (OSError, UnicodeError, ValueError):
+            invalid_existing = True
+
+    panel = '<section class="central-identity"><h2>Central de Credenciais — identidade mTLS</h2>'
+    panel += (
+        '<p>O cofre pode permanecer selado durante todo o pareamento. '
+        'Não use o botão “Desbloquear cofre” para concluir esta etapa.</p>'
     )
+    if central_fingerprint:
+        panel += (
+            '<p role="status"><strong>Etapa 1 concluída: identidade da Central cadastrada e validada.</strong></p>'
+            '<p>Fingerprint SHA-256 da identidade da Central <code>'
+            + central_fingerprint + '</code></p>'
+            '<h3>Etapa 2 de 2 — Configurar a Central para confiar no OpenBao</h3>'
+            '<p>Copie o certificado público do servidor abaixo. Volte à Central de Credenciais, '
+            'cole-o no campo de certificado do servidor OpenBao e clique em “Configurar conexão mTLS”.</p>'
+            '<p>A confiança do certificado da Central está cadastrada. A conexão mTLS entre os dois aplicativos '
+            'ainda não foi testada.</p>'
+            '<label>Fingerprint SHA-256 do servidor OpenBao <code>'
+            + server_fingerprint + '</code></label>'
+            '<textarea id="openbao-server-certificate" readonly rows="7" '
+            'aria-label="Certificado público do servidor OpenBao">'
+            + html.escape(server_certificate) + '</textarea>'
+            '<button id="copy-openbao-server-cert" type="button">Copiar certificado público do OpenBao</button>'
+            '<p>Somente a rota /v1/external-profiles aceitará esta identidade. '
+            'Grants e consumidores continuam exclusivos do Portal.</p>'
+        )
+    elif invalid_existing:
+        panel += (
+            '<p role="alert"><strong>Estado inconsistente: foi encontrado um certificado da Central, '
+            'mas ele não passou na validação.</strong></p>'
+            '<p>O certificado existente foi preservado. Não gere outra identidade nem tente substituí-lo; '
+            'é necessária uma correção técnica antes de continuar.</p>'
+        )
+    else:
+        panel += (
+            '<p role="status"><strong>Etapa 1 de 2 — Aguardando o certificado público da Central.</strong></p>'
+            '<p>Na Central de Credenciais, use a identidade mTLS que já foi gerada e copie somente o '
+            'certificado público. Cole-o abaixo e clique em “Cadastrar e confiar certificado da Central”.</p>'
+            '<form id="central-identity-form" autocomplete="off">'
+            '<label>Certificado público da Central '
+            '<textarea name="certificate" rows="7" maxlength="8192" required></textarea></label>'
+            '<button type="submit" disabled>Cadastrar e confiar certificado da Central</button></form>'
+        )
+    panel += '</section>'
+    return panel

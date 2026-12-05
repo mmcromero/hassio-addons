@@ -1,5 +1,7 @@
 """Validation and owner enrollment tests for the Central mTLS identity."""
+import hashlib
 import os
+import ssl
 import subprocess
 import tempfile
 import unittest
@@ -40,11 +42,31 @@ class CentralIdentityTest(unittest.TestCase):
             second = register_central_client_certificate(directory, central)
             self.assertEqual(second["state"], "already_trusted")
             panel = render_central_identity_panel(directory)
+            central_fingerprint = hashlib.sha256(ssl.PEM_cert_to_DER_cert(central)).hexdigest()
+            self.assertIn("Identidade da Central cadastrada e validada", panel)
+            self.assertIn(central_fingerprint, panel)
+            self.assertIn("Etapa 2 de 2", panel)
+            self.assertIn("Configurar conexão mTLS", panel)
+            self.assertIn("ainda não foi testada", panel)
             self.assertIn("Certificado público do servidor OpenBao", panel)
-            self.assertIn("central-identity-form", panel)
-            self.assertIn("cofre selado", panel)
-            self.assertIn("nem autoriza o piloto #21", panel)
+            self.assertNotIn("central-identity-form", panel)
             self.assertNotIn("PRIVATE KEY", panel)
+
+    def test_panel_shows_only_the_first_step_before_registration(self):
+        with tempfile.TemporaryDirectory(prefix="central-identity-pending-") as folder:
+            directory = Path(folder)
+            os.chmod(directory, 0o700)
+            portal = cert(directory, "portal-client", "clientAuth")
+            server = cert(directory, "45c28620-openbao-server", "serverAuth")
+            for name, value in (("portal-ca.pem", portal), ("server.pem", server)):
+                path = directory / name
+                path.write_text(value)
+                path.chmod(0o600)
+            panel = render_central_identity_panel(directory)
+            self.assertIn("Etapa 1 de 2", panel)
+            self.assertIn("central-identity-form", panel)
+            self.assertIn("Cadastrar e confiar certificado da Central", panel)
+            self.assertNotIn("copy-openbao-server-cert", panel)
 
     def test_rejects_wrong_subject_or_server_auth_certificate(self):
         with tempfile.TemporaryDirectory(prefix="central-identity-") as folder:

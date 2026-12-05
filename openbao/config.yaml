@@ -1,5 +1,5 @@
 name: "Fábrica de Ideias - OpenBao"
-version: "0.1.0-test.34"
+version: "0.1.0-test.35"
 slug: "openbao"
 description: "Gerenciador de credenciais técnicas — TLS local e ingresso administrativo"
 url: "https://github.com/mmcromero/portal-governanca/issues/12"

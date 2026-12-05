@@ -171,7 +171,10 @@ class Integration(TestCase):
                 self.assertIn('data-action="unseal"', page)
                 self.assertNotIn('data-action="activate"', page)
                 self.assertIn("Central de Credenciais — identidade mTLS", page)
-                self.assertIn("cofre selado", page)
+                self.assertIn("Etapa 1 de 2", page)
+                self.assertIn("central-identity-form", page)
+                self.assertIn("cofre pode permanecer selado", page)
+                self.assertNotIn("copy-openbao-server-cert", page)
                 self.assertNotIn("PRIVATE KEY", page)
                 self.assertEqual(recovery.readiness_calls, 0)
 
@@ -185,6 +188,13 @@ class Integration(TestCase):
                 self.assertEqual(recovery.readiness_calls, 0)
 
                 status, page = request()
+                self.assertEqual(status, 200)
+                self.assertIn("Identidade da Central cadastrada e validada", page)
+                self.assertIn("Etapa 2 de 2", page)
+                self.assertIn("Fingerprint SHA-256 da identidade da Central", page)
+                self.assertIn("copy-openbao-server-cert", page)
+                self.assertNotIn("central-identity-form", page)
+                self.assertIn("ainda não foi testada", page)
                 status, result = request(
                     "/unseal", body=b"synthetic-recovery-file",
                     csrf=token(page), content_type="application/octet-stream"
@@ -198,7 +208,9 @@ class Integration(TestCase):
                 status, page = request()
                 self.assertEqual(status, 200)
                 self.assertIn("Central de Credenciais — identidade mTLS", page)
+                self.assertIn("Identidade da Central cadastrada e validada", page)
                 self.assertIn("A configuração do piloto #21 permanece separada", page)
+                self.assertNotIn("central-identity-form", page)
                 self.assertNotIn('data-action="activate"', page)
 
                 status, other_page = request(principal=OTHER)
