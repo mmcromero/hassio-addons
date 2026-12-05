@@ -9,6 +9,7 @@ DISABLED = ("ssh_upload", "ssh_download", "ssh_edit_file", "ssh_read_file",
             "ssh_open_terminal", "ssh_send_input", "ssh_read_output", "ssh_close_terminal",
             "ssh_tunnel_create", "ssh_tunnel_list", "ssh_tunnel_close")
 TOOLS = {"ssh_connect", "ssh_execute", "ssh_disconnect", "ssh_list_sessions"}
+COMMAND_ALLOWLIST = "hostname|id|uname -m|publisher-inspect"
 
 def arguments(cidr, directory):
     network = ipaddress.IPv4Network(cidr, strict=True)
@@ -17,7 +18,7 @@ def arguments(cidr, directory):
     result = [BIN, "--host-allowlist", str(network),
               "--known-hosts", str(directory / "known_hosts"),
               "--ssh-config", str(directory / "config"),
-              "--command-allowlist", "hostname|id|uname -m",
+              "--command-allowlist", COMMAND_ALLOWLIST,
               "--max-connections", "1", "--rate-limit", "10",
               "--command-timeout", "20s", "--max-output-size", "32768"]
     result.extend(("--disable-tools", ",".join(DISABLED)))

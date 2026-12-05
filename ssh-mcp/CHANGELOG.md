@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-test.4 — 05/12/2026
+
+- Acrescenta `publisher-inspect` como comando SSH exato, sem argumentos, para diagnóstico somente leitura do código do Publicador OCI; a execução depende do forced-command e da regra sudoers restrita no host.
+- O smoke test passa a verificar a allowlist completa e exata.
+
 ## 0.1.0-test.3 — 05/12/2026
 
 - Corrige leitura de notificações assíncronas durante qualificação MCP, sem relaxar os testes.

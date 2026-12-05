@@ -1,17 +1,27 @@
 """Offline qualification of the real upstream MCP binary."""
 import json
 import os
+import re
 import subprocess
 import tempfile
 from pathlib import Path
-from ssh_start import arguments, TOOLS
+from ssh_start import arguments, TOOLS, COMMAND_ALLOWLIST
+
+EXPECTED_COMMAND_ALLOWLIST = "hostname|id|uname -m|publisher-inspect"
+assert COMMAND_ALLOWLIST == EXPECTED_COMMAND_ALLOWLIST, "Unexpected command allowlist"
+_PATTERN = re.compile("^(?:" + COMMAND_ALLOWLIST + ")$")
+assert _PATTERN.fullmatch("publisher-inspect"), "Fixed diagnostic command missing"
+assert not _PATTERN.fullmatch("publisher-inspect; id"), "Command chaining must be denied"
+assert not _PATTERN.fullmatch("publisher-inspect --help"), "Command arguments must be denied"
 
 with tempfile.TemporaryDirectory() as temp:
     directory = Path(temp)
     (directory / "known_hosts").touch()
     (directory / "config").touch()
     env = {"HOME": temp, "USER": "qualification", "PATH": "/usr/local/bin:/usr/bin:/bin"}
-    proc = subprocess.Popen(arguments("192.0.2.1/32", directory),
+    command = arguments("192.0.2.1/32", directory)
+    assert command[command.index("--command-allowlist") + 1] == EXPECTED_COMMAND_ALLOWLIST
+    proc = subprocess.Popen(command,
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                             stderr=subprocess.DEVNULL, text=True, env=env)
     seq = 0
