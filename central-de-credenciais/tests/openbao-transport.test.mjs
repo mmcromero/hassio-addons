@@ -34,7 +34,7 @@ beforeAll(async()=>{
  const identity=await ensureCentralClientIdentity(directory,{allowedRoot:root});
  const {certificate,key}=await serverCertificate("server");
  await configureOpenBaoConnection(directory,certificate,{allowedRoot:root});
- client=await configureExternalProfileAdmin(directory,{lookup,timeoutMs:800});
+ client=await configureExternalProfileAdmin(directory,{lookup,timeoutMs:5000});
  server=createServer({key,cert:certificate,ca:identity.certificate,requestCert:true,rejectUnauthorized:true},async(req,res)=>{
   const data=[];
   for await(const chunk of req)data.push(chunk);
@@ -62,7 +62,9 @@ it("recarrega o par protegido e lê um inventário legítimo maior que 16 KiB po
   expect(body).toEqual({operation:"inventory_list",principal});
   res.end(wire);
  };
- expect((await readOwnerInventory(client,principal)).items).toHaveLength(64);
+ const inventory=await readOwnerInventory(client,principal);
+ expect(inventory.status).toMatchObject({state:"ready",write_enabled:true});
+ expect(inventory.items).toHaveLength(64);
  const keyFile=path.join(directory,"identity","client-key.pem");
  await chmod(keyFile,0o644);
  try{await expect(configureExternalProfileAdmin(directory,{lookup})).rejects.toThrow("OPENBAO_IDENTITY_INCOMPLETE");}

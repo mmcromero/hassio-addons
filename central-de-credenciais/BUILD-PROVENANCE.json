@@ -1,10 +1,10 @@
 {
   "source_repository": "mmcromero/central-de-credenciais",
   "source_branch": "desenvolvimento",
-  "source_commit": "b9fb026930b4180d8a5873406bb85c6d9663454b",
-  "candidate": "0.1.0-dev.18",
+  "source_commit": "e2dcc414059f2437ca1a94e6268cbb1f28c6dffe",
+  "candidate": "0.1.0-dev.19",
   "export_method": "Git Data API; exact development source; all source blobs and modes verified",
-  "execution_plan": "Plan C — Supervisor ARM64; Plan A Forja blocked by job_archive_retention_limit; Plan B Factory Runner HA 0.1.0-rc.72 is read-only; GitHub Actions not used",
+  "execution_plan": "Plan C — Supervisor ARM64; Plan A Forja blocked by job_archive_retention_limit; Plan B Factory Runner HA 0.1.0-rc.72 read-only; no GitHub Actions",
   "validation": {
     "status": "PENDING_BUILD_INSTALL",
     "architecture": "aarch64",
@@ -12,7 +12,7 @@
     "build": "pending Supervisor",
     "runtime": "pending",
     "oauth_tool_trigger": "pending ChatGPT end-to-end",
-    "openbao": "no changes planned"
+    "openbao": "no runtime changes"
   },
   "security": {
     "secrets_or_private_keys_added": false,
@@ -20,8 +20,8 @@
     "metadata_only_mcp": true
   },
   "factory_runner": {
-    "candidate_id": "c3dc7c974612484419a5c4cff0d77e8c",
-    "plan_sha256": "819f3fe14e2f13aac38add0c03cd6360f26f240a979e1fe059dbc259072f2cb9",
+    "candidate_id": "f3746f12953b40cc178bb505de394335",
+    "plan_sha256": "699be148f74132b7cf9742fa38515b420b1c13158e9229ffe345ebd1a1154002",
     "validation_status": "BLOCKED",
     "reason": "job_archive_retention_limit",
     "ha_factory_runner": "0.1.0-rc.72; read-only"

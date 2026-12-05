@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-dev.19
+
+- Estabiliza a prova de inventário mTLS no build ARM64: timeout de teste dimensionado para o host e diagnóstico explícito do estado do inventário.
+
 ## 0.1.0-dev.18
 
 - Completa o repasse da resposta HTTP de sessão não autorizada, evitando referência fora do escopo do request.
