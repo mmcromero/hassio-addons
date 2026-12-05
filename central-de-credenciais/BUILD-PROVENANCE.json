@@ -6,11 +6,15 @@
   "export_method": "Git Data API; exact development source; all blobs and modes verified",
   "execution_plan": "Plan C — Supervisor ARM64, authorized contingency: Forja validation blocked by job_archive_retention_limit; HA Factory Runner remains rc.72 read-only",
   "validation": {
-    "status": "PENDING_BUILD_INSTALL",
+    "status": "BUILD_INSTALL_PASS",
     "architecture": "aarch64",
     "image_prebuilt": false,
     "ingress_homologation": "PENDING",
-    "remote_mcp": "DISABLED_PENDING_HTTPS_AND_OWNER_PAIRING"
+    "remote_mcp": "DISABLED_PENDING_HTTPS_AND_OWNER_PAIRING",
+    "supervisor_build": "ARM64 build done 2026-12-05 17:12:42 BRT; successfully updated 17:12:56 BRT",
+    "runtime": "0.1.0-dev.14 started, update_available=false; CENTRAL_READY with both write gates true",
+    "tests": "Dockerfile npm test, npm run build, node --check passed as required by successful build; exact count not exposed",
+    "openbao": "Recent Central logs include inventory_list HTTP 200; un-timestamped app logs do not isolate a fresh dev.14 inventory call"
   },
   "gates": {
     "metadata_writes_enabled": true,
