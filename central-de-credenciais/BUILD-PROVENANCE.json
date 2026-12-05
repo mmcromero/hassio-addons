@@ -6,13 +6,14 @@
   "export_method": "Git Data API; exact development source; all source blobs and modes verified",
   "execution_plan": "Plan C — Supervisor ARM64; Plan A Forja blocked by job_archive_retention_limit; Plan B Factory Runner HA 0.1.0-rc.72 read-only; no GitHub Actions",
   "validation": {
-    "status": "PENDING_BUILD_INSTALL",
+    "status": "BUILD_INSTALL_PASS",
     "architecture": "aarch64",
-    "test_suite": "pending Supervisor Dockerfile npm test",
-    "build": "pending Supervisor",
-    "runtime": "pending",
-    "oauth_tool_trigger": "pending ChatGPT end-to-end",
-    "openbao": "no runtime changes"
+    "test_suite": "PASS — Dockerfile npm test completed; 14 test files, 78 tests; metadata-mcp-http 3/3 and openbao-transport 13/13",
+    "build": "PASS — Supervisor ARM64 build completed 2026-12-05 18:25:31 BRT; npm run build and node --check server/index.mjs also passed as part of Dockerfile gate",
+    "runtime": "PASS — app 0.1.0-dev.19 state started; CENTRAL_READY; metadata gates both true; OpenBao inventory HTTP 200, one existing synthetic record",
+    "oauth_tool_trigger": "PASS in integration fixture — anonymous initialize/tools/list; protected tools/call returns _meta[mcp/www_authenticate]; same session succeeds after OAuth PKCE; real ChatGPT UI end-to-end still pending",
+    "openbao": "unchanged; no PAT or secret writes",
+    "mcp_https": "PASS — dedicated Funnel reports MCP_HTTPS_READY"
   },
   "security": {
     "secrets_or_private_keys_added": false,
