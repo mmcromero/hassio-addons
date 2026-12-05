@@ -5,7 +5,7 @@
   "candidate": "0.1.0-test.38",
   "export_method": "Git Data API; exact addon-openbao package files exported to openbao/; unchanged blobs reused; only openbao/ changed",
   "validation": {
-    "status": "PENDING_BUILD_INSTALL",
+    "status": "PASS_BUILD_INSTALL",
     "architecture": "aarch64",
     "previous_installed_version": "0.1.0-test.34",
     "target_version": "0.1.0-test.38",
@@ -14,16 +14,23 @@
       "plan_b": "Factory Runner HA 0.1.0-rc.72 is installed/started; logs confirm planning-only, worker read-only and project code execution disabled.",
       "plan_c": "Selected: authorized Home Assistant Supervisor build after exact package export, as the documented contingency. GitHub Actions were not used."
     },
-    "supervisor_build": "PENDING — not yet executed.",
-    "supervisor_update": "PENDING — not yet executed.",
-    "dockerfile_tests": "PENDING — the Supervisor ARM64 build must pass every Dockerfile RUN test gate.",
-    "runtime_state": "OpenBao 0.1.0-test.34 remains installed and started; test.38 is published but not yet built or installed.",
-    "update_available": null,
-    "observed_at": "2026-12-05T16:53:43.190Z",
-    "installed_version": "0.1.0-test.34",
+    "supervisor_build": "PASS — Build 45c28620/aarch64-addon-openbao:0.1.0-test.38 done at 2026-12-05 13:58:42 BRT.",
+    "supervisor_update": "PASS — app successfully updated; 0.1.0-test.38 started; update_available=false.",
+    "dockerfile_tests": "PASS — Supervisor completed the Dockerfile build and all RUN gates. The owner ceremony, namespace-admin real test, external integration and mTLS test chain completed; exact test count is not exposed.",
+    "runtime_state": "0.1.0-test.38 installed and started; update_available=false.",
+    "update_available": false,
+    "observed_at": "2026-12-05T17:00:08.668Z",
+    "installed_version": "0.1.0-test.38",
     "local_image": "45c28620/aarch64-addon-openbao:0.1.0-test.38",
-    "image_digest": "not available before Supervisor build",
-    "runtime_evidence": [],
+    "image_digest": "not exposed by Supervisor evidence for this local build.",
+    "runtime_evidence": [
+      "OPENBAO_QA ARM64=PASS",
+      "OPENBAO_CREDENTIAL_ADMIN=READY",
+      "OWNER_RECOVERY_PANEL=READY",
+      "OWNER_BAO_IDENTITIES=READY",
+      "EXTERNAL_NAMESPACE=READY",
+      "EXTERNAL_PORTAL_ADMIN=LISTENING"
+    ],
     "gates_preserved": {
       "credential_qa_prepare": false,
       "backup_schedule_enabled": false,
@@ -31,7 +38,7 @@
       "central_secret_writes_enabled": false,
       "pilot_21_authorized": false
     },
-    "browser_visual_verification": "Pending the owner's one-time unseal action through the normal Home Assistant Ingress after installation; no UI redesign is included."
+    "browser_visual_verification": "Pending the owner's one-time unseal action through the normal Home Assistant Ingress. No UI redesign was included."
   },
   "security_review": {
     "baseline_candidate": "0.1.0-test.34",
@@ -44,7 +51,7 @@
       "mTLS UI tests now check the rendered HTML form and button elements rather than JavaScript identifier strings.",
       "Credential intake authorization, mTLS trust, Portal identity, consumer grants, secret-write gates, backup settings and pilot #21 authorization are unchanged."
     ],
-    "tests": "PENDING — Supervisor ARM64 Dockerfile test gates."
+    "tests": "PASS — Supervisor ARM64 build completed all Dockerfile RUN gates, including the updated owner-unseal and mTLS integration tests. Exact test count not exposed."
   },
   "files": [
     {
@@ -734,7 +741,7 @@
     "disposition": "Test-only regression; fixed in source commit df0959a and candidate test.38. The backend unseal change itself remains in the candidate."
   },
   "test38": {
-    "status": "PENDING_BUILD_INSTALL",
+    "status": "PASS_BUILD_INSTALL",
     "source_repository": "mmcromero/portal-governanca",
     "source_branch": "desenvolvimento",
     "source_commit": "df0959a39f7813e0cb12b601539dfdc865b2ff05",
@@ -742,11 +749,11 @@
     "distribution_branch": "main",
     "candidate": "0.1.0-test.38",
     "architecture": "aarch64",
-    "supervisor_build": "PENDING",
-    "supervisor_update": "PENDING",
-    "dockerfile_tests": "PENDING",
-    "installed_version": "0.1.0-test.34",
-    "runtime_state": "test.34 remains started; test.38 not yet built or installed",
+    "supervisor_build": "PASS — Build 45c28620/aarch64-addon-openbao:0.1.0-test.38 done.",
+    "supervisor_update": "PASS — app successfully updated; 0.1.0-test.38 started; update_available=false.",
+    "dockerfile_tests": "PASS — all Dockerfile RUN gates completed; exact test count not exposed.",
+    "installed_version": "0.1.0-test.38",
+    "runtime_state": "0.1.0-test.38 installed and started.",
     "scope": "Backend-only unseal authorization correction from test.37 plus correction of mTLS test assertions to inspect rendered HTML elements.",
     "gates_preserved": {
       "credential_qa_prepare": false,
@@ -754,6 +761,16 @@
       "central_metadata_writes_enabled": false,
       "central_secret_writes_enabled": false,
       "pilot_21_authorized": false
-    }
+    },
+    "observed_at": "2026-12-05T17:00:08.668Z",
+    "runtime_evidence": [
+      "OPENBAO_QA ARM64=PASS",
+      "OPENBAO_CREDENTIAL_ADMIN=READY",
+      "OWNER_RECOVERY_PANEL=READY",
+      "OWNER_BAO_IDENTITIES=READY",
+      "EXTERNAL_NAMESPACE=READY",
+      "EXTERNAL_PORTAL_ADMIN=LISTENING"
+    ],
+    "next_action": "Owner selects the same original recovery file and clicks Desbloquear cofre once; verify OWNER_RECOVERY_SETUP=UNSEALED_ONLY before continuing credential intake."
   }
 }
