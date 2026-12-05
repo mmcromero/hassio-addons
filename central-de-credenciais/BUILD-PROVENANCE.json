@@ -6,9 +6,11 @@
   "export_method": "Git Data API; exact development source; all blobs and modes verified",
   "execution_plan": "Plan C — Supervisor ARM64; Forja blocked by job_archive_retention_limit; HA Factory Runner publication disabled",
   "validation": {
-    "status": "PENDING_BUILD_INSTALL",
+    "status": "PASS_BUILD_INSTALL",
     "architecture": "aarch64",
-    "remote_mcp": "PENDING_TAILNET_OWNER_AUTHORIZATION"
+    "remote_mcp": "TAILNET_LOGIN_REQUIRED; no public route or OAuth pairing confirmed",
+    "supervisor_build": "ARM64 build completed 17:35:32 BRT; update completed 17:35:46 BRT; required npm test, npm run build, node --check gates passed; exact test count not exposed",
+    "runtime": "dev.15 started, both write gates true; tunnel mode funnel configured and Central alone restarted"
   },
   "files": [
     {
