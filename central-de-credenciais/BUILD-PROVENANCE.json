@@ -1,41 +1,35 @@
 {
   "source_repository": "mmcromero/central-de-credenciais",
-  "source_branch": "release-candidate",
-  "source_commit": "7252f85bdd788712eda2bfb0a85eac3c324a96b2",
-  "candidate": "0.1.0-rc.2",
-  "export_method": "Git Data API; exact source content; unchanged official catalog blobs preserved",
+  "source_branch": "desenvolvimento",
+  "source_commit": "e5c4606525a8ec81f74367916acba1f1e3ec6758",
+  "candidate": "0.1.0-dev.10",
+  "export_method": "Git Data API; exact source file contents; only central-de-credenciais/ changed",
+  "execution_plan": "Plan C — Home Assistant Supervisor ARM64 build",
   "validation": {
-    "status": "PASS_BUILD_INSTALL",
-    "supervisor_update": "successfully updated",
-    "installed_version": "0.1.0-rc.2",
-    "runtime_state": "started",
-    "update_available": false,
-    "observed_at": "2026-12-04T22:12:52-03:00",
-    "dockerfile_tests": "PASS — Supervisor completed the ARM64 image build and update; Dockerfile executes npm test, npm run build and node --check server/index.mjs, including the new OpenBao integration-wiring regression test.",
-    "previous_ci": {
-      "run": 47456135035,
-      "commit": "3bb0e451837ea6cb9705df6d21fc8a2531b2ee86",
-      "tests": "45/45 PASS",
-      "typescript": "PASS",
-      "vite": "PASS",
-      "docker_linux_arm64": "PASS"
-    },
-    "mTLS_pairing": "PENDING — RC.2 is ready; Central identity has not yet been generated or registered with OpenBao.",
-    "write_gates": {
-      "metadata_writes_enabled": false,
-      "secret_writes_enabled": false
-    },
-    "catalog_migration": "NOT_PERFORMED",
-    "real_credentials": "NOT_USED"
+    "status": "PENDING_SUPERVISOR_BUILD",
+    "tests": "PENDING — Dockerfile runs npm test, npm run build and node --check server/index.mjs",
+    "architecture": "aarch64",
+    "image_prebuilt": false
   },
-  "security_review": {
-    "method": "Focused implementer review; not an independent security audit.",
-    "identity": "Central generates its own mTLS private key in its persistent volume; only the public certificate is exported.",
-    "server_pin": "Central pins the expected OpenBao server certificate and internal hostname.",
-    "authorization": "OpenBao restricts the Central fingerprint to inventory_list, inventory_register and inventory_store; consumer profiles, grants and credential routes remain Portal-only.",
-    "preservation": "Portal .127 and existing OpenBao Portal identity/fingerprint are preserved."
+  "gates": {
+    "metadata_writes_enabled": false,
+    "secret_writes_enabled": false
+  },
+  "security": {
+    "no_secrets_or_private_keys_in_package": true,
+    "openbao_runtime_unchanged": true
   },
   "files": [
+    {
+      "path": ".dockerignore",
+      "git_blob_sha": "c9bd451c61f98824cc1944764215d5f3a0b7982a",
+      "size": 71
+    },
+    {
+      "path": ".gitignore",
+      "git_blob_sha": "b6c319e707773c3bf8c11fefa7db7ca2d89daf55",
+      "size": 48
+    },
     {
       "path": "AGENTS.md",
       "git_blob_sha": "becfc20d1701ef7e0323ef6ade4280a5dad0ec59",
@@ -43,23 +37,23 @@
     },
     {
       "path": "CHANGELOG.md",
-      "git_blob_sha": "572c921bbe94783ac982dc8cbb8b84bb393ea7b6",
-      "size": 1628
+      "git_blob_sha": "2901490367921df057672881ba499790e5e5a0b1",
+      "size": 2021
     },
     {
       "path": "Dockerfile",
-      "git_blob_sha": "e5723aa0ca650b6b46a32fb86184a489bb286d3a",
-      "size": 953
+      "git_blob_sha": "2669824026e3e6ba554da2e5874f02438e341d2a",
+      "size": 2236
     },
     {
       "path": "README.md",
-      "git_blob_sha": "7ced75ab86dc427ea413a0bd6586eebe48137aff",
-      "size": 2841
+      "git_blob_sha": "6b4c0f445e73714ed00eb430c49389abfb8d2abf",
+      "size": 6190
     },
     {
       "path": "config.yaml",
-      "git_blob_sha": "73c05d80d41626ba259800d45fd7d55a42e4007a",
-      "size": 597
+      "git_blob_sha": "390027fe16359081615628b879739a6b378f7972",
+      "size": 599
     },
     {
       "path": "config/design-system.lock.json",
@@ -88,13 +82,13 @@
     },
     {
       "path": "package-lock.json",
-      "git_blob_sha": "a8ce88b62c639e4865d3478091267128fc088682",
-      "size": 66419
+      "git_blob_sha": "9602c9dcf202a85ae62b557c8d784f592443f5fc",
+      "size": 66423
     },
     {
       "path": "package.json",
-      "git_blob_sha": "9e634bd489ace21a7e2d3f6ca0915a7e54ba4260",
-      "size": 957
+      "git_blob_sha": "91f0e114bf349708e0dbeb8cd42417bc0edca301",
+      "size": 959
     },
     {
       "path": "run.sh",
@@ -107,29 +101,34 @@
       "size": 607
     },
     {
+      "path": "scripts/prepare-addon-manifest.mjs",
+      "git_blob_sha": "b2b16cf619eba42b1b2337a506d7fbc6c9233640",
+      "size": 3327
+    },
+    {
       "path": "server/credential-admin.mjs",
-      "git_blob_sha": "4e34cdddee04dd025b8ee868080e5f05aa330e11",
-      "size": 6619
+      "git_blob_sha": "1798b51d523801e083e1d79d6667849c289b7391",
+      "size": 7728
     },
     {
       "path": "server/credential-catalog.mjs",
-      "git_blob_sha": "9cc1ff2d01c53bc428a2b2880d387182317039b1",
-      "size": 16362
+      "git_blob_sha": "e1a950fe836e05152f0cabcb6bf9e9048ed7ed37",
+      "size": 16699
     },
     {
       "path": "server/credential-inventory.mjs",
-      "git_blob_sha": "61ac609b8efd6bfddb9346ca5649fa75e04cda70",
-      "size": 5150
+      "git_blob_sha": "17f33abc0fdcd11dfa216b7ea218abdcb75ddeb1",
+      "size": 5816
     },
     {
       "path": "server/external-profile-admin.mjs",
-      "git_blob_sha": "2b79a90e78744c2fada8197ea4a104b6940bfc1d",
-      "size": 2991
+      "git_blob_sha": "b3b5522d053f73d55ca3eae2970367a0d3273260",
+      "size": 2903
     },
     {
       "path": "server/index.mjs",
-      "git_blob_sha": "1cb44fe113bd56127d796ae8e292225cb891a3e7",
-      "size": 9834
+      "git_blob_sha": "b86f335ae67c70d2236cde21e4d8a73b2553ad3d",
+      "size": 10260
     },
     {
       "path": "server/ingress.mjs",
@@ -138,13 +137,13 @@
     },
     {
       "path": "server/inventory-read.mjs",
-      "git_blob_sha": "8c04e03c588ad62f39225d1515377e3a672d861f",
-      "size": 2880
+      "git_blob_sha": "e9b1b13e8cf24363906454ea4bbe6c2cf5080829",
+      "size": 3096
     },
     {
       "path": "server/openbao-identity.mjs",
-      "git_blob_sha": "d54d32fca7e9b13a96524ead19cc6c2201453ff6",
-      "size": 9533
+      "git_blob_sha": "1323576641a0898ee1d4cd2b3d0695975f675242",
+      "size": 10001
     },
     {
       "path": "server/write-policy.mjs",
@@ -168,8 +167,8 @@
     },
     {
       "path": "src/main.ts",
-      "git_blob_sha": "e86f2cb7ac50bb01d08b09ad8b6a3057aee77028",
-      "size": 14458
+      "git_blob_sha": "a1ba5acea5eae85a248eac57e73a9db5a3a1c08d",
+      "size": 14765
     },
     {
       "path": "src/styles.css",
@@ -193,8 +192,13 @@
     },
     {
       "path": "tests/credential-inventory.test.mjs",
-      "git_blob_sha": "9f194fe2066c4b37abd8750ba20e1dd3fa2f97c2",
-      "size": 5986
+      "git_blob_sha": "d0770ae183fb4230a1b423dd539e8b37eab5d937",
+      "size": 7347
+    },
+    {
+      "path": "tests/fixtures/openbao-e2e.mjs",
+      "git_blob_sha": "d9c242c50093ca883080fc746ef5ec2251d34da3",
+      "size": 3148
     },
     {
       "path": "tests/inventory-read.test.mjs",
@@ -210,6 +214,11 @@
       "path": "tests/openbao-integration-wiring.test.mjs",
       "git_blob_sha": "5d7606b45fe0dfb8b5eb6c42b0cc99b0ed86eed6",
       "size": 1050
+    },
+    {
+      "path": "tests/openbao-transport.test.mjs",
+      "git_blob_sha": "ab2d9eacf987c2bd5549fabc0bc746be66bed6df",
+      "size": 6232
     },
     {
       "path": "tests/write-policy.test.mjs",

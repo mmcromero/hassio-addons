@@ -1,5 +1,5 @@
-import {lstat} from "node:fs/promises";
-import {configureCredentialAdmin} from "./credential-admin.mjs";
+import {configureOwnerInventory} from "./credential-admin.mjs";
+import {loadOpenBaoConnection} from "./openbao-identity.mjs";
 import {isIngressPeer} from "./ingress.mjs";
 
 const ID=/^[a-f0-9]{32}$/;
@@ -50,11 +50,8 @@ export function externalProfileReceipt(operation,data){
  throw Error("EXTERNAL_PROFILE_RESPONSE");
 }
 
-export async function configureExternalProfileAdmin(directory){
+export async function configureExternalProfileAdmin(directory,options){
  if(!directory)return null;
- try{await lstat(directory);}
- catch(error){if(error.code==="ENOENT")return null;throw error;}
- return configureCredentialAdmin({
-  PORTAL_CREDENTIAL_ADMIN_ENABLED:"true",PORTAL_CREDENTIAL_ADMIN_DIRECTORY:directory
- },{externalProfiles:true});
+ const connection=await loadOpenBaoConnection(directory);
+ return connection?configureOwnerInventory(connection,options):null;
 }

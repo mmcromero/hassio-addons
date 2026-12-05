@@ -9,8 +9,8 @@ const execFile=promisify(execFileCallback);
 const SUBJECT="CN=central-de-credenciais";
 const pending=new Map();
 
-async function privateDirectory(directory){
- await mkdir(directory,{recursive:true,mode:0o700});
+async function privateDirectory(directory,{create=true}={}){
+ if(create)await mkdir(directory,{recursive:true,mode:0o700});
  const info=await lstat(directory);
  if(!info.isDirectory()||info.isSymbolicLink()||info.uid!==process.getuid()||(info.mode&0o077)!==0)
   throw Error("OPENBAO_IDENTITY_DIRECTORY_INVALID");
@@ -30,24 +30,23 @@ async function openssl(args,cwd){
  try{return await execFile("openssl",args,{cwd,timeout:30000,maxBuffer:16384,windowsHide:true});}
  catch{throw Error("OPENBAO_IDENTITY_VALIDATION_FAILED");}
 }
-async function inspectIdentity(directory){
+async function inspectIdentity(directory,{includeKey=false}={}){
+ await privateDirectory(directory,{create:false});
  const certPath=path.join(directory,"client.pem"),keyPath=path.join(directory,"client-key.pem");
  let certificate,key;
  try{[certificate,key]=await Promise.all([privateRead(certPath,8192),privateRead(keyPath,16384)]);}
  catch{throw Error("OPENBAO_IDENTITY_INCOMPLETE");}
  const x509=new X509Certificate(certificate);
- if(x509.subject!==SUBJECT||new Date(x509.validTo).getTime()<=Date.now()+600000)
+ if(x509.subject!==SUBJECT||!validNow(x509))
   throw Error("OPENBAO_IDENTITY_CERTIFICATE_INVALID");
- const [subject,usage,basic,pubCert,pubKey,verified]=await Promise.all([
-  openssl(["x509","-in",certPath,"-noout","-subject","-nameopt","RFC2253"],directory),
+ const [usage,basic,pubCert,pubKey,verified]=await Promise.all([
   openssl(["x509","-in",certPath,"-noout","-ext","extendedKeyUsage"],directory),
   openssl(["x509","-in",certPath,"-noout","-ext","basicConstraints"],directory),
   openssl(["x509","-in",certPath,"-pubkey","-noout"],directory),
   openssl(["pkey","-in",keyPath,"-pubout"],directory),
-  openssl(["verify","-CAfile",certPath,certPath],directory)
+  openssl(["verify","-trusted",certPath,"-check_ss_sig","-purpose","sslclient",certPath],directory)
  ]);
- if(!subject.stdout.includes("subject="+SUBJECT)||
-    !usage.stdout.includes("TLS Web Client Authentication")||
+ if(!usage.stdout.includes("TLS Web Client Authentication")||
     !basic.stdout.includes("CA:FALSE")||
     pubCert.stdout.trim()!==pubKey.stdout.trim()||
     !verified.stdout.includes(": OK"))
@@ -56,7 +55,8 @@ async function inspectIdentity(directory){
   certificate:certificate.toString("utf8"),
   fingerprint:createHash("sha256").update(x509.raw).digest("hex"),
   subject:SUBJECT,
-  expiresAt:new Date(x509.validTo).toISOString()
+  expiresAt:new Date(x509.validTo).toISOString(),
+  ...(includeKey?{key}:{})
  };
 }
 async function createIdentity(directory){
@@ -71,7 +71,6 @@ async function createIdentity(directory){
   if(error.code!=="ENOENT")throw error;
  }
  const temp=await mkdtemp(path.join(directory,".identity-"));
- const previousUmask=process.umask(0o077);
  try{
   await openssl([
    "req","-x509","-newkey","rsa:3072","-nodes","-sha256","-days","365",
@@ -90,7 +89,7 @@ async function createIdentity(directory){
  }catch(error){
   await rm(temp,{recursive:true,force:true});
   throw error;
- }finally{process.umask(previousUmask);}
+ }
 }
 export function ensureCentralClientIdentity(directory,{allowedRoot="/data/central"}={}){
  if(typeof directory!=="string"||typeof allowedRoot!=="string"||!path.isAbsolute(directory)||!path.isAbsolute(allowedRoot)||
@@ -106,6 +105,11 @@ const OPENBAO_HOST="45c28620-openbao";
 const OPENBAO_ORIGIN="https://45c28620-openbao:18447";
 const SERVER_SUBJECT="CN=45c28620-openbao-server";
 
+function validNow(certificate){
+ const now=Date.now();
+ return Date.parse(certificate.validFrom)<=now&&Date.parse(certificate.validTo)>now+600000;
+}
+
 async function validateServerCertificate(directory,certificate){
  if(typeof certificate!=="string"||certificate.length<1||certificate.length>8192||
     certificate.split("-----BEGIN CERTIFICATE-----").length!==2||
@@ -113,22 +117,19 @@ async function validateServerCertificate(directory,certificate){
   throw Error("OPENBAO_SERVER_CERTIFICATE_INVALID");
  const temp=await mkdtemp(path.join(directory,".server-cert-"));
  const certPath=path.join(temp,"server.pem");
- const previousUmask=process.umask(0o077);
  try{
   const handle=await open(certPath,constants.O_WRONLY|constants.O_CREAT|constants.O_EXCL|constants.O_NOFOLLOW,0o600);
   try{await handle.writeFile(certificate);await handle.sync();}finally{await handle.close();}
   const x509=new X509Certificate(certificate);
-  if(new Date(x509.validTo).getTime()<=Date.now()+600000)throw Error("OPENBAO_SERVER_CERTIFICATE_INVALID");
-  const [subject,san,usage,basic,keyUsage,verified]=await Promise.all([
-   openssl(["x509","-in",certPath,"-noout","-subject","-nameopt","RFC2253"],temp),
-   openssl(["x509","-in",certPath,"-noout","-ext","subjectAltName"],temp),
+  if(!validNow(x509))throw Error("OPENBAO_SERVER_CERTIFICATE_INVALID");
+  const [usage,basic,keyUsage,verified]=await Promise.all([
    openssl(["x509","-in",certPath,"-noout","-ext","extendedKeyUsage"],temp),
    openssl(["x509","-in",certPath,"-noout","-ext","basicConstraints"],temp),
    openssl(["x509","-in",certPath,"-noout","-ext","keyUsage"],temp),
-   openssl(["verify","-CAfile",certPath,certPath],temp)
+   openssl(["verify","-trusted",certPath,"-check_ss_sig","-purpose","sslserver",certPath],temp)
   ]);
-  if(!subject.stdout.includes("subject="+SERVER_SUBJECT)||
-     !san.stdout.includes("DNS:"+OPENBAO_HOST)||
+  if(x509.subject!==SERVER_SUBJECT||
+     !x509.checkHost(OPENBAO_HOST,{subject:"never",wildcards:false})||
      !usage.stdout.includes("TLS Web Server Authentication")||
      !basic.stdout.includes("CA:FALSE")||
      !keyUsage.stdout.includes("Digital Signature")||
@@ -141,7 +142,6 @@ async function validateServerCertificate(directory,certificate){
   throw Error("OPENBAO_SERVER_CERTIFICATE_INVALID");
  }finally{
   await rm(temp,{recursive:true,force:true});
-  process.umask(previousUmask);
  }
 }
 async function writePrivateOnce(directory,name,value){
@@ -186,4 +186,21 @@ export async function configureOpenBaoConnection(directory,serverCertificate,{al
  await writePrivateOnce(directory,"ca.pem",serverCertificate);
  await writePrivateOnce(directory,"origin",OPENBAO_ORIGIN+"\n");
  return {configured:true,origin:OPENBAO_ORIGIN,fingerprint};
+}
+
+
+export async function loadOpenBaoConnection(directory){
+ let ca,origin;
+ try{
+  await privateDirectory(directory,{create:false});
+  origin=(await privateRead(path.join(directory,"origin"),512)).toString("utf8").trim();
+  ca=await privateRead(path.join(directory,"ca.pem"),8192);
+ }catch(error){
+  if(error?.code==="ENOENT")return null;
+  throw error;
+ }
+ if(origin!==OPENBAO_ORIGIN)throw Error("OPENBAO_ORIGIN_INVALID");
+ const fingerprint=await validateServerCertificate(directory,ca.toString("utf8"));
+ const {certificate:cert,key}=await inspectIdentity(path.join(directory,"identity"),{includeKey:true});
+ return {origin,ca,cert,key,fingerprint};
 }

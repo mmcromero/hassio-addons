@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.1.0-rc.2
+## 0.1.0-dev.10
+
+- Carrega a identidade mTLS persistida da Central pelo cliente de inventário e mantém a reautenticação do cliente administrativo legado.
+- Valida a identidade do servidor, limita o transporte em bytes e reconcilia perda de resposta sem reenvio automático.
+- Qualifica o contrato com OpenBao descartável e gera manifesto de distribuição a partir do digest OCI ARM64.
+
+## 0.1.0-dev.9
 - Restores the complete Central-to-OpenBao mTLS configuration flow: API route, Ingress allowlist, client method and UI form for pinning the OpenBao server certificate.
 - Adds a wiring regression test so the UI/API route cannot be omitted from a package export again.
 

@@ -74,7 +74,15 @@ createServer(async(req,res)=>{
    if(!payload||Array.isArray(payload)||Object.keys(payload).sort().join(",")!=="serverCertificate"||typeof payload.serverCertificate!=="string")
     return error(res,400,"OPENBAO_SERVER_CERTIFICATE_INVALID","Informe somente o certificado público do servidor OpenBao.","openbao_configuration");
    return await serialize(async()=>{
-    const configured=await configureOpenBaoConnection(directory,payload.serverCertificate);
+    let configured;
+    try{configured=await configureOpenBaoConnection(directory,payload.serverCertificate);}
+    catch(cause){
+     if(cause?.message==="OPENBAO_SERVER_CERTIFICATE_INVALID")
+      return error(res,400,cause.message,"Certificado do servidor OpenBao inválido.","openbao_configuration");
+     if(cause?.message==="OPENBAO_SERVER_CERTIFICATE_ALREADY_CONFIGURED")
+      return error(res,409,cause.message,"Já existe um certificado OpenBao configurado.","openbao_configuration");
+     throw cause;
+    }
     admin=await configureExternalProfileAdmin(directory);
     if(!admin)return error(res,503,"OPENBAO_ADMIN_CONFIGURATION_INVALID","A configuração mTLS não ficou disponível.","openbao_configuration");
     return json(res,200,{configured:configured.configured,origin:configured.origin,serverFingerprint:configured.fingerprint});

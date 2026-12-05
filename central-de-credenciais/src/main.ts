@@ -90,6 +90,13 @@ async function saveCredentialForm(form: HTMLFormElement) {
   render();
   try {
     if (secret) {
+      // Resolve the catalogue ID before sending a value, so retrying this form
+      // reconciles the same record even if the response from the Central is lost.
+      if (!input.id) {
+        const {item} = await saveCredential(input);
+        input.id = item.id;
+        credentialsDraft = item;
+      }
       const result = await storeCredential(input, secret);
       credentialsMessage = 'Credencial cadastrada e segredo armazenado no OpenBao (versão ' + result.vault.version + '). O valor não será exibido.';
     } else {

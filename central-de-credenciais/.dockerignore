@@ -1,0 +1,6 @@
+.git
+node_modules
+dist
+artifacts
+vendor/**/node_modules
+vendor/**/dist

@@ -30,6 +30,7 @@ function fakeOwnerInventory(steps){
   const step=steps.shift();
   if(!step)throw new Error("Unexpected ownerInventory call: "+request.operation);
   if(step.operation!==request.operation)throw new Error("Expected "+step.operation+" got "+request.operation);
+  if(step.error)throw step.error;
   return step.response;
  });
  return {ownerInventory,calls};
@@ -43,7 +44,7 @@ describe("inventário genérico de credenciais no OpenBao",()=>{
    {operation:"inventory_list",response:{status:200,data:{write_enabled:true,credentials:[]}}},
    {operation:"inventory_register",response:{status:200,data:{id:profileId,state:"prepared"}}},
    {operation:"inventory_list",response:{status:200,data:{write_enabled:true,credentials:[{id:profileId,state:"empty"}]}}},
-   {operation:"inventory_store",response:{status:200,data:{state:"stored",version:1}}}
+   {operation:"inventory_store",response:{status:200,data:{id:profileId,state:"stored",version:1}}}
   ]);
   const result=await storeOwnerCredential({catalog,externalProfileAdmin:{ownerInventory:remote.ownerInventory},principal,input:sampleInput,secret});
   expect(result.item).toMatchObject({id:recordId,vaultItemId:profileId,vaultState:"stored",vaultVersion:1});
@@ -86,12 +87,32 @@ describe("inventário genérico de credenciais no OpenBao",()=>{
    {operation:"inventory_list",response:{status:200,data:{write_enabled:true,credentials:[]}}},
    {operation:"inventory_register",response:{status:200,data:{id:profileId,state:"prepared"}}},
    {operation:"inventory_list",response:{status:200,data:{write_enabled:true,credentials:[{id:profileId,state:"empty"}]}}},
-   {operation:"inventory_store",response:{status:503,error:"response_lost"}},
+   {operation:"inventory_store",error:Error("synthetic response lost")},
    {operation:"inventory_list",response:{status:200,data:{write_enabled:true,credentials:[{id:profileId,state:"stored"}]}}}
   ]);
   const result=await storeOwnerCredential({catalog,externalProfileAdmin:{ownerInventory:remote.ownerInventory},principal,input:sampleInput,secret:"synthetic-reconciled-value"});
   expect(result.vault).toEqual({state:"stored",version:1});
   expect(result.item.vaultState).toBe("stored");
+ });
+
+ it("persiste a incerteza após perda de resposta e bloqueia nova gravação para o ID",async()=>{
+  const catalog=fakeCatalog();
+  const empty={status:200,data:{write_enabled:true,credentials:[{id:profileId,state:"empty"}]}};
+  const remote=fakeOwnerInventory([
+   {operation:"inventory_list",response:{status:200,data:{write_enabled:true,credentials:[]}}},
+   {operation:"inventory_register",response:{status:200,data:{id:profileId,state:"prepared"}}},
+   {operation:"inventory_list",response:empty},
+   {operation:"inventory_store",error:Error("synthetic response lost")},
+   {operation:"inventory_list",error:Error("synthetic reconciliation unavailable")},
+   {operation:"inventory_list",response:empty},
+  ]);
+  const request={catalog,externalProfileAdmin:remote,principal,secret:"synthetic-value"};
+  await expect(storeOwnerCredential({...request,input:sampleInput})).rejects
+   .toMatchObject({code:"OPENBAO_CREDENTIAL_STORE_UNCONFIRMED"});
+  expect(catalog.records.get(recordId)).toMatchObject({vaultState:"unconfirmed",vaultItemId:profileId});
+  await expect(storeOwnerCredential({...request,input:{...sampleInput,id:recordId}})).rejects
+   .toMatchObject({status:409,code:"OPENBAO_CREDENTIAL_STORE_UNCONFIRMED"});
+  expect(remote.calls.filter(call=>call.operation==="inventory_store")).toHaveLength(1);
  });
 
  it("rejeita valores multilinha e não os encaminha",async()=>{

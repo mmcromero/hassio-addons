@@ -5,7 +5,8 @@ export function inventoryDiagnostic(error){
  if(["ENOTFOUND","EAI_AGAIN"].includes(code))return "OPENBAO_DNS";
  if(["ECONNREFUSED","ECONNRESET","EHOSTUNREACH","ENETUNREACH"].includes(code))return "OPENBAO_CONNECTION";
  if(code==="ETIMEDOUT"||error?.message==="ADMIN_TIMEOUT")return "OPENBAO_TIMEOUT";
- if(typeof code==="string"&&(/^(?:ERR_TLS_|CERT_|UNABLE_TO_|DEPTH_ZERO_)/.test(code)||code==="SELF_SIGNED_CERT_IN_CHAIN"))return "OPENBAO_TLS";
+ if(typeof code==="string"&&(/^(?:ERR_TLS_|CERT_|UNABLE_TO_|DEPTH_ZERO_)/.test(code)||code==="SELF_SIGNED_CERT_IN_CHAIN"||error?.message==="OPENBAO_SERVER_PIN_MISMATCH"))return "OPENBAO_TLS";
+ if(error?.message==="ADMIN_RESPONSE_INVALID"||error?.message==="ADMIN_RESPONSE_LIMIT")return "OPENBAO_INVENTORY_RESPONSE_INVALID";
  return "OPENBAO_TRANSPORT";
 }
 export async function readOwnerInventory(admin,principal,report=()=>{}){
@@ -18,7 +19,7 @@ export async function readOwnerInventory(admin,principal,report=()=>{}){
  if(!Array.isArray(data?.credentials)||data.credentials.length>256||typeof data.write_enabled!=="boolean")return failed("OPENBAO_INVENTORY_RESPONSE_INVALID");
  const items=[];
  for(const row of data.credentials){
-  if(!/^[a-f0-9]{32}$/.test(row?.id||"")||typeof row.credential!=="string"||typeof row.label!=="string"||row.label.length>240||items.some(item=>item.id===row.id))return failed("OPENBAO_INVENTORY_RESPONSE_INVALID");
+  if(!/^[a-f0-9]{32}$/.test(row?.id||"")||typeof row.credential!=="string"||typeof row.label!=="string"||Array.from(row.label).length>160||items.some(item=>item.id===row.id))return failed("OPENBAO_INVENTORY_RESPONSE_INVALID");
   const validCredential=/^[a-z0-9][a-z0-9_-]{0,79}$/.test(row.credential);
   if(!validCredential&&!(row.credential===""&&row.state==="unavailable"))return failed("OPENBAO_INVENTORY_RESPONSE_INVALID");
   items.push({id:row.id,credential:row.credential,label:row.label,state:STATES.has(row.state)?row.state:"unavailable"});
@@ -31,7 +32,7 @@ export async function readOwnerInventory(admin,principal,report=()=>{}){
 export function reconcileVaultState(catalogState,rowState){
  if(!rowState)return catalogState;
  if(rowState==="stored")return "stored";
- if(rowState==="empty")return catalogState==="stored"?"unconfirmed":"pending";
+ if(rowState==="empty")return ["stored","unconfirmed"].includes(catalogState)?"unconfirmed":"pending";
  if(rowState==="unavailable"||rowState==="unconfirmed")return catalogState==="stored"?"stored":"unconfirmed";
  return catalogState;
 }

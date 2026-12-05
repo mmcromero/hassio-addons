@@ -1,4 +1,5 @@
 import {request} from "node:https";
+import {checkServerIdentity} from "node:tls";
 import {lstat, open, readFile} from "node:fs/promises";
 import {constants} from "node:fs";
 import path from "node:path";
@@ -39,7 +40,7 @@ export async function configureCredentialAdmin(env,{externalProfiles=false}={}){
   readFile(env.PORTAL_CREDENTIAL_ADMIN_CA),readFile(env.PORTAL_CREDENTIAL_ADMIN_CERT),readFile(env.PORTAL_CREDENTIAL_ADMIN_KEY)
  ]);
  const endpoint=new URL(externalProfiles?"/v1/external-profiles":"/v1/credentials",origin);
- const requestLimit=externalProfiles?16384:4096;
+ const requestLimit=externalProfiles?INVENTORY_REQUEST_BYTES:4096;
  const salt=Buffer.from(verifier[1],"hex"),expected=Buffer.from(verifier[2],"hex");
  let busy=false,nextAttempt=0;
  async function dispatch(input){
@@ -57,30 +58,7 @@ export async function configureCredentialAdmin(env,{externalProfiles=false}={}){
    return await send(endpoint,{ca,cert,key},operation,8192,requestLimit);
   }finally{busy=false;}
  }
- if(externalProfiles)dispatch.ownerInventory=async(input)=>{
-  if(!input||typeof input!=="object"||Array.isArray(input))return {status:400,error:"OWNER_INVENTORY_REQUEST_INVALID"};
-  const {operation,principal,...payload}=input;
-  if(typeof principal!=="string"||!/^[a-f0-9]{32}$/.test(principal))return {status:400,error:"OWNER_INVENTORY_PRINCIPAL_INVALID"};
-  const keys=Object.keys(input).sort().join(",");
-  if(operation==="inventory_list"&&keys==="operation,principal")return send(endpoint,{ca,cert,key},input,16384,requestLimit);
-  if(operation==="inventory_register"&&keys==="contract,operation,principal"){
-   const c=payload.contract;
-   if(!c||typeof c!=="object"||Array.isArray(c)||Object.keys(c).sort().join(",")!=="consumer,credential,label,purpose,scope,service"||
-    ![c.service,c.consumer,c.credential].every(v=>typeof v==="string"&&/^[a-z0-9][a-z0-9_-]{0,79}$/.test(v))||
-    ![c.label,c.purpose].every(v=>typeof v==="string"&&v.length>0&&v.length<=160)||
-    !Array.isArray(c.scope)||c.scope.length<1||c.scope.length>8||
-    !c.scope.every(v=>typeof v==="string"&&/^[a-z0-9][a-z0-9_-]{0,79}$/.test(v))||
-    [...new Set(c.scope)].sort().join(",")!==c.scope.join(","))return {status:400,error:"OWNER_INVENTORY_CONTRACT_INVALID"};
-   return send(endpoint,{ca,cert,key},input,16384,requestLimit);
-  }
-  if(operation==="inventory_store"&&keys==="operation,principal,profile,value"&&
-    typeof input.profile==="string"&&/^[a-f0-9]{32}$/.test(input.profile)&&
-    typeof input.value==="string"&&input.value.length>0&&input.value.length<=8192){
-   try{return await send(endpoint,{ca,cert,key},input,16384,requestLimit);}
-   finally{input.value="";}
-  }
-  return {status:400,error:"OWNER_INVENTORY_REQUEST_INVALID"};
- };
+ if(externalProfiles)dispatch.ownerInventory=createOwnerInventory(endpoint,{ca,cert,key});
  if(!externalProfiles)dispatch.readGrants=async(contractId)=>{
   const operation={};
   if(contractId!==undefined){
@@ -95,12 +73,62 @@ export async function configureCredentialAdmin(env,{externalProfiles=false}={}){
  return dispatch;
 }
 
-function send(endpoint,tls,operation,limit=8192,requestLimit=4096){
+export const INVENTORY_REQUEST_BYTES=16*1024;
+export const INVENTORY_SECRET_BYTES=8*1024;
+// 64 rows, up to 160 Unicode code points per label, escaped as ASCII JSON.
+const INVENTORY_RESPONSE_BYTES=144*1024;
+
+function createOwnerInventory(endpoint,tls,timeoutMs){
+ return async(input)=>{
+  if(!input||typeof input!=="object"||Array.isArray(input))return {status:400,error:"OWNER_INVENTORY_REQUEST_INVALID"};
+  const {operation,principal,...payload}=input;
+  if(typeof principal!=="string"||!/^[a-f0-9]{32}$/.test(principal))return {status:400,error:"OWNER_INVENTORY_PRINCIPAL_INVALID"};
+  const keys=Object.keys(input).sort().join(",");
+  if(operation==="inventory_list"&&keys==="operation,principal")return send(endpoint,tls,input,INVENTORY_RESPONSE_BYTES,INVENTORY_REQUEST_BYTES,timeoutMs);
+  if(operation==="inventory_register"&&keys==="contract,operation,principal"){
+   const c=payload.contract;
+   if(!c||typeof c!=="object"||Array.isArray(c)||Object.keys(c).sort().join(",")!=="consumer,credential,label,purpose,scope,service"||
+    ![c.service,c.consumer,c.credential].every(v=>typeof v==="string"&&/^[a-z0-9][a-z0-9_-]{0,79}$/.test(v))||
+    ![c.label,c.purpose].every(v=>typeof v==="string"&&v.length>0&&v.length<=160)||
+    !Array.isArray(c.scope)||c.scope.length<1||c.scope.length>8||
+    !c.scope.every(v=>typeof v==="string"&&/^[a-z0-9][a-z0-9_-]{0,79}$/.test(v))||
+    [...new Set(c.scope)].sort().join(",")!==c.scope.join(","))return {status:400,error:"OWNER_INVENTORY_CONTRACT_INVALID"};
+   return send(endpoint,tls,input,INVENTORY_RESPONSE_BYTES,INVENTORY_REQUEST_BYTES,timeoutMs);
+  }
+  if(operation==="inventory_store"&&keys==="operation,principal,profile,value"&&
+    typeof input.profile==="string"&&/^[a-f0-9]{32}$/.test(input.profile)&&
+    typeof input.value==="string"&&input.value.length>0&&Buffer.byteLength(input.value)<=INVENTORY_SECRET_BYTES){
+   try{return await send(endpoint,tls,input,INVENTORY_RESPONSE_BYTES,INVENTORY_REQUEST_BYTES,timeoutMs);}
+   finally{input.value="";}
+  }
+  return {status:400,error:"OWNER_INVENTORY_REQUEST_INVALID"};
+ };
+}
+
+export function configureOwnerInventory({origin,ca,cert,key,fingerprint},{lookup,timeoutMs}={}){
+ const endpoint=new URL("/v1/external-profiles",origin);
+ const tls={
+  ca,cert,key,lookup,
+  checkServerIdentity(host,peer){
+   return checkServerIdentity(host,peer)||
+    (peer.fingerprint256?.replaceAll(":","").toLowerCase()!==fingerprint
+     ?Error("OPENBAO_SERVER_PIN_MISMATCH"):undefined);
+  }
+ };
+ return {ownerInventory:createOwnerInventory(endpoint,tls,timeoutMs)};
+}
+
+function send(endpoint,tls,operation,limit=8192,requestLimit=4096,timeoutMs=20000){
  return new Promise((resolve,reject)=>{
   const payload=JSON.stringify(operation);
   if(Buffer.byteLength(payload)>requestLimit)return resolve({status:400,error:"ADMIN_REQUEST_INVALID"});
-  const req=request(endpoint,{...tls,method:"POST",minVersion:"TLSv1.2",agent:false,
+  const req=request(endpoint,{...tls,method:"POST",minVersion:"TLSv1.2",rejectUnauthorized:true,agent:false,
    headers:{"Content-Type":"application/json","Content-Length":Buffer.byteLength(payload)}},res=>{
+   if(res.statusCode!==200){
+    resolve({status:res.statusCode===409?409:503,remoteStatus:res.statusCode,error:"ADMIN_OPERATION_RECONCILE"});
+    res.destroy();
+    return;
+   }
    let size=0;
    const chunks=[];
    res.on("error",reject);
@@ -111,14 +139,14 @@ function send(endpoint,tls,operation,limit=8192,requestLimit=4096){
     chunks.push(chunk);
    });
    res.on("end",()=>{
-    if(res.statusCode!==200)return resolve({
-     status:res.statusCode===409?409:503,remoteStatus:res.statusCode,error:"ADMIN_OPERATION_RECONCILE"
-    });
-    try{resolve({status:200,data:JSON.parse(Buffer.concat(chunks).toString("utf8"))});}
+    try{
+     const body=new TextDecoder("utf-8",{fatal:true}).decode(Buffer.concat(chunks));
+     resolve({status:200,data:JSON.parse(body)});
+    }
     catch{reject(Error("ADMIN_RESPONSE_INVALID"));}
    });
   });
-  const timeout=setTimeout(()=>req.destroy(Error("ADMIN_TIMEOUT")),20000);
+  const timeout=setTimeout(()=>req.destroy(Error("ADMIN_TIMEOUT")),timeoutMs);
   req.on("close",()=>clearTimeout(timeout));
   req.on("error",reject);
   req.end(payload);

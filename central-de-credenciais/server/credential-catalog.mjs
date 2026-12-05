@@ -39,6 +39,13 @@ function safeText(value,max,field,{required=false,multiline=false}={}){
  return result;
 }
 
+function vaultItemName(value,id){
+ // The inventory reference contains the record UUID and is never a secret.
+ if(id&&typeof value==="string"&&/^[a-z0-9][a-z0-9_-]{0,79}\/owner-inventory\/cred-[0-9a-f]{32}$/.test(value)&&
+    value.endsWith("/cred-"+id.toLowerCase().replaceAll("-","")))return value;
+ return safeText(value,160,"nome do item no cofre");
+}
+
 function normalize(input){
  if(!input||typeof input!=="object"||Array.isArray(input))fail("Registro de credencial inválido.");
  for(const key of Object.keys(input))if(!FIELDS.has(key))fail("Campo não permitido no catálogo: "+key+".");
@@ -83,7 +90,7 @@ function normalize(input){
   projectIds,consumers,
   environment:safeText(input.environment,100,"ambiente"),
   configLocation:safeText(input.configLocation,200,"local de configuração"),
-  vaultItemName:safeText(input.vaultItemName,160,"nome do item no cofre"),
+  vaultItemName:vaultItemName(input.vaultItemName,id),
   vaultItemId,vaultState,vaultVersion,expiresAt,status,
   responsible:safeText(input.responsible,100,"responsável"),
   rotationMethod:safeText(input.rotationMethod,300,"procedimento de rotação"),

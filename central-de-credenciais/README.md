@@ -33,3 +33,35 @@ A chave privada da Central nunca é exibida, enviada ao OpenBao ou copiada do Po
 O add-on é ARM64 e usa o Supervisor do Home Assistant para runtime. Os gates `metadata_writes_enabled` e `secret_writes_enabled` iniciam desabilitados. Não habilitar escrita antes da migração íntegra do catálogo, corte do escritor anterior e comprovação da identidade mTLS própria da Central no OpenBao.
 
 Não cadastrar credenciais reais durante desenvolvimento. Nenhum segredo, certificado privado ou dado de runtime pertence ao Git.
+
+## Qualificação isolada e manifesto ARM64
+
+O cliente de inventário carrega `origin`, `ca.pem` e o par em `identity/` do mesmo volume privado. O namespace OpenBao verifica mTLS, fingerprint e principal do proprietário. O cliente administrativo legado mantém seu verificador de reautenticação.
+
+O limite do valor é 8 KiB em UTF-8 e o limite do pedido completo é 16 KiB. O cliente comporta até 144 KiB de resposta. O catálogo guarda a referência e marca o registro como `unconfirmed` antes de enviar o valor. Se o recibo for perdido, consulta o estado remoto uma vez. Uma nova tentativa na interface usa o ID do mesmo registro e só reconcilia se já houver referência no cofre.
+
+Para repetir a prova entre repositórios, use checkouts de desenvolvimento do mesmo lote, Node.js, Python, OpenSSL, GnuPG e o binário `bao` da base fixada no Dockerfile OpenBao. Execute no diretório `addon-openbao` do Portal, com as portas de fixture de loopback livres.
+
+```sh
+CENTRAL_OPENBAO_E2E=/caminho/central-de-credenciais/tests/fixtures/openbao-e2e.mjs \
+  python3 external_integration_test.py
+```
+
+A fixture gera certificados descartáveis, qualifica o inventário com OpenBao real e destrói seus volumes temporários. Os dois add-ons instalados e os gates de produção ficam fora dessa execução.
+
+Para preparar a distribuição, execute no checkout limpo do commit qualificado, em executor ARM64 ou Buildx com emulação.
+
+```sh
+revision=$(git rev-parse HEAD)
+mkdir -p artifacts
+docker buildx build --platform linux/arm64 --provenance=false \
+  --build-arg SOURCE_REVISION="$revision" \
+  --build-arg SOURCE_DATE_EPOCH="$(git show -s --format=%ct "$revision")" \
+  --output type=oci,dest=artifacts/oci,tar=false,rewrite-timestamp=true .
+node scripts/prepare-addon-manifest.mjs artifacts/oci \
+  ghcr.io/mmcromero/central-de-credenciais "$revision" artifacts/addon
+```
+
+O Dockerfile fixa as versões dos pacotes Alpine da aplicação e desativa o log de instalação dependente do relógio. O Buildx normaliza timestamps a partir do commit. O exportador valida arquitetura, revisão OCI, versões e hashes dos assets oficiais. Ele gera `config.yaml` com o repositório em `image:` e `BUILD-PROVENANCE.json` com a tag de distribuição e o digest verificado. O Supervisor acrescenta a tag de `version` ao repositório. Antes de distribuir o manifesto, confira no registry autorizado que essa tag resolve para o mesmo digest do recibo. O manifesto fonte serve de entrada ao exportador. A imagem só fica disponível ao Supervisor após autorização e publicação do mesmo artefato no registry.
+
+Em um executor sem acesso direto aos repositórios de dependências, o mesmo Dockerfile aceita um contexto local somente leitura. Prepare `repositories` com `/offline/main` e `/offline/community`, os índices assinados e APKs das versões fixadas nos subdiretórios `main/aarch64` e `community/aarch64`. Prepare `npm/` com `npm cache add --cache /caminho/depot/npm URL` para as dependências HTTPS indicadas pelo lockfile. O `apk` verifica as assinaturas e o `npm ci --offline` usa as integridades do lockfile. Ao comando de build acima, acrescente `--build-arg DEPENDENCY_INPUTS=offline_inputs --build-context offline_inputs=/caminho/depot`. Repita com `--no-cache` e compare os digests de imagem e manifesto do recibo para testar a reprodução.
