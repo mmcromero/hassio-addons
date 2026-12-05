@@ -43,7 +43,7 @@ class CentralIdentityTest(unittest.TestCase):
             self.assertIn("Certificado público do servidor OpenBao", panel)
             self.assertIn("central-identity-form", panel)
             self.assertIn("cofre selado", panel)
-            self.assertIn("não autoriza o piloto #21", panel)
+            self.assertIn("nem autoriza o piloto #21", panel)
             self.assertNotIn("PRIVATE KEY", panel)
 
     def test_rejects_wrong_subject_or_server_auth_certificate(self):

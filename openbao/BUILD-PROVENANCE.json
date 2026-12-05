@@ -1,11 +1,11 @@
 {
   "source_repository": "mmcromero/portal-governanca",
   "source_branch": "desenvolvimento",
-  "source_commit": "ab87bd61230666dc7480753d7d055b66266f2b46",
+  "source_commit": "53d15ca20716d40c163b8d23e5a9f901f95e7eff",
   "candidate": "0.1.0-test.33",
   "export_method": "Git Data API; exact addon-openbao package files exported to openbao/; unchanged blobs reused; only openbao/ changed",
   "validation": {
-    "status": "PENDING_SUPERVISOR_BUILD",
+    "status": "PENDING_SUPERVISOR_REBUILD",
     "architecture": "aarch64",
     "previous_installed_version": "0.1.0-test.32",
     "target_version": "0.1.0-test.33",
@@ -28,11 +28,11 @@
         "reason": "The isolated Docker build attempted to fetch Alpine v3.24 APK indexes/packages while build networking was disabled. The APK depot preparation route returned apk_depot_declaration_required because this candidate has no predeclared APK depot pin."
       }
     },
-    "supervisor_build": "PENDING",
+    "supervisor_build": "RETRY_PENDING — first build reached tests and failed only on central_identity_test.py wording assertion",
     "supervisor_update": "PENDING",
-    "dockerfile_tests": "PENDING — Supervisor Dockerfile RUN gates must complete before install is accepted",
-    "runtime_state": "test.32 remains installed until test.33 build and update succeed",
-    "update_available": "PENDING"
+    "dockerfile_tests": "RETRY_PENDING — assertion corrected; all preceding Dockerfile test layers completed in the first attempt",
+    "runtime_state": "0.1.0-test.32 remains installed; test.33 was not installed",
+    "update_available": true
   },
   "security_review": {
     "baseline_candidate": "0.1.0-test.32",
@@ -43,7 +43,7 @@
       "The owner-only unseal endpoint checks the Home Assistant principal, Ingress origin, CSRF token, and content type; the existing central identity route remains owner-only.",
       "Interrupted pending custody-envelope promotion is recovered atomically before unseal; the existing bootstrap and authorization routes remain separate."
     ],
-    "tests": "Focused Forja Python recipe: 2 PASS. Full owner ceremony, Ingress, mTLS, Dockerfile, and ARM64 tests pending Supervisor build."
+    "tests": "Forja Python recipe: 2 PASS. Supervisor ARM64 attempt 1 reached central_identity_test.py and failed on wording-only assertion; corrected in source commit 53d15ca. Full suite and installation pending rebuild."
   },
   "files": [
     {
@@ -121,8 +121,8 @@
     {
       "path": "central_identity_test.py",
       "source_path": "addon-openbao/central_identity_test.py",
-      "git_blob_sha": "e453de06b9618edb232bad23394c2edc63656ec1",
-      "size": 4265
+      "git_blob_sha": "b63edba3a4732b7bd9023a5f44dd4375ddfd5e20",
+      "size": 4264
     },
     {
       "path": "channel_test.py",
@@ -627,5 +627,12 @@
       ],
       "tests": "Supervisor ARM64 build and all Dockerfile test layers PASS. This remains a focused implementer review, not an independent security audit."
     }
+  },
+  "previous_supervisor_attempt_test33": {
+    "status": "FAIL_TEST_ASSERTION",
+    "target_version": "0.1.0-test.33",
+    "observed": "Supervisor ARM64 build reached central_identity_test.py; the panel rendered 'nem autoriza o piloto #21' while the assertion expected 'não autoriza o piloto #21'.",
+    "source_correction_commit": "53d15ca20716d40c163b8d23e5a9f901f95e7eff",
+    "disposition": "Corrected the assertion only; runtime code and persisted data unchanged."
   }
 }
