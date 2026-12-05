@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.0-dev.18
+
+- Completa o repasse da resposta HTTP de sessão não autorizada, evitando referência fora do escopo do request.
+
+## 0.1.0-dev.17
+
+- Corrige o tratamento HTTP de sessão inválida no gateway OAuth, mantendo o desafio de autenticação associado à resposta.
+
+## 0.1.0-dev.16
+
+- Corrige o fluxo OAuth do ChatGPT: inicialização e descoberta MCP anônimas, desafio de autorização por ferramenta em `_meta[\"mcp/www_authenticate\"]` e vínculo da sessão após consentimento.
+- A URL OAuth aberta sem parâmetros apresenta orientação em HTML; erro de digitação do código não consome a solicitação pendente.
+
 ## 0.1.0-dev.15
 
 - Entrada HTTPS MCP dedicada por Tailscale userspace, isolada do Ingress e dos outros nós; modo desativado por padrão.

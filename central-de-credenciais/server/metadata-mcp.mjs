@@ -56,7 +56,10 @@ export class OwnerOAuth{
  }
  metadata(){return {issuer:this.origin,authorization_response_iss_parameter_supported:true,authorization_endpoint:this.origin+"/oauth/authorize",token_endpoint:this.origin+"/oauth/token",client_id_metadata_document_supported:true,token_endpoint_auth_methods_supported:["none"],response_types_supported:["code"],grant_types_supported:["authorization_code","refresh_token"],code_challenge_methods_supported:["S256"],scopes_supported:[SCOPE,"offline_access"]}}
  resourceMetadata(){return {resource:this.resource,authorization_servers:[this.origin],scopes_supported:[SCOPE,"offline_access"],bearer_methods_supported:["header"]}}
- challenge(){return 'Bearer resource_metadata="'+this.origin+'/.well-known/oauth-protected-resource/mcp", scope="'+SCOPE+'"'}
+ challenge(error="invalid_token",description="Authentication required"){
+  const safe=String(description).replaceAll("\\","\\\\").replaceAll('"','\\"').replaceAll(",","");
+  return 'Bearer resource_metadata="'+this.origin+'/.well-known/oauth-protected-resource/mcp", scope="'+SCOPE+'", error="'+error+'", error_description="'+safe+'"'
+ }
  prune(){for(const table of [this.pending,this.codes])for(const [k,v] of table)if(v.until<=this.now())table.delete(k)}
  put(table,value){this.prune();require(table.size<32);const k=nonce();table.set(hash(k),value);return k}
  take(table,k){require(opaque.test(k||""));this.prune();const key=hash(k),v=table.get(key);table.delete(key);require(v);return v}
@@ -71,11 +74,13 @@ export class OwnerOAuth{
   return this.put(this.pending,{state:p.state,challenge:p.code_challenge,until:this.now()+300000})
  }
  consent(p){
-  require(Object.keys(p).sort().join(",")==="action,form,pair");
-  const v=this.take(this.pending,p.form),base={state:v.state,iss:this.origin};
-  if(p.action==="deny")return REDIRECT+"?"+new URLSearchParams({...base,error:"access_denied"});
+  require(Object.keys(p).sort().join(",")==="action,form,pair"&&opaque.test(p.form||""));
+  this.prune();
+  const formKey=hash(p.form),v=this.pending.get(formKey);require(v);
+  const base={state:v.state,iss:this.origin};
+  if(p.action==="deny"){this.pending.delete(formKey);return REDIRECT+"?"+new URLSearchParams({...base,error:"access_denied"});}
   require(p.action==="allow"&&opaque.test(p.pair||"")&&this.pair&&this.pair.until>this.now()&&safeEqual(hash(p.pair),this.pair.hash));
-  this.pair=null;
+  this.pending.delete(formKey);this.pair=null;
   const code=this.put(this.codes,{challenge:v.challenge,until:this.now()+60000});
   return REDIRECT+"?"+new URLSearchParams({...base,code})
  }
@@ -119,8 +124,17 @@ const rpcError=(id,code,message)=>({jsonrpc:"2.0",id,error:{code,message}});
 const page=(title,body)=>'<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+title+'</title><style>body{font:16px system-ui;margin:24px;max-width:650px}input,button{font:inherit;max-width:100%;padding:10px;margin:8px 0}code{overflow-wrap:anywhere}</style><h1>'+title+'</h1>'+body+'</html>';
 export function createPublicGateway(oauth,transport,{now=Date.now,checkClient=verifyChatGPTClient({now})}={}){
  const sessions=new Map();
+ const unauthorized=res=>send(res,401,{error:"unauthorized"},{"WWW-Authenticate":oauth.challenge()});
+ const authenticationRequired=(res,id,description)=>{
+  const challenge=oauth.challenge("invalid_token",description);
+  return send(res,200,{jsonrpc:"2.0",id,result:{
+   content:[{type:"text",text:"Authentication required: "+description}],
+   isError:true,
+   _meta:{"mcp/www_authenticate":[challenge]}
+  }});
+ };
+ const resolveOwner=header=>{try{return oauth.resolve(header)}catch{return null}};
  const handle=async(req,res)=>{
-  const unauthorized=()=>send(res,401,{error:"unauthorized"},{"WWW-Authenticate":oauth.challenge()});
   try{
    require(req.headers.host===new URL(oauth.origin).host||req.headers.host===new URL(oauth.origin).host+":443");
    const u=new URL(req.url,oauth.origin);require(u.origin===oauth.origin&&!u.hash);
@@ -128,11 +142,12 @@ export function createPublicGateway(oauth,transport,{now=Date.now,checkClient=ve
    if(req.method==="GET"&&["/.well-known/oauth-protected-resource","/.well-known/oauth-protected-resource/mcp"].includes(p))return send(res,200,oauth.resourceMetadata());
    if(req.method==="GET"&&p==="/.well-known/oauth-authorization-server")return send(res,200,oauth.metadata());
    if(req.method==="GET"&&p==="/oauth/authorize"){
+    if(!u.search)return send(res,400,page("Autorização iniciada pelo ChatGPT",'<p>Esta página só pode ser aberta pelo fluxo de conexão iniciado pelo ChatGPT.</p><p>Volte à conversa, selecione a Central de Credenciais e invoque uma ferramenta. O ChatGPT abrirá esta página com os parâmetros necessários.</p><p>Não cole o código nesta URL. Quando o formulário de autorização aparecer, gere o código no painel privado da Central e insira-o no campo indicado.</p>'),{}, "text/html; charset=utf-8");
     const fields=form(u.search.slice(1));
     require(fields.client_id===CLIENT&&fields.redirect_uri===REDIRECT);
     try{await checkClient()}catch{return send(res,503,{error:"client_metadata_unavailable"})}
     const f=oauth.begin(fields);
-    return send(res,200,page("Conectar Central de Credenciais ao ChatGPT",'<p>Autorize somente a preparação de metadados. Não permite ler nem gravar segredos. Obtenha o código no painel privado da Central.</p><form method="post" action="/oauth/authorize"><input type="hidden" name="form" value="'+escape(f)+'"><label>Código de conexão <input type="password" name="pair" autocomplete="off" maxlength="43"></label><br><button name="action" value="allow">Autorizar</button><button name="action" value="deny">Cancelar</button></form>'),{"Referrer-Policy":"origin","Content-Security-Policy":headers["Content-Security-Policy"].replace("form-action 'self'","form-action 'self' "+REDIRECT)},"text/html; charset=utf-8");
+    return send(res,200,page("Conectar Central de Credenciais ao ChatGPT",'<p>Autorize somente a preparação de metadados. Não permite ler nem gravar segredos. Gere o código de conexão no painel privado da Central e insira-o abaixo.</p><form method="post" action="/oauth/authorize"><input type="hidden" name="form" value="'+escape(f)+'"><label>Código de conexão <input type="password" name="pair" autocomplete="off" maxlength="43"></label><br><button name="action" value="allow">Autorizar</button><button name="action" value="deny">Cancelar</button></form>'),{"Referrer-Policy":"origin","Content-Security-Policy":headers["Content-Security-Policy"].replace("form-action 'self'","form-action 'self' "+REDIRECT)},"text/html; charset=utf-8");
    }
    if(req.method==="POST"&&p==="/oauth/authorize"){
     require(req.headers.origin===oauth.origin&&req.headers["content-type"]?.split(";")[0]==="application/x-www-form-urlencoded");
@@ -151,11 +166,14 @@ export function createPublicGateway(oauth,transport,{now=Date.now,checkClient=ve
    }
    if(p!=="/mcp"||u.search)return send(res,404,{error:"not_found"});
    if(req.headers.origin!==undefined&&req.headers.origin!==oauth.origin)return send(res,403,{error:"origin"});
-   let owner;try{owner=oauth.resolve(req.headers.authorization)}catch{return unauthorized()}
-   for(const [k,v] of sessions)if(v.until<=now()||v.owner!==owner)sessions.delete(k);
-   const sid=req.headers["mcp-session-id"];
    if(req.method==="GET")return send(res,405,{error:"stream_not_supported"},{Allow:"POST, DELETE"});
-   if(req.method==="DELETE"){const s=sessions.get(sid);if(!s||s.owner!==owner)return send(res,404,{error:"session"});sessions.delete(sid);return send(res,204,"",{},"text/plain")}
+   const owner=resolveOwner(req.headers.authorization);
+   if(req.method==="DELETE"){
+    const sid=req.headers["mcp-session-id"],s=sessions.get(sid);
+    if(!s)return send(res,404,{error:"session"});
+    if(s.owner&&s.owner!==owner)return unauthorized(res);
+    sessions.delete(sid);return send(res,204,"",{},"text/plain");
+   }
    require(req.method==="POST"&&req.headers["content-type"]?.split(";")[0]==="application/json");
    let msg;
    try{msg=JSON.parse(await body(req))}catch{return send(res,400,rpcError(null,-32700,"Parse error"))}
@@ -164,20 +182,20 @@ export function createPublicGateway(oauth,transport,{now=Date.now,checkClient=ve
    const hasId=Object.hasOwn(msg,"id");
    if(hasId&&!Number.isSafeInteger(msg.id)&&!(typeof msg.id==="string"&&msg.id.length<=200))
     return send(res,400,rpcError(null,-32600,"Invalid request id"));
-   const authenticated=()=>{try{return oauth.resolve(req.headers.authorization)===owner}catch{return false}};
+   for(const [k,v] of sessions)if(v.until<=now())sessions.delete(k);
    if(msg.method==="initialize"){
-    require(hasId&&!sid&&typeof msg.params?.protocolVersion==="string"&&sessions.size<32);
-    const dispatch=createMetadataDispatch(transport,{beforeCall:()=>require(authenticated())});
+    require(hasId&&!req.headers["mcp-session-id"]&&typeof msg.params?.protocolVersion==="string"&&sessions.size<32);
+    const dispatch=createMetadataDispatch(transport);
     const reply=await dispatch({...msg,params:{...msg.params,protocolVersion:PROTOCOL}});
-    if(!authenticated())return unauthorized();
     if(reply.error)return send(res,503,{error:"consumer_unavailable"});
-    if(sessions.size>=32)return send(res,503,{error:"session_capacity"});
     const protocol=supportedProtocols.has(msg.params.protocolVersion)?msg.params.protocolVersion:PROTOCOL;
     reply.result={...reply.result,protocolVersion:protocol};
     const k=nonce();sessions.set(k,{owner,protocol,dispatch,until:now()+3600000,ready:false,busy:false});
     return send(res,200,reply,{"Mcp-Session-Id":k});
    }
-   const s=sessions.get(sid);if(!s||s.owner!==owner)return send(res,404,{error:"session"});
+   const sid=req.headers["mcp-session-id"],s=sessions.get(sid);
+   if(!s)return send(res,404,{error:"session"});
+   if(s.owner&&owner&&s.owner!==owner)return unauthorized(res);
    const version=req.headers["mcp-protocol-version"];
    if(version!==undefined&&version!==s.protocol)return send(res,400,rpcError(msg.id??null,-32600,"Protocol version mismatch"));
    if(s.busy)return send(res,409,rpcError(msg.id??null,-32000,"Session busy"));
@@ -186,7 +204,6 @@ export function createPublicGateway(oauth,transport,{now=Date.now,checkClient=ve
     if(!hasId){
      if(msg.method==="notifications/initialized"&&!s.ready){
       try{await s.dispatch(msg)}catch{return send(res,503,{error:"consumer_not_ready"})}
-      if(!authenticated())return unauthorized();
       s.ready=true;
      }
      return send(res,202,"",{},"text/plain");
@@ -194,10 +211,16 @@ export function createPublicGateway(oauth,transport,{now=Date.now,checkClient=ve
     if(!s.ready)return send(res,400,rpcError(msg.id,-32000,"Session initialization pending"));
     if(!["ping","tools/list","tools/call"].includes(msg.method))return send(res,200,rpcError(msg.id,-32601,"Method not found"));
     if(msg.method==="tools/call"&&!allowed.has(msg.params?.name))return send(res,400,rpcError(msg.id,-32602,"Tool not allowed"));
+    if(msg.method==="tools/call"){
+     if(!owner)return authenticationRequired(res,msg.id,req.headers.authorization?"The access token is missing, expired or revoked.":"The owner must authorize metadata preparation.");
+     if(s.owner&&s.owner!==owner)return authenticationRequired(res,msg.id,"This session requires the owner authorization.");
+     if(!s.owner)s.owner=owner;
+    }
     const reply=await s.dispatch(msg);
-    if(!authenticated())return unauthorized();
+    if(msg.method==="tools/call"&&resolveOwner(req.headers.authorization)!==owner)return unauthorized(res);
     if(reply?.result?.tools){
-     reply.result.tools=reply.result.tools.filter(t=>allowed.has(t.name)).map(t=>({...t,annotations:{readOnlyHint:readOnly.has(t.name),destructiveHint:destructive.has(t.name),openWorldHint:false},securitySchemes:[{type:"oauth2",scopes:[SCOPE]}],_meta:{securitySchemes:[{type:"oauth2",scopes:[SCOPE]}]}}))
+     const securitySchemes=[{type:"oauth2",scopes:[SCOPE]}];
+     reply.result.tools=reply.result.tools.filter(t=>allowed.has(t.name)).map(t=>({...t,annotations:{...t.annotations,readOnlyHint:readOnly.has(t.name),destructiveHint:destructive.has(t.name),openWorldHint:false},_meta:{...t._meta,securitySchemes}}))
     }
     require(reply);return send(res,200,reply);
    }finally{s.busy=false;}
