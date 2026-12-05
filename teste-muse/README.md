@@ -13,9 +13,15 @@ O servidor é mínimo e inofensivo: só exibe a página "Teste Muse" e
 responde `/api/health`. Não acessa dados de outros add-ons, não usa
 rede de host e não guarda credenciais.
 
-Os arquivos `icon.png` e `logo.png` são os blobs oficiais do catálogo
-(`a0fdd10938db1b6a65aa60469e83ed1c7c9bd33a` e
-`7e500016222b0a5bf395be8ed17447edeb3e2af9`).
+Os arquivos `icon.png` e `logo.png` (blobs oficiais do catálogo,
+`a0fdd10938db1b6a65aa60469e83ed1c7c9bd33a` e
+`7e500016222b0a5bf395be8ed17447edeb3e2af9`) ainda **não** estão nesta
+pasta: o conector GitHub do Muse não consegue enviar arquivos binários
+(o push de snapshot rejeita conteúdo não-UTF-8 e o argumento de linha
+de comando não comporta o base64 das imagens). Até eles serem copiados,
+a loja mostra o add-on sem ícone/logo e a validação P0 de identidade
+fica pendente. Para completar, basta copiar `icon.png` e `logo.png` de
+qualquer outro add-on do catálogo — são os mesmos blobs em todos.
 
 ## Publicação
 
