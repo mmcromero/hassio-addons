@@ -8,6 +8,15 @@ Aplicação independente para inventariar metadados de credenciais e armazenar o
 - **Acesso independente:** Ingress próprio do add-on.
 - **Acesso integrado:** a rota `/embedded/` serve a mesma UI/API e está preparada no backend; o registro e a homologação do acesso pelo Portal ainda estão pendentes.
 
+## Cadastro assistido dos tokens GitHub do Kanban
+
+A Central prepara dois cadastros sem exigir o preenchimento manual dos metadados:
+
+- Central-Kanban-Repo-Read: Fine-grained PAT, todos os repositórios e somente Actions, Contents, Issues, Metadata e Pull requests em leitura. Campo no Home Assistant: github_read_token.
+- Central-Kanban-Projects: classic PAT, somente os scopes repo e project. O scope repo concede leitura e escrita nos repositórios acessíveis à conta. Campo no Home Assistant: github_projects_token.
+
+A interface apresenta somente o campo protegido do token. O GitHub emite os PATs; o proprietário insere cada valor diretamente na Central. Nenhum terceiro token é previsto.
+
 ## Desenvolvimento
 
 ```sh

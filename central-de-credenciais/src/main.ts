@@ -4,7 +4,7 @@ import '@mmcromero/ds-components';
 import './styles.css';
 import './central.css';
 import {getCredentialCatalog,saveCredential,storeCredential,setCredentialStatus as updateCredentialStatusApi,type CredentialCatalog,type CredentialRecord,type CredentialInput,type CredentialStatus,type Project} from './api/client';
-import {credentialCatalogPage,type CredentialFilter} from './credential-catalog';
+import {credentialCatalogPage,createGithubCredentialPreset,type CredentialFilter,type GithubCredentialPresetId} from './credential-catalog';
 import {createOpenBaoClientIdentity,configureOpenBaoConnection,type OpenBaoClientIdentity} from './api/client';
 const main=document.querySelector<HTMLElement>('#app')!;
 const contextProjectId=null;
@@ -16,6 +16,7 @@ let credentialsMessage: string | null = null;
 let credentialsSaving = false;
 let credentialsDraft: CredentialRecord | null = null;
 let credentialsFormOpen = false;
+let credentialsQuickPreset: GithubCredentialPresetId | null = null;
 let credentialsFilter: CredentialFilter = { q: '', status: '', type: '' };
 let openBaoIdentity:OpenBaoClientIdentity|null=null;
 let openBaoIdentityLoading=false;
@@ -107,6 +108,7 @@ async function saveCredentialForm(form: HTMLFormElement) {
     }
     credentialsDraft = null;
     credentialsFormOpen = false;
+    credentialsQuickPreset = null;
     try {
       credentialsSnapshot = await getCredentialCatalog(undefined);
     } catch {
@@ -176,18 +178,33 @@ function renderOpenBaoIdentityPanel():HTMLElement{
  return panel;
 }
 function render(){
- main.innerHTML=credentialCatalogPage({catalog:credentialsSnapshot,projects:projects(),contextProjectId,filter:credentialsFilter,draft:credentialsDraft,formOpen:credentialsFormOpen,loading:credentialsLoading,error:credentialsError,message:credentialsMessage,saving:credentialsSaving});
+ main.innerHTML=credentialCatalogPage({catalog:credentialsSnapshot,projects:projects(),contextProjectId,filter:credentialsFilter,draft:credentialsDraft,formOpen:credentialsFormOpen,loading:credentialsLoading,error:credentialsError,message:credentialsMessage,saving:credentialsSaving,quickMode:credentialsQuickPreset!==null});
  const page=main.querySelector<HTMLElement>(".credential-page");if(page){const panel=renderOpenBaoIdentityPanel();const intro=page.querySelector(".intro");if(intro?.nextSibling)page.insertBefore(panel,intro.nextSibling);else page.prepend(panel);}
  const diagnostic=(credentialsSnapshot?.ownerInventoryStatus as {code?:string;stage?:string;remoteStatus?:number}|undefined);
  if(diagnostic?.code){const notice=document.createElement('p');notice.setAttribute('role','status');notice.textContent='Diagnóstico do cofre: '+diagnostic.code+(diagnostic.remoteStatus?' (HTTP '+diagnostic.remoteStatus+')':'');main.prepend(notice);}
    main.querySelector<HTMLElement>('[data-credential-refresh]')?.addEventListener('click', () => void loadCredentials());
+  main.querySelectorAll<HTMLButtonElement>('[data-credential-preset]').forEach(button => {
+    button.addEventListener('click', () => {
+      const presetId=button.dataset.credentialPreset as GithubCredentialPresetId|undefined;
+      if(!presetId)return;
+      const prepared=createGithubCredentialPreset(presetId);
+      const existing=credentialsSnapshot?.items.find(item=>item.configLocation===prepared.configLocation);
+      credentialsDraft=existing||prepared;
+      credentialsQuickPreset=presetId;
+      credentialsFormOpen=true;
+      render();
+      main.querySelector<HTMLElement>('.credential-quick-editor')?.scrollIntoView({behavior:'smooth',block:'start'});
+    });
+  });
   main.querySelector<HTMLElement>('[data-credential-new]')?.addEventListener('click', () => {
+    credentialsQuickPreset = null;
     credentialsDraft = null;
     credentialsFormOpen = true;
     render();
     main.querySelector<HTMLElement>('.credential-editor')?.scrollIntoView({behavior:'smooth',block:'start'});
   });
   main.querySelector<HTMLElement>('[data-credential-cancel]')?.addEventListener('click', () => {
+    credentialsQuickPreset = null;
     credentialsDraft = null;
     credentialsFormOpen = false;
     render();
@@ -204,6 +221,7 @@ function render(){
     button.addEventListener('click', () => {
       const item = credentialsSnapshot?.items.find(entry => entry.id === button.dataset.credentialEdit);
       if (!item) return;
+      credentialsQuickPreset = null;
       credentialsDraft = item;
       credentialsFormOpen = true;
       render();
@@ -226,6 +244,6 @@ function render(){
   });
 
 
- if(credentialsLoading||credentialsSaving||credentialsSnapshot?.centralMetadataWritesEnabled!==true){main.querySelectorAll<HTMLButtonElement>('[data-credential-new],[data-credential-edit],[data-credential-status],[data-credential-form] button[type="submit"]').forEach(b=>b.disabled=true);const note=document.createElement('p');note.setAttribute('role','status');note.textContent='Alterações no catálogo estão pausadas durante a migração. A consulta permanece disponível.';main.prepend(note);}
+ if(credentialsLoading||credentialsSaving||credentialsSnapshot?.centralMetadataWritesEnabled!==true){main.querySelectorAll<HTMLButtonElement>('[data-credential-new],[data-credential-preset],[data-credential-edit],[data-credential-status],[data-credential-form] button[type="submit"]').forEach(b=>b.disabled=true);const note=document.createElement('p');note.setAttribute('role','status');note.textContent='Alterações no catálogo estão pausadas durante a migração. A consulta permanece disponível.';main.prepend(note);}
 }
 render();void loadCredentials();

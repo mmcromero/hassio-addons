@@ -1,28 +1,27 @@
 {
   "source_repository": "mmcromero/central-de-credenciais",
   "source_branch": "desenvolvimento",
-  "source_commit": "e5c4606525a8ec81f74367916acba1f1e3ec6758",
-  "candidate": "0.1.0-dev.10",
-  "export_method": "Git Data API; exact source file contents; only central-de-credenciais/ changed",
-  "execution_plan": "Plan C — Home Assistant Supervisor ARM64 build",
+  "source_commit": "0c433aee402acecaac492f0545b46682fa20f950",
+  "candidate": "0.1.0-dev.11",
+  "export_method": "Git Data API; source files copied from the exact development SHA; only central-de-credenciais/ changed",
+  "execution_plan": "Plan C — Home Assistant Supervisor ARM64 build, using the previously authorized contingency after Forja dynamic recipe validation returned job_archive_retention_limit and the installed Factory Runner HA is read-only.",
   "validation": {
-    "status": "PASS_BUILD_INSTALL",
+    "status": "PENDING_BUILD",
     "architecture": "aarch64",
     "image_prebuilt": false,
-    "supervisor_build": "PASS — Supervisor log: Build 45c28620/aarch64-addon-central_de_credenciais:0.1.0-dev.10 done",
-    "dockerfile_gates": "PASS — build completed; Dockerfile RUN npm test && npm run build && node --check server/index.mjs is a required build layer",
+    "supervisor_build": "PENDING — candidate exported; build not yet run",
+    "dockerfile_gates": "PENDING — Dockerfile requires npm test, npm run build, and node --check server/index.mjs",
     "installed_version": "0.1.0-dev.10",
     "runtime_state": "started",
     "update_available": false,
-    "observed_at": "2026-12-05T00:05:02-03:00",
-    "ingress_homologation": "PENDING — must be opened through the official Home Assistant app button; direct app API requests are blocked by the Ingress-required guard"
+    "ingress_homologation": "PENDING — use the official Home Assistant app button after update"
   },
   "gates": {
-    "metadata_writes_enabled": false,
-    "secret_writes_enabled": false
+    "metadata_writes_enabled": true,
+    "secret_writes_enabled": true
   },
   "security": {
-    "no_secrets_or_private_keys_in_package": true,
+    "no_secrets_or_private_keys_added": true,
     "openbao_runtime_unchanged": true
   },
   "files": [
@@ -53,12 +52,12 @@
     },
     {
       "path": "README.md",
-      "git_blob_sha": "6b4c0f445e73714ed00eb430c49389abfb8d2abf",
-      "size": 6190
+      "git_blob_sha": "1c858d599b6b277932c963450b6fc84388690735",
+      "size": 6889
     },
     {
       "path": "config.yaml",
-      "git_blob_sha": "390027fe16359081615628b879739a6b378f7972",
+      "git_blob_sha": "000810c947dfb24b2a68a4c653d3fdb169f64877",
       "size": 599
     },
     {
@@ -88,12 +87,12 @@
     },
     {
       "path": "package-lock.json",
-      "git_blob_sha": "9602c9dcf202a85ae62b557c8d784f592443f5fc",
+      "git_blob_sha": "4e0d13586720bfa969a4de042addb42f9ce43f27",
       "size": 66423
     },
     {
       "path": "package.json",
-      "git_blob_sha": "91f0e114bf349708e0dbeb8cd42417bc0edca301",
+      "git_blob_sha": "8dc40e241e643687e11f8a17e12d3db8f351bf3c",
       "size": 959
     },
     {
@@ -163,18 +162,18 @@
     },
     {
       "path": "src/central.css",
-      "git_blob_sha": "dc82493fa0e7941e23ea19686819b2be3ac46de5",
-      "size": 1001
+      "git_blob_sha": "2376ccb09bb019cc05bfb5e12bf6f7babf35b28f",
+      "size": 2738
     },
     {
       "path": "src/credential-catalog.ts",
-      "git_blob_sha": "9cebfcebaac6d6bfbdb1db6237b591ee5b966968",
-      "size": 18266
+      "git_blob_sha": "b705fa64d97e05a1cc09258f920820808436d001",
+      "size": 27383
     },
     {
       "path": "src/main.ts",
-      "git_blob_sha": "a1ba5acea5eae85a248eac57e73a9db5a3a1c08d",
-      "size": 14765
+      "git_blob_sha": "c260c76b5fde85a7e5566ccdf4d198666faad467",
+      "size": 15784
     },
     {
       "path": "src/styles.css",
@@ -365,6 +364,18 @@
       "path": "vite.config.ts",
       "git_blob_sha": "f09a308a78b0379e35f1af8245548f74e2981002",
       "size": 170
+    },
+    {
+      "path": "tests/credential-presets.test.mjs",
+      "git_blob_sha": "d24ca14fb0e40e1e84b571e834b968c0d1552f3e",
+      "size": 3615
     }
-  ]
+  ],
+  "factory_runner": {
+    "candidate_id": "51e7b33adbb494b1b322834d3ce58185",
+    "plan_sha256": "72c803c9bf9c70b3eb645b7df167dbbbc55c6961f7ad45b4be20ca324dd2ff3a",
+    "validation_status": "BLOCKED",
+    "validation_error": "job_archive_retention_limit",
+    "ha_factory_runner": "read-only; execution/publication disabled"
+  }
 }
