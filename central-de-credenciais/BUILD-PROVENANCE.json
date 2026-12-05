@@ -6,10 +6,15 @@
   "export_method": "Git Data API; exact development source; all blobs and modes verified",
   "execution_plan": "Plan C — Supervisor ARM64, authorized contingency: Forja validation blocked by job_archive_retention_limit; HA Factory Runner remains rc.72 read-only",
   "validation": {
-    "status": "PENDING_BUILD_INSTALL",
+    "status": "PASS_BUILD_INSTALL",
     "architecture": "aarch64",
     "image_prebuilt": false,
-    "ingress_homologation": "PENDING"
+    "supervisor_build": "PASS — Build 45c28620/aarch64-addon-central_de_credenciais:0.1.0-dev.13 done, 16:45:10 BRT",
+    "dockerfile_gates": "PASS — required npm test && npm run build && node --check server/index.mjs; detailed count not exposed",
+    "installed_version": "0.1.0-dev.13",
+    "runtime_state": "started",
+    "update_available": false,
+    "ingress_homologation": "PENDING — owner must open HTTPS Ingress; verify mTLS confirmation and no generation button"
   },
   "gates": {
     "metadata_writes_enabled": true,
