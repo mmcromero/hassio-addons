@@ -5,19 +5,22 @@
   "candidate": "0.1.0-rc.2",
   "export_method": "Git Data API; exact source content; unchanged official catalog blobs preserved",
   "validation": {
-    "status": "PENDING_SUPERVISOR_BUILD",
+    "status": "PASS_BUILD_INSTALL",
+    "supervisor_update": "successfully updated",
+    "installed_version": "0.1.0-rc.2",
+    "runtime_state": "started",
+    "update_available": false,
+    "observed_at": "2026-12-04T22:12:52-03:00",
+    "dockerfile_tests": "PASS — Supervisor completed the ARM64 image build and update; Dockerfile executes npm test, npm run build and node --check server/index.mjs, including the new OpenBao integration-wiring regression test.",
     "previous_ci": {
       "run": 47456135035,
       "commit": "3bb0e451837ea6cb9705df6d21fc8a2531b2ee86",
       "tests": "45/45 PASS",
       "typescript": "PASS",
       "vite": "PASS",
-      "docker_linux_arm64": "PASS",
-      "node_check": "PASS"
+      "docker_linux_arm64": "PASS"
     },
-    "candidate_delta": "Restores the OpenBao server-certificate configuration API route, Ingress allowlist, client method and UI form; adds an integration-wiring regression test. Latest code candidate still requires the Supervisor ARM64 Docker build and full test suite.",
-    "supervisor_runtime": "RC.1 installed and started; RC.2 pending.",
-    "mTLS_pairing": "PENDING",
+    "mTLS_pairing": "PENDING — RC.2 is ready; Central identity has not yet been generated or registered with OpenBao.",
     "write_gates": {
       "metadata_writes_enabled": false,
       "secret_writes_enabled": false
