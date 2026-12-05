@@ -24,7 +24,7 @@ describe("identidade mTLS exclusiva da Central",()=>{
   const cert=await stat(path.join(directory,"identity","client.pem"));
   expect(cert.mode&0o777).toBe(0o600);
   expect((await stat(path.join(directory,"identity"))).mode&0o777).toBe(0o700);
- });
+ },30000);
  it("é idempotente e não substitui uma identidade já criada",async()=>{
   const root=await workspace();const directory=path.join(root,"openbao-admin");
   const first=await ensureCentralClientIdentity(directory,{allowedRoot:root});

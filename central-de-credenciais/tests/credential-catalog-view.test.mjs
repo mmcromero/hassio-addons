@@ -41,7 +41,7 @@ describe("tela do catálogo de credenciais",()=>{
  });
  it("não inclui fluxos específicos do MCP Kanban/G6",()=>{
   const html=credentialCatalogPage(base);
-  expect(html).not.toMatch(/Kanban|G6/);
+  expect(html).not.toMatch(/MCP Kanban|G6/);
  });
  it("mostra metadados, projetos e consumidores sem mostrar valores secretos",()=>{
   const html=credentialCatalogPage(base);

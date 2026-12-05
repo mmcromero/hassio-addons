@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-dev.12
+
+- Corrige a regressão do teste de isolamento para permitir os atalhos de intake dos PATs do Kanban sem habilitar integração automática com MCP/G6.
+- Ajusta o timeout do teste de geração da identidade mTLS para acomodar a geração RSA em ARM64.
+
 ## 0.1.0-dev.10
 
 - Carrega a identidade mTLS persistida da Central pelo cliente de inventário e mantém a reautenticação do cliente administrativo legado.

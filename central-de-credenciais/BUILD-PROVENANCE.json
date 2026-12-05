@@ -1,10 +1,10 @@
 {
   "source_repository": "mmcromero/central-de-credenciais",
   "source_branch": "desenvolvimento",
-  "source_commit": "0c433aee402acecaac492f0545b46682fa20f950",
-  "candidate": "0.1.0-dev.11",
+  "source_commit": "860018f804fa63a08fa707589daa6770be8785d8",
+  "candidate": "0.1.0-dev.12",
   "export_method": "Git Data API; source files copied from the exact development SHA; only central-de-credenciais/ changed",
-  "execution_plan": "Plan C — Home Assistant Supervisor ARM64 build, using the previously authorized contingency after Forja dynamic recipe validation returned job_archive_retention_limit and the installed Factory Runner HA is read-only.",
+  "execution_plan": "Plan C — Home Assistant Supervisor ARM64 build, using the previously authorized contingency after Forja dynamic recipe validation was blocked by job archive retention and the installed Factory Runner HA is read-only.",
   "validation": {
     "status": "PENDING_BUILD",
     "architecture": "aarch64",
@@ -13,7 +13,7 @@
     "dockerfile_gates": "PENDING — Dockerfile requires npm test, npm run build, and node --check server/index.mjs",
     "installed_version": "0.1.0-dev.10",
     "runtime_state": "started",
-    "update_available": false,
+    "update_available": true,
     "ingress_homologation": "PENDING — use the official Home Assistant app button after update"
   },
   "gates": {
@@ -42,8 +42,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "git_blob_sha": "2901490367921df057672881ba499790e5e5a0b1",
-      "size": 2021
+      "git_blob_sha": "c0a46d49c56d45ddc2d6d7c4cf72b9d944694704",
+      "size": 2290
     },
     {
       "path": "Dockerfile",
@@ -57,7 +57,7 @@
     },
     {
       "path": "config.yaml",
-      "git_blob_sha": "000810c947dfb24b2a68a4c653d3fdb169f64877",
+      "git_blob_sha": "9e8126a96018bc51e7c32da35b2881f8f5f69ea6",
       "size": 599
     },
     {
@@ -87,12 +87,12 @@
     },
     {
       "path": "package-lock.json",
-      "git_blob_sha": "4e0d13586720bfa969a4de042addb42f9ce43f27",
+      "git_blob_sha": "19adb3a6ed23292a48d88125fd7768e0998a4563",
       "size": 66423
     },
     {
       "path": "package.json",
-      "git_blob_sha": "8dc40e241e643687e11f8a17e12d3db8f351bf3c",
+      "git_blob_sha": "c9887a9bc53edda58b2ded5a0919e37b5820b147",
       "size": 959
     },
     {
@@ -187,8 +187,8 @@
     },
     {
       "path": "tests/credential-catalog-view.test.mjs",
-      "git_blob_sha": "f150eb7ec2bc54e8de1afdc98b08b9f980b3e32b",
-      "size": 4084
+      "git_blob_sha": "9e66dc668088ea5ddf99b98c1f5de739a77ba6bd",
+      "size": 4088
     },
     {
       "path": "tests/credential-catalog.test.mjs",
@@ -212,8 +212,8 @@
     },
     {
       "path": "tests/openbao-identity.test.mjs",
-      "git_blob_sha": "12bb758d6fe706aa0f160e44aba8d7ebd4a222f3",
-      "size": 4692
+      "git_blob_sha": "b233bb883bc75afdcd628f2a77a06ff1134a5cad",
+      "size": 4698
     },
     {
       "path": "tests/openbao-integration-wiring.test.mjs",
@@ -372,10 +372,10 @@
     }
   ],
   "factory_runner": {
-    "candidate_id": "51e7b33adbb494b1b322834d3ce58185",
-    "plan_sha256": "72c803c9bf9c70b3eb645b7df167dbbbc55c6961f7ad45b4be20ca324dd2ff3a",
-    "validation_status": "BLOCKED",
-    "validation_error": "job_archive_retention_limit",
+    "candidate_id": "016f74ebfedb145b565004c96fd6dc80",
+    "plan_sha256": "36813bcabf52afdc16bbe0720fe999dadc72499b70974066fe96caf40fae4a68",
+    "validation_status": "NOT_STARTED",
+    "reason": "Job store reports 50 complete records; validation of the previous candidate returned job_archive_retention_limit. No job was started for this candidate.",
     "ha_factory_runner": "read-only; execution/publication disabled"
   }
 }
