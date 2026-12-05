@@ -439,11 +439,6 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                         self.accept(base, self.headers.get("X-Owner-CSRF", ""))
                         ceremony.prepare(raw, principal)
                         return self.reply(200, b"Administracao preparada. Consulte o estado atualizado.")
-                    check(self.headers.get_content_type() == "application/octet-stream")
-                    self.accept(base, self.headers.get("X-Owner-CSRF", ""))
-                    if path == "/confirm":
-                        recovery.confirm(raw)
-                        return self.report(200, "RECOVERY_PREPARED")
                     if path == "/unseal":
                         check(self.headers.get_content_type() == "application/octet-stream")
                         principal = self.protected_external_post()
@@ -451,6 +446,11 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                         self.accept(base, self.headers.get("X-Owner-CSRF", ""))
                         recovery.unseal_only(raw)
                         return self.report(200, "UNSEALED_ONLY")
+                    check(self.headers.get_content_type() == "application/octet-stream")
+                    self.accept(base, self.headers.get("X-Owner-CSRF", ""))
+                    if path == "/confirm":
+                        recovery.confirm(raw)
+                        return self.report(200, "RECOVERY_PREPARED")
                     if path == "/authorize":
                         check(gate is not None and recovery.state()["phase"] == "BOOTSTRAP_COMPLETE")
                         recovery.activate(raw)

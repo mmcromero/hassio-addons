@@ -1,3 +1,7 @@
+# 0.1.0-test.34
+- Corrige a validação CSRF duplicada no endpoint owner-only `/unseal`; a operação valida origem, proprietário e token uma única vez antes de chamar `unseal_only`.
+- Mantém o desbloqueio separado do bootstrap e da autorização do piloto #21.
+
 # 0.1.0-test.33
 - Separa o desbloqueio manual do bootstrap sintético: `unseal_only` usa somente a share Shamir e não abre o token root, não cria identidades do piloto #21 nem autoriza o piloto.
 - Disponibiliza o cadastro owner-only do certificado público da Central mesmo com o cofre selado, sem depender de readiness ativa do Vault.

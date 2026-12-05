@@ -1,14 +1,14 @@
 {
   "source_repository": "mmcromero/portal-governanca",
   "source_branch": "desenvolvimento",
-  "source_commit": "53d15ca20716d40c163b8d23e5a9f901f95e7eff",
-  "candidate": "0.1.0-test.33",
+  "source_commit": "89f9f2cbcce2eceedc6c95cb887065feba6e13d4",
+  "candidate": "0.1.0-test.34",
   "export_method": "Git Data API; exact addon-openbao package files exported to openbao/; unchanged blobs reused; only openbao/ changed",
   "validation": {
     "status": "PENDING_SUPERVISOR_REBUILD",
     "architecture": "aarch64",
     "previous_installed_version": "0.1.0-test.32",
-    "target_version": "0.1.0-test.33",
+    "target_version": "0.1.0-test.34",
     "forja_isolated": {
       "python_candidate": {
         "candidate_id": "7411159ffa11f59f33c3a7d3ebfd692e",
@@ -28,29 +28,29 @@
         "reason": "The isolated Docker build attempted to fetch Alpine v3.24 APK indexes/packages while build networking was disabled. The APK depot preparation route returned apk_depot_declaration_required because this candidate has no predeclared APK depot pin."
       }
     },
-    "supervisor_build": "RETRY_PENDING — first build reached tests and failed only on central_identity_test.py wording assertion",
+    "supervisor_build": "PENDING — test.33 reached external_integration_test.py and failed because /unseal consumed the same CSRF nonce twice; test.34 moves the owner/origin/CSRF validation into one branch.",
     "supervisor_update": "PENDING",
-    "dockerfile_tests": "RETRY_PENDING — assertion corrected; all preceding Dockerfile test layers completed in the first attempt",
-    "runtime_state": "0.1.0-test.32 remains installed; test.33 was not installed",
+    "dockerfile_tests": "PENDING — test.34 will run the complete Dockerfile test gates on Supervisor ARM64.",
+    "runtime_state": "0.1.0-test.32 remains installed and started; test.33 was not installed; test.34 not installed.",
     "update_available": true
   },
   "security_review": {
-    "baseline_candidate": "0.1.0-test.32",
-    "method": "Focused source review of the test.33 delta; not an independent security audit",
+    "baseline_candidate": "0.1.0-test.33",
+    "method": "Focused source review of the test.34 delta; not an independent security audit",
     "findings": [
       "The owner-only central identity panel can enroll the Central public certificate while the vault is sealed; enrollment does not call Vault readiness, unseal the vault, or grant pilot permissions.",
       "The dedicated unseal_only path validates the original recovery file, reads only the Shamir share, and does not decrypt the initial root token or create/authorize pilot #21 identities.",
-      "The owner-only unseal endpoint checks the Home Assistant principal, Ingress origin, CSRF token, and content type; the existing central identity route remains owner-only.",
+      "The owner-only unseal endpoint checks the Home Assistant principal, Ingress origin, CSRF token, and content type exactly once before calling unseal_only.",
       "Interrupted pending custody-envelope promotion is recovered atomically before unseal; the existing bootstrap and authorization routes remain separate."
     ],
-    "tests": "Forja Python recipe: 2 PASS. Supervisor ARM64 attempt 1 reached central_identity_test.py and failed on wording-only assertion; corrected in source commit 53d15ca. Full suite and installation pending rebuild."
+    "tests": "Supervisor ARM64 test.33 attempt 1 failed on a wording-only assertion; attempt 2 reached external_integration_test.py and found duplicate CSRF consumption on /unseal. test.34 fixes the endpoint order. Full suite and installation pending."
   },
   "files": [
     {
       "path": "CHANGELOG.md",
       "source_path": "addon-openbao/CHANGELOG.md",
-      "git_blob_sha": "89e524fe075ce79e0291906e8a278a3946308694",
-      "size": 6408
+      "git_blob_sha": "48f7cdc5726c9c42d42337eee001f790e172c525",
+      "size": 6674
     },
     {
       "path": "Dockerfile",
@@ -61,8 +61,8 @@
     {
       "path": "README.md",
       "source_path": "addon-openbao/README.md",
-      "git_blob_sha": "4d3ff0e8bbca7078b5152377adf20eac47a30ac1",
-      "size": 8698
+      "git_blob_sha": "eb96354a2e034310ebdc63bacdd83bd6484454fb",
+      "size": 8983
     },
     {
       "path": "admin_runtime.py",
@@ -133,7 +133,7 @@
     {
       "path": "config.yaml",
       "source_path": "addon-openbao/config.yaml",
-      "git_blob_sha": "0c730b7b629b987bf208cdfad8f695d8328a657f",
+      "git_blob_sha": "5d80f5a72e74db7d1eb90737d7c87098e8915b6d",
       "size": 949
     },
     {
@@ -421,7 +421,7 @@
     {
       "path": "owner_panel.py",
       "source_path": "addon-openbao/owner_panel.py",
-      "git_blob_sha": "fe84b954b8e316042eba7be7d5783d12e4526fa1",
+      "git_blob_sha": "34ec05d364910131e2f6c8e24da3e505db95c7c0",
       "size": 30973
     },
     {
@@ -629,10 +629,11 @@
     }
   },
   "previous_supervisor_attempt_test33": {
-    "status": "FAIL_TEST_ASSERTION",
+    "status": "FAIL_INTEGRATION_TEST",
     "target_version": "0.1.0-test.33",
-    "observed": "Supervisor ARM64 build reached central_identity_test.py; the panel rendered 'nem autoriza o piloto #21' while the assertion expected 'não autoriza o piloto #21'.",
-    "source_correction_commit": "53d15ca20716d40c163b8d23e5a9f901f95e7eff",
-    "disposition": "Corrected the assertion only; runtime code and persisted data unchanged."
+    "attempt_1": "Reached central_identity_test.py; assertion expected 'não autoriza' while the rendered panel correctly says 'nem autoriza'. Fixed in source commit 53d15ca20716d40c163b8d23e5a9f901f95e7eff.",
+    "attempt_2": "Reached external_integration_test.py; POST /unseal returned 403 because the shared POST path consumed the CSRF nonce before the owner-only /unseal branch attempted to consume it again.",
+    "source_correction_commit": "89f9f2cbcce2eceedc6c95cb887065feba6e13d4",
+    "disposition": "test.33 was not installed. test.34 moves /unseal before the shared CSRF validation and validates the owner/origin/CSRF once. Runtime remains test.32."
   }
 }
