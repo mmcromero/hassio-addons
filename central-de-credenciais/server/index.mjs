@@ -1,4 +1,5 @@
 import {createServer} from "node:http";
+import {randomBytes} from "node:crypto";
 import {readFile} from "node:fs/promises";
 import {fileURLToPath} from "node:url";
 import path from "node:path";
@@ -9,8 +10,9 @@ import {storeOwnerCredential} from "./credential-inventory.mjs";
 import {inventoryDiagnostic,reconcileVaultState} from "./inventory-read.mjs";
 import {verifyOwnerConnection} from "./connection-verification.mjs";
 import {initializeAssistedRequests} from "./assisted-initial.mjs";
-import {OwnerOAuth,createPublicGateway} from "./metadata-mcp.mjs";
-import {createMetadataTunnel} from "./metadata-tunnel.mjs";
+import {createMetadataDispatch} from "./metadata-tools.mjs";
+import {createMetadataInternalServer} from "./metadata-mcp-internal.mjs";
+import {createMetadataStdioTunnel} from "./metadata-stdio-tunnel.mjs";
 import {resolveWritePolicy} from "./write-policy.mjs";
 import {ensureCentralClientIdentity,configureOpenBaoConnection} from "./openbao-identity.mjs";
 
@@ -20,7 +22,6 @@ const {metadataWritesEnabled,secretWritesEnabled}=resolveWritePolicy(process.env
 const report=record=>console.log("[central-credentials] "+JSON.stringify(record));
 let admin=null;
 try{admin=await configureExternalProfileAdmin(process.env.CENTRAL_OPENBAO_ADMIN_DIRECTORY);}catch{report({stage:"admin_configuration",code:"OPENBAO_ADMIN_CONFIGURATION_INVALID"});}
-let metadataOAuth=null;
 const dataDirectory=path.dirname(process.env.CENTRAL_CATALOG_PATH||"/data/central/credential-catalog.json");
 if(metadataWritesEnabled)try{await initializeAssistedRequests(catalog,path.join(dataDirectory,"assisted-initial-v1.done"));}catch{report({stage:"assisted_initial",code:"ASSISTED_INITIAL_FAILED"});}
 const allowedWrites=new Set(["/api/v1/credentials","/api/v1/credentials/status","/api/v1/credentials/store","/api/v1/openbao/identity","/api/v1/openbao/configure"]);
@@ -35,37 +36,20 @@ async function readJson(req,max=20000){
 }
 let queue=Promise.resolve();
 function serialize(fn){const next=queue.then(fn);queue=next.catch(()=>{});return next;}
-const publicOrigin=process.env.CENTRAL_MCP_PUBLIC_ORIGIN||"";
-const tunnelMode=process.env.CENTRAL_MCP_TUNNEL_MODE||"disabled";
-let metadataServer=null,tunnel=null;
-async function deactivateMetadata(){
- metadataOAuth=null;const server=metadataServer;metadataServer=null;
- if(server){server.closeAllConnections();await new Promise(resolve=>server.close(()=>resolve()));}
-}
-async function activateMetadata(origin,host="127.0.0.1"){
- await deactivateMetadata();
- const oauth=new OwnerOAuth(origin,path.join(dataDirectory,"metadata-oauth.json"));
- const server=createPublicGateway(oauth,{
-  prepare:input=>serialize(()=>{if(!metadataWritesEnabled)fail(503,"METADATA_WRITES_DISABLED");return catalog.prepare(input);}),
-  status:id=>catalog.requestStatus(id)
- });
- await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(8100,host,resolve);});
- metadataServer=server;metadataOAuth=oauth;
- server.on("error",()=>{void deactivateMetadata();report({stage:"metadata_mcp",code:"MCP_LISTENER_FAILED"});});
- report({stage:"metadata_mcp",code:"MCP_METADATA_READY"});
-}
-function metadataStatus(){
- const tail=tunnel?.status()||{tunnelState:publicOrigin?"EXTERNAL_PROXY":"disabled",loginURL:""};
- const configured=Boolean(metadataOAuth)&&(!tunnel||tail.tunnelState==="MCP_HTTPS_READY");
- return {configured,connected:configured&&Boolean(metadataOAuth.state.grant&&metadataOAuth.state.grant.until>Date.now()),endpoint:configured?metadataOAuth.resource:null,...tail};
-}
-if(publicOrigin&&tunnelMode!=="disabled")report({stage:"metadata_mcp",code:"MCP_CONFIGURATION_CONFLICT"});
-else if(publicOrigin)try{await activateMetadata(publicOrigin,"0.0.0.0");}catch{report({stage:"metadata_mcp",code:"MCP_CONFIGURATION_INVALID"});}
-else if(["prepare","funnel"].includes(tunnelMode)){
- tunnel=createMetadataTunnel({directory:dataDirectory,mode:tunnelMode,activate:activateMetadata,deactivate:deactivateMetadata,report});
- void tunnel.start();
- for(const sig of ["SIGTERM","SIGINT"])process.once(sig,()=>{void tunnel.stop().finally(()=>process.exit(0));});
-}
+const transportMode=process.env.CENTRAL_MCP_TRANSPORT_MODE||"qualification";
+const tunnelId=process.env.CENTRAL_MCP_TUNNEL_ID||"";
+const tunnelKeyFile=process.env.CENTRAL_MCP_TUNNEL_API_KEY_FILE||"";
+const tunnelKeyState=process.env.CENTRAL_MCP_TUNNEL_KEY_STATE||"missing";
+const internalToken=randomBytes(32).toString("base64url");
+const metadataDispatch=createMetadataDispatch({
+ prepare:input=>serialize(async()=>{if(!metadataWritesEnabled)fail(503,"METADATA_WRITES_DISABLED");return catalog.prepare(input);}),
+ status:id=>catalog.requestStatus(id)
+});
+const metadataInternalServer=createMetadataInternalServer({dispatch:metadataDispatch,token:internalToken});
+await new Promise((resolve,reject)=>{metadataInternalServer.once("error",reject);metadataInternalServer.listen(18100,"127.0.0.1",resolve);});
+const tunnel=createMetadataStdioTunnel({mode:transportMode,tunnelId,keyFile:tunnelKeyFile,keyState:tunnelKeyState,internalToken,report});
+void tunnel.start();
+function metadataStatus(){return tunnel.status();}
 function safeCode(value,fallback){return typeof value==="string"&&/^[A-Z][A-Z0-9_]{1,63}$/.test(value)?value:fallback;}
 async function metadataOnly(body){
  if(!body||typeof body!=="object"||Array.isArray(body))fail(400,"INVALID_CREDENTIAL");
@@ -84,7 +68,7 @@ async function staticFile(res,pathname,embedded,method){
  const types={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".svg":"image/svg+xml",".woff2":"font/woff2",".png":"image/png",".ico":"image/x-icon"};
  res.writeHead(200,{...headers,"Content-Type":types[path.extname(name)]||"application/octet-stream"});res.end(method==="HEAD"?undefined:data);
 }
-createServer(async(req,res)=>{
+const httpServer=createServer(async(req,res)=>{
  let body=null;
  try{
   const url=new URL(req.url,"http://localhost"),peer=req.socket.remoteAddress;
@@ -100,13 +84,7 @@ createServer(async(req,res)=>{
   const embedded=pathname.startsWith("/embedded/");
   if(embedded)pathname=pathname.slice("/embedded".length);
   if(pathname==="/api/v1/metadata-mcp"&&req.method==="GET")return json(res,200,metadataStatus());
-  if(pathname==="/api/v1/metadata-mcp"&&req.method==="POST"){
-   if(!metadataStatus().configured)return error(res,503,"MCP_NOT_CONFIGURED","Conexão MCP ainda não configurada.");
-   const input=await readJson(req,1024);
-   if(!input||Object.keys(input).join(",")!=="action"||!["pair","revoke"].includes(input.action))return error(res,400,"MCP_ACTION_INVALID");
-   if(input.action==="revoke"){metadataOAuth.revoke();return json(res,200,{connected:false});}
-   return json(res,200,{pairingCode:metadataOAuth.makePair(),expiresIn:600});
-  }
+  if(pathname==="/api/v1/metadata-mcp"&&req.method==="POST")return error(res,405,"METHOD_NOT_ALLOWED");
   if(pathname==="/api/v1/openbao/identity"&&req.method==="POST"){
    const directory=process.env.CENTRAL_OPENBAO_ADMIN_DIRECTORY;
    if(!directory)return error(res,503,"OPENBAO_IDENTITY_DIRECTORY_UNAVAILABLE","A identidade mTLS não está configurada.","openbao_identity");
@@ -169,4 +147,6 @@ createServer(async(req,res)=>{
  }finally{
   if(body&&typeof body==="object"){if(Object.hasOwn(body,"secret"))body.secret="";if(Object.hasOwn(body,"value"))body.value="";}
  }
-}).listen(Number(process.env.PORT||8099),"0.0.0.0",()=>report({stage:"startup",code:"CENTRAL_READY",metadataWritesEnabled,secretWritesEnabled}));
+});
+httpServer.listen(Number(process.env.PORT||8099),"0.0.0.0",()=>report({stage:"startup",code:"CENTRAL_READY",metadataWritesEnabled,secretWritesEnabled}));
+for(const sig of ["SIGTERM","SIGINT"])process.once(sig,()=>{void tunnel.stop().finally(()=>{metadataInternalServer.close();httpServer.close(()=>process.exit(0));});});

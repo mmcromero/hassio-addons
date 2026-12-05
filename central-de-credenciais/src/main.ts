@@ -5,7 +5,7 @@ import './styles.css';
 import './central.css';
 import {getCredentialCatalog,saveCredential,storeCredential,setCredentialStatus as updateCredentialStatusApi,type CredentialCatalog,type CredentialRecord,type CredentialInput,type CredentialStatus,type Project} from './api/client';
 import {credentialCatalogPage,type CredentialFilter} from './credential-catalog';
-import {metadataMcpAction,createOpenBaoClientIdentity,configureOpenBaoConnection,type OpenBaoClientIdentity} from './api/client';
+import {createOpenBaoClientIdentity,configureOpenBaoConnection,type OpenBaoClientIdentity} from './api/client';
 const main=document.querySelector<HTMLElement>('#app')!;
 const contextProjectId=null;
 let credentialsSnapshot: CredentialCatalog | null = null;
@@ -187,26 +187,30 @@ function renderOpenBaoIdentityPanel():HTMLElement{
  }
  return panel;
 }
-let metadataPairingCode="";
-let metadataPairingUntil=0;
-let metadataMcpNotice="";
 function renderMetadataMcpPanel():HTMLElement{
  const panel=document.createElement("section");panel.className="credential-identity-panel";
  const title=document.createElement("h2");title.textContent="Cadastro assistido por IA";panel.append(title);
  const status=credentialsSnapshot?.metadataMcp;
- const messages:Record<string,string>={TAILNET_LOGIN_REQUIRED:"Autorize o nó dedicado no Tailscale.",TAILNET_APPROVAL_REQUIRED:"O nó dedicado aguarda aprovação no Tailscale.",TAILNET_READY_PRIVATE:"Nó dedicado conectado; entrada pública desativada.",TAILNET_PREREQUISITES_MISSING:"O nó aguarda MagicDNS, HTTPS ou permissão de Funnel.",TAILNET_STARTING:"Preparando conexão dedicada.",FUNNEL_UNCONFIRMED:"Não foi possível confirmar a entrada HTTPS."};
- const info=document.createElement("p");info.textContent=!status?.configured?(messages[status?.tunnelState||""]||"Conexão MCP ainda não configurada. Os cadastros existentes continuam disponíveis."):status.connected?"Assistente autorizado a preparar metadados.":"MCP configurado; conexão do assistente pendente.";panel.append(info);
- if(!status?.configured){if(status?.loginURL&&/^https:\/\/login\.tailscale\.com\/a\/[A-Za-z0-9_-]{6,128}$/.test(status.loginURL)){const link=document.createElement("a");link.className="btn";link.href=status.loginURL;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Autorizar conexão Tailscale";panel.append(link);}return panel;}
- const endpoint=document.createElement("p");endpoint.textContent="Endereço MCP: "+status.endpoint;panel.append(endpoint);
- const response=document.createElement("p");response.setAttribute("role","status");
- if(metadataPairingUntil>Date.now()&&metadataPairingCode){response.textContent="Código de uso único (10 minutos): "+metadataPairingCode;}else{metadataPairingCode="";response.textContent=metadataMcpNotice;}
- for(const [action,label] of [["pair","Gerar código de conexão"],["revoke","Revogar conexão"]] as const){
-  const button=document.createElement("button");button.type="button";button.className="btn";button.textContent=label;button.addEventListener("click",async()=>{
-   if(action==="revoke"&&!window.confirm("Revogar a conexão do assistente de IA?"))return;
-   button.disabled=true;try{const r=await metadataMcpAction(action);metadataPairingCode=r.pairingCode||"";metadataPairingUntil=r.pairingCode?Date.now()+600000:0;metadataMcpNotice=r.pairingCode?"":"Conexão revogada.";await loadCredentials();}catch{response.textContent="Não foi possível confirmar a operação.";}finally{button.disabled=false;}
-  });panel.append(button);
- }
- panel.append(response);return panel;
+ const messages:Record<string,string>={
+  MCP_STDIO_QUALIFICATION_READY:"Servidor MCP local qualificado. O túnel dedicado ainda não foi ativado.",
+  MCP_TUNNEL_DISABLED:"Conexão MCP desativada.",
+  MCP_TUNNEL_ID_REQUIRED:"Informe o ID do túnel dedicado nas configurações deste aplicativo.",
+  MCP_TUNNEL_CREDENTIAL_MISSING:"Credencial do túnel ausente. Adicione o arquivo privado /config/tunnel-api-key.",
+  MCP_TUNNEL_CREDENTIAL_INVALID:"Arquivo da credencial do túnel inválido. Exigidos proprietário root e permissão 0600 ou 0400.",
+  MCP_TUNNEL_INTERNAL_TOKEN_INVALID:"Não foi possível preparar a comunicação interna do MCP.",
+  MCP_TUNNEL_STARTING:"Iniciando o OpenAI Secure MCP Tunnel.",
+  MCP_TUNNEL_CONTROL_PLANE_READY:"Túnel autenticado com o OpenAI; aguardando disponibilidade do servidor MCP.",
+  MCP_TUNNEL_READY:"Túnel ativo. Ferramentas MCP disponíveis para descoberta no ChatGPT.",
+  MCP_TUNNEL_REQUEST_RECEIVED:"Túnel ativo; o ChatGPT já enviou uma solicitação.",
+  MCP_TUNNEL_BINARY_UNAVAILABLE:"Cliente OpenAI Secure MCP Tunnel não encontrado no pacote.",
+  MCP_TUNNEL_PROCESS_ERROR:"Falha ao iniciar o cliente do túnel. Consulte os logs do aplicativo.",
+  MCP_TUNNEL_PROCESS_EXITED:"O cliente do túnel foi encerrado. Consulte os logs do aplicativo.",
+  MCP_TUNNEL_MODE_INVALID:"Modo de transporte MCP inválido."
+ };
+ const info=document.createElement("p");info.setAttribute("role","status");info.textContent=messages[status?.tunnelState||""]||"Estado do MCP ainda não disponível.";panel.append(info);
+ const tools=document.createElement("p");tools.textContent="Ferramentas exclusivas: credential_prepare e credential_request_status. Nenhuma delas acessa valores secretos.";panel.append(tools);
+ if(status?.tunnelId){const id=document.createElement("p");id.textContent="Tunnel ID: "+status.tunnelId;panel.append(id);}
+ return panel;
 }
 function render(){
  main.innerHTML=credentialCatalogPage({catalog:credentialsSnapshot,projects:projects(),contextProjectId,filter:credentialsFilter,draft:credentialsDraft,formOpen:credentialsFormOpen,loading:credentialsLoading,error:credentialsError,message:credentialsMessage,saving:credentialsSaving,quickMode:credentialsQuickPreset!==null});
@@ -279,6 +283,6 @@ function render(){
  if(credentialsLoading||credentialsSaving||credentialsSnapshot?.centralMetadataWritesEnabled!==true){main.querySelectorAll<HTMLButtonElement>('[data-credential-new],[data-credential-preset],[data-credential-edit],[data-credential-status],[data-credential-form] button[type="submit"]').forEach(b=>b.disabled=true);const note=document.createElement('p');note.setAttribute('role','status');note.textContent='Alterações no catálogo estão pausadas durante a migração. A consulta permanece disponível.';main.prepend(note);}
 }
 render();void loadCredentials();
-function refreshWhenIdle(){if(document.visibilityState==="visible"&&!credentialsFormOpen&&!credentialsLoading&&!credentialsSaving&&!openBaoIdentityLoading&&!openBaoConnectionLoading&&!(metadataPairingCode&&metadataPairingUntil>Date.now())&&!document.activeElement?.matches("input,textarea,select,button"))void loadCredentials();}
+function refreshWhenIdle(){if(document.visibilityState==="visible"&&!credentialsFormOpen&&!credentialsLoading&&!credentialsSaving&&!openBaoIdentityLoading&&!openBaoConnectionLoading&&!document.activeElement?.matches("input,textarea,select,button"))void loadCredentials();}
 window.addEventListener("focus",refreshWhenIdle);
 window.setInterval(refreshWhenIdle,60000);
