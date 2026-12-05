@@ -47,3 +47,8 @@ export type OpenBaoClientIdentity={certificate:string;fingerprint:string;subject
 export function createOpenBaoClientIdentity():Promise<{identity:OpenBaoClientIdentity}>{
  return apiRequest("api/v1/openbao/identity",{method:"POST",body:"{}"});
 }
+
+export type OpenBaoConnectionConfiguration={configured:boolean;origin:string;serverFingerprint:string};
+export function configureOpenBaoConnection(serverCertificate:string):Promise<OpenBaoConnectionConfiguration>{
+ return apiRequest("api/v1/openbao/configure",{method:"POST",body:JSON.stringify({serverCertificate})});
+}

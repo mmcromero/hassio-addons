@@ -5,7 +5,7 @@ import './styles.css';
 import './central.css';
 import {getCredentialCatalog,saveCredential,storeCredential,setCredentialStatus as updateCredentialStatusApi,type CredentialCatalog,type CredentialRecord,type CredentialInput,type CredentialStatus,type Project} from './api/client';
 import {credentialCatalogPage,type CredentialFilter} from './credential-catalog';
-import {createOpenBaoClientIdentity,type OpenBaoClientIdentity} from './api/client';
+import {createOpenBaoClientIdentity,configureOpenBaoConnection,type OpenBaoClientIdentity} from './api/client';
 const main=document.querySelector<HTMLElement>('#app')!;
 const contextProjectId=null;
 let credentialsSnapshot: CredentialCatalog | null = null;
@@ -20,6 +20,10 @@ let credentialsFilter: CredentialFilter = { q: '', status: '', type: '' };
 let openBaoIdentity:OpenBaoClientIdentity|null=null;
 let openBaoIdentityLoading=false;
 let openBaoIdentityError:string|null=null;
+let openBaoConnectionLoading=false;
+let openBaoConnectionConfigured=false;
+let openBaoConnectionError:string|null=null;
+let openBaoConnectionFingerprint:string|null=null;
 
 
 function projects():Project[]{return [...new Set((credentialsSnapshot?.items||[]).flatMap(item=>item.projectIds))].map(id=>({id,name:id,domain:'',summary:'',repositories:[]}));}
@@ -152,6 +156,15 @@ function renderOpenBaoIdentityPanel():HTMLElement{
   const facts=document.createElement("p");facts.className="repo-detail";facts.textContent="Fingerprint SHA-256: "+openBaoIdentity.fingerprint+" · Validade até "+openBaoIdentity.expiresAt;panel.append(facts);
   const label=document.createElement("label");label.textContent="Certificado público (não contém a chave privada)";const field=document.createElement("textarea");field.readOnly=true;field.rows=7;field.value=openBaoIdentity.certificate;field.setAttribute("aria-label","Certificado público mTLS da Central");label.append(field);panel.append(label);
   const copy=document.createElement("button");copy.type="button";copy.className="btn";copy.textContent="Copiar certificado público";copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(openBaoIdentity!.certificate);copy.textContent="Certificado copiado";}catch{field.focus();field.select();copy.textContent="Selecione e copie o certificado";}});panel.append(copy);
+  const instructions=document.createElement("p");instructions.textContent="Depois de cadastrar este certificado no painel owner-only do OpenBao, copie o certificado público do servidor OpenBao e cole abaixo. O endereço interno é fixo e validado: https://45c28620-openbao:18447.";panel.append(instructions);
+  const connectionForm=document.createElement("form");connectionForm.className="openbao-connection-form";
+  const serverLabel=document.createElement("label");serverLabel.textContent="Certificado público do servidor OpenBao";
+  const serverField=document.createElement("textarea");serverField.rows=7;serverField.required=true;serverField.maxLength=8192;serverField.setAttribute("aria-label","Certificado público do servidor OpenBao");serverLabel.append(serverField);connectionForm.append(serverLabel);
+  const configure=document.createElement("button");configure.type="submit";configure.className="btn primary";configure.disabled=openBaoConnectionLoading||openBaoConnectionConfigured;configure.textContent=openBaoConnectionLoading?"Configurando…":openBaoConnectionConfigured?"Conexão configurada":"Configurar conexão mTLS";connectionForm.append(configure);
+  connectionForm.addEventListener("submit",async event=>{event.preventDefault();if(!serverField.value.trim())return;openBaoConnectionLoading=true;openBaoConnectionError=null;render();try{const result=await configureOpenBaoConnection(serverField.value);openBaoConnectionConfigured=result.configured;openBaoConnectionFingerprint=result.serverFingerprint;}catch(error){openBaoConnectionError=error instanceof Error?error.message:"Não foi possível configurar a conexão mTLS.";}finally{openBaoConnectionLoading=false;render();}});
+  panel.append(connectionForm);
+  if(openBaoConnectionError){const error=document.createElement("p");error.setAttribute("role","alert");error.textContent=openBaoConnectionError;panel.append(error);}
+  if(openBaoConnectionConfigured){const state=document.createElement("p");state.textContent="Conexão configurada. Fingerprint do servidor: "+openBaoConnectionFingerprint+". Registre o certificado público da Central no OpenBao e depois atualize o inventário para testar a leitura.";panel.append(state);}
  }
  return panel;
 }

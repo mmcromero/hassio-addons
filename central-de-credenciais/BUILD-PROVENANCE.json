@@ -1,41 +1,36 @@
 {
   "source_repository": "mmcromero/central-de-credenciais",
   "source_branch": "release-candidate",
-  "source_commit": "98231a436079dde3fe4278874b319ff1ab496ed6",
-  "candidate": "0.1.0-rc.1",
-  "export_method": "Git Data API; 32 existing catalog blobs reused by exact SHA, remaining source files exported with exact content",
+  "source_commit": "7252f85bdd788712eda2bfb0a85eac3c324a96b2",
+  "candidate": "0.1.0-rc.2",
+  "export_method": "Git Data API; exact source content; unchanged official catalog blobs preserved",
   "validation": {
-    "code_qualification": "PASS",
-    "validated_source_commit": "3bb0e451837ea6cb9705df6d21fc8a2531b2ee86",
-    "workflow_run": 47456135035,
-    "vitest": "45/45 PASS",
-    "typescript": "PASS",
-    "vite": "PASS",
-    "docker_linux_arm64": "PASS",
-    "node_check_server_index": "PASS",
-    "rc_delta": "Only version metadata and documentation changed after the validated development commit.",
-    "supervisor_runtime": "PASS — RC.1 installed and started; mTLS pairing is the remaining runtime check.",
-    "supervisor_install": "PASS",
-    "installed_version": "0.1.0-rc.1",
-    "runtime_state": "started",
-    "update_available": false,
-    "observed_at": "2026-12-04T22:01:29-03:00",
-    "startup_log": "CENTRAL_READY",
+    "status": "PENDING_SUPERVISOR_BUILD",
+    "previous_ci": {
+      "run": 47456135035,
+      "commit": "3bb0e451837ea6cb9705df6d21fc8a2531b2ee86",
+      "tests": "45/45 PASS",
+      "typescript": "PASS",
+      "vite": "PASS",
+      "docker_linux_arm64": "PASS",
+      "node_check": "PASS"
+    },
+    "candidate_delta": "Restores the OpenBao server-certificate configuration API route, Ingress allowlist, client method and UI form; adds an integration-wiring regression test. Latest code candidate still requires the Supervisor ARM64 Docker build and full test suite.",
+    "supervisor_runtime": "RC.1 installed and started; RC.2 pending.",
+    "mTLS_pairing": "PENDING",
     "write_gates": {
       "metadata_writes_enabled": false,
       "secret_writes_enabled": false
     },
-    "mTLS_pairing": "PENDING — Central identity not yet generated or registered with OpenBao; server certificate not yet pinned.",
-    "catalog_migration": "NOT PERFORMED",
-    "real_credentials": "NOT USED"
+    "catalog_migration": "NOT_PERFORMED",
+    "real_credentials": "NOT_USED"
   },
   "security_review": {
     "method": "Focused implementer review; not an independent security audit.",
     "identity": "Central generates its own mTLS private key in its persistent volume; only the public certificate is exported.",
     "server_pin": "Central pins the expected OpenBao server certificate and internal hostname.",
     "authorization": "OpenBao restricts the Central fingerprint to inventory_list, inventory_register and inventory_store; consumer profiles, grants and credential routes remain Portal-only.",
-    "write_gates": "metadata_writes_enabled=false and secret_writes_enabled=false.",
-    "migration": "No real catalog export, migration, or writer cutover performed."
+    "preservation": "Portal .127 and existing OpenBao Portal identity/fingerprint are preserved."
   },
   "files": [
     {
@@ -45,8 +40,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "git_blob_sha": "8b8aa1d0f7611cdbb592bda739eafa73aaf2436d",
-      "size": 1345
+      "git_blob_sha": "572c921bbe94783ac982dc8cbb8b84bb393ea7b6",
+      "size": 1628
     },
     {
       "path": "Dockerfile",
@@ -60,7 +55,7 @@
     },
     {
       "path": "config.yaml",
-      "git_blob_sha": "cede951f820a72de68c929fbee202fb05b69b004",
+      "git_blob_sha": "73c05d80d41626ba259800d45fd7d55a42e4007a",
       "size": 597
     },
     {
@@ -90,13 +85,13 @@
     },
     {
       "path": "package-lock.json",
-      "git_blob_sha": "a567f50d998cc192ffabe10cb7e049259eb9bbfd",
-      "size": 66421
+      "git_blob_sha": "a8ce88b62c639e4865d3478091267128fc088682",
+      "size": 66419
     },
     {
       "path": "package.json",
-      "git_blob_sha": "6aa7d977be3086ea4b5fb5b9e31585bd7459933a",
-      "size": 958
+      "git_blob_sha": "9e634bd489ace21a7e2d3f6ca0915a7e54ba4260",
+      "size": 957
     },
     {
       "path": "run.sh",
@@ -130,13 +125,13 @@
     },
     {
       "path": "server/index.mjs",
-      "git_blob_sha": "174ecf6d5b2507c62ec7401706ed7a81cb1bdd93",
-      "size": 8692
+      "git_blob_sha": "1cb44fe113bd56127d796ae8e292225cb891a3e7",
+      "size": 9834
     },
     {
       "path": "server/ingress.mjs",
-      "git_blob_sha": "15fbb1f95005168ca8461da272ee8fba3cfcecb9",
-      "size": 3331
+      "git_blob_sha": "81dfde796c89a539ee4e636ff01d85c78dd136a8",
+      "size": 3362
     },
     {
       "path": "server/inventory-read.mjs",
@@ -155,8 +150,8 @@
     },
     {
       "path": "src/api/client.ts",
-      "git_blob_sha": "50b4f330a1a7916dd18defab25a0b57a1c4c0f3c",
-      "size": 3788
+      "git_blob_sha": "bce860f373970a618c05ec0f0ebdf6476b6e4057",
+      "size": 4110
     },
     {
       "path": "src/central.css",
@@ -170,8 +165,8 @@
     },
     {
       "path": "src/main.ts",
-      "git_blob_sha": "79af14fa0155e36ce1810aa854cd2cc8367d2471",
-      "size": 12054
+      "git_blob_sha": "e86f2cb7ac50bb01d08b09ad8b6a3057aee77028",
+      "size": 14458
     },
     {
       "path": "src/styles.css",
@@ -207,6 +202,11 @@
       "path": "tests/openbao-identity.test.mjs",
       "git_blob_sha": "12bb758d6fe706aa0f160e44aba8d7ebd4a222f3",
       "size": 4692
+    },
+    {
+      "path": "tests/openbao-integration-wiring.test.mjs",
+      "git_blob_sha": "5d7606b45fe0dfb8b5eb6c42b0cc99b0ed86eed6",
+      "size": 1050
     },
     {
       "path": "tests/write-policy.test.mjs",

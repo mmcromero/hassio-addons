@@ -8,7 +8,7 @@ import {getIngressBasePath,isIngressPeer,isLoopbackPeer,stripIngressPath} from "
 import {storeOwnerCredential} from "./credential-inventory.mjs";
 import {readOwnerInventory,inventoryDiagnostic,reconcileVaultState} from "./inventory-read.mjs";
 import {resolveWritePolicy} from "./write-policy.mjs";
-import {ensureCentralClientIdentity} from "./openbao-identity.mjs";
+import {ensureCentralClientIdentity,configureOpenBaoConnection} from "./openbao-identity.mjs";
 
 const dist=fileURLToPath(new URL("../dist/",import.meta.url));
 const catalog=createCredentialCatalog({filePath:process.env.CENTRAL_CATALOG_PATH||"/data/central/credential-catalog.json"});
@@ -16,7 +16,7 @@ const {metadataWritesEnabled,secretWritesEnabled}=resolveWritePolicy(process.env
 const report=record=>console.log("[central-credentials] "+JSON.stringify(record));
 let admin=null;
 try{admin=await configureExternalProfileAdmin(process.env.CENTRAL_OPENBAO_ADMIN_DIRECTORY);}catch{report({stage:"admin_configuration",code:"OPENBAO_ADMIN_CONFIGURATION_INVALID"});}
-const allowedWrites=new Set(["/api/v1/credentials","/api/v1/credentials/status","/api/v1/credentials/store","/api/v1/openbao/identity"]);
+const allowedWrites=new Set(["/api/v1/credentials","/api/v1/credentials/status","/api/v1/credentials/store","/api/v1/openbao/identity","/api/v1/openbao/configure"]);
 const headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"};
 function json(res,status,body){res.writeHead(status,{...headers,"Content-Type":"application/json; charset=utf-8"});res.end(JSON.stringify(body));}
 function error(res,status,code,message="Operação não confirmada.",stage){json(res,status,{error:{code,message,...(stage?{stage}:{})}});}
@@ -66,6 +66,19 @@ createServer(async(req,res)=>{
    if(!directory)return error(res,503,"OPENBAO_IDENTITY_DIRECTORY_UNAVAILABLE","A identidade mTLS não está configurada.","openbao_identity");
    const identity=await ensureCentralClientIdentity(directory);
    return json(res,200,{identity});
+  }
+  if(pathname==="/api/v1/openbao/configure"&&req.method==="POST"){
+   const directory=process.env.CENTRAL_OPENBAO_ADMIN_DIRECTORY;
+   if(!directory)return error(res,503,"OPENBAO_IDENTITY_DIRECTORY_UNAVAILABLE","A identidade mTLS não está configurada.","openbao_identity");
+   const payload=await readJson(req,10000);
+   if(!payload||Array.isArray(payload)||Object.keys(payload).sort().join(",")!=="serverCertificate"||typeof payload.serverCertificate!=="string")
+    return error(res,400,"OPENBAO_SERVER_CERTIFICATE_INVALID","Informe somente o certificado público do servidor OpenBao.","openbao_configuration");
+   return await serialize(async()=>{
+    const configured=await configureOpenBaoConnection(directory,payload.serverCertificate);
+    admin=await configureExternalProfileAdmin(directory);
+    if(!admin)return error(res,503,"OPENBAO_ADMIN_CONFIGURATION_INVALID","A configuração mTLS não ficou disponível.","openbao_configuration");
+    return json(res,200,{configured:configured.configured,origin:configured.origin,serverFingerprint:configured.fingerprint});
+   });
   }
   if(pathname==="/api/v1/credentials"&&req.method==="GET"){
    const projectId=url.searchParams.get("project")||null;

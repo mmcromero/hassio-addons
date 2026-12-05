@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-rc.2
+- Restores the complete Central-to-OpenBao mTLS configuration flow: API route, Ingress allowlist, client method and UI form for pinning the OpenBao server certificate.
+- Adds a wiring regression test so the UI/API route cannot be omitted from a package export again.
+
+
 ## 0.1.0-dev.7
 
 - Gera identidade mTLS exclusiva da Central no volume persistente do add-on.
