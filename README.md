@@ -32,6 +32,15 @@ hassio-addons/
 │   ├── icon.png
 │   ├── logo.png
 │   └── aplicação e documentação
+├── central-kanban/
+│   ├── config.yaml
+│   ├── Dockerfile
+│   ├── CHANGELOG.md
+│   ├── icon.png
+│   ├── logo.png
+│   ├── server/
+│   ├── src/
+│   └── tests/
 └── evolution-api/
     ├── config.yaml
     ├── Dockerfile
@@ -58,13 +67,16 @@ A tabela abaixo é um snapshot de 22/11/2026, não um indicador ao vivo. Para a 
 | `artesaos-piloto/` | Fábrica de Ideias - Artesão Digital | 0.2.0-dev.33 | aarch64 |
 | `design-system-lab/` | Fábrica de Ideias - Design System Lab (temporário) | 0.1.0-test.3 | aarch64 |
 
-O registro [`.github/addon-registry.json`](.github/addon-registry.json) reúne os **dez** add-ons. Os arquivos `icon.png` e `logo.png` preservam os mesmos blobs de identidade já utilizados no catálogo (SHA `a0fdd10938db1b6a65aa60469e83ed1c7c9bd33a` e `7e500016222b0a5bf395be8ed17447edeb3e2af9`).
+O registro [`.github/addon-registry.json`](.github/addon-registry.json) reúne os **doze** add-ons. Os arquivos `icon.png` e `logo.png` preservam os mesmos blobs de identidade já utilizados no catálogo (SHA `a0fdd10938db1b6a65aa60469e83ed1c7c9bd33a` e `7e500016222b0a5bf395be8ed17447edeb3e2af9`).
+
+**Central Kanban — candidata para qualificação no Supervisor (04/12/2026):** a distribuição inicial `0.1.0-dev.1` está em `central-kanban/`, com fonte privada em [`mmcromero/fabrica-de-ideias-central-kanban`](https://github.com/mmcromero/fabrica-de-ideias-central-kanban), branch `desenvolvimento`, SHA `e7ed0a12cc4480cd63ca507e722b54aa7f302070`. O manifesto declara somente `aarch64` e não possui `image:`; a instalação autorizada usa o build de contingência do Supervisor (Plano C). O Dockerfile executa `npm test` e `npm run build` como gates. A publicação não representa PASS de build nem homologação. Poller, MCP, G6 e sincronização permanecem desativados por padrão; não há migração de journals nem corte do runtime legado.
+
 
 **Central WhatsApp original:** a distribuição `0.5.0-rc.1` foi publicada no [commit `45d7ec6`](https://github.com/mmcromero/hassio-addons/commit/45d7ec6e28f60ec6f1ef1e3ebc86baf8b44cfbe3), preservando o `slug: umdoislab_central`. **Não equivale à atualização do app instalado no Raspberry.** A homologação depende do Supervisor.
 
 **Duplicação corrigida no catálogo:** a candidata experimental `umdoislab-central-lab/` (`umdoislab_central_lab`) foi retirada da lista pública, conforme a decisão de manter um só aplicativo. O histórico permanece no Git; esta operação **não desinstala add-ons nem remove dados no Home Assistant**, cuja instalação atual não foi comprovada nesta revisão.
 
-**Fora deste catálogo:** Kanban usa `mmcromero/fabrica-de-ideias-kanban`. O Artesão Digital agora integra este catálogo em `artesaos-piloto/`; a fonte de desenvolvimento continua em `mmcromero/fabricacao_e_orcamentos`.
+**Kanban legado:** o repositório público `mmcromero/fabrica-de-ideias-kanban` e o add-on local `local_kanban` permanecem como legado e não são alterados. A nova Central Kanban independente é distribuída neste catálogo em `central-kanban/`, com fonte privada em `mmcromero/fabrica-de-ideias-central-kanban`. O Artesão Digital integra este catálogo em `artesaos-piloto/`; sua fonte de desenvolvimento continua em `mmcromero/fabricacao_e_orcamentos`.
 
 ## Continuidade e arquitetura de automações
 

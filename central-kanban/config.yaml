@@ -1,0 +1,46 @@
+name: "Fábrica de Ideias - Central Kanban"
+version: "0.1.0-dev.1"
+slug: central_kanban
+description: "Aplicativo independente de GitHub Projects V2, MCP do Kanban e sincronização de cartões"
+url: "https://github.com/mmcromero/fabrica-de-ideias-central-kanban"
+arch:
+  - aarch64
+startup: application
+boot: auto
+init: false
+stage: experimental
+ingress: true
+ingress_port: 8099
+panel_admin: true
+panel_title: "Fábrica de Ideias - Central Kanban"
+panel_icon: "mdi:view-column"
+options:
+  github_read_token: ""
+  github_projects_token: ""
+  targets_json: '[{"projectId":"portal-governanca","repository":"mmcromero/portal-governanca"}]'
+  event_sync_enabled: false
+  poll_interval_seconds: 60
+  kanban_mcp_enabled: false
+  kanban_mcp_grants_json: '{"version":1,"grants":[]}'
+  kanban_mcp_tls_enabled: false
+  kanban_mcp_managed_grants: false
+  kanban_mcp_allow_n8n: false
+  n8n_internal_peer: ""
+  kanban_mcp_direct_enabled: false
+  credential_admin_enabled: false
+  kanban_g6_mcp_enabled: false
+schema:
+  github_read_token: "password?"
+  github_projects_token: "password?"
+  targets_json: "str?"
+  event_sync_enabled: bool
+  poll_interval_seconds: "int(10,3600)"
+  kanban_mcp_enabled: bool
+  kanban_mcp_grants_json: "str?"
+  kanban_mcp_tls_enabled: bool
+  kanban_mcp_managed_grants: bool
+  kanban_mcp_allow_n8n: bool
+  n8n_internal_peer: "str?"
+  kanban_mcp_direct_enabled: bool
+  credential_admin_enabled: bool
+  kanban_g6_mcp_enabled: bool

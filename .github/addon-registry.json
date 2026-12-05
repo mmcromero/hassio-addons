@@ -107,6 +107,15 @@
         "amd64"
       ],
       "source_repo": "https://github.com/mmcromero/gerenciador-de-midias"
+    },
+    {
+      "id": "central-kanban",
+      "directory": "central-kanban",
+      "slug": "central_kanban",
+      "architectures": [
+        "aarch64"
+      ],
+      "source_repo": "https://github.com/mmcromero/fabrica-de-ideias-central-kanban"
     }
   ]
 }

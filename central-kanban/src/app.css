@@ -1,0 +1,20 @@
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#172033;background:#f4f6f9;font-synthesis:none;text-rendering:optimizeLegibility}
+*{box-sizing:border-box}
+html,body,#app{min-width:320px;min-height:100%;margin:0}
+body{background:#f4f6f9}
+button,input,select,textarea{font:inherit}
+.app-shell{width:100%;max-width:1800px;margin:0 auto;padding:1rem 1.25rem 2rem}
+.app-header{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin:0 0 1.1rem;padding:.25rem 0 .9rem;border-bottom:1px solid #e0e5ec}
+.app-header h1{margin:0;font-size:1.35rem;line-height:1.2;font-weight:750;letter-spacing:-.025em}
+.eyebrow{margin:0 0 .3rem;color:#315ee8;font-size:.65rem;font-weight:800;letter-spacing:.13em}
+.app-subtitle{margin:.35rem 0 0;color:#667085;font-size:.78rem}
+.project-picker{display:flex;align-items:center;gap:.55rem;color:#475467;font-size:.76rem;font-weight:650}
+.project-picker select{max-width:min(30rem,65vw);min-width:14rem;min-height:2.65rem;padding:.45rem .65rem;border:1px solid #d0d5dd;border-radius:.55rem;background:white;color:#172033}
+.project-picker-large{display:grid;justify-items:start;gap:.45rem}
+.project-picker-large select{max-width:100%;width:min(40rem,80vw)}
+.app-message{display:grid;gap:.55rem;justify-items:start;padding:1.4rem;border:1px solid #e1e7ef;border-radius:.8rem;background:white}
+.app-message strong{font-size:.95rem}
+.app-message p{margin:0;color:#667085;font-size:.82rem;line-height:1.55}
+.app-message.is-error{border-color:#f0b5b5;background:#fffafa}
+.app-message.is-error strong{color:#b42318}
+@media(max-width:680px){.app-shell{padding:.75rem .65rem 1.5rem}.app-header{align-items:stretch;flex-direction:column}.project-picker{align-items:stretch;flex-direction:column;gap:.35rem}.project-picker select{max-width:100%;width:100%}}
