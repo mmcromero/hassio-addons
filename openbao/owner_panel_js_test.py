@@ -24,21 +24,21 @@ try:
         policy = r.headers["Content-Security-Policy"]
     match = re.search(r'<script nonce="([^"]+)">(.*?)</script>', page, re.S)
     assert match and ("script-src 'nonce-" + match[1] + "'") in policy
-    assert re.search(r'<button id="submit" data-action="activate" disabled>', page)
+    assert re.search(r'<button id="submit" data-action="unseal" disabled>', page)
     harness = r"""
 const vm=require("node:vm"), assert=require("node:assert/strict");
 const code=JSON.parse(require("node:fs").readFileSync(0,"utf8"));
 const script=new vm.Script(code);
 (async()=>{
  for(const secure of [true,false]){
-  const file={size:128}, out={textContent:""}, button={disabled:true,dataset:{action:"activate"}}, key={files:[file]};
+  const file={size:128}, out={textContent:""}, button={disabled:true,dataset:{action:"unseal"}}, key={files:[file]};
   const nodes={result:out,submit:button,key};
   let requests=0;
   script.runInNewContext({document:{getElementById:id=>nodes[id]||null},
     window:{isSecureContext:secure},location:{protocol:secure?"https:":"http:"},
     fetch:async(url,opts)=>{
       requests++;
-      assert.equal(url,"/api/hassio_ingress/test-session/activate");
+      assert.equal(url,"/api/hassio_ingress/test-session/unseal");
       assert.equal(opts.body,file);
       assert.equal(opts.credentials,"same-origin");
       assert.equal(opts.headers["Content-Type"],"application/octet-stream");

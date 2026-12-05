@@ -31,9 +31,9 @@ MESSAGES = {
     "OPERATION_IN_PROGRESS": "Uma operação do cofre está em andamento. Consulte o estado atualizado após a resposta.",
     "INIT_UNCONFIRMED": "Inicialização não confirmada. Preserve o arquivo e o armazenamento e siga o procedimento de diagnóstico.",
     "INIT_INTERRUPTED": "A resposta de inicialização foi interrompida. Consulte o estado atualizado antes de agir.",
-    "INITIALIZED_SEALED": "Cofre inicializado e selado. Use o arquivo original para desbloquear.",
-    "INITIALIZED_UNSEALED": "Cofre desbloqueado. A configuração inicial está pendente.",
-    "BOOTSTRAP_PARTIAL": "Configuração inicial incompleta. A retomada verifica a identidade e os recibos.",
+    "INITIALIZED_SEALED": "Cofre inicializado e selado. Use o arquivo original para desbloquear sem iniciar o piloto #21.",
+    "INITIALIZED_UNSEALED": "Cofre desbloqueado. O bootstrap do piloto #21 não foi iniciado.",
+    "BOOTSTRAP_PARTIAL": "Bootstrap do piloto #21 incompleto. A retomada permanece separada do desbloqueio.",
     "BOOTSTRAP_COMPLETE": "Configuração inicial concluída. O piloto aguarda autorização.",
     "PILOT_AUTHORIZED": "Piloto #21 autorizado. Emissão do lease e conexão do Kanban são verificações separadas.",
     "RECOVERY_REQUIRED": "Cofre inicializado sem envelope de custódia acessível. Preserve os dados e o arquivo original.",
@@ -45,6 +45,8 @@ MESSAGES = {
     "STORAGE_UNAVAILABLE": "Não foi possível consultar o armazenamento do cofre.",
     "RAFT_LEADER_UNAVAILABLE": "O cofre está sem líder Raft ativo. Aguarde e consulte o estado.",
     "UNSEAL_INCOMPLETE": "O desbloqueio não foi concluído. Consulte o estado do cofre.",
+    "UNSEAL_NOT_AVAILABLE": "Desbloqueio indisponível neste estado. Preserve o arquivo e consulte a recuperação.",
+    "UNSEALED_ONLY": "Cofre desbloqueado. Nenhum bootstrap ou autorização do piloto #21 foi executado.",
     "BOOTSTRAP_IDENTITY_MISMATCH": "As identidades de serviço divergiram. Preserve os recibos e siga o procedimento de recuperação.",
     "ROOT_RETIRED_WITHOUT_RECEIPT": "O token inicial foi recusado e falta o recibo de configuração. É necessária reconciliação administrativa.",
     "BOOTSTRAP_ROOT_ACTIVE": "A revogação do token inicial está pendente. Consulte o estado e retome a configuração.",
@@ -161,7 +163,7 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
             url = urlsplit(self.path)
             check(not url.query and not url.fragment)
             path = url.path[len(base):] if url.path.startswith(base + "/") else url.path
-            routes = ("/", "/generate", "/regenerate", "/confirm", "/activate", "/authorize", "/external-intake", "/external-admin", "/central-identity")
+            routes = ("/", "/generate", "/regenerate", "/confirm", "/activate", "/unseal", "/authorize", "/external-intake", "/external-admin", "/central-identity")
             check(path in routes or (path == "/prepare-external-administration" and ceremony is not None
                                      and not ceremony.profiles.ready()))
             return base, path
@@ -266,8 +268,12 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                     action = ("confirm", "Confirmar arquivo salvo")
                 elif phase in ("RECOVERY_PREPARED", "INIT_PREPARED") and memory_ok:
                     action = ("activate", "Inicializar cofre")
-                elif phase in ("INITIALIZED_SEALED", "INITIALIZED_UNSEALED", "BOOTSTRAP_PARTIAL"):
-                    action = ("activate", "Desbloquear ou retomar configuração")
+                elif phase == "INITIALIZED_SEALED":
+                    action = ("unseal", "Desbloquear cofre")
+                elif phase == "INITIALIZED_UNSEALED":
+                    forms.append("<p>O cofre está desbloqueado. A configuração do piloto #21 permanece separada e não será iniciada automaticamente.</p>")
+                elif phase == "BOOTSTRAP_PARTIAL":
+                    forms.append("<p>O cofre está desbloqueado, mas há uma configuração anterior do piloto #21 incompleta. A retomada permanece separada.</p>")
                 elif (phase == "BOOTSTRAP_COMPLETE" and memory_ok and gate is not None
                       and not admin_setup_pending):
                     action = ("authorize", "Autorizar piloto #21")
@@ -292,6 +298,10 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                 else:
                     forms.append("<p>" + MESSAGES["OWNER_ADMIN_PREFLIGHT_BLOCKED"] + "</p>")
             owner = profile_admin is not None and profile_admin.owns(principal)
+            identity_phase = phase in ("INITIALIZED_SEALED", "INITIALIZED_UNSEALED",
+                                       "BOOTSTRAP_PARTIAL", "BOOTSTRAP_COMPLETE", "PILOT_AUTHORIZED")
+            show_central_identity = bool(configured and csrf and owner and identity_phase
+                                         and credential_admin_directory is not None)
             active = configured and csrf and memory_ok and phase in ("BOOTSTRAP_COMPLETE", "PILOT_AUTHORIZED")
             show_external = external is not None and active and (profile_admin is None or owner)
             if show_external:
@@ -299,10 +309,16 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                     forms.append(render_external(external, base, csrf, administrative=owner))
                     if owner:
                         forms.append(PROFILE_FORM)
-                        if credential_admin_directory is not None:
-                            forms.append(render_central_identity_panel(credential_admin_directory))
                 except (OSError, ValueError):
                     forms.append("<p>Credenciais externas indisponíveis. Consulte o estado atualizado.</p>")
+            if show_central_identity:
+                try:
+                    forms.append(render_central_identity_panel(credential_admin_directory))
+                except (OSError, ValueError):
+                    forms.append("<p>Certificado público do servidor OpenBao indisponível. Consulte o estado atualizado.</p>")
+            elif (configured and csrf and profile_admin is not None and credential_admin_directory is not None
+                  and identity_phase):
+                forms.append("<p>O pareamento mTLS está restrito à mesma conta do Home Assistant que preparou a administração do cofre.</p>")
             script = """
                 const out=document.getElementById("result");
                 const form=document.getElementById("download");
@@ -334,8 +350,8 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                 script += EXTERNAL_SCRIPT
                 if owner:
                     script += PROFILE_SCRIPT
-                    if credential_admin_directory is not None:
-                        script += CENTRAL_IDENTITY_SCRIPT
+            if show_central_identity:
+                script += CENTRAL_IDENTITY_SCRIPT
             display_message = MESSAGES[phase]
             if admin_setup_pending and phase in ("BOOTSTRAP_COMPLETE", "PILOT_AUTHORIZED"):
                 display_message = MESSAGES["OWNER_ADMIN_PENDING"] if admin_preflight_ok else MESSAGES["OWNER_ADMIN_PREFLIGHT_BLOCKED"]
@@ -383,8 +399,9 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                         principal = self.protected_external_post()
                         check(profile_admin.owns(principal))
                         self.accept(base, self.headers.get("X-Owner-CSRF", ""))
-                        check(recovery.state()["phase"] == "BOOTSTRAP_COMPLETE")
-                        recovery.readiness(active=True)
+                        check(recovery.state()["phase"] in ("INITIALIZED_SEALED", "INITIALIZED_UNSEALED",
+                                                            "BOOTSTRAP_PARTIAL", "BOOTSTRAP_COMPLETE",
+                                                            "PILOT_AUTHORIZED"))
                         payload = json.loads(raw)
                         check(isinstance(payload, dict) and set(payload) == {"certificate"})
                         try:
@@ -427,6 +444,13 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                     if path == "/confirm":
                         recovery.confirm(raw)
                         return self.report(200, "RECOVERY_PREPARED")
+                    if path == "/unseal":
+                        check(self.headers.get_content_type() == "application/octet-stream")
+                        principal = self.protected_external_post()
+                        check(profile_admin is not None and profile_admin.owns(principal))
+                        self.accept(base, self.headers.get("X-Owner-CSRF", ""))
+                        recovery.unseal_only(raw)
+                        return self.report(200, "UNSEALED_ONLY")
                     if path == "/authorize":
                         check(gate is not None and recovery.state()["phase"] == "BOOTSTRAP_COMPLETE")
                         recovery.activate(raw)

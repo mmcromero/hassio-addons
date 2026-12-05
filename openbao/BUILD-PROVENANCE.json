@@ -1,54 +1,56 @@
 {
   "source_repository": "mmcromero/portal-governanca",
   "source_branch": "desenvolvimento",
-  "source_commit": "d5d30ce455304bb79af64408f37ee54b9eff1d8d",
-  "candidate": "0.1.0-test.32",
+  "source_commit": "ab87bd61230666dc7480753d7d055b66266f2b46",
+  "candidate": "0.1.0-test.33",
   "export_method": "Git Data API; exact addon-openbao package files exported to openbao/; unchanged blobs reused; only openbao/ changed",
   "validation": {
-    "status": "PASS_BUILD_INSTALL",
-    "observed_at": "2026-12-05T00:31:43-03:00",
+    "status": "PENDING_SUPERVISOR_BUILD",
     "architecture": "aarch64",
-    "previous_installed_version": "0.1.0-test.31",
-    "installed_version": "0.1.0-test.32",
-    "supervisor_build": "PASS — Build 45c28620/aarch64-addon-openbao:0.1.0-test.32 done",
-    "supervisor_update": "PASS — App successfully updated; version 0.1.0-test.32 started; update_available=false",
-    "local_image": "45c28620/aarch64-addon-openbao:0.1.0-test.32",
-    "image_digest": "not exposed by the Supervisor evidence used for this local build",
-    "dockerfile_tests": "PASS — Supervisor completed all Dockerfile RUN layers: Python compile/tests, owner-panel Node test, owner ceremony, namespace-admin real test, external integration and mTLS tests. Exact test count not exposed.",
-    "runtime_evidence": [
-      "OPENBAO_QA ARM64=PASS",
-      "OPENBAO_CREDENTIAL_ADMIN=READY",
-      "OWNER_RECOVERY_PANEL=READY",
-      "OWNER_BAO_IDENTITIES=READY",
-      "EXTERNAL_PORTAL_ADMIN=LISTENING"
-    ],
-    "update_available": false,
-    "gates_preserved": {
-      "credential_qa_prepare": false,
-      "backup_schedule_enabled": false,
-      "central_metadata_writes_enabled": false,
-      "central_secret_writes_enabled": false,
-      "pilot_21_authorized": false
+    "previous_installed_version": "0.1.0-test.32",
+    "target_version": "0.1.0-test.33",
+    "forja_isolated": {
+      "python_candidate": {
+        "candidate_id": "7411159ffa11f59f33c3a7d3ebfd692e",
+        "source_commit": "ac963e1657e41ed8ac29975a3e42d4721ce6d025",
+        "status": "PASS",
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "note": "Python recipe validation only discovered two tests; this is not the complete add-on test suite."
+      },
+      "oci_candidate": {
+        "candidate_id": "045a5692d2f975f4b43e9f8b40e861d3",
+        "source_commit": "ac963e1657e41ed8ac29975a3e42d4721ce6d025",
+        "job_id": "bda4576872a5408f8c056e6d35685f3d",
+        "status": "BLOCKED",
+        "diagnostic": "build_solve_failed",
+        "reason": "The isolated Docker build attempted to fetch Alpine v3.24 APK indexes/packages while build networking was disabled. The APK depot preparation route returned apk_depot_declaration_required because this candidate has no predeclared APK depot pin."
+      }
     },
-    "note": "No GHCR publication; Supervisor built and installed the ARM64 image locally from the hassio-addons catalog."
+    "supervisor_build": "PENDING",
+    "supervisor_update": "PENDING",
+    "dockerfile_tests": "PENDING — Supervisor Dockerfile RUN gates must complete before install is accepted",
+    "runtime_state": "test.32 remains installed until test.33 build and update succeed",
+    "update_available": "PENDING"
   },
   "security_review": {
-    "baseline_candidate": "0.1.0-test.31",
-    "method": "Focused source review of the test.32 delta; not an independent security audit",
+    "baseline_candidate": "0.1.0-test.32",
+    "method": "Focused source review of the test.33 delta; not an independent security audit",
     "findings": [
-      "Central certificate validation now requires exact CN, clientAuth purpose, non-CA certificate, digital-signature key usage, validity window and self-signature verification.",
-      "Additional TLS trust is validated before activating a separate context; invalid or removed Central trust preserves the Portal TLS context.",
-      "Inventory request size is bounded in bytes; Central inventory operations remain limited to inventory_list, inventory_register and inventory_store.",
-      "Existing Portal certificate/fingerprint, Portal-only grants and consumer administration paths remain unchanged in the reviewed delta."
+      "The owner-only central identity panel can enroll the Central public certificate while the vault is sealed; enrollment does not call Vault readiness, unseal the vault, or grant pilot permissions.",
+      "The dedicated unseal_only path validates the original recovery file, reads only the Shamir share, and does not decrypt the initial root token or create/authorize pilot #21 identities.",
+      "The owner-only unseal endpoint checks the Home Assistant principal, Ingress origin, CSRF token, and content type; the existing central identity route remains owner-only.",
+      "Interrupted pending custody-envelope promotion is recovered atomically before unseal; the existing bootstrap and authorization routes remain separate."
     ],
-    "tests": "Supervisor ARM64 build and all Dockerfile test layers PASS. This remains a focused implementer review, not an independent security audit."
+    "tests": "Focused Forja Python recipe: 2 PASS. Full owner ceremony, Ingress, mTLS, Dockerfile, and ARM64 tests pending Supervisor build."
   },
   "files": [
     {
       "path": "CHANGELOG.md",
       "source_path": "addon-openbao/CHANGELOG.md",
-      "git_blob_sha": "fb8a624ea5d4da6df541e608ef0b5d295fe0cbea",
-      "size": 5954
+      "git_blob_sha": "89e524fe075ce79e0291906e8a278a3946308694",
+      "size": 6408
     },
     {
       "path": "Dockerfile",
@@ -59,8 +61,8 @@
     {
       "path": "README.md",
       "source_path": "addon-openbao/README.md",
-      "git_blob_sha": "751ff3a21cc0dc3b94096a3cfd862508aa7cc39b",
-      "size": 7620
+      "git_blob_sha": "4d3ff0e8bbca7078b5152377adf20eac47a30ac1",
+      "size": 8698
     },
     {
       "path": "admin_runtime.py",
@@ -113,14 +115,14 @@
     {
       "path": "central_identity.py",
       "source_path": "addon-openbao/central_identity.py",
-      "git_blob_sha": "1e73094e43b024dba87232ac64e5966416a807b5",
-      "size": 4781
+      "git_blob_sha": "05d6a6f209d5688d94318e11ba8c2d2133577adf",
+      "size": 4944
     },
     {
       "path": "central_identity_test.py",
       "source_path": "addon-openbao/central_identity_test.py",
-      "git_blob_sha": "8709f4e88ded77f48ca13804cfce9c3559148ccc",
-      "size": 4153
+      "git_blob_sha": "e453de06b9618edb232bad23394c2edc63656ec1",
+      "size": 4265
     },
     {
       "path": "channel_test.py",
@@ -131,7 +133,7 @@
     {
       "path": "config.yaml",
       "source_path": "addon-openbao/config.yaml",
-      "git_blob_sha": "ba23fcb42fda406067e73c849d1880e646da2d9a",
+      "git_blob_sha": "0c730b7b629b987bf208cdfad8f695d8328a657f",
       "size": 949
     },
     {
@@ -263,8 +265,8 @@
     {
       "path": "external_integration_test.py",
       "source_path": "addon-openbao/external_integration_test.py",
-      "git_blob_sha": "640ee460f318fc439c7c53434066eeff80196b88",
-      "size": 25800
+      "git_blob_sha": "0b28fb60ff370fa166fbbfc71e0ef2b260da5878",
+      "size": 32044
     },
     {
       "path": "external_namespace.py",
@@ -395,8 +397,8 @@
     {
       "path": "owner_ceremony_test.py",
       "source_path": "addon-openbao/owner_ceremony_test.py",
-      "git_blob_sha": "4efe2bf8c202b18886d92af05f4475666a9e75fb",
-      "size": 7334
+      "git_blob_sha": "e231132c1e0073cb7d497c8248f18cf9ae4580ee",
+      "size": 7795
     },
     {
       "path": "owner_credential_inventory.py",
@@ -419,14 +421,14 @@
     {
       "path": "owner_panel.py",
       "source_path": "addon-openbao/owner_panel.py",
-      "git_blob_sha": "db9d97d179723595bb1cfe6f783d2fbc8c4e4fa5",
-      "size": 28923
+      "git_blob_sha": "fe84b954b8e316042eba7be7d5783d12e4526fa1",
+      "size": 30973
     },
     {
       "path": "owner_panel_js_test.py",
       "source_path": "addon-openbao/owner_panel_js_test.py",
-      "git_blob_sha": "799759d132f158437027534246f1139b8cb558e9",
-      "size": 6082
+      "git_blob_sha": "2496560380651c9fda218e3254b67b5e33f0e53e",
+      "size": 6076
     },
     {
       "path": "owner_pilot_gate.py",
@@ -437,8 +439,8 @@
     {
       "path": "owner_recovery.py",
       "source_path": "addon-openbao/owner_recovery.py",
-      "git_blob_sha": "f20f7ea843888351d37cd36032f44c683d01d2d1",
-      "size": 13018
+      "git_blob_sha": "7f803d8d9f7913c4f9fca2268a2e686b98cb90a3",
+      "size": 14584
     },
     {
       "path": "p0_credential_flow.py",
@@ -579,5 +581,51 @@
     "icon_git_blob_sha": "a0fdd10938db1b6a65aa60469e83ed1c7c9bd33a",
     "logo_git_blob_sha": "7e500016222b0a5bf395be8ed17447edeb3e2af9",
     "verified_against_catalog_policy": true
+  },
+  "previous_release_test32": {
+    "version": "0.1.0-test.32",
+    "source_repository": "mmcromero/portal-governanca",
+    "source_branch": "desenvolvimento",
+    "source_commit": "d5d30ce455304bb79af64408f37ee54b9eff1d8d",
+    "catalog_commit": "c87d9bff8fc87750dbb1e4f0510b951875131e86",
+    "validation": {
+      "status": "PASS_BUILD_INSTALL",
+      "observed_at": "2026-12-05T00:31:43-03:00",
+      "architecture": "aarch64",
+      "previous_installed_version": "0.1.0-test.31",
+      "installed_version": "0.1.0-test.32",
+      "supervisor_build": "PASS — Build 45c28620/aarch64-addon-openbao:0.1.0-test.32 done",
+      "supervisor_update": "PASS — App successfully updated; version 0.1.0-test.32 started; update_available=false",
+      "local_image": "45c28620/aarch64-addon-openbao:0.1.0-test.32",
+      "image_digest": "not exposed by the Supervisor evidence used for this local build",
+      "dockerfile_tests": "PASS — Supervisor completed all Dockerfile RUN layers: Python compile/tests, owner-panel Node test, owner ceremony, namespace-admin real test, external integration and mTLS tests. Exact test count not exposed.",
+      "runtime_evidence": [
+        "OPENBAO_QA ARM64=PASS",
+        "OPENBAO_CREDENTIAL_ADMIN=READY",
+        "OWNER_RECOVERY_PANEL=READY",
+        "OWNER_BAO_IDENTITIES=READY",
+        "EXTERNAL_PORTAL_ADMIN=LISTENING"
+      ],
+      "update_available": false,
+      "gates_preserved": {
+        "credential_qa_prepare": false,
+        "backup_schedule_enabled": false,
+        "central_metadata_writes_enabled": false,
+        "central_secret_writes_enabled": false,
+        "pilot_21_authorized": false
+      },
+      "note": "No GHCR publication; Supervisor built and installed the ARM64 image locally from the hassio-addons catalog."
+    },
+    "security_review": {
+      "baseline_candidate": "0.1.0-test.31",
+      "method": "Focused source review of the test.32 delta; not an independent security audit",
+      "findings": [
+        "Central certificate validation now requires exact CN, clientAuth purpose, non-CA certificate, digital-signature key usage, validity window and self-signature verification.",
+        "Additional TLS trust is validated before activating a separate context; invalid or removed Central trust preserves the Portal TLS context.",
+        "Inventory request size is bounded in bytes; Central inventory operations remain limited to inventory_list, inventory_register and inventory_store.",
+        "Existing Portal certificate/fingerprint, Portal-only grants and consumer administration paths remain unchanged in the reviewed delta."
+      ],
+      "tests": "Supervisor ARM64 build and all Dockerfile test layers PASS. This remains a focused implementer review, not an independent security audit."
+    }
   }
 }

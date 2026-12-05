@@ -86,7 +86,132 @@ def fingerprint(path):
     return hashlib.sha256(ssl.PEM_cert_to_DER_cert(path.read_text())).hexdigest()
 
 
+def self_signed_certificate(root, name, usage):
+    key = root / (name + "-key.pem")
+    cert = root / (name + ".pem")
+    calls("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-sha256",
+          "-subj", "/CN=" + name,
+          "-addext", "basicConstraints=critical,CA:FALSE",
+          "-addext", "keyUsage=critical,digitalSignature,keyEncipherment",
+          "-addext", "extendedKeyUsage=" + usage,
+          "-keyout", str(key), "-out", str(cert))
+    return cert.read_text()
+
+
 class Integration(TestCase):
+    def test_central_identity_pairing_and_unseal_are_independent_of_pilot_bootstrap(self):
+        with tempfile.TemporaryDirectory(prefix="sealed-central-pairing-") as folder:
+            directory = Path(folder) / "credential-admin"
+            directory.mkdir(mode=0o700)
+            os.chmod(directory, 0o700)
+            portal = self_signed_certificate(directory, "portal-client", "clientAuth")
+            server = self_signed_certificate(directory, "45c28620-openbao-server", "serverAuth")
+            central = self_signed_certificate(directory, "central-de-credenciais", "clientAuth")
+            for name, value in (("portal-ca.pem", portal), ("server.pem", server)):
+                path = directory / name
+                path.write_text(value, encoding="ascii")
+                path.chmod(0o600)
+
+            class SealedRecovery:
+                def __init__(self):
+                    self.phase = "INITIALIZED_SEALED"
+                    self.unseal_calls = 0
+                    self.bootstrap_calls = 0
+                    self.readiness_calls = 0
+
+                def state(self):
+                    return {"phase": self.phase, "initialized": True,
+                            "sealed": self.phase == "INITIALIZED_SEALED"}
+
+                def readiness(self, *, active):
+                    self.readiness_calls += 1
+                    if self.phase == "INITIALIZED_SEALED":
+                        raise AssertionError("sealed-state certificate enrollment must not query active Vault")
+                    return {}
+
+                def unseal_only(self, raw):
+                    assert raw == b"synthetic-recovery-file"
+                    self.unseal_calls += 1
+                    self.phase = "INITIALIZED_UNSEALED"
+                    return "UNSEALED_ONLY"
+
+            class OwnerProfiles:
+                def owns(self, principal):
+                    return principal == OWNER
+
+            recovery = SealedRecovery()
+            profiles = OwnerProfiles()
+            server_app = make_server(
+                recovery, True, peer="127.0.0.1", bind=("127.0.0.1", 0),
+                profile_admin=profiles, credential_admin_directory=directory
+            )
+
+            with served(server_app) as port:
+                def request(path="/", *, body=None, principal=OWNER, csrf=None, content_type=None):
+                    headers = {"X-Ingress-Path": INGRESS, "Host": HOST, "Origin": "https://" + HOST,
+                               "X-Remote-User-Id": principal}
+                    if body is not None:
+                        headers["Content-Type"] = content_type
+                        headers["X-Owner-CSRF"] = csrf or ""
+                    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=15)
+                    try:
+                        connection.request("GET" if body is None else "POST", path, body, headers)
+                        response = connection.getresponse()
+                        return response.status, response.read().decode()
+                    finally:
+                        connection.close()
+
+                def token(page):
+                    match = re.search(r'const csrf="([A-Za-z0-9_-]+)"', page)
+                    self.assertIsNotNone(match, "owner panel did not issue CSRF")
+                    return match.group(1)
+
+                status, page = request()
+                self.assertEqual(status, 200)
+                self.assertIn('data-action="unseal"', page)
+                self.assertNotIn('data-action="activate"', page)
+                self.assertIn("Central de Credenciais — identidade mTLS", page)
+                self.assertIn("cofre selado", page)
+                self.assertNotIn("PRIVATE KEY", page)
+                self.assertEqual(recovery.readiness_calls, 0)
+
+                status, result = request(
+                    "/central-identity",
+                    body=json.dumps({"certificate": central}).encode("ascii"),
+                    csrf=token(page), content_type="application/json"
+                )
+                self.assertEqual(status, 200, result)
+                self.assertEqual((directory / "central-client.pem").read_text(), central)
+                self.assertEqual(recovery.readiness_calls, 0)
+
+                status, page = request()
+                status, result = request(
+                    "/unseal", body=b"synthetic-recovery-file",
+                    csrf=token(page), content_type="application/octet-stream"
+                )
+                self.assertEqual(status, 200, result)
+                self.assertIn("Nenhum bootstrap ou autorização do piloto #21", result)
+                self.assertEqual(recovery.unseal_calls, 1)
+                self.assertEqual(recovery.bootstrap_calls, 0)
+                self.assertEqual(recovery.phase, "INITIALIZED_UNSEALED")
+
+                status, page = request()
+                self.assertEqual(status, 200)
+                self.assertIn("Central de Credenciais — identidade mTLS", page)
+                self.assertIn("A configuração do piloto #21 permanece separada", page)
+                self.assertNotIn('data-action="activate"', page)
+
+                status, other_page = request(principal=OTHER)
+                self.assertEqual(status, 200)
+                self.assertNotIn('id="central-identity-form"', other_page)
+                status, result = request(
+                    "/central-identity",
+                    body=json.dumps({"certificate": central}).encode("ascii"),
+                    principal=OTHER, csrf=token(other_page), content_type="application/json"
+                )
+                self.assertEqual(status, 403)
+                self.assertEqual((directory / "central-client.pem").read_text(), central)
+
     def test_namespace_owner_panel_and_external_delivery(self):
         with tempfile.TemporaryDirectory(prefix="credential-final-") as folder:
             base = Path(folder) / "fixture"

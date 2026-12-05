@@ -83,6 +83,7 @@ def render_central_identity_panel(directory):
         '<p>' + html.escape(status) + '</p>'
         '<p>Copie o certificado público do servidor abaixo para configurar a Central. '
         'Depois cole aqui o certificado público gerado pela Central. A chave privada nunca sai do outro add-on.</p>'
+        '<p>Este cadastro grava somente o certificado público. Pode ser concluído com o cofre selado; não desbloqueia o OpenBao nem autoriza o piloto #21.</p>'
         '<label>Fingerprint SHA-256 do servidor OpenBao <code>' + fingerprint + '</code></label>'
         '<textarea id="openbao-server-certificate" readonly rows="7" aria-label="Certificado público do servidor OpenBao">'
         + html.escape(certificate) + '</textarea>'

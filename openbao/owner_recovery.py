@@ -182,15 +182,47 @@ class OwnerRecovery:
         return share,root
 
     def custody_share(self, home):
-        """Read the established envelope without opening the retired root token."""
+        """Read only the Shamir share; promote an interrupted pending envelope safely."""
+        path = self.bundle if self.bundle.exists() else self.pending
         try:
-            envelope = json.loads(read(self.bundle))
+            envelope = json.loads(read(path))
             check(set(envelope) == {"shares", "initial_root_token"} and len(envelope["shares"]) == 1)
             share = gpg(home, "--decrypt", data=base64.b64decode(validate_ciphertext(envelope["shares"][0])))
             check(0 < len(share) <= 256)
+            if path == self.pending:
+                os.replace(self.pending, self.bundle)
+                sync_dir(self.custody)
             return share.decode("ascii")
         except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
             raise RecoveryError("CUSTODY_UNAVAILABLE") from None
+
+    def unseal_only(self, raw):
+        """Unseal an initialized vault without reading root token or bootstrapping pilot #21."""
+        with keyring() as home:
+            state = self.state()
+            if state["phase"] in ("RECOVERY_REQUIRED", "INIT_UNCONFIRMED"):
+                raise RecoveryError(state["phase"])
+            if not state["initialized"] or not state["prepared"]:
+                raise RecoveryError("UNSEAL_NOT_AVAILABLE")
+            self.open_key(home, raw, self.public)
+            share = self.custody_share(home)
+            try:
+                sealed = self.client.request("sys/seal-status")["sealed"]
+                check(type(sealed) is bool)
+            except (OSError, Failure, KeyError, ValueError):
+                raise RecoveryError("STORAGE_UNAVAILABLE") from None
+            if sealed:
+                try:
+                    unseal(self.client, [share])
+                except (OSError, Failure, ValueError):
+                    try:
+                        if self.client.request("sys/seal-status")["sealed"] is False:
+                            self.readiness(active=True)
+                    except (OSError, Failure, KeyError, ValueError):
+                        pass
+                    raise RecoveryError("UNSEAL_INCOMPLETE") from None
+            self.readiness(active=True)
+            return "UNSEALED_ONLY"
 
     def root_active(self,token):
         # A healthy active node may return 403 for a retired token. Transport,

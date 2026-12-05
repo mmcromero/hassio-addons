@@ -1,5 +1,13 @@
 # Fábrica de Ideias - OpenBao
-**Candidata:** 0.1.0-test.32. Backend de segredos técnicos para o Portal, executado em Raspberry Pi / Home Assistant ARM64. Sem portas publicadas, acesso Supervisor, Docker API ou volumes compartilhados. O serviço persistente usa TLS local; bootstrap e unseal permanecem operações administrativas explícitas.
+**Candidata:** 0.1.0-test.33. Backend de segredos técnicos para o Portal, executado em Raspberry Pi / Home Assistant ARM64. Sem portas publicadas, acesso Supervisor, Docker API ou volumes compartilhados. O serviço persistente usa TLS local; bootstrap e unseal permanecem operações administrativas explícitas.
+
+## Pareamento mTLS e desbloqueio sem piloto #21 (test.33)
+
+
+- O painel owner-only permite cadastrar o certificado público da Central mesmo quando o OpenBao está selado ou antes de concluir o bootstrap sintético do piloto #21. A operação valida e grava somente o certificado público; não chama o Vault, não desbloqueia o cofre e não concede grants.
+- O botão **Desbloquear cofre** usa a operação separada `unseal_only`: valida o arquivo original, lê somente a share Shamir do envelope de custódia e desbloqueia o OpenBao. Não decripta o token root, não cria identidades do piloto #21, não executa bootstrap e não revoga tokens.
+- A retomada do bootstrap do piloto #21 permanece separada e não é iniciada pelo botão de desbloqueio. A autorização do piloto continua exigindo sua própria ação explícita.
+- O painel de identidade mTLS é apresentado somente à mesma identidade owner do Home Assistant que preparou a administração. O certificado público do servidor OpenBao e o certificado público da Central são trocados sem copiar chaves privadas.
 
 ## Intake manual owner-only (Issue #19)
 

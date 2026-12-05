@@ -1,3 +1,8 @@
+# 0.1.0-test.33
+- Separa o desbloqueio manual do bootstrap sintético: `unseal_only` usa somente a share Shamir e não abre o token root, não cria identidades do piloto #21 nem autoriza o piloto.
+- Disponibiliza o cadastro owner-only do certificado público da Central mesmo com o cofre selado, sem depender de readiness ativa do Vault.
+- Acrescenta regressões reais de cerimônia, Ingress, identidade owner, cadastro mTLS e separação do bootstrap.
+
 # 0.1.0-test.32
 - Valida identidade da Central antes de carregar um contexto TLS aditivo. Falha ou remoção dessa confiança preserva o listener com a confiança do Portal.
 - Verifica CN exato, propósito TLS e validade na inscrição e recarga. Limita o valor do inventário em bytes UTF-8.
