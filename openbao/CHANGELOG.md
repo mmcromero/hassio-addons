@@ -1,3 +1,7 @@
+# 0.1.0-test.37
+- Desacopla o desbloqueio do namespace mTLS: mantém autenticação administrativa Ingress, origem same-origin, CSRF e prova criptográfica pelo arquivo de recuperação, sem exigir que o principal da sessão coincida com o proprietário do namespace.
+- Corrige a regressão do teste de pareamento para verificar a presença do elemento HTML real, e não apenas a referência JavaScript ao botão.
+
 # 0.1.0-test.36
 - Ajusta a confirmação de cadastro para usar a mesma capitalização do status validado.
 - Mantém o teste do pareamento mTLS com o cofre selado e separa a regressão HTTP de desbloqueio em um teste próprio, sem misturar as duas etapas.

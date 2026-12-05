@@ -174,7 +174,7 @@ class Integration(TestCase):
                 self.assertIn("Etapa 1 de 2", page)
                 self.assertIn("central-identity-form", page)
                 self.assertIn("cofre pode permanecer selado", page)
-                self.assertNotIn("copy-openbao-server-cert", page)
+                self.assertNotIn('id="copy-openbao-server-cert"', page)
                 self.assertNotIn("PRIVATE KEY", page)
                 self.assertEqual(recovery.readiness_calls, 0)
 
@@ -192,7 +192,7 @@ class Integration(TestCase):
                 self.assertIn("Identidade da Central cadastrada e validada", page)
                 self.assertIn("Etapa 2 de 2", page)
                 self.assertIn("Fingerprint SHA-256 da identidade da Central", page)
-                self.assertIn("copy-openbao-server-cert", page)
+                self.assertIn('id="copy-openbao-server-cert"', page)
                 self.assertNotIn("central-identity-form", page)
                 self.assertIn("ainda não foi testada", page)
                 self.assertEqual(recovery.unseal_calls, 0)
@@ -230,7 +230,7 @@ class Integration(TestCase):
 
         class OwnerProfiles:
             def owns(self, principal):
-                return principal == OWNER
+                return False  # Unseal must not depend on the separate mTLS namespace owner.
 
         recovery = SealedRecovery()
         server_app = make_server(

@@ -1,5 +1,5 @@
 # Fábrica de Ideias - OpenBao
-**Candidata:** 0.1.0-test.36. Backend de segredos técnicos para o Portal, executado em Raspberry Pi / Home Assistant ARM64. Sem portas publicadas, acesso Supervisor, Docker API ou volumes compartilhados. O serviço persistente usa TLS local; bootstrap e unseal permanecem operações administrativas explícitas.
+**Candidata:** 0.1.0-test.37. Backend de segredos técnicos para o Portal, executado em Raspberry Pi / Home Assistant ARM64. Sem portas publicadas, acesso Supervisor, Docker API ou volumes compartilhados. O serviço persistente usa TLS local; bootstrap e unseal permanecem operações administrativas explícitas.
 
 ## Correção do endpoint de desbloqueio (test.34)
 
@@ -13,6 +13,12 @@
 3. A mensagem **Identidade da Central cadastrada e validada** confirma o cadastro do certificado no OpenBao; ela não afirma que a conexão entre os dois add-ons já foi testada. A conexão só estará concluída após a Central configurar o servidor e comprovar a comunicação mTLS.
 4. O link **Atualizar estado do cofre** apenas recarrega a página. Não remove certificados já cadastrados. Em caso de resposta interrompida, atualize o estado antes de repetir o envio.
 5. O cofre pode permanecer selado durante o pareamento. Não use **Desbloquear cofre** para concluir estas duas etapas.
+
+## Desbloqueio independente do namespace mTLS (test.37)
+
+- O endpoint `/unseal` exige sessão administrativa autenticada pelo Home Assistant Ingress, origem same-origin, CSRF válido e o arquivo original de recuperação.
+- A validação criptográfica do arquivo comprova a posse da identidade de recuperação. O desbloqueio não depende da existência ou do principal registrado no namespace mTLS de administração.
+- O pareamento mTLS e o intake de credenciais continuam sujeitos às próprias verificações de identidade e autorização; nenhum gate de consumidores ou do piloto #21 foi alterado.
 
 ## Pareamento mTLS e desbloqueio sem piloto #21 (test.33)
 

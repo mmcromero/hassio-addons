@@ -455,8 +455,10 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                         return self.reply(200, b"Administracao preparada. Consulte o estado atualizado.")
                     if path == "/unseal":
                         check(self.headers.get_content_type() == "application/octet-stream")
-                        principal = self.protected_external_post()
-                        check(profile_admin is not None and profile_admin.owns(principal))
+                        # The recovery file is the cryptographic owner proof. Keep the
+                        # authenticated HA Ingress session, same-origin and CSRF checks,
+                        # but do not couple unseal to the separate mTLS namespace owner.
+                        self.protected_external_post()
                         self.accept(base, self.headers.get("X-Owner-CSRF", ""))
                         recovery.unseal_only(raw)
                         return self.report(200, "UNSEALED_ONLY")
