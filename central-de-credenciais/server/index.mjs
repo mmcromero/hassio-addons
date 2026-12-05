@@ -6,7 +6,8 @@ import {createCredentialCatalog} from "./credential-catalog.mjs";
 import {configureExternalProfileAdmin,ownerPrincipal} from "./external-profile-admin.mjs";
 import {getIngressBasePath,isIngressPeer,isLoopbackPeer,stripIngressPath} from "./ingress.mjs";
 import {storeOwnerCredential} from "./credential-inventory.mjs";
-import {readOwnerInventory,inventoryDiagnostic,reconcileVaultState} from "./inventory-read.mjs";
+import {inventoryDiagnostic,reconcileVaultState} from "./inventory-read.mjs";
+import {verifyOwnerConnection} from "./connection-verification.mjs";
 import {resolveWritePolicy} from "./write-policy.mjs";
 import {ensureCentralClientIdentity,configureOpenBaoConnection} from "./openbao-identity.mjs";
 
@@ -91,12 +92,12 @@ createServer(async(req,res)=>{
   if(pathname==="/api/v1/credentials"&&req.method==="GET"){
    const projectId=url.searchParams.get("project")||null;
    if(projectId&&!/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/.test(projectId))return error(res,400,"INVALID_PROJECT_FILTER");
-   const live=await readOwnerInventory(admin,principal,report);
+   const {live,verification}=await verifyOwnerConnection(process.env.CENTRAL_OPENBAO_ADMIN_DIRECTORY,principal,report);
    const listed=await catalog.list({projectId});
    const items=listed.items.map(item=>{const row=live.items.find(r=>r.id===item.vaultItemId);return {...item,vaultState:reconcileVaultState(item.vaultState,row?.state)};});
    const status={...live.status,write_enabled:secretWritesEnabled&&live.status.write_enabled};
    if(!secretWritesEnabled&&status.state==="ready")status.state="blocked";
-   return json(res,200,{...listed,items,centralMetadataWritesEnabled:metadataWritesEnabled,centralSecretWritesEnabled:secretWritesEnabled,ownerInventoryStatus:status,ownerInventoryItems:live.items,ownerInventoryEnabled:status.write_enabled});
+   return json(res,200,{...listed,items,centralMetadataWritesEnabled:metadataWritesEnabled,centralSecretWritesEnabled:secretWritesEnabled,openBaoVerification:verification,ownerInventoryStatus:status,ownerInventoryItems:live.items,ownerInventoryEnabled:status.write_enabled});
   }
   if(pathname.startsWith("/api/")){
    if(req.method!=="POST"||!allowedWrites.has(pathname))return error(res,404,"ROUTE_NOT_ALLOWED");

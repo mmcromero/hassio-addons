@@ -151,7 +151,7 @@ async function changeCredentialStatus(id: string, status: CredentialStatus) {
 async function prepareOpenBaoIdentity(){
  if(openBaoIdentityLoading)return;
  openBaoIdentityLoading=true;openBaoIdentityError=null;render();
- try{const result=await createOpenBaoClientIdentity();openBaoIdentity=result.identity;}
+ try{const result=await createOpenBaoClientIdentity();openBaoIdentity=result.identity;await loadCredentials();}
  catch(error){openBaoIdentityError=error instanceof Error?error.message:"Não foi possível preparar a identidade mTLS.";}
  finally{openBaoIdentityLoading=false;render();}
 }
@@ -159,7 +159,17 @@ function renderOpenBaoIdentityPanel():HTMLElement{
  const panel=document.createElement("section");panel.className="credential-identity-panel";
  const heading=document.createElement("div");heading.innerHTML='<p class="eyebrow">INTEGRAÇÃO COM O COFRE</p><h2>Identidade mTLS da Central</h2><p>A Central terá certificado próprio. A chave privada permanece no volume deste add-on; somente o certificado público será apresentado ao OpenBao para confiança.</p>';
  panel.append(heading);
- const action=document.createElement("button");action.type="button";action.className="btn primary";action.disabled=openBaoIdentityLoading;action.textContent=openBaoIdentityLoading?"Preparando…":openBaoIdentity?"Consultar certificado público":"Gerar identidade mTLS própria";action.addEventListener("click",()=>void prepareOpenBaoIdentity());panel.append(action);
+ const description=heading.querySelector("p:last-child");
+ if(description)description.textContent="Verificação da identidade persistida e da conexão autenticada com o OpenBao.";
+ const verification=credentialsSnapshot?.openBaoVerification;
+ const state=credentialsLoading?"checking":credentialsError?"unknown":verification?.state||"unknown";
+ const states:Record<string,string>={checking:"Verificando identidade e conexão…",verified:"Identidade mTLS válida. Conexão autenticada com o OpenBao confirmada.",identity_missing:"Identidade mTLS ainda não criada.",identity_invalid:"Identidade mTLS inválida ou incompleta. Não gere outra identidade.",configuration_missing:"Identidade existente. Falta configurar a confiança do servidor OpenBao.",configuration_invalid:"Configuração mTLS inválida. Não substitua certificados.",connection_failed:"Identidade local válida, mas a conexão autenticada com o OpenBao não foi confirmada.",unknown:"Não foi possível confirmar o estado mTLS."};
+ const status=document.createElement("p");status.setAttribute("role","status");status.textContent=states[state]||states.unknown;status.style.fontWeight="600";if(state==="verified")status.style.color="var(--ds-color-success, #166534)";panel.append(status);
+ if(!credentialsLoading&&!credentialsError&&verification?.checkedAt){const checked=document.createElement("p");checked.className="repo-detail";checked.textContent="Última verificação: "+new Date(verification.checkedAt).toLocaleString("pt-BR");panel.append(checked);}
+ if(state==="verified"&&verification?.expiresAt){const validity=document.createElement("p");validity.className="repo-detail";validity.textContent="Certificado da Central válido até "+new Date(verification.expiresAt).toLocaleDateString("pt-BR")+". "+(credentialsSnapshot?.ownerInventoryStatus?.write_enabled?"Cadastro de segredos habilitado.":"Cadastro de segredos bloqueado.");panel.append(validity);}
+ const refresh=document.createElement("button");refresh.type="button";refresh.className="btn";refresh.textContent="Verificar conexão mTLS";refresh.disabled=credentialsLoading||credentialsSaving||credentialsFormOpen||openBaoIdentityLoading||openBaoConnectionLoading;refresh.addEventListener("click",()=>void loadCredentials());panel.append(refresh);
+ if(state!=="identity_missing"&&state!=="configuration_missing")return panel;
+ const action=document.createElement("button");action.type="button";action.className="btn primary";action.disabled=openBaoIdentityLoading;action.textContent=openBaoIdentityLoading?"Preparando…":openBaoIdentity||state==="configuration_missing"?"Consultar certificado público":"Gerar identidade mTLS própria";action.addEventListener("click",()=>void prepareOpenBaoIdentity());panel.append(action);
  if(openBaoIdentityError){const error=document.createElement("p");error.className="credential-form-warning";error.setAttribute("role","alert");error.textContent=openBaoIdentityError;panel.append(error);}
  if(openBaoIdentity){
   const facts=document.createElement("p");facts.className="repo-detail";facts.textContent="Fingerprint SHA-256: "+openBaoIdentity.fingerprint+" · Validade até "+openBaoIdentity.expiresAt;panel.append(facts);
@@ -170,7 +180,7 @@ function renderOpenBaoIdentityPanel():HTMLElement{
   const serverLabel=document.createElement("label");serverLabel.textContent="Certificado público do servidor OpenBao";
   const serverField=document.createElement("textarea");serverField.rows=7;serverField.required=true;serverField.maxLength=8192;serverField.setAttribute("aria-label","Certificado público do servidor OpenBao");serverLabel.append(serverField);connectionForm.append(serverLabel);
   const configure=document.createElement("button");configure.type="submit";configure.className="btn primary";configure.disabled=openBaoConnectionLoading||openBaoConnectionConfigured;configure.textContent=openBaoConnectionLoading?"Configurando…":openBaoConnectionConfigured?"Conexão configurada":"Configurar conexão mTLS";connectionForm.append(configure);
-  connectionForm.addEventListener("submit",async event=>{event.preventDefault();if(!serverField.value.trim())return;openBaoConnectionLoading=true;openBaoConnectionError=null;render();try{const result=await configureOpenBaoConnection(serverField.value);openBaoConnectionConfigured=result.configured;openBaoConnectionFingerprint=result.serverFingerprint;}catch(error){openBaoConnectionError=error instanceof Error?error.message:"Não foi possível configurar a conexão mTLS.";}finally{openBaoConnectionLoading=false;render();}});
+  connectionForm.addEventListener("submit",async event=>{event.preventDefault();if(!serverField.value.trim())return;openBaoConnectionLoading=true;openBaoConnectionError=null;render();try{const result=await configureOpenBaoConnection(serverField.value);openBaoConnectionConfigured=result.configured;openBaoConnectionFingerprint=result.serverFingerprint;await loadCredentials();}catch(error){openBaoConnectionError=error instanceof Error?error.message:"Não foi possível configurar a conexão mTLS.";}finally{openBaoConnectionLoading=false;render();}});
   panel.append(connectionForm);
   if(openBaoConnectionError){const error=document.createElement("p");error.setAttribute("role","alert");error.textContent=openBaoConnectionError;panel.append(error);}
   if(openBaoConnectionConfigured){const state=document.createElement("p");state.textContent="Conexão configurada. Fingerprint do servidor: "+openBaoConnectionFingerprint+". Registre o certificado público da Central no OpenBao e depois atualize o inventário para testar a leitura.";panel.append(state);}
@@ -244,6 +254,7 @@ function render(){
   });
 
 
+ if(credentialsLoading||credentialsError||credentialsSnapshot?.openBaoVerification?.state!=="verified"||credentialsSnapshot?.ownerInventoryStatus?.write_enabled!==true){main.querySelectorAll<HTMLButtonElement>('[data-credential-preset],.credential-quick-editor button[type="submit"]').forEach(b=>b.disabled=true);}
  if(credentialsLoading||credentialsSaving||credentialsSnapshot?.centralMetadataWritesEnabled!==true){main.querySelectorAll<HTMLButtonElement>('[data-credential-new],[data-credential-preset],[data-credential-edit],[data-credential-status],[data-credential-form] button[type="submit"]').forEach(b=>b.disabled=true);const note=document.createElement('p');note.setAttribute('role','status');note.textContent='Alterações no catálogo estão pausadas durante a migração. A consulta permanece disponível.';main.prepend(note);}
 }
 render();void loadCredentials();

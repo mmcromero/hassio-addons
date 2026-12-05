@@ -1,21 +1,15 @@
 {
   "source_repository": "mmcromero/central-de-credenciais",
   "source_branch": "desenvolvimento",
-  "source_commit": "860018f804fa63a08fa707589daa6770be8785d8",
-  "candidate": "0.1.0-dev.12",
-  "export_method": "Git Data API; source files copied from the exact development SHA; only central-de-credenciais/ changed",
-  "execution_plan": "Plan C — Home Assistant Supervisor ARM64 build, using the previously authorized contingency after Forja dynamic recipe validation was blocked by job archive retention and the installed Factory Runner HA is read-only.",
+  "source_commit": "18468bc288e90601d8fdaf6040b6e5c4b88b461a",
+  "candidate": "0.1.0-dev.13",
+  "export_method": "Git Data API; exact development source; all blobs and modes verified",
+  "execution_plan": "Plan C — Supervisor ARM64, authorized contingency: Forja validation blocked by job_archive_retention_limit; HA Factory Runner remains rc.72 read-only",
   "validation": {
-    "status": "PASS_BUILD_INSTALL",
+    "status": "PENDING_BUILD_INSTALL",
     "architecture": "aarch64",
     "image_prebuilt": false,
-    "supervisor_build": "PASS — Supervisor log: Build 45c28620/aarch64-addon-central_de_credenciais:0.1.0-dev.12 done",
-    "dockerfile_gates": "PASS — successful build completed required RUN npm test && npm run build && node --check server/index.mjs",
-    "installed_version": "0.1.0-dev.12",
-    "runtime_state": "started",
-    "update_available": false,
-    "observed_at": "2026-12-05T15:36:02-03:00",
-    "ingress_homologation": "PENDING — browser tab remains on app details page; must verify through official Abrir interface button"
+    "ingress_homologation": "PENDING"
   },
   "gates": {
     "metadata_writes_enabled": true,
@@ -43,8 +37,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "git_blob_sha": "c0a46d49c56d45ddc2d6d7c4cf72b9d944694704",
-      "size": 2290
+      "git_blob_sha": "6f1dd4781014d99c53fa6b4c66dc8ceb38f7c094",
+      "size": 2682
     },
     {
       "path": "Dockerfile",
@@ -58,7 +52,7 @@
     },
     {
       "path": "config.yaml",
-      "git_blob_sha": "9e8126a96018bc51e7c32da35b2881f8f5f69ea6",
+      "git_blob_sha": "37da712d4110a906491142de6d95a33379a8fb24",
       "size": 599
     },
     {
@@ -88,12 +82,12 @@
     },
     {
       "path": "package-lock.json",
-      "git_blob_sha": "19adb3a6ed23292a48d88125fd7768e0998a4563",
+      "git_blob_sha": "a4f769bd7dee336dc242d1a84961c38c8eabc19b",
       "size": 66423
     },
     {
       "path": "package.json",
-      "git_blob_sha": "c9887a9bc53edda58b2ded5a0919e37b5820b147",
+      "git_blob_sha": "6aa56ecc64295e02d26de9bae6a72e7a3563a23d",
       "size": 959
     },
     {
@@ -110,6 +104,11 @@
       "path": "scripts/prepare-addon-manifest.mjs",
       "git_blob_sha": "b2b16cf619eba42b1b2337a506d7fbc6c9233640",
       "size": 3327
+    },
+    {
+      "path": "server/connection-verification.mjs",
+      "git_blob_sha": "23103f060b56438fe4955c6e16e0d7dad54fa536",
+      "size": 1548
     },
     {
       "path": "server/credential-admin.mjs",
@@ -133,8 +132,8 @@
     },
     {
       "path": "server/index.mjs",
-      "git_blob_sha": "b86f335ae67c70d2236cde21e4d8a73b2553ad3d",
-      "size": 10260
+      "git_blob_sha": "788de38b7052d4a93fd78a0d031ffc9b53c7bebc",
+      "size": 10399
     },
     {
       "path": "server/ingress.mjs",
@@ -148,8 +147,8 @@
     },
     {
       "path": "server/openbao-identity.mjs",
-      "git_blob_sha": "1323576641a0898ee1d4cd2b3d0695975f675242",
-      "size": 10001
+      "git_blob_sha": "25654e3ae07b69ab01511c932d07acfa954c717c",
+      "size": 10450
     },
     {
       "path": "server/write-policy.mjs",
@@ -158,8 +157,8 @@
     },
     {
       "path": "src/api/client.ts",
-      "git_blob_sha": "bce860f373970a618c05ec0f0ebdf6476b6e4057",
-      "size": 4110
+      "git_blob_sha": "6f82bf0ac14c768dd4677183bb68527a539099df",
+      "size": 4344
     },
     {
       "path": "src/central.css",
@@ -173,8 +172,8 @@
     },
     {
       "path": "src/main.ts",
-      "git_blob_sha": "c260c76b5fde85a7e5566ccdf4d198666faad467",
-      "size": 15784
+      "git_blob_sha": "1e621ab7b7be7bd2049f314dd326cbca11bec11f",
+      "size": 18538
     },
     {
       "path": "src/styles.css",
@@ -185,6 +184,11 @@
       "path": "tests/catalog-import.test.mjs",
       "git_blob_sha": "5aa8f5bfa0c0209fd772e8580148c3c246d0d0df",
       "size": 3087
+    },
+    {
+      "path": "tests/connection-verification.test.mjs",
+      "git_blob_sha": "bba7bb18b955f90bc33773525aa18998482f54ba",
+      "size": 1836
     },
     {
       "path": "tests/credential-catalog-view.test.mjs",
@@ -202,6 +206,11 @@
       "size": 7347
     },
     {
+      "path": "tests/credential-presets.test.mjs",
+      "git_blob_sha": "d24ca14fb0e40e1e84b571e834b968c0d1552f3e",
+      "size": 3615
+    },
+    {
       "path": "tests/fixtures/openbao-e2e.mjs",
       "git_blob_sha": "d9c242c50093ca883080fc746ef5ec2251d34da3",
       "size": 3148
@@ -213,13 +222,13 @@
     },
     {
       "path": "tests/openbao-identity.test.mjs",
-      "git_blob_sha": "b233bb883bc75afdcd628f2a77a06ff1134a5cad",
-      "size": 4698
+      "git_blob_sha": "e1c90165bfd5402c24dc77e9f7f3a6fb81492fa4",
+      "size": 5262
     },
     {
       "path": "tests/openbao-integration-wiring.test.mjs",
-      "git_blob_sha": "5d7606b45fe0dfb8b5eb6c42b0cc99b0ed86eed6",
-      "size": 1050
+      "git_blob_sha": "e3cc59d2013266451754243cbcee3df97d0b3cee",
+      "size": 1337
     },
     {
       "path": "tests/openbao-transport.test.mjs",
@@ -365,18 +374,13 @@
       "path": "vite.config.ts",
       "git_blob_sha": "f09a308a78b0379e35f1af8245548f74e2981002",
       "size": 170
-    },
-    {
-      "path": "tests/credential-presets.test.mjs",
-      "git_blob_sha": "d24ca14fb0e40e1e84b571e834b968c0d1552f3e",
-      "size": 3615
     }
   ],
   "factory_runner": {
-    "candidate_id": "016f74ebfedb145b565004c96fd6dc80",
-    "plan_sha256": "36813bcabf52afdc16bbe0720fe999dadc72499b70974066fe96caf40fae4a68",
+    "candidate_id": "f81ce9882cfb4c2e7e7a56eb88e0b99b",
+    "plan_sha256": "807104c94bc6e67e4e1c27614a05fb0c6a7bec5695e46ffdb084370b9c8a742d",
     "validation_status": "NOT_STARTED",
-    "reason": "Job store reports 50 complete records; previous candidate validation returned job_archive_retention_limit. No job was started for this candidate.",
-    "ha_factory_runner": "read-only; execution/publication disabled"
+    "reason": "job_archive_retention_limit",
+    "ha_factory_runner": "0.1.0-rc.72; read-only"
   }
 }

@@ -91,6 +91,12 @@ async function createIdentity(directory){
   throw error;
  }
 }
+// Read-only inspection: never generates or repairs an identity.
+export async function inspectCentralClientIdentity(directory){
+ if(!directory)throw Error("OPENBAO_IDENTITY_DIRECTORY_INVALID");
+ try{await privateDirectory(directory,{create:false});}catch(error){if(error?.code==="ENOENT")return null;throw error;}
+ try{return await inspectIdentity(path.join(directory,"identity"));}catch(error){if(error?.code==="ENOENT")return null;throw error;}
+}
 export function ensureCentralClientIdentity(directory,{allowedRoot="/data/central"}={}){
  if(typeof directory!=="string"||typeof allowedRoot!=="string"||!path.isAbsolute(directory)||!path.isAbsolute(allowedRoot)||
     !path.resolve(directory).startsWith(path.resolve(allowedRoot)+path.sep))

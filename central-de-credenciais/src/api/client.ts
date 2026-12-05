@@ -20,7 +20,8 @@ export type CredentialInput=Omit<CredentialRecord,"createdAt"|"updatedAt"|"vault
 export type CredentialAuditEvent={id:string;credentialId:string;action:string;at:string;actor:string;previousHash:string;itemHash:string;hash:string};
 export type OwnerInventoryStatus={state:"ready"|"blocked"|"unavailable"|"disabled";write_enabled:boolean;risk_state?:string;code?:string;stage?:string;remoteStatus?:number};
 export type OwnerInventoryItem={id:string;credential:string;label:string;state:string};
-export type CredentialCatalog={items:CredentialRecord[];total:number;audit:CredentialAuditEvent[];integrity:"valid";adminEnabled?:boolean;externalProfilesEnabled?:boolean;ownerInventoryEnabled?:boolean;ownerInventoryStatus?:OwnerInventoryStatus;ownerInventoryItems?:OwnerInventoryItem[];centralMetadataWritesEnabled?:boolean;centralSecretWritesEnabled?:boolean};
+export type OpenBaoVerification={state:"verified"|"identity_missing"|"identity_invalid"|"configuration_missing"|"configuration_invalid"|"connection_failed";checkedAt:string;expiresAt?:string};
+export type CredentialCatalog={openBaoVerification?:OpenBaoVerification;items:CredentialRecord[];total:number;audit:CredentialAuditEvent[];integrity:"valid";adminEnabled?:boolean;externalProfilesEnabled?:boolean;ownerInventoryEnabled?:boolean;ownerInventoryStatus?:OwnerInventoryStatus;ownerInventoryItems?:OwnerInventoryItem[];centralMetadataWritesEnabled?:boolean;centralSecretWritesEnabled?:boolean};
 export type ExternalProfileReceipt={
  profiles?:Array<{id:string;label:string;state:string}>;
  id?:string;

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-dev.13
+
+- Verifica automaticamente identidade persistida, confiança e leitura autenticada do OpenBao; exibe estado, validade e horário da consulta.
+- Oculta ações de pareamento quando a identidade já está configurada; não cria nem substitui certificados durante a verificação.
+- Permite cadastro rápido dos PATs somente após verificação positiva e escrita disponível.
+
 ## 0.1.0-dev.12
 
 - Corrige a regressão do teste de isolamento para permitir os atalhos de intake dos PATs do Kanban sem habilitar integração automática com MCP/G6.

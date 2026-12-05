@@ -2,7 +2,7 @@ import {afterEach,describe,expect,it} from "vitest";
 import {mkdtemp,mkdir,readFile,stat,writeFile,chmod,rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import path from "node:path";
-import {ensureCentralClientIdentity,configureOpenBaoConnection} from "../server/openbao-identity.mjs";
+import {ensureCentralClientIdentity,configureOpenBaoConnection,inspectCentralClientIdentity} from "../server/openbao-identity.mjs";
 import {execFile as execFileCallback} from "node:child_process";
 import {promisify} from "node:util";
 const execFile=promisify(execFileCallback);
@@ -12,6 +12,14 @@ async function workspace(){const root=await mkdtemp(path.join(tmpdir(),"central-
 afterEach(async()=>{await Promise.all(roots.splice(0).map(root=>rm(root,{recursive:true,force:true})));});
 
 describe("identidade mTLS exclusiva da Central",()=>{
+ it("verifica sem criar ou substituir identidade persistida",async()=>{
+  const root=await workspace();const directory=path.join(root,"openbao-admin");
+  expect(await inspectCentralClientIdentity(directory)).toBeNull();
+  await expect(stat(directory)).rejects.toMatchObject({code:"ENOENT"});
+  const original=await ensureCentralClientIdentity(directory,{allowedRoot:root});
+  expect(await inspectCentralClientIdentity(directory)).toEqual(original);
+  expect(await inspectCentralClientIdentity(directory)).toEqual(original);
+ },30000);
  it("gera certificado clientAuth próprio e mantém a chave privada no volume",async()=>{
   const root=await workspace();const directory=path.join(root,"openbao-admin");
   const identity=await ensureCentralClientIdentity(directory,{allowedRoot:root});

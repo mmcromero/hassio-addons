@@ -18,5 +18,9 @@ describe("pareamento mTLS Central/OpenBao — wiring",()=>{
   expect(api).toContain("configureOpenBaoConnection(serverCertificate");
   expect(ui).toContain("Configurar conexão mTLS");
   expect(ui).toContain("configureOpenBaoConnection(serverField.value)");
+  expect(server).toContain("openBaoVerification:verification");
+  expect(api).toContain("openBaoVerification?:OpenBaoVerification");
+  expect(ui).toContain("Verificar conexão mTLS");
+  expect(ui).toContain('if(state!=="identity_missing"&&state!=="configuration_missing")return panel');
  });
 });
