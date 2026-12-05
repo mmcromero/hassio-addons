@@ -1,30 +1,31 @@
 {
   "source_repository": "mmcromero/central-de-credenciais",
   "source_branch": "desenvolvimento",
-  "source_commit": "e2dcc414059f2437ca1a94e6268cbb1f28c6dffe",
-  "candidate": "0.1.0-dev.19",
-  "export_method": "Git Data API; exact development source; all source blobs and modes verified",
-  "execution_plan": "Plan C — Supervisor ARM64; Plan A Forja blocked by job_archive_retention_limit; Plan B Factory Runner HA 0.1.0-rc.72 read-only; no GitHub Actions",
+  "source_commit": "fa22226ce9e5be0d445f3d2b6e339e55ea63279f",
+  "candidate": "0.1.0-dev.20",
+  "export_method": "Git Data API; exact development source snapshot; incremental source export with file modes preserved",
+  "execution_plan": "Plan C — Supervisor ARM64. Plan A Forja 01 has no admitted recipe for this repository (previous job_archive_retention_limit block); Plan B Home Assistant Factory Runner remains read-only; no GitHub Actions used for publication or installation.",
   "validation": {
-    "status": "BUILD_INSTALL_PASS",
+    "status": "PENDING",
     "architecture": "aarch64",
-    "test_suite": "PASS — Dockerfile npm test completed; 14 test files, 78 tests; metadata-mcp-http 3/3 and openbao-transport 13/13",
-    "build": "PASS — Supervisor ARM64 build completed 2026-12-05 18:25:31 BRT; npm run build and node --check server/index.mjs also passed as part of Dockerfile gate",
-    "runtime": "PASS — app 0.1.0-dev.19 state started; CENTRAL_READY; metadata gates both true; OpenBao inventory HTTP 200, one existing synthetic record",
-    "oauth_tool_trigger": "PASS in integration fixture — anonymous initialize/tools/list; protected tools/call returns _meta[mcp/www_authenticate]; same session succeeds after OAuth PKCE; real ChatGPT UI end-to-end still pending",
-    "openbao": "unchanged; no PAT or secret writes",
-    "mcp_https": "PASS — dedicated Funnel reports MCP_HTTPS_READY"
+    "test_suite": "PENDING — Dockerfile npm test gate",
+    "build": "PENDING — Supervisor ARM64 build",
+    "runtime": "PENDING — installation, startup, health and existing OpenBao inventory check",
+    "mcp_stdio": "PENDING — local STDIO qualification; dedicated OpenAI Tunnel ID and runtime credential not configured",
+    "openbao": "unchanged; no PAT or secret writes"
   },
   "security": {
     "secrets_or_private_keys_added": false,
+    "runtime_tunnel_credential_in_git": false,
     "openbao_runtime_unchanged": true,
-    "metadata_only_mcp": true
+    "metadata_only_mcp": true,
+    "tools": [
+      "credential_prepare",
+      "credential_request_status"
+    ]
   },
   "factory_runner": {
-    "candidate_id": "f3746f12953b40cc178bb505de394335",
-    "plan_sha256": "699be148f74132b7cf9742fa38515b420b1c13158e9229ffe345ebd1a1154002",
     "validation_status": "BLOCKED",
-    "reason": "job_archive_retention_limit",
-    "ha_factory_runner": "0.1.0-rc.72; read-only"
+    "reason": "Forja project/recipe not admitted for this repository; Home Assistant Factory Runner is read-only"
   }
 }

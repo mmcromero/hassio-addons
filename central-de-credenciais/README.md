@@ -23,13 +23,28 @@ O catálogo é a fonte única: registros sem segredo aparecem no cadastro assist
 
 O MCP tem somente `credential_prepare` (cria metadados; idempotente, não sobrescreve) e `credential_request_status` (estado local pelo ID de uma solicitação criada pelo MCP). O proprietário revisa e insere o valor na interface HTTPS. Não há rota MCP de emissão, leitura, gravação, rotação ou distribuição de segredos.
 
-**Autorização ChatGPT (OAuth):** instale o plugin e, em uma conversa com ele habilitado, solicite a preparação de uma credencial. O ChatGPT primeiro descobre as ferramentas e, ao tentar chamar uma ferramenta protegida sem autorização, inicia automaticamente o fluxo OAuth e abre a página **Conectar Central de Credenciais ao ChatGPT** com os parâmetros necessários. Somente quando esse formulário estiver aberto, clique em **Gerar código de conexão** na Central e cole o código no campo **Código de conexão** dessa página. Não abra `/oauth/authorize` diretamente: sem os parâmetros enviados pelo ChatGPT, ela apenas explica como iniciar o fluxo. O código expira em 10 minutos; gere-o somente quando o formulário estiver visível.
+### MCP assistido via OpenAI Secure MCP Tunnel
 
-O listener separado 8100 não abre porta de host. O parâmetro `mcp_public_origin` inicia vazio. Para conectar ChatGPT: configurar uma origem HTTPS dedicada e um proxy TLS confiável que encaminhe exclusivamente para o listener 8100 (nunca para a interface Ingress 8099), preservando Host; informar a origem no parâmetro; conectar o endpoint /mcp no cliente via OAuth code+PKCE e gerar o código de autorização de uso único no painel privado da Central. A revogação é local. Nenhuma chave do OpenBao ou PAT é usada nessa conexão. A configuração do proxy e a autorização real do proprietário precisam ser homologadas; não considerar a conexão ativa só pela instalação do add-on. Outros clientes OAuth precisam de qualificação própria.
+O servidor MCP da Central usa o mesmo padrão operacional do SSH MCP: **OpenAI Secure MCP Tunnel + transporte STDIO**. Não expõe listener HTTP, OAuth próprio, Tailscale Funnel nem porta pública.
 
-### Entrada HTTPS dedicada
+Ferramentas exclusivas:
+- `credential_prepare`: cria somente metadados para revisão e cadastro manual pelo proprietário.
+- `credential_request_status`: consulta o estado local de uma solicitação criada pelo MCP.
 
-Alternativa ao proxy manual: manter `mcp_public_origin` vazio e escolher `mcp_tunnel_mode: funnel` no app. O nó dedicado `central-credenciais-mcp` usa Tailscale userspace e estado persistente privado, sem alterar o nó principal. Autorizar a conexão no painel Ingress privado; o Funnel 443 encaminha apenas para o MCP em 127.0.0.1:8100, nunca a UI ou OpenBao. A opção `prepare` autoriza somente o nó sem publicação, e `disabled` desativa a entrada. Não combinar com origem externa manual. Validar a rota HTTPS externamente e parear o assistente antes de declarar operação.
+Nenhuma ferramenta MCP recebe, grava, revela, lê ou distribui segredos. O segredo continua sendo inserido pelo proprietário na interface HTTPS da Central e persistido exclusivamente no OpenBao.
+
+#### Configuração do túnel
+
+1. Criar um túnel dedicado para a Central no OpenAI Platform. Não reutilizar o Tunnel ID nem a credencial de runtime do SSH MCP.
+2. Manter o modo `qualification` até que o Tunnel ID e a credencial estejam disponíveis.
+3. Depositar a credencial de runtime em `/config/tunnel-api-key`, arquivo regular, proprietário root e permissão `0600` (ou `0400`). O diretório `/config` é montado somente para leitura; o segredo não fica nas opções do Supervisor, no Git, nos logs ou no chat. No startup, o launcher faz uma cópia privada `central:central` em `/data/central/tunnel-api-key`.
+4. Nas opções do aplicativo, informar `mcp_tunnel_id` e mudar `mcp_transport_mode` para `active`.
+5. O cliente `tunnel-client` executa `node /app/server/metadata-mcp-stdio.mjs` por STDIO. A ponte local aceita somente loopback, token efêmero de uso interno e as duas ferramentas declaradas.
+6. No ChatGPT Web, adicionar o servidor MCP personalizado pelo tipo **Túnel**, selecionando o Tunnel ID dedicado. Homologar descoberta, `credential_prepare` e `credential_request_status` com dados sintéticos.
+
+O modo `qualification` não abre túnel nem conexão externa; apenas mantém a Central disponível e registra que o transporte local está pronto. Se a credencial ou o Tunnel ID estiver ausente/inválido, a interface da Central continua funcionando e o estado do MCP informa o impedimento sem interromper o catálogo.
+
+Os campos antigos `mcp_public_origin` e `mcp_tunnel_mode` são legados e não participam do novo transporte STDIO. Não configurar Funnel ou proxy HTTPS para este MCP.
 
 ## Desenvolvimento
 
