@@ -1,27 +1,27 @@
 {
   "source_repository": "mmcromero/portal-governanca",
   "source_branch": "desenvolvimento",
-  "source_commit": "e4bab36fae9c13a0684837075c75a6f8bd9d9507",
-  "candidate": "0.1.0-test.37",
+  "source_commit": "df0959a39f7813e0cb12b601539dfdc865b2ff05",
+  "candidate": "0.1.0-test.38",
   "export_method": "Git Data API; exact addon-openbao package files exported to openbao/; unchanged blobs reused; only openbao/ changed",
   "validation": {
     "status": "PENDING_BUILD_INSTALL",
     "architecture": "aarch64",
     "previous_installed_version": "0.1.0-test.34",
-    "target_version": "0.1.0-test.37",
+    "target_version": "0.1.0-test.38",
     "executor_selection": {
-      "plan_a": "Forja 01 isolation preflight is ready, but the isolated validation request for addon-openbao candidate d48f473b3cd5f07b3b933888df3daf89 returned job_archive_retention_limit; no project code job started.",
+      "plan_a": "Forja 01 isolation preflight is ready, but isolated validation for addon-openbao returned job_archive_retention_limit; no project code job started.",
       "plan_b": "Factory Runner HA 0.1.0-rc.72 is installed/started; logs confirm planning-only, worker read-only and project code execution disabled.",
       "plan_c": "Selected: authorized Home Assistant Supervisor build after exact package export, as the documented contingency. GitHub Actions were not used."
     },
     "supervisor_build": "PENDING — not yet executed.",
     "supervisor_update": "PENDING — not yet executed.",
     "dockerfile_tests": "PENDING — the Supervisor ARM64 build must pass every Dockerfile RUN test gate.",
-    "runtime_state": "OpenBao 0.1.0-test.34 remains installed and started; test.37 is published but not yet built or installed.",
+    "runtime_state": "OpenBao 0.1.0-test.34 remains installed and started; test.38 is published but not yet built or installed.",
     "update_available": null,
-    "observed_at": "2026-12-05T16:45:52.227Z",
+    "observed_at": "2026-12-05T16:53:43.190Z",
     "installed_version": "0.1.0-test.34",
-    "local_image": "45c28620/aarch64-addon-openbao:0.1.0-test.37",
+    "local_image": "45c28620/aarch64-addon-openbao:0.1.0-test.38",
     "image_digest": "not available before Supervisor build",
     "runtime_evidence": [],
     "gates_preserved": {
@@ -31,17 +31,17 @@
       "central_secret_writes_enabled": false,
       "pilot_21_authorized": false
     },
-    "browser_visual_verification": "Pending the owner's one-time unseal action through the normal Home Assistant Ingress after installation; no UI redesign is included in this candidate."
+    "browser_visual_verification": "Pending the owner's one-time unseal action through the normal Home Assistant Ingress after installation; no UI redesign is included."
   },
   "security_review": {
     "baseline_candidate": "0.1.0-test.34",
-    "method": "Focused source review of the test.37 backend unseal change; not an independent security audit.",
+    "method": "Focused source review of the test.37/.38 backend unseal change and test correction; not an independent security audit.",
     "findings": [
       "The /unseal route continues to require an authenticated Home Assistant Ingress principal, same-origin HTTPS and a valid CSRF nonce.",
       "The original recovery file is cryptographically validated by OwnerRecovery before its Shamir share is submitted to OpenBao.",
       "Unseal no longer depends on ExternalProfiles.owns(principal), which belongs to the separate mTLS namespace identity and could reject the owner before processing the recovery file.",
-      "The regression test now returns false from the separate mTLS owner check and verifies that the valid recovery-file unseal route still succeeds.",
-      "The mTLS pairing test now asserts the actual rendered DOM element rather than the JavaScript handler identifier.",
+      "The regression test returns false from the separate mTLS owner check and verifies that a valid recovery-file unseal request still succeeds.",
+      "mTLS UI tests now check the rendered HTML form and button elements rather than JavaScript identifier strings.",
       "Credential intake authorization, mTLS trust, Portal identity, consumer grants, secret-write gates, backup settings and pilot #21 authorization are unchanged."
     ],
     "tests": "PENDING — Supervisor ARM64 Dockerfile test gates."
@@ -110,8 +110,8 @@
     {
       "path": "CHANGELOG.md",
       "source_path": "addon-openbao/CHANGELOG.md",
-      "git_blob_sha": "0351a31ac6695ce16dfdfbaee8f27a93822f3603",
-      "size": 8112
+      "git_blob_sha": "9b3afd42fe1f61ff4d5d8ce13fb977368cd33bca",
+      "size": 8312
     },
     {
       "path": "channel_test.py",
@@ -122,7 +122,7 @@
     {
       "path": "config.yaml",
       "source_path": "addon-openbao/config.yaml",
-      "git_blob_sha": "5c2a9a1c8ecf61fa719e5aa4ecbdae0f8fe3d00e",
+      "git_blob_sha": "22f4f497fa276cf7c1672474cbdb7681aedcb384",
       "size": 949
     },
     {
@@ -260,8 +260,8 @@
     {
       "path": "external_integration_test.py",
       "source_path": "addon-openbao/external_integration_test.py",
-      "git_blob_sha": "2425473c11d708b165d4d2ec7b76a462e617a84b",
-      "size": 34739
+      "git_blob_sha": "60516363fb2cc825a7454f5a5b747829233a2f0c",
+      "size": 34772
     },
     {
       "path": "external_namespace_test.py",
@@ -494,8 +494,8 @@
     {
       "path": "README.md",
       "source_path": "addon-openbao/README.md",
-      "git_blob_sha": "fff1c7ad87f3d075445807c9bcf75a42016f4e01",
-      "size": 10808
+      "git_blob_sha": "e9a262b94a3ccef278137816a0780e806e90816e",
+      "size": 11131
     },
     {
       "path": "requirements.txt",
@@ -710,7 +710,7 @@
     "disposition": "No PASS or installation evidence was confirmed; installed OpenBao remained 0.1.0-test.34. Candidate superseded by test.37 without treating test.36 as PASS."
   },
   "test37": {
-    "status": "PENDING_BUILD_INSTALL",
+    "status": "FAIL_BUILD_NOT_INSTALLED",
     "source_repository": "mmcromero/portal-governanca",
     "source_branch": "desenvolvimento",
     "source_commit": "e4bab36fae9c13a0684837075c75a6f8bd9d9507",
@@ -718,12 +718,36 @@
     "distribution_branch": "main",
     "candidate": "0.1.0-test.37",
     "architecture": "aarch64",
+    "supervisor_build": "FAIL — Supervisor ARM64 Dockerfile tests stopped in external_integration_test.py: test_central_identity_pairing_does_not_unseal_or_bootstrap_pilot; the assertion searched for the JavaScript identifier 'central-identity-form' rather than the rendered form element.",
+    "supervisor_update": "NOT INSTALLED — build failed; 0.1.0-test.34 remains installed and started.",
+    "dockerfile_tests": "FAIL — Dockerfile RUN gate stopped during external_integration_test.py; no installation was attempted.",
+    "installed_version": "0.1.0-test.34",
+    "runtime_state": "0.1.0-test.34 remains started; test.37 not installed.",
+    "scope": "Backend-only unseal authorization correction plus test.36 mTLS DOM assertion correction.",
+    "gates_preserved": {
+      "credential_qa_prepare": false,
+      "backup_schedule_enabled": false,
+      "central_metadata_writes_enabled": false,
+      "central_secret_writes_enabled": false,
+      "pilot_21_authorized": false
+    },
+    "disposition": "Test-only regression; fixed in source commit df0959a and candidate test.38. The backend unseal change itself remains in the candidate."
+  },
+  "test38": {
+    "status": "PENDING_BUILD_INSTALL",
+    "source_repository": "mmcromero/portal-governanca",
+    "source_branch": "desenvolvimento",
+    "source_commit": "df0959a39f7813e0cb12b601539dfdc865b2ff05",
+    "distribution_repository": "mmcromero/hassio-addons",
+    "distribution_branch": "main",
+    "candidate": "0.1.0-test.38",
+    "architecture": "aarch64",
     "supervisor_build": "PENDING",
     "supervisor_update": "PENDING",
     "dockerfile_tests": "PENDING",
     "installed_version": "0.1.0-test.34",
-    "runtime_state": "test.34 remains started; test.37 not yet built or installed",
-    "scope": "Backend-only unseal authorization correction plus test.36 mTLS DOM assertion correction.",
+    "runtime_state": "test.34 remains started; test.38 not yet built or installed",
+    "scope": "Backend-only unseal authorization correction from test.37 plus correction of mTLS test assertions to inspect rendered HTML elements.",
     "gates_preserved": {
       "credential_qa_prepare": false,
       "backup_schedule_enabled": false,

@@ -1,3 +1,6 @@
+# 0.1.0-test.38
+- Corrige as asserções do teste mTLS para verificar a presença/ausência do formulário HTML real, sem confundir o identificador usado pelo JavaScript com um elemento renderizado.
+
 # 0.1.0-test.37
 - Desacopla o desbloqueio do namespace mTLS: mantém autenticação administrativa Ingress, origem same-origin, CSRF e prova criptográfica pelo arquivo de recuperação, sem exigir que o principal da sessão coincida com o proprietário do namespace.
 - Corrige a regressão do teste de pareamento para verificar a presença do elemento HTML real, e não apenas a referência JavaScript ao botão.
