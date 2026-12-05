@@ -1,0 +1,22 @@
+name: "Fábrica de Ideias - Central de Credenciais"
+version: "0.1.0-rc.1"
+slug: central_de_credenciais
+description: "Inventário independente, integrado ao OpenBao existente"
+url: "https://github.com/mmcromero/central-de-credenciais"
+arch:
+  - aarch64
+startup: application
+boot: auto
+init: false
+stage: experimental
+ingress: true
+ingress_port: 8099
+panel_admin: true
+panel_title: "Fábrica de Ideias - Central de Credenciais"
+panel_icon: "mdi:key-chain"
+options:
+  metadata_writes_enabled: false
+  secret_writes_enabled: false
+schema:
+  metadata_writes_enabled: bool
+  secret_writes_enabled: bool

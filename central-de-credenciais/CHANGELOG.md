@@ -1,0 +1,24 @@
+# Changelog
+
+## 0.1.0-dev.7
+
+- Gera identidade mTLS exclusiva da Central no volume persistente do add-on.
+- Mantém a chave privada local e disponibiliza somente o certificado público e fingerprint para pareamento owner-only com o OpenBao.
+- Inclui validação de integridade, uso de cliente, validade, correspondência entre chave/certificado e testes automatizados.
+
+
+## 0.1.0-dev.6
+
+- Corrige o escopo do diagnóstico de disponibilidade do OpenBao na tela do catálogo.
+- Garante que o gate local de escrita de segredos também seja aplicado na interface e impede reenvio quando o estado permanece não confirmado.
+
+
+## 0.1.0-dev.5
+
+- Primeira extração para repositório independente e add-on ARM64.
+- Catálogo genérico e API próprias, com UI direta e rota `/embedded/` para incorporação futura pelo Portal.
+- Gates separados para escrita de metadados e segredos, ambos fechados por padrão.
+- Importador de catálogo com validação de metadados e cadeia de auditoria, preservando IDs e recusando sobrescrita divergente.
+- Reconciliação do estado OpenBao preserva registros previamente confirmados quando a leitura remota fica indisponível; bloqueia reenvio em estado não confirmado.
+- Integração mTLS dedicada da Central e incorporação efetiva pelo Portal ainda pendentes.
+- Nenhum segredo ou certificado privado incluído.

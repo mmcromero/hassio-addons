@@ -1,0 +1,30 @@
+{
+  "name": "@mmcromero/central-de-credenciais",
+  "version": "0.1.0-dev.7",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "start": "node server/index.mjs",
+    "test": "vitest run",
+    "build": "npm run build:design-system && npm run build:app",
+    "build:design-system": "npm run build --prefix vendor/design-system/packages/tokens && npm run build --prefix vendor/design-system/packages/components",
+    "build:app": "tsc --noEmit && vite build",
+    "import:catalog": "node scripts/import-catalog.mjs"
+  },
+  "dependencies": {
+    "@mmcromero/ds-components": "file:vendor/design-system/packages/components",
+    "@mmcromero/ds-tokens": "file:vendor/design-system/packages/tokens",
+    "dotenv": "^16.4.7"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "cross-env": "^7.0.3",
+    "typescript": "^5.7.2",
+    "vite": "^5.4.21",
+    "vitest": "^2.1.8",
+    "happy-dom": "^21.0.4"
+  }
+}

@@ -1,0 +1,7 @@
+.central-header{position:sticky;top:0;z-index:10;background:#10233f;color:white;padding:.65rem 1rem}.central-header h1{font-size:1.1rem;margin:0}.central-main{max-width:90rem;margin:auto;padding:clamp(.75rem,2vw,1.5rem)}body[data-portal-embedded="1"] .central-header{display:none}.central-main button:disabled{opacity:.55;cursor:not-allowed}@media(max-width:600px){.central-main{padding:.7rem}}
+
+.credential-identity-panel{border:1px solid var(--line);border-radius:.75rem;background:white;padding:1rem;margin:1rem 0 1.5rem;display:grid;gap:.7rem}
+.credential-identity-panel h2{margin:.1rem 0;font-size:1.1rem}
+.credential-identity-panel p{margin:.25rem 0;color:var(--muted);line-height:1.5}
+.credential-identity-panel label{display:grid;gap:.4rem;font-weight:650;font-size:.85rem}
+.credential-identity-panel textarea{width:100%;min-height:9rem;border:1px solid var(--line);border-radius:.5rem;padding:.65rem;font: .75rem ui-monospace,monospace;overflow-wrap:anywhere;white-space:pre;resize:vertical}

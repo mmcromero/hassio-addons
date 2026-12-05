@@ -1,0 +1,105 @@
+import {createServer} from "node:http";
+import {readFile} from "node:fs/promises";
+import {fileURLToPath} from "node:url";
+import path from "node:path";
+import {createCredentialCatalog} from "./credential-catalog.mjs";
+import {configureExternalProfileAdmin,ownerPrincipal} from "./external-profile-admin.mjs";
+import {getIngressBasePath,isIngressPeer,isLoopbackPeer,stripIngressPath} from "./ingress.mjs";
+import {storeOwnerCredential} from "./credential-inventory.mjs";
+import {readOwnerInventory,inventoryDiagnostic,reconcileVaultState} from "./inventory-read.mjs";
+import {resolveWritePolicy} from "./write-policy.mjs";
+import {ensureCentralClientIdentity} from "./openbao-identity.mjs";
+
+const dist=fileURLToPath(new URL("../dist/",import.meta.url));
+const catalog=createCredentialCatalog({filePath:process.env.CENTRAL_CATALOG_PATH||"/data/central/credential-catalog.json"});
+const {metadataWritesEnabled,secretWritesEnabled}=resolveWritePolicy(process.env);
+const report=record=>console.log("[central-credentials] "+JSON.stringify(record));
+let admin=null;
+try{admin=await configureExternalProfileAdmin(process.env.CENTRAL_OPENBAO_ADMIN_DIRECTORY);}catch{report({stage:"admin_configuration",code:"OPENBAO_ADMIN_CONFIGURATION_INVALID"});}
+const allowedWrites=new Set(["/api/v1/credentials","/api/v1/credentials/status","/api/v1/credentials/store","/api/v1/openbao/identity"]);
+const headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"};
+function json(res,status,body){res.writeHead(status,{...headers,"Content-Type":"application/json; charset=utf-8"});res.end(JSON.stringify(body));}
+function error(res,status,code,message="Operação não confirmada.",stage){json(res,status,{error:{code,message,...(stage?{stage}:{})}});}
+function fail(status,code){throw Object.assign(new Error(code),{status,code});}
+async function readJson(req,max=20000){
+ if(!/^application\/json(?:;|$)/i.test(req.headers["content-type"]||""))fail(415,"INVALID_CONTENT_TYPE");
+ const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>max)fail(413,"REQUEST_TOO_LARGE");chunks.push(chunk);}
+ try{return JSON.parse(Buffer.concat(chunks).toString("utf8"));}catch{fail(400,"INVALID_JSON");}
+}
+let queue=Promise.resolve();
+function serialize(fn){const next=queue.then(fn);queue=next.catch(()=>{});return next;}
+function safeCode(value,fallback){return typeof value==="string"&&/^[A-Z][A-Z0-9_]{1,63}$/.test(value)?value:fallback;}
+async function metadataOnly(body){
+ if(!body||typeof body!=="object"||Array.isArray(body))fail(400,"INVALID_CREDENTIAL");
+ const old=body.id?(await catalog.list()).items.find(row=>row.id===body.id):null;
+ if(body.id&&!old)fail(404,"CREDENTIAL_NOT_FOUND");
+ const input={...body,vaultItemId:old?.vaultItemId||"",vaultItemName:old?.vaultItemName||"",vaultState:old?.vaultState||"not_stored",vaultVersion:old?.vaultVersion||0};
+ return catalog.save(input);
+}
+async function staticFile(res,pathname,embedded,method){
+ let name;try{name=decodeURIComponent(pathname);}catch{return error(res,400,"INVALID_PATH");}
+ if(name==="/")name="/index.html";
+ if(name!=="/index.html"&&!/^\/assets\/[a-zA-Z0-9._-]+$/.test(name))return error(res,404,"NOT_FOUND");
+ const file=path.resolve(dist,"."+name);if(!file.startsWith(path.resolve(dist)+path.sep))return error(res,404,"NOT_FOUND");
+ let data;try{data=await readFile(file);}catch{return error(res,404,"NOT_FOUND");}
+ if(name==="/index.html"&&embedded)data=Buffer.from(data.toString("utf8").replace("<body>","<body data-portal-embedded=\"1\">"));
+ const types={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".svg":"image/svg+xml",".woff2":"font/woff2",".png":"image/png",".ico":"image/x-icon"};
+ res.writeHead(200,{...headers,"Content-Type":types[path.extname(name)]||"application/octet-stream"});res.end(method==="HEAD"?undefined:data);
+}
+createServer(async(req,res)=>{
+ let body=null;
+ try{
+  const url=new URL(req.url,"http://localhost"),peer=req.socket.remoteAddress;
+  if(url.pathname==="/healthz"&&req.method==="GET"&&isLoopbackPeer(peer))return json(res,200,{service:"central-de-credenciais",ready:true});
+  const base=getIngressBasePath(req.headers["x-ingress-path"]);
+  if(!base||!isIngressPeer(peer))return error(res,403,"INGRESS_REQUIRED");
+  let pathname=stripIngressPath(url.pathname,base);
+  if(pathname===null)return error(res,404,"NOT_FOUND");
+  const principal=ownerPrincipal(req,true,{allowMissingOrigin:req.method==="GET"||req.method==="HEAD"});
+  if(!principal){report({stage:"owner_session",code:"ADMIN_FORBIDDEN",principalHeaderPresent:Boolean(req.headers["x-remote-user-id"]),originPresent:Boolean(req.headers.origin)});return error(res,403,"ADMIN_FORBIDDEN","Sessão administrativa não autorizada.","owner_session");}
+  if(url.pathname===base||pathname==="/embedded"){res.writeHead(308,{...headers,Location:url.pathname+"/"});return res.end();}
+  if(pathname==="/embedded/health"&&req.method==="GET")return json(res,200,{service:"central-de-credenciais",contract:"1.0",mode:"embedded",ready:true});
+  const embedded=pathname.startsWith("/embedded/");
+  if(embedded)pathname=pathname.slice("/embedded".length);
+  if(pathname==="/api/v1/openbao/identity"&&req.method==="POST"){
+   const directory=process.env.CENTRAL_OPENBAO_ADMIN_DIRECTORY;
+   if(!directory)return error(res,503,"OPENBAO_IDENTITY_DIRECTORY_UNAVAILABLE","A identidade mTLS não está configurada.","openbao_identity");
+   const identity=await ensureCentralClientIdentity(directory);
+   return json(res,200,{identity});
+  }
+  if(pathname==="/api/v1/credentials"&&req.method==="GET"){
+   const projectId=url.searchParams.get("project")||null;
+   if(projectId&&!/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/.test(projectId))return error(res,400,"INVALID_PROJECT_FILTER");
+   const live=await readOwnerInventory(admin,principal,report);
+   const listed=await catalog.list({projectId});
+   const items=listed.items.map(item=>{const row=live.items.find(r=>r.id===item.vaultItemId);return {...item,vaultState:reconcileVaultState(item.vaultState,row?.state)};});
+   const status={...live.status,write_enabled:secretWritesEnabled&&live.status.write_enabled};
+   if(!secretWritesEnabled&&status.state==="ready")status.state="blocked";
+   return json(res,200,{...listed,items,centralMetadataWritesEnabled:metadataWritesEnabled,centralSecretWritesEnabled:secretWritesEnabled,ownerInventoryStatus:status,ownerInventoryItems:live.items,ownerInventoryEnabled:status.write_enabled});
+  }
+  if(pathname.startsWith("/api/")){
+   if(req.method!=="POST"||!allowedWrites.has(pathname))return error(res,404,"ROUTE_NOT_ALLOWED");
+   body=await readJson(req);
+   return await serialize(async()=>{
+    if(pathname==="/api/v1/credentials/store"){
+     if(!secretWritesEnabled)return error(res,503,"SECRET_WRITES_DISABLED","A gravação de segredos ainda não foi liberada.","secret_write_gate");
+     if(!body||Object.keys(body).sort().join(",")!=="input,secret")return error(res,400,"CREDENTIAL_STORE_REQUEST_INVALID");
+     const result=await storeOwnerCredential({catalog,externalProfileAdmin:admin,principal,input:body.input,secret:body.secret});return json(res,result.action==="created"?201:200,result);
+    }
+    if(!metadataWritesEnabled)return error(res,503,"METADATA_WRITES_DISABLED","As alterações no catálogo estão pausadas durante a migração.","metadata_write_gate");
+    if(pathname==="/api/v1/credentials/status")return json(res,200,await catalog.setStatus(body?.id,body?.status));
+    const result=await metadataOnly(body);return json(res,result.action==="created"?201:200,result);
+   });
+  }
+  if(req.method!=="GET"&&req.method!=="HEAD")return error(res,405,"METHOD_NOT_ALLOWED");
+  return await staticFile(res,pathname,embedded,req.method);
+ }catch(e){
+  const status=Number.isInteger(e?.status)&&e.status>=400&&e.status<=599?e.status:503;
+  const code=safeCode(e?.code,inventoryDiagnostic(e));
+  const stage=typeof e?.stage==="string"&&/^[a-z_]{1,64}$/.test(e.stage)?e.stage:"request";
+  report({stage,code,status});
+  if(!res.headersSent)error(res,status,code,"Operação não confirmada. Consulte o estado antes de repetir.",stage);else res.end();
+ }finally{
+  if(body&&typeof body==="object"){if(Object.hasOwn(body,"secret"))body.secret="";if(Object.hasOwn(body,"value"))body.value="";}
+ }
+}).listen(Number(process.env.PORT||8099),"0.0.0.0",()=>report({stage:"startup",code:"CENTRAL_READY",metadataWritesEnabled,secretWritesEnabled}));

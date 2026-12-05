@@ -1,0 +1,49 @@
+export type Project={id:string;name:string;domain:string;summary:string;repositories:unknown[]};
+async function apiRequest<T>(url:string,init?:RequestInit):Promise<T>{
+ const headers:Record<string,string>={Accept:"application/json"};
+ if(init?.body)headers["Content-Type"]="application/json";
+ const response=await fetch(new URL(url,document.baseURI),{...init,headers,cache:"no-store"});
+ const data=await response.json();
+ if(!response.ok)throw Object.assign(new Error(data.error?.message||"HTTP "+response.status),{code:data.error?.code,status:response.status,stage:data.error?.stage});
+ return data as T;
+}
+export type CredentialType="password"|"api_token"|"api_key"|"ssh_key"|"certificate"|"license"|"database"|"totp"|"other";
+export type CredentialStatus="active"|"rotating"|"compromised"|"revoked"|"unknown";
+export type CredentialRecord={
+ id:string;name:string;type:CredentialType;credentialFormat:string;provider:string;service:string;purpose:string;account:string;scope:string;
+ projectIds:string[];consumers:string[];environment:string;configLocation:string;vaultItemName:string;vaultItemId:string;
+ vaultState:"not_stored"|"pending"|"stored"|"unconfirmed";vaultVersion:number;
+ expiresAt:string;status:CredentialStatus;responsible:string;rotationMethod:string;revokeUrl:string;notes:string;
+ createdAt:string;updatedAt:string;
+};
+export type CredentialInput=Omit<CredentialRecord,"createdAt"|"updatedAt"|"vaultState"|"vaultVersion">;
+export type CredentialAuditEvent={id:string;credentialId:string;action:string;at:string;actor:string;previousHash:string;itemHash:string;hash:string};
+export type OwnerInventoryStatus={state:"ready"|"blocked"|"unavailable"|"disabled";write_enabled:boolean;risk_state?:string;code?:string;stage?:string;remoteStatus?:number};
+export type OwnerInventoryItem={id:string;credential:string;label:string;state:string};
+export type CredentialCatalog={items:CredentialRecord[];total:number;audit:CredentialAuditEvent[];integrity:"valid";adminEnabled?:boolean;externalProfilesEnabled?:boolean;ownerInventoryEnabled?:boolean;ownerInventoryStatus?:OwnerInventoryStatus;ownerInventoryItems?:OwnerInventoryItem[];centralMetadataWritesEnabled?:boolean;centralSecretWritesEnabled?:boolean};
+export type ExternalProfileReceipt={
+ profiles?:Array<{id:string;label:string;state:string}>;
+ id?:string;
+ state?:string;
+};
+export function applyExternalProfileOperation(input:Record<string,unknown>):Promise<ExternalProfileReceipt>{
+ return apiRequest("api/v1/credentials/external-profiles",{method:"POST",body:JSON.stringify(input)});
+}
+export function getCredentialCatalog(projectId?:string):Promise<CredentialCatalog>{
+ return apiRequest<CredentialCatalog>("api/v1/credentials"+(projectId?"?project="+encodeURIComponent(projectId):""));
+}
+export function storeCredential(input:CredentialInput,secret:string):Promise<{item:CredentialRecord;action:"created"|"updated";vault:{state:"stored";version:1}}>{
+ return apiRequest("api/v1/credentials/store",{method:"POST",body:JSON.stringify({input,secret})});
+}
+export function saveCredential(input:CredentialInput):Promise<{item:CredentialRecord;action:"created"|"updated"}>{
+ return apiRequest<{item:CredentialRecord;action:"created"|"updated"}>("api/v1/credentials",{method:"POST",body:JSON.stringify(input)});
+}
+export function setCredentialStatus(id:string,status:CredentialStatus):Promise<{item:CredentialRecord}>{
+ return apiRequest<{item:CredentialRecord}>("api/v1/credentials/status",{method:"POST",body:JSON.stringify({id,status})});
+}
+
+
+export type OpenBaoClientIdentity={certificate:string;fingerprint:string;subject:string;expiresAt:string};
+export function createOpenBaoClientIdentity():Promise<{identity:OpenBaoClientIdentity}>{
+ return apiRequest("api/v1/openbao/identity",{method:"POST",body:"{}"});
+}
