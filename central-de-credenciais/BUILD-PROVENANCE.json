@@ -14,7 +14,20 @@
     "docker_linux_arm64": "PASS",
     "node_check_server_index": "PASS",
     "rc_delta": "Only version metadata and documentation changed after the validated development commit.",
-    "supervisor_runtime": "PENDING — candidate not yet installed."
+    "supervisor_runtime": "PENDING — candidate not yet installed.",
+    "supervisor_install": "PASS",
+    "installed_version": "0.1.0-rc.1",
+    "runtime_state": "started",
+    "update_available": false,
+    "observed_at": "2026-12-04T22:01:29-03:00",
+    "startup_log": "CENTRAL_READY",
+    "write_gates": {
+      "metadata_writes_enabled": false,
+      "secret_writes_enabled": false
+    },
+    "mTLS_pairing": "PENDING — Central identity not yet generated or registered with OpenBao; server certificate not yet pinned.",
+    "catalog_migration": "NOT PERFORMED",
+    "real_credentials": "NOT USED"
   },
   "security_review": {
     "method": "Focused implementer review; not an independent security audit.",
