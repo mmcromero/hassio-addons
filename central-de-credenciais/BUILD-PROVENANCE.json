@@ -6,10 +6,16 @@
   "export_method": "Git Data API; exact source file contents; only central-de-credenciais/ changed",
   "execution_plan": "Plan C — Home Assistant Supervisor ARM64 build",
   "validation": {
-    "status": "PENDING_SUPERVISOR_BUILD",
-    "tests": "PENDING — Dockerfile runs npm test, npm run build and node --check server/index.mjs",
+    "status": "PASS_BUILD_INSTALL",
     "architecture": "aarch64",
-    "image_prebuilt": false
+    "image_prebuilt": false,
+    "supervisor_build": "PASS — Supervisor log: Build 45c28620/aarch64-addon-central_de_credenciais:0.1.0-dev.10 done",
+    "dockerfile_gates": "PASS — build completed; Dockerfile RUN npm test && npm run build && node --check server/index.mjs is a required build layer",
+    "installed_version": "0.1.0-dev.10",
+    "runtime_state": "started",
+    "update_available": false,
+    "observed_at": "2026-12-05T00:05:02-03:00",
+    "ingress_homologation": "PENDING — must be opened through the official Home Assistant app button; direct app API requests are blocked by the Ingress-required guard"
   },
   "gates": {
     "metadata_writes_enabled": false,
