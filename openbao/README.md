@@ -1,5 +1,5 @@
 # Fábrica de Ideias - OpenBao
-**Candidata:** 0.1.0-test.29. Backend de segredos técnicos para o Portal, executado em Raspberry Pi / Home Assistant ARM64. Sem portas publicadas, acesso Supervisor, Docker API ou volumes compartilhados. O serviço persistente usa TLS local; bootstrap e unseal permanecem operações administrativas explícitas.
+**Candidata:** 0.1.0-test.31. Backend de segredos técnicos para o Portal, executado em Raspberry Pi / Home Assistant ARM64. Sem portas publicadas, acesso Supervisor, Docker API ou volumes compartilhados. O serviço persistente usa TLS local; bootstrap e unseal permanecem operações administrativas explícitas.
 
 ## Intake manual owner-only (Issue #19)
 
@@ -9,7 +9,10 @@
 - Não é criada identidade consumidora nem mecanismo de distribuição automática pelo intake manual.
 - O intake exige namespace preparado e OpenBao inicializado/deslacrado. O `DirectRiskGate` permanece aplicado às operações de consumidores/grants, mas não bloqueia o cadastro manual do proprietário.
 - A preparação única da administração owner-only usa `OwnerAdminPreflight`: aceita `SWAP_DETECTED` somente com amostra atual e incidente registrado. O `OwnerPilotGate` do piloto #21 e o `DirectRiskGate` dos consumidores continuam estritos.
-- O intake owner-only compartilha o listener mTLS administrativo já ativo (18447), pela rota `/v1/external-profiles`; não exige segunda porta, diretório de certificados ou cerimônia independente. O fingerprint do cliente Portal continua fixado e o principal precisa corresponder ao proprietário registrado no namespace.
+- O intake owner-only compartilha o listener mTLS administrativo já ativo (18447), pela rota `/v1/external-profiles`; não exige segunda porta.
+- O Portal mantém seu certificado e fingerprint atuais. A Central de Credenciais usa identidade mTLS própria, gerada e guardada no volume da Central; somente o certificado público é cadastrado no painel owner-only do OpenBao.
+- A confiança adicional é recarregada no mesmo listener. A identidade Central pode executar apenas `inventory_list`, `inventory_register` e `inventory_store`; grants, credenciais e administração de perfis de consumidores continuam restritos ao Portal.
+- O pareamento também exige que a Central fixe o certificado público do servidor OpenBao e valide o hostname interno. Nenhuma chave privada é copiada entre add-ons.
 - O monitor de memória/swap continua ativo. Swap detectado é aviso de risco residual aceito pelo proprietário para o cadastro manual; não é apresentado como proteção inexistente nem como bloqueio absoluto.
 - Valores multilinha (como chaves privadas PEM), root token e material de recuperação do próprio OpenBao não fazem parte desta primeira entrega.
 

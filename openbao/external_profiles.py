@@ -8,6 +8,7 @@ import re
 import secrets
 import stat
 import subprocess
+import ssl
 import time
 from contextlib import contextmanager
 from pathlib import Path
@@ -78,14 +79,29 @@ def namespace_ready(path, key):
 class ExternalProfileAdmin:
     """Owner operations reachable only by a dedicated Portal service identity."""
 
-    def __init__(self, profiles, fingerprint):
+    def __init__(self, profiles, fingerprint, *, additional_certificate=None):
         require(isinstance(fingerprint, str) and PIN.fullmatch(fingerprint))
         self.profiles = profiles
         self.fingerprint = fingerprint
+        self.additional_certificate = Path(additional_certificate) if additional_certificate is not None else None
         self._inventory_ready_logged = False
 
+    def allows(self, fingerprint):
+        if fingerprint == self.fingerprint:
+            return True
+        if self.additional_certificate is None:
+            return False
+        try:
+            certificate = private_read(self.additional_certificate, 8192).decode("ascii")
+            return hashlib.sha256(ssl.PEM_cert_to_DER_cert(certificate)).hexdigest() == fingerprint
+        except (OSError, ValueError, UnicodeError):
+            return False
+
     def execute(self, fingerprint, request):
-        require(fingerprint == self.fingerprint and isinstance(request, dict))
+        require(self.allows(fingerprint) and isinstance(request, dict))
+        operation = request.get("operation")
+        if fingerprint != self.fingerprint:
+            require(operation in ("inventory_list", "inventory_register", "inventory_store"))
         principal = request.get("principal")
         require(isinstance(principal, str) and PROFILE.fullmatch(principal) and self.profiles.owns(principal))
         operation = request.get("operation")

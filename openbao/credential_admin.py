@@ -2,9 +2,12 @@
 
 import hashlib
 import json
+import os
 import socket
 import ssl
+import stat
 import time
+from pathlib import Path
 from threading import Lock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -210,7 +213,7 @@ class CredentialAdmin:
                 "credential_id": receipt["credential_id"] if receipt else None}
 
 
-def create_server(address, context, admin, *, external=None, profile_admin=None):
+def create_server(address, context, admin, *, external=None, profile_admin=None, extra_client_ca_file=None):
     check(context.verify_mode == ssl.CERT_REQUIRED)
     check(not (external is not None and (admin is not None or profile_admin is not None)))
     check(any(value is not None for value in (admin, external, profile_admin)))
@@ -248,7 +251,7 @@ def create_server(address, context, admin, *, external=None, profile_admin=None)
                 return 403, {"error": "ADMIN_FORBIDDEN"}
             fingerprint = hashlib.sha256(self.connection.getpeercert(binary_form=True)).hexdigest()
             if self.path == "/v1/external-profiles":
-                if profile_admin is None or fingerprint != profile_admin.fingerprint:
+                if profile_admin is None or not profile_admin.allows(fingerprint):
                     return 403, {"error": "ADMIN_FORBIDDEN"}
             elif external is None:
                 if admin is None or fingerprint not in admin.access:
@@ -277,13 +280,29 @@ def create_server(address, context, admin, *, external=None, profile_admin=None)
             except Exception:
                 return 503, {"error": "ADMIN_UNAVAILABLE_RECONCILE"}
 
+    extra_path = Path(extra_client_ca_file) if extra_client_ca_file is not None else None
+    loaded_extra = None
+
     class Server(ThreadingHTTPServer):
         def get_request(self):
+            nonlocal loaded_extra
             stream, peer = super().get_request()
             stream.settimeout(5)
             try:
+                if extra_path is not None:
+                    try:
+                        info = extra_path.lstat()
+                    except FileNotFoundError:
+                        info = None
+                    if info is not None:
+                        check(stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid()
+                              and info.st_mode & 0o077 == 0 and 0 < info.st_size <= 8192)
+                        stamp = (info.st_ino, info.st_mtime_ns, info.st_size)
+                        if stamp != loaded_extra:
+                            context.load_verify_locations(cafile=str(extra_path))
+                            loaded_extra = stamp
                 return context.wrap_socket(stream, server_side=True), peer
-            except (ssl.SSLError, socket.timeout, OSError):
+            except (ssl.SSLError, socket.timeout, OSError, ValueError):
                 stream.close()
                 raise
 

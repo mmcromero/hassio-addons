@@ -198,7 +198,7 @@ def run(directory, bao_port=8200):
             client, profiles_directory,
             gate=DirectRiskGate(directory.parent, profiles_directory).allowed,
         )
-        profile_admin = ExternalProfileAdmin(profiles, settings["portal_fingerprint"])
+        profile_admin = ExternalProfileAdmin(profiles, settings["portal_fingerprint"], additional_certificate=directory / "central-client.pem")
         print("EXTERNAL_NAMESPACE=" + ("READY" if profiles.ready() else "WAITING_OWNER"), flush=True)
     except FileNotFoundError:
         pass
@@ -207,7 +207,7 @@ def run(directory, bao_port=8200):
     tls = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH, cafile=directory / "portal-ca.pem")
     tls.load_cert_chain(directory / "server.pem", directory / "server-key.pem")
     tls.verify_mode = ssl.CERT_REQUIRED
-    with create_server((settings["bind"], settings["port"]), tls, admin, profile_admin=profile_admin) as server:
+    with create_server((settings["bind"], settings["port"]), tls, admin, profile_admin=profile_admin, extra_client_ca_file=directory / "central-client.pem") as server:
         worker = threading.Thread(target=server.serve_forever)
         stopped = threading.Event()
         for sig in (signal.SIGTERM, signal.SIGINT):

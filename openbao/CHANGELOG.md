@@ -1,4 +1,9 @@
-# 0.1.0-test.30
+# 0.1.0-test.31
+- Adiciona identidade mTLS própria da Central de Credenciais ao mesmo listener administrativo (18447), sem copiar a chave privada do Portal.
+- O painel owner-only aceita somente o certificado público da Central, valida CN, clientAuth, validade, fingerprint e grava confiança aditiva no volume privado.
+- A rota owner-inventory aceita Portal e Central; a Central fica limitada a inventory_list/register/store. Grants, credenciais e operações de perfis de consumidores continuam restritos ao fingerprint do Portal.
+- O listener recarrega a confiança adicional sem trocar o certificado, fingerprint ou listener existentes. Inclui testes de pareamento, confiança dinâmica e isolamento de rotas.
+
 - Integra o intake owner-only à conexão mTLS administrativa já existente do Portal; remove a dependência de uma segunda porta e de uma segunda configuração de certificados.
 - Acrescenta teste integrado real para as rotas administrativas e o inventário owner-only no mesmo listener, incluindo gravação sintética KV v2 e proteção contra repetição.
 

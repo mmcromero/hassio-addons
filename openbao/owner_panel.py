@@ -18,6 +18,7 @@ from owner_admin_preflight import OwnerAdminPreflight
 from provision import check
 from runtime import Client, Failure
 from external_intake import render as render_external, SCRIPT as EXTERNAL_SCRIPT
+from central_identity import register_central_client_certificate, render_central_identity_panel
 from external_profiles import ExternalProfiles
 from direct_risk_gate import DirectRiskGate
 
@@ -72,6 +73,33 @@ PROFILE_FORM = '''<form id="external-registration" autocomplete="off">
 <button type="submit" disabled>Preparar perfil</button>
 </form>'''
 
+CENTRAL_IDENTITY_SCRIPT = '''
+const centralForm=document.getElementById("central-identity-form");
+if(centralForm && window.isSecureContext && location.protocol==="https:" && csrf){
+ const button=centralForm.querySelector("button");
+ button.disabled=false;
+ centralForm.addEventListener("submit",async event=>{
+  event.preventDefault();
+  const certificate=String(new FormData(centralForm).get("certificate")||"");
+  button.disabled=true;
+  try{
+   const response=await fetch(base+"/central-identity",{method:"POST",credentials:"same-origin",
+    redirect:"error",cache:"no-store",headers:{"Content-Type":"application/json","X-Owner-CSRF":csrf},
+    body:JSON.stringify({certificate})});
+   out.textContent=response.ok?"Certificado público da Central registrado. Consulte o estado atualizado.":
+    "Não foi possível registrar a identidade. Consulte o estado antes de repetir.";
+  }catch{out.textContent="Conexão interrompida. Consulte o estado atualizado.";}
+  finally{button.disabled=false;}
+ });
+ const copyServer=document.getElementById("copy-openbao-server-cert");
+ if(copyServer)copyServer.addEventListener("click",async()=>{
+  const field=document.getElementById("openbao-server-certificate");
+  try{await navigator.clipboard.writeText(field.value);out.textContent="Certificado público do OpenBao copiado.";}
+  catch{field.focus();field.select();out.textContent="Selecione e copie o certificado público do OpenBao.";}
+ });
+}
+'''
+
 PROFILE_SCRIPT = '''
 if (window.isSecureContext && location.protocol === "https:" && csrf) {
  const registration = document.getElementById("external-registration");
@@ -105,7 +133,7 @@ if (window.isSecureContext && location.protocol === "https:" && csrf) {
 
 
 def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0.0.0.0", 8099),
-                intake=None, profile_admin=None, ceremony=None):
+                intake=None, profile_admin=None, ceremony=None, credential_admin_directory=None):
     nonces = {}
     lock = threading.Lock()
     external = profile_admin if profile_admin is not None else intake
@@ -133,7 +161,7 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
             url = urlsplit(self.path)
             check(not url.query and not url.fragment)
             path = url.path[len(base):] if url.path.startswith(base + "/") else url.path
-            routes = ("/", "/generate", "/regenerate", "/confirm", "/activate", "/authorize", "/external-intake", "/external-admin")
+            routes = ("/", "/generate", "/regenerate", "/confirm", "/activate", "/authorize", "/external-intake", "/external-admin", "/central-identity")
             check(path in routes or (path == "/prepare-external-administration" and ceremony is not None
                                      and not ceremony.profiles.ready()))
             return base, path
@@ -271,6 +299,8 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                     forms.append(render_external(external, base, csrf, administrative=owner))
                     if owner:
                         forms.append(PROFILE_FORM)
+                        if credential_admin_directory is not None:
+                            forms.append(render_central_identity_panel(credential_admin_directory))
                 except (OSError, ValueError):
                     forms.append("<p>Credenciais externas indisponíveis. Consulte o estado atualizado.</p>")
             script = """
@@ -304,6 +334,8 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                 script += EXTERNAL_SCRIPT
                 if owner:
                     script += PROFILE_SCRIPT
+                    if credential_admin_directory is not None:
+                        script += CENTRAL_IDENTITY_SCRIPT
             display_message = MESSAGES[phase]
             if admin_setup_pending and phase in ("BOOTSTRAP_COMPLETE", "PILOT_AUTHORIZED"):
                 display_message = MESSAGES["OWNER_ADMIN_PENDING"] if admin_preflight_ok else MESSAGES["OWNER_ADMIN_PREFLIGHT_BLOCKED"]
@@ -345,6 +377,21 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                         return self.reply(200, result, "application/octet-stream", {
                             "Content-Disposition": 'attachment; filename="openbao-recuperacao.asc"'
                         })
+                    if path == "/central-identity":
+                        check(profile_admin is not None and credential_admin_directory is not None
+                              and self.headers.get_content_type() == "application/json")
+                        principal = self.protected_external_post()
+                        check(profile_admin.owns(principal))
+                        self.accept(base, self.headers.get("X-Owner-CSRF", ""))
+                        check(recovery.state()["phase"] == "BOOTSTRAP_COMPLETE")
+                        recovery.readiness(active=True)
+                        payload = json.loads(raw)
+                        check(isinstance(payload, dict) and set(payload) == {"certificate"})
+                        try:
+                            register_central_client_certificate(credential_admin_directory, payload["certificate"])
+                        except Exception:
+                            return self.reply(409, b"Identidade nao confirmada. Consulte o estado.")
+                        return self.reply(200, b"Certificado publico da Central confiado. Consulte o estado atualizado.")
                     if path in ("/external-intake", "/external-admin"):
                         check(external is not None and self.headers.get_content_type() == "application/json")
                         if profile_admin is not None:
@@ -422,7 +469,8 @@ def runtime_panel(maintenance=None):
                 ceremony = NamespaceRecovery(recovery, directory, maintenance, preflight=OwnerAdminPreflight(ROOT))
         except Exception:
             print("EXTERNAL_INTAKE=CONFIGURATION_UNAVAILABLE", flush=True)
-    return make_server(recovery, bool(peers), gate=gate, profile_admin=profiles, ceremony=ceremony)
+    return make_server(recovery, bool(peers), gate=gate, profile_admin=profiles, ceremony=ceremony,
+                       credential_admin_directory=admin)
 
 
 def main():
