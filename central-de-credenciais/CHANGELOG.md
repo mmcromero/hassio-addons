@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-dev.15
+
+- Entrada HTTPS MCP dedicada por Tailscale userspace, isolada do Ingress e dos outros nós; modo desativado por padrão.
+- Painel proprietário indica autorização pendente, estado do Funnel e endereço MCP; nenhum login é registrado nos logs.
+
 ## 0.1.0-dev.14
 
 - Cadastros assistidos dinâmicos a partir do catálogo persistente; migração idempotente dos dois pedidos iniciais.

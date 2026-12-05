@@ -194,8 +194,9 @@ function renderMetadataMcpPanel():HTMLElement{
  const panel=document.createElement("section");panel.className="credential-identity-panel";
  const title=document.createElement("h2");title.textContent="Cadastro assistido por IA";panel.append(title);
  const status=credentialsSnapshot?.metadataMcp;
- const info=document.createElement("p");info.textContent=!status?.configured?"Conexão MCP ainda não configurada. Os cadastros existentes continuam disponíveis.":status.connected?"Assistente autorizado a preparar metadados.":"MCP configurado; conexão do assistente pendente.";panel.append(info);
- if(!status?.configured)return panel;
+ const messages:Record<string,string>={TAILNET_LOGIN_REQUIRED:"Autorize o nó dedicado no Tailscale.",TAILNET_APPROVAL_REQUIRED:"O nó dedicado aguarda aprovação no Tailscale.",TAILNET_READY_PRIVATE:"Nó dedicado conectado; entrada pública desativada.",TAILNET_PREREQUISITES_MISSING:"O nó aguarda MagicDNS, HTTPS ou permissão de Funnel.",TAILNET_STARTING:"Preparando conexão dedicada.",FUNNEL_UNCONFIRMED:"Não foi possível confirmar a entrada HTTPS."};
+ const info=document.createElement("p");info.textContent=!status?.configured?(messages[status?.tunnelState||""]||"Conexão MCP ainda não configurada. Os cadastros existentes continuam disponíveis."):status.connected?"Assistente autorizado a preparar metadados.":"MCP configurado; conexão do assistente pendente.";panel.append(info);
+ if(!status?.configured){if(status?.loginURL&&/^https:\/\/login\.tailscale\.com\/a\/[A-Za-z0-9_-]{6,128}$/.test(status.loginURL)){const link=document.createElement("a");link.className="btn";link.href=status.loginURL;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Autorizar conexão Tailscale";panel.append(link);}return panel;}
  const endpoint=document.createElement("p");endpoint.textContent="Endereço MCP: "+status.endpoint;panel.append(endpoint);
  const response=document.createElement("p");response.setAttribute("role","status");
  if(metadataPairingUntil>Date.now()&&metadataPairingCode){response.textContent="Código de uso único (10 minutos): "+metadataPairingCode;}else{metadataPairingCode="";response.textContent=metadataMcpNotice;}

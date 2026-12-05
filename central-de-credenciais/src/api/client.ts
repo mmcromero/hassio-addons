@@ -21,7 +21,7 @@ export type CredentialAuditEvent={id:string;credentialId:string;action:string;at
 export type OwnerInventoryStatus={state:"ready"|"blocked"|"unavailable"|"disabled";write_enabled:boolean;risk_state?:string;code?:string;stage?:string;remoteStatus?:number};
 export type OwnerInventoryItem={id:string;credential:string;label:string;state:string};
 export type OpenBaoVerification={state:"verified"|"identity_missing"|"identity_invalid"|"configuration_missing"|"configuration_invalid"|"connection_failed";checkedAt:string;expiresAt?:string};
-export type MetadataMcpStatus={configured:boolean;connected:boolean;endpoint:string|null};
+export type MetadataMcpStatus={configured:boolean;connected:boolean;endpoint:string|null;tunnelState?:string;loginURL?:string};
 export function metadataMcpAction(action:"pair"|"revoke"):Promise<{pairingCode?:string;expiresIn?:number;connected?:boolean}>{return apiRequest("api/v1/metadata-mcp",{method:"POST",body:JSON.stringify({action})});}
 export type CredentialCatalog={metadataMcp?:MetadataMcpStatus;openBaoVerification?:OpenBaoVerification;items:CredentialRecord[];total:number;audit:CredentialAuditEvent[];integrity:"valid";adminEnabled?:boolean;externalProfilesEnabled?:boolean;ownerInventoryEnabled?:boolean;ownerInventoryStatus?:OwnerInventoryStatus;ownerInventoryItems?:OwnerInventoryItem[];centralMetadataWritesEnabled?:boolean;centralSecretWritesEnabled?:boolean};
 export type ExternalProfileReceipt={

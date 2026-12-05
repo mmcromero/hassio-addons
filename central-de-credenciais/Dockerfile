@@ -1,5 +1,6 @@
 ARG DEPENDENCY_INPUTS=scratch
 FROM ${DEPENDENCY_INPUTS} AS dependency_inputs
+FROM tailscale/tailscale:v1.104.7@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4 AS tailscale
 
 FROM node:22-alpine@sha256:286344ef340c151df65af44a8c8cf2996c1783073d49b88fabcf90a56ea82023 AS build
 RUN --mount=type=secret,id=build_ca,target=/etc/ssl/certs/ca-certificates.crt \
@@ -33,6 +34,7 @@ RUN --mount=type=secret,id=build_ca,target=/etc/ssl/certs/ca-certificates.crt \
     && addgroup -S central && adduser -S -D -H -G central central \
     && sed -i -E 's/^(central:[^:]*):[0-9]+:/\1:0:/' /etc/shadow
 WORKDIR /app
+COPY --from=tailscale /usr/local/bin/tailscale /usr/local/bin/tailscaled /usr/local/bin/
 COPY --from=build /app/dist ./dist
 COPY server ./server
 COPY scripts ./scripts

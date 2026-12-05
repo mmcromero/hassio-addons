@@ -25,6 +25,10 @@ O MCP tem somente `credential_prepare` (cria metadados; idempotente, não sobres
 
 O listener separado 8100 não abre porta de host. O parâmetro `mcp_public_origin` inicia vazio. Para conectar ChatGPT: configurar uma origem HTTPS dedicada e um proxy TLS confiável que encaminhe exclusivamente para o listener 8100 (nunca para a interface Ingress 8099), preservando Host; informar a origem no parâmetro; conectar o endpoint /mcp no cliente via OAuth code+PKCE e gerar o código de autorização de uso único no painel privado da Central. A revogação é local. Nenhuma chave do OpenBao ou PAT é usada nessa conexão. A configuração do proxy e a autorização real do proprietário precisam ser homologadas; não considerar a conexão ativa só pela instalação do add-on. Outros clientes OAuth precisam de qualificação própria.
 
+### Entrada HTTPS dedicada
+
+Alternativa ao proxy manual: manter `mcp_public_origin` vazio e escolher `mcp_tunnel_mode: funnel` no app. O nó dedicado `central-credenciais-mcp` usa Tailscale userspace e estado persistente privado, sem alterar o nó principal. Autorizar a conexão no painel Ingress privado; o Funnel 443 encaminha apenas para o MCP em 127.0.0.1:8100, nunca a UI ou OpenBao. A opção `prepare` autoriza somente o nó sem publicação, e `disabled` desativa a entrada. Não combinar com origem externa manual. Validar a rota HTTPS externamente e parear o assistente antes de declarar operação.
+
 ## Desenvolvimento
 
 ```sh
