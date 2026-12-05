@@ -1,5 +1,10 @@
 # Changelog — Fábrica de Ideias - Central Kanban
 
+## 0.1.0-dev.2 — 2026-12-04
+
+- Corrigido o tipo do elemento raiz da interface: a validação de `#app` agora produz uma referência `HTMLElement` não anulável antes do uso nas funções de montagem.
+- A primeira qualificação no Supervisor confirmou 147 testes PASS; o build TypeScript apontou apenas a nulabilidade de `root`, agora corrigida.
+
 ## 0.1.0-dev.1 — 2026-12-04
 
 - Primeira implementação independente do aplicativo Home Assistant.

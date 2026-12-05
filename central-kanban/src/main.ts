@@ -10,8 +10,11 @@ type ContextMessage = {
   repository: string;
 };
 
-const root = document.querySelector<HTMLElement>("#app");
-if (!root) throw new Error("APP_ROOT_MISSING");
+const root: HTMLElement = (() => {
+  const element = document.querySelector<HTMLElement>("#app");
+  if (!element) throw new Error("APP_ROOT_MISSING");
+  return element;
+})();
 
 let targets: Target[] = [];
 let activeTarget: Target | null = null;
