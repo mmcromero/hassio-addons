@@ -204,10 +204,15 @@ def run(directory, bao_port=8200):
         pass
     except Exception:
         print("EXTERNAL_PORTAL_ADMIN=UNAVAILABLE", flush=True)
-    tls = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH, cafile=directory / "portal-ca.pem")
-    tls.load_cert_chain(directory / "server.pem", directory / "server-key.pem")
-    tls.verify_mode = ssl.CERT_REQUIRED
-    with create_server((settings["bind"], settings["port"]), tls, admin, profile_admin=profile_admin, extra_client_ca_file=directory / "central-client.pem") as server:
+    def portal_tls_context():
+        tls = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH, cafile=directory / "portal-ca.pem")
+        tls.load_cert_chain(directory / "server.pem", directory / "server-key.pem")
+        tls.verify_mode = ssl.CERT_REQUIRED
+        return tls
+
+    with create_server((settings["bind"], settings["port"]), portal_tls_context(), admin,
+                       profile_admin=profile_admin, extra_client_ca_file=directory / "central-client.pem",
+                       context_factory=portal_tls_context) as server:
         worker = threading.Thread(target=server.serve_forever)
         stopped = threading.Event()
         for sig in (signal.SIGTERM, signal.SIGINT):

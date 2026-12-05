@@ -19,7 +19,7 @@ def _openssl(args):
                           stderr=subprocess.DEVNULL, timeout=15, check=True).stdout.decode("ascii")
 
 
-def _validate(directory, certificate):
+def validate_central_certificate(directory, certificate):
     check(isinstance(certificate, str) and 1 <= len(certificate) <= 8192
           and certificate.count("-----BEGIN CERTIFICATE-----") == 1
           and certificate.count("-----END CERTIFICATE-----") == 1
@@ -42,8 +42,8 @@ def _validate(directory, certificate):
         basic = _openssl(["x509", "-in", str(path), "-noout", "-ext", "basicConstraints"])
         key_usage = _openssl(["x509", "-in", str(path), "-noout", "-ext", "keyUsage"])
         _openssl(["x509", "-in", str(path), "-checkend", "600", "-noout"])
-        verified = _openssl(["verify", "-CAfile", str(path), str(path)])
-        check("subject=" + SUBJECT in subject and "TLS Web Client Authentication" in usage
+        verified = _openssl(["verify", "-trusted", str(path), "-check_ss_sig", "-purpose", "sslclient", str(path)])
+        check(subject.strip() == "subject=" + SUBJECT and "TLS Web Client Authentication" in usage
               and "CA:FALSE" in basic and "Digital Signature" in key_usage
               and ": OK" in verified)
         return hashlib.sha256(der).hexdigest()
@@ -56,7 +56,7 @@ def _validate(directory, certificate):
 def register_central_client_certificate(directory, certificate):
     directory = Path(directory)
     private_dir(directory)
-    fingerprint = _validate(directory, certificate)
+    fingerprint = validate_central_certificate(directory, certificate)
     portal = hashlib.sha256(ssl.PEM_cert_to_DER_cert(
         private_read(directory / "portal-ca.pem", 8192).decode("ascii"))).hexdigest()
     check(fingerprint != portal)

@@ -1,3 +1,8 @@
+# 0.1.0-test.32
+- Valida identidade da Central antes de carregar um contexto TLS aditivo. Falha ou remoção dessa confiança preserva o listener com a confiança do Portal.
+- Verifica CN exato, propósito TLS e validade na inscrição e recarga. Limita o valor do inventário em bytes UTF-8.
+- Qualifica o cliente da Central contra OpenBao descartável com perda de recibo após commit, reconciliação e leitura posterior, sem repetir a gravação.
+
 # 0.1.0-test.31
 - Adiciona identidade mTLS própria da Central de Credenciais ao mesmo listener administrativo (18447), sem copiar a chave privada do Portal.
 - O painel owner-only aceita somente o certificado público da Central, valida CN, clientAuth, validade, fingerprint e grava confiança aditiva no volume privado.

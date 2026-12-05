@@ -5,6 +5,7 @@ import http.client
 import json
 import os
 import re
+import socket
 import ssl
 import subprocess
 import tempfile
@@ -17,6 +18,7 @@ from unittest.mock import patch
 
 from bao_maintenance import ManagedBao
 from external_admin_recovery import NamespaceRecovery
+from central_identity import register_central_client_certificate
 from credential_admin import create_server
 from external_profiles import ExternalProfileAdmin, record_id
 from external_runtime import external_server
@@ -250,9 +252,74 @@ class Integration(TestCase):
                     self.assertEqual([row["state"] for row in expired.list() if row["id"] == ids[1]], ["expired"])
                     for path in (base / "audit.jsonl", log):
                         self.assertTrue(all(value not in path.read_text() for value in values))
+                    self.central_operations(base, profiles)
                     self.portal_operations(base, profiles, contracts[0])
             finally:
                 managed.close()
+
+    def central_operations(self, base, profiles):
+        script = os.environ.get("CENTRAL_OPENBAO_E2E")
+        if not script:
+            return
+        root = base / "central-mtls"
+        root.mkdir(mode=0o700)
+        calls("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+              "-subj", "/CN=45c28620-openbao-server", "-addext", "subjectAltName=DNS:45c28620-openbao",
+              "-addext", "basicConstraints=critical,CA:FALSE",
+              "-addext", "keyUsage=critical,digitalSignature,keyEncipherment",
+              "-addext", "extendedKeyUsage=serverAuth",
+              "-keyout", str(root / "server-key.pem"), "-out", str(root / "server.pem"))
+        certificates(root / "portal")
+        portal = root / "portal"
+        save(root / "portal-ca.pem", (portal / "admin.pem").read_bytes())
+        server_certificate = root / "server.pem"
+
+        def node(stage):
+            result = subprocess.run(["node", script, stage, str(root), str(server_certificate)],
+                                    text=True, capture_output=True, timeout=60)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return result.stdout
+
+        identity = json.loads(node("identity"))
+        receipt = register_central_client_certificate(root, identity["certificate"])
+        self.assertEqual(receipt["fingerprint"], identity["fingerprint"])
+        extra = root / "central-client.pem"
+        profile_admin = ExternalProfileAdmin(profiles, fingerprint(portal / "admin.pem"),
+                                             additional_certificate=extra)
+
+        def portal_context():
+            tls = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH, cafile=portal / "clients.pem")
+            tls.load_cert_chain(server_certificate, root / "server-key.pem")
+            tls.verify_mode = ssl.CERT_REQUIRED
+            return tls
+
+        server = create_server(("127.0.0.1", 18447), portal_context(), None,
+                               profile_admin=profile_admin, extra_client_ca_file=extra,
+                               context_factory=portal_context)
+        lost_responses = 0
+
+        class DropStoreReceipt(server.RequestHandlerClass):
+            def _dispatch(self):
+                nonlocal lost_responses
+                status, receipt = super()._dispatch()
+                if status == 200 and receipt.get("state") == "stored":
+                    lost_responses += 1
+                    self.connection.shutdown(socket.SHUT_RDWR)
+                    self.lost_receipt = True
+                return status, receipt
+
+            def do_POST(self):
+                try:
+                    super().do_POST()
+                except OSError:
+                    if not getattr(self, "lost_receipt", False):
+                        raise
+
+        server.RequestHandlerClass = DropStoreReceipt
+        with served(server):
+            self.assertIn("CENTRAL_OPENBAO_REAL_MTLS=PASS", result := node("inventory"))
+            self.assertEqual(lost_responses, 1)
+            print(result.strip(), flush=True)
 
     def portal_operations(self, base, profiles, existing):
         provisioned = base / "admin-pki"

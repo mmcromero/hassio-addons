@@ -1,35 +1,36 @@
 {
   "source_repository": "mmcromero/portal-governanca",
-  "source_branch": "release-candidate",
-  "source_commit": "29a5c4ba0e2f237da94b8f5139f7cfb82ca6c432",
-  "candidate": "0.1.0-test.31",
-  "export_method": "Git Data API; exact source content for changed blobs; unchanged official catalog blobs preserved",
+  "source_branch": "desenvolvimento",
+  "source_commit": "d5d30ce455304bb79af64408f37ee54b9eff1d8d",
+  "candidate": "0.1.0-test.32",
+  "export_method": "Git Data API; exact addon-openbao package files exported to openbao/; unchanged blobs reused; only openbao/ changed",
   "validation": {
-    "status": "PASS",
-    "observed_at": "2026-12-04T21:56:47-03:00",
-    "supervisor_update": "successfully updated",
+    "status": "PENDING_SUPERVISOR_BUILD",
     "architecture": "aarch64",
-    "installed_version": "0.1.0-test.31",
-    "runtime_state": "started",
-    "update_available": false,
-    "dockerfile_tests": "PASS — Supervisor completed the ARM64 image build and update; Dockerfile RUN gates include central_identity_test.py and external_identity_mtls_test.py.",
-    "runtime_evidence": [
-      "OPENBAO_QA ARM64=PASS",
-      "OPENBAO_CREDENTIAL_ADMIN=READY",
-      "EXTERNAL_PORTAL_ADMIN=LISTENING",
-      "OWNER_BAO_IDENTITIES=READY"
-    ]
+    "previous_installed_version": "0.1.0-test.31",
+    "target_version": "0.1.0-test.32",
+    "supervisor_build": "PENDING",
+    "dockerfile_tests": "PENDING — Dockerfile RUN gates include Python compilation, contract, memory, credential lifecycle, owner panel JS, external integration and mTLS tests",
+    "runtime_state": "not yet updated",
+    "update_available": "PENDING"
   },
   "security_review": {
-    "baseline_commit": "3c699722881cbeb7f9322b3e9a54142fb19aa4b0",
-    "method": "Focused implementer review. The Portal client certificate/fingerprint and existing credential/grant allowlist remain unchanged. The Central client certificate is an additive trust anchor on the same mTLS listener; ExternalProfileAdmin restricts that peer to inventory_list, inventory_register and inventory_store. Other consumer-profile operations and /v1/credentials and /v1/credential-grants remain Portal-only. Tests were added for owner-only enrollment, dynamic trust reload and route isolation; they are pending Supervisor build. This is not an independent security audit."
+    "baseline_candidate": "0.1.0-test.31",
+    "method": "Focused source review of the test.32 delta; not an independent security audit",
+    "findings": [
+      "Central certificate validation now requires exact CN, clientAuth purpose, non-CA certificate, digital-signature key usage, validity window and self-signature verification.",
+      "Additional TLS trust is validated before activating a separate context; invalid or removed Central trust preserves the Portal TLS context.",
+      "Inventory request size is bounded in bytes; Central inventory operations remain limited to inventory_list, inventory_register and inventory_store.",
+      "Existing Portal certificate/fingerprint, Portal-only grants and consumer administration paths remain unchanged in the reviewed delta."
+    ],
+    "tests": "Build-time tests and real Supervisor ARM64 build pending"
   },
   "files": [
     {
       "path": "CHANGELOG.md",
       "source_path": "addon-openbao/CHANGELOG.md",
-      "git_blob_sha": "2ef72471da3ba33617f4338bb23b60cb64488fe9",
-      "size": 5502
+      "git_blob_sha": "fb8a624ea5d4da6df541e608ef0b5d295fe0cbea",
+      "size": 5954
     },
     {
       "path": "Dockerfile",
@@ -40,14 +41,14 @@
     {
       "path": "README.md",
       "source_path": "addon-openbao/README.md",
-      "git_blob_sha": "0b5312ede951dfe0e6f1a9236bde27210c0d91f0",
+      "git_blob_sha": "751ff3a21cc0dc3b94096a3cfd862508aa7cc39b",
       "size": 7620
     },
     {
       "path": "admin_runtime.py",
       "source_path": "addon-openbao/admin_runtime.py",
-      "git_blob_sha": "ea0e4c8a3ba7c77ced9e160f089a24fb081ef033",
-      "size": 14900
+      "git_blob_sha": "3e84cc5629837d6023f11f9300941871eebbd11a",
+      "size": 15061
     },
     {
       "path": "backup_delivery.py",
@@ -94,14 +95,14 @@
     {
       "path": "central_identity.py",
       "source_path": "addon-openbao/central_identity.py",
-      "git_blob_sha": "9db7a7a7e5d1bdb5f5e5bb0d9ccb285d23764392",
-      "size": 4692
+      "git_blob_sha": "1e73094e43b024dba87232ac64e5966416a807b5",
+      "size": 4781
     },
     {
       "path": "central_identity_test.py",
       "source_path": "addon-openbao/central_identity_test.py",
-      "git_blob_sha": "903624501e484364cce5f6af6c5b860366050746",
-      "size": 3939
+      "git_blob_sha": "8709f4e88ded77f48ca13804cfce9c3559148ccc",
+      "size": 4153
     },
     {
       "path": "channel_test.py",
@@ -112,7 +113,7 @@
     {
       "path": "config.yaml",
       "source_path": "addon-openbao/config.yaml",
-      "git_blob_sha": "e69bc6b0433b82267bca378b556ec184a9645704",
+      "git_blob_sha": "ba23fcb42fda406067e73c849d1880e646da2d9a",
       "size": 949
     },
     {
@@ -130,8 +131,8 @@
     {
       "path": "credential_admin.py",
       "source_path": "addon-openbao/credential_admin.py",
-      "git_blob_sha": "e29b61d7a643151767d56a56309e35195082cbfc",
-      "size": 15806
+      "git_blob_sha": "58a1bd733ae3f711af3db66c19008748269cb54b",
+      "size": 16487
     },
     {
       "path": "credential_admin_risk_gates_test.py",
@@ -220,8 +221,8 @@
     {
       "path": "external_identity_mtls_test.py",
       "source_path": "addon-openbao/external_identity_mtls_test.py",
-      "git_blob_sha": "fd358643d392b8e0a53252853bb89abb60ba4d5a",
-      "size": 5652
+      "git_blob_sha": "c2c2bdaca6195afce5b79ab9688d4c2e55a36af9",
+      "size": 6399
     },
     {
       "path": "external_intake.py",
@@ -244,8 +245,8 @@
     {
       "path": "external_integration_test.py",
       "source_path": "addon-openbao/external_integration_test.py",
-      "git_blob_sha": "617363ed9aaa22b5de46ad638defb129a2468928",
-      "size": 22597
+      "git_blob_sha": "640ee460f318fc439c7c53434066eeff80196b88",
+      "size": 25800
     },
     {
       "path": "external_namespace.py",
@@ -382,8 +383,8 @@
     {
       "path": "owner_credential_inventory.py",
       "source_path": "addon-openbao/owner_credential_inventory.py",
-      "git_blob_sha": "c9c6d67025aa2f8f9db67cdbeffa46aae0fa2320",
-      "size": 8174
+      "git_blob_sha": "40c7206926fbac6fc92ca722be425f191bef74ab",
+      "size": 8230
     },
     {
       "path": "owner_credential_inventory_test.py",
@@ -535,5 +536,30 @@
       "git_blob_sha": "37358dc2bcaa9bc9fcb7932be676786027725eb4",
       "size": 24857
     }
-  ]
+  ],
+  "previous_candidate_validation": {
+    "status": "PASS",
+    "observed_at": "2026-12-04T21:56:47-03:00",
+    "supervisor_update": "successfully updated",
+    "architecture": "aarch64",
+    "installed_version": "0.1.0-test.31",
+    "runtime_state": "started",
+    "update_available": false,
+    "dockerfile_tests": "PASS — Supervisor completed the ARM64 image build and update; Dockerfile RUN gates include central_identity_test.py and external_identity_mtls_test.py.",
+    "runtime_evidence": [
+      "OPENBAO_QA ARM64=PASS",
+      "OPENBAO_CREDENTIAL_ADMIN=READY",
+      "EXTERNAL_PORTAL_ADMIN=LISTENING",
+      "OWNER_BAO_IDENTITIES=READY"
+    ]
+  },
+  "previous_candidate_security_review": {
+    "baseline_commit": "3c699722881cbeb7f9322b3e9a54142fb19aa4b0",
+    "method": "Focused implementer review. The Portal client certificate/fingerprint and existing credential/grant allowlist remain unchanged. The Central client certificate is an additive trust anchor on the same mTLS listener; ExternalProfileAdmin restricts that peer to inventory_list, inventory_register and inventory_store. Other consumer-profile operations and /v1/credentials and /v1/credential-grants remain Portal-only. Tests were added for owner-only enrollment, dynamic trust reload and route isolation; they are pending Supervisor build. This is not an independent security audit."
+  },
+  "assets": {
+    "icon_git_blob_sha": "a0fdd10938db1b6a65aa60469e83ed1c7c9bd33a",
+    "logo_git_blob_sha": "7e500016222b0a5bf395be8ed17447edeb3e2af9",
+    "verified_against_catalog_policy": true
+  }
 }

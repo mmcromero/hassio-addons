@@ -90,12 +90,14 @@ class SameListenerIdentityTest(unittest.TestCase):
             make_certificates(root)
             central_trust=root/"central-client.pem"
             portal_pin=pin(root/"portal.pem")
-            server_context=ssl.create_default_context(ssl.Purpose.CLIENT_AUTH,cafile=str(root/"ca.pem"))
-            server_context.load_cert_chain(str(root/"server.pem"),str(root/"server-key.pem"))
-            server_context.verify_mode=ssl.CERT_REQUIRED
+            def portal_tls_context():
+                context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH, cafile=str(root / "ca.pem"))
+                context.load_cert_chain(root / "server.pem", root / "server-key.pem")
+                context.verify_mode = ssl.CERT_REQUIRED
+                return context
             profile_admin=ExternalProfileAdmin(Profiles(),portal_pin,additional_certificate=central_trust)
-            server=create_server(("127.0.0.1",0),server_context,Admin(portal_pin),profile_admin=profile_admin,
-                                 extra_client_ca_file=central_trust)
+            server=create_server(("127.0.0.1",0),portal_tls_context(),Admin(portal_pin),profile_admin=profile_admin,
+                                 extra_client_ca_file=central_trust, context_factory=portal_tls_context)
             thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
             try:
                 port=server.server_address[1]
@@ -106,6 +108,11 @@ class SameListenerIdentityTest(unittest.TestCase):
                 self.assertEqual(self.request(port,portal,"/v1/external-profiles",inventory)[0],200)
                 self.assertEqual(self.request(port,portal,"/v1/credential-grants",{})[0],200)
                 self.assertEqual(self.request(port,portal,"/v1/credentials",{})[0],200)
+                with self.assertRaises(ssl.SSLError):
+                    self.request(port,central,"/v1/external-profiles",inventory)
+                central_trust.write_text("Fixture: invalid public certificate")
+                central_trust.chmod(0o600)
+                self.assertEqual(self.request(port,portal,"/v1/credential-grants",{})[0],200)
                 central_trust.write_text((root/"central.pem").read_text())
                 central_trust.chmod(0o600)
                 self.assertEqual(self.request(port,central,"/v1/external-profiles",inventory)[0],200)
@@ -113,6 +120,10 @@ class SameListenerIdentityTest(unittest.TestCase):
                 self.assertEqual(self.request(port,central,"/v1/credentials",{})[0],403)
                 self.assertEqual(self.request(port,central,"/v1/external-profiles",{"operation":"list","principal":OWNER})[0],409)
                 self.assertEqual(self.request(port,unknown,"/v1/external-profiles",inventory)[0],403)
+                central_trust.write_text("Fixture: invalid update")
+                self.assertEqual(self.request(port,portal,"/v1/credentials",{})[0],200)
+                with self.assertRaises(ssl.SSLError):
+                    self.request(port,central,"/v1/external-profiles",inventory)
             finally:
                 server.shutdown();server.server_close();thread.join(timeout=5)
 

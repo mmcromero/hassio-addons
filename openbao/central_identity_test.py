@@ -54,6 +54,9 @@ class CentralIdentityTest(unittest.TestCase):
             (directory / "portal-ca.pem").chmod(0o600)
             with self.assertRaises(ValueError):
                 register_central_client_certificate(directory, wrong)
+            wrong_suffix = cert(directory, "central-de-credenciais-other", "clientAuth")
+            with self.assertRaises(ValueError):
+                register_central_client_certificate(directory, wrong_suffix)
             server_auth = cert(directory, "central-de-credenciais", "serverAuth")
             with self.assertRaises(ValueError):
                 register_central_client_certificate(directory, server_auth)

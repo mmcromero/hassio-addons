@@ -2,16 +2,18 @@
 
 import hashlib
 import json
-import os
 import socket
 import ssl
-import stat
 import time
 from pathlib import Path
 from threading import Lock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from central_identity import validate_central_certificate
+from external_intake import private_read
 from provision import HEX, NAME, check, path_for
+
+EXTERNAL_PROFILE_REQUEST_BYTES = 16 * 1024
 
 
 class CredentialAdmin:
@@ -213,10 +215,11 @@ class CredentialAdmin:
                 "credential_id": receipt["credential_id"] if receipt else None}
 
 
-def create_server(address, context, admin, *, external=None, profile_admin=None, extra_client_ca_file=None):
+def create_server(address, context, admin, *, external=None, profile_admin=None, extra_client_ca_file=None, context_factory=None):
     check(context.verify_mode == ssl.CERT_REQUIRED)
     check(not (external is not None and (admin is not None or profile_admin is not None)))
     check(any(value is not None for value in (admin, external, profile_admin)))
+    check((extra_client_ca_file is None) == (context_factory is None))
     context.minimum_version = ssl.TLSVersion.TLSv1_2
     if external is not None:
         allowed = ("/v1/external-credential",)
@@ -260,7 +263,7 @@ def create_server(address, context, admin, *, external=None, profile_admin=None,
                 sizes = self.headers.get_all("Content-Length", [])
                 check(len(sizes) == 1 and "Transfer-Encoding" not in self.headers)
                 size = int(sizes[0])
-                request_limit = 16384 if self.path == "/v1/external-profiles" else 4096
+                request_limit = EXTERNAL_PROFILE_REQUEST_BYTES if self.path == "/v1/external-profiles" else 4096
                 check(0 < size <= request_limit and self.headers.get_content_type() == "application/json")
                 body = self.rfile.read(size)
                 check(len(body) == size)
@@ -282,26 +285,42 @@ def create_server(address, context, admin, *, external=None, profile_admin=None,
 
     extra_path = Path(extra_client_ca_file) if extra_client_ca_file is not None else None
     loaded_extra = None
+    active_context = context
+
+    def tls_context():
+        nonlocal loaded_extra, active_context
+        if extra_path is None:
+            return context
+        try:
+            info = extra_path.lstat()
+            stamp = (info.st_dev, info.st_ino, info.st_mtime_ns, info.st_ctime_ns, info.st_size)
+        except OSError:
+            loaded_extra = None
+            active_context = context
+            return context
+        if stamp == loaded_extra:
+            return active_context
+        loaded_extra = stamp
+        try:
+            certificate = private_read(extra_path, 8192).decode("ascii")
+            validate_central_certificate(extra_path.parent, certificate)
+            candidate = context_factory()
+            candidate.minimum_version = context.minimum_version
+            check(candidate.verify_mode == ssl.CERT_REQUIRED)
+            candidate.load_verify_locations(cadata=certificate)
+        except (OSError, ValueError, UnicodeError):
+            active_context = context
+            print("CENTRAL_CLIENT_TRUST=REJECTED", flush=True)
+        else:
+            active_context = candidate
+        return active_context
 
     class Server(ThreadingHTTPServer):
         def get_request(self):
-            nonlocal loaded_extra
             stream, peer = super().get_request()
             stream.settimeout(5)
             try:
-                if extra_path is not None:
-                    try:
-                        info = extra_path.lstat()
-                    except FileNotFoundError:
-                        info = None
-                    if info is not None:
-                        check(stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid()
-                              and info.st_mode & 0o077 == 0 and 0 < info.st_size <= 8192)
-                        stamp = (info.st_ino, info.st_mtime_ns, info.st_size)
-                        if stamp != loaded_extra:
-                            context.load_verify_locations(cafile=str(extra_path))
-                            loaded_extra = stamp
-                return context.wrap_socket(stream, server_side=True), peer
+                return tls_context().wrap_socket(stream, server_side=True), peer
             except (ssl.SSLError, socket.timeout, OSError, ValueError):
                 stream.close()
                 raise

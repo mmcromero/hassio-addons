@@ -18,6 +18,7 @@ from owner_recovery import private_dir, save, sync_dir
 
 PROFILE = re.compile(r"[a-f0-9]{32}\Z")
 IDENTIFIER = re.compile(r"[a-z0-9][a-z0-9_-]{0,79}\Z")
+MAX_SECRET_BYTES = 8 * 1024
 FIELDS = {"service", "consumer", "credential", "label", "purpose", "scope"}
 
 
@@ -172,7 +173,7 @@ class OwnerCredentialInventory:
 
     def store(self, pid, value):
         require(self._storage_ready())
-        require(isinstance(value, str) and 1 <= len(value) <= 8192 and
+        require(isinstance(value, str) and 1 <= len(value.encode("utf-8")) <= MAX_SECRET_BYTES and
                 not any(ord(character) < 32 or ord(character) == 127 for character in value))
         with self.profiles.locked():
             path, record = self._load(pid)
