@@ -6,15 +6,16 @@
   "export_method": "Git Data API; source files copied from the exact development SHA; only central-de-credenciais/ changed",
   "execution_plan": "Plan C — Home Assistant Supervisor ARM64 build, using the previously authorized contingency after Forja dynamic recipe validation was blocked by job archive retention and the installed Factory Runner HA is read-only.",
   "validation": {
-    "status": "PENDING_BUILD",
+    "status": "PASS_BUILD_INSTALL",
     "architecture": "aarch64",
     "image_prebuilt": false,
-    "supervisor_build": "PENDING — candidate exported; build not yet run",
-    "dockerfile_gates": "PENDING — Dockerfile requires npm test, npm run build, and node --check server/index.mjs",
-    "installed_version": "0.1.0-dev.10",
+    "supervisor_build": "PASS — Supervisor log: Build 45c28620/aarch64-addon-central_de_credenciais:0.1.0-dev.12 done",
+    "dockerfile_gates": "PASS — successful build completed required RUN npm test && npm run build && node --check server/index.mjs",
+    "installed_version": "0.1.0-dev.12",
     "runtime_state": "started",
-    "update_available": true,
-    "ingress_homologation": "PENDING — use the official Home Assistant app button after update"
+    "update_available": false,
+    "observed_at": "2026-12-05T15:36:02-03:00",
+    "ingress_homologation": "PENDING — browser tab remains on app details page; must verify through official Abrir interface button"
   },
   "gates": {
     "metadata_writes_enabled": true,
@@ -375,7 +376,7 @@
     "candidate_id": "016f74ebfedb145b565004c96fd6dc80",
     "plan_sha256": "36813bcabf52afdc16bbe0720fe999dadc72499b70974066fe96caf40fae4a68",
     "validation_status": "NOT_STARTED",
-    "reason": "Job store reports 50 complete records; validation of the previous candidate returned job_archive_retention_limit. No job was started for this candidate.",
+    "reason": "Job store reports 50 complete records; previous candidate validation returned job_archive_retention_limit. No job was started for this candidate.",
     "ha_factory_runner": "read-only; execution/publication disabled"
   }
 }
