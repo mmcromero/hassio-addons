@@ -4,7 +4,22 @@
   "source_commit": "29a5c4ba0e2f237da94b8f5139f7cfb82ca6c432",
   "candidate": "0.1.0-test.31",
   "export_method": "Git Data API; exact source content for changed blobs; unchanged official catalog blobs preserved",
-  "validation": "PENDING: Supervisor ARM64 build and Dockerfile test suite have not yet been executed. Do not treat this package as validated or installed.",
+  "validation": {
+    "status": "PASS",
+    "observed_at": "2026-12-04T21:56:47-03:00",
+    "supervisor_update": "successfully updated",
+    "architecture": "aarch64",
+    "installed_version": "0.1.0-test.31",
+    "runtime_state": "started",
+    "update_available": false,
+    "dockerfile_tests": "PASS — Supervisor completed the ARM64 image build and update; Dockerfile RUN gates include central_identity_test.py and external_identity_mtls_test.py.",
+    "runtime_evidence": [
+      "OPENBAO_QA ARM64=PASS",
+      "OPENBAO_CREDENTIAL_ADMIN=READY",
+      "EXTERNAL_PORTAL_ADMIN=LISTENING",
+      "OWNER_BAO_IDENTITIES=READY"
+    ]
+  },
   "security_review": {
     "baseline_commit": "3c699722881cbeb7f9322b3e9a54142fb19aa4b0",
     "method": "Focused implementer review. The Portal client certificate/fingerprint and existing credential/grant allowlist remain unchanged. The Central client certificate is an additive trust anchor on the same mTLS listener; ExternalProfileAdmin restricts that peer to inventory_list, inventory_register and inventory_store. Other consumer-profile operations and /v1/credentials and /v1/credential-grants remain Portal-only. Tests were added for owner-only enrollment, dynamic trust reload and route isolation; they are pending Supervisor build. This is not an independent security audit."
