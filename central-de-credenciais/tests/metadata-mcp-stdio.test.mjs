@@ -1,0 +1,37 @@
+import {describe,it,expect,afterEach} from "vitest";
+import {mkdtemp,writeFile,chmod,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import path from "node:path";
+import {spawn} from "node:child_process";
+import {createInterface} from "node:readline";
+import {once} from "node:events";
+import {fileURLToPath} from "node:url";
+import {randomBytes} from "node:crypto";
+import {createMetadataInternalServer} from "../server/metadata-mcp-internal.mjs";
+import {createMetadataDispatch,metadataTools} from "../server/metadata-tools.mjs";
+import {createCredentialCatalog} from "../server/credential-catalog.mjs";
+const roots=[],servers=[],children=[];
+afterEach(async()=>{for(const child of children.splice(0)){try{child.kill("SIGKILL");}catch{}}await Promise.all(servers.splice(0).map(server=>new Promise(resolve=>server.close(()=>resolve()))));await Promise.all(roots.splice(0).map(root=>rm(root,{recursive:true,force:true})));});
+describe("MCP STDIO da Central",()=>{
+ it("faz handshake, lista somente as duas ferramentas e executa preparação/status sem segredos",async()=>{
+  const root=await mkdtemp(path.join(tmpdir(),"central-mcp-stdio-"));roots.push(root);
+  const token=randomBytes(32).toString("base64url"),tokenFile=path.join(root,"internal-token");await writeFile(tokenFile,token,{mode:0o600});await chmod(tokenFile,0o600);
+  const catalog=createCredentialCatalog({filePath:path.join(root,"catalog.json")});
+  const dispatch=createMetadataDispatch({prepare:input=>catalog.prepare(input),status:id=>catalog.requestStatus(id)});
+  const server=createMetadataInternalServer({dispatch,token});servers.push(server);
+  await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(0,"127.0.0.1",resolve);});
+  const endpoint="http://127.0.0.1:"+server.address().port+"/dispatch";
+  const denied=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json","X-Central-MCP-Internal-Token":"wrong"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"ping"})});expect(denied.status).toBe(404);
+  const script=fileURLToPath(new URL("../server/metadata-mcp-stdio.mjs",import.meta.url));
+  const child=spawn(process.execPath,[script],{env:{...process.env,CENTRAL_MCP_INTERNAL_URL:endpoint,CENTRAL_MCP_INTERNAL_TOKEN_FILE:tokenFile},stdio:["pipe","pipe","pipe"]});children.push(child);
+  const output=createInterface({input:child.stdout,crlfDelay:Infinity}),iterator=output[Symbol.asyncIterator]();
+  const call=async message=>{child.stdin.write(JSON.stringify(message)+"\n");const next=await iterator.next();if(next.done)throw new Error("STDIO closed");return JSON.parse(next.value);};
+  const init=await call({jsonrpc:"2.0",id:1,method:"initialize",params:{protocolVersion:"2025-11-25",capabilities:{},clientInfo:{name:"fixture",version:"1"}}});expect(init.result.serverInfo.name).toBe("central-credential-metadata");
+  child.stdin.write(JSON.stringify({jsonrpc:"2.0",method:"notifications/initialized",params:{}})+"\n");
+  const listed=await call({jsonrpc:"2.0",id:2,method:"tools/list"});expect(listed.result.tools.map(tool=>tool.name)).toEqual(["credential_prepare","credential_request_status"]);expect(metadataTools.map(tool=>tool.name)).toEqual(["credential_prepare","credential_request_status"]);
+  const prepared=await call({jsonrpc:"2.0",id:3,method:"tools/call",params:{name:"credential_prepare",arguments:{name:"Synthetic tunnel fixture",type:"api_key",provider:"Fixture",purpose:"MCP STDIO test"}}});
+  const receipt=JSON.parse(prepared.result.content[0].text);expect(receipt.state).toBe("awaiting_owner");
+  const status=await call({jsonrpc:"2.0",id:4,method:"tools/call",params:{name:"credential_request_status",arguments:{id:receipt.id}}});expect(JSON.parse(status.result.content[0].text)).toEqual({id:receipt.id,state:"awaiting_owner"});
+  expect((await catalog.list()).total).toBe(1);child.stdin.end();await once(child,"exit");children.splice(children.indexOf(child),1);
+ });
+});

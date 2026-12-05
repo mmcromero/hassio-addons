@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-dev.20
+
+- Substitui o gateway MCP OAuth/Tailscale Funnel pelo OpenAI Secure MCP Tunnel com transporte STDIO, seguindo o padrão do SSH MCP.
+- Mantém somente `credential_prepare` e `credential_request_status`; a ponte interna usa loopback e token efêmero, sem expor nova porta.
+- Mantém a chave de runtime fora do Git, das opções do Supervisor e dos logs; o modo inicial permanece `qualification`.
+
 ## 0.1.0-dev.19
 
 - Estabiliza a prova de inventário mTLS no build ARM64: timeout de teste dimensionado para o host e diagnóstico explícito do estado do inventário.
