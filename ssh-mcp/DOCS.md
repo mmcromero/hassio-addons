@@ -61,3 +61,20 @@ A paridade do Muse com o Publicador OCI é independente deste cliente SSH. O Pub
 - SSH MCP upstream (MIT): https://github.com/n0madic/ssh-mcp/tree/abd195efc633d6b61891be00b28c1e07c2e60098
 - Secure MCP Tunnel: https://github.com/openai/tunnel-client/releases/tag/v0.0.22
 - Missão de paridade Muse: https://github.com/mmcromero/central-skills/issues/4
+
+
+## Nome do túnel hospedado na OpenAI
+
+O nome e a descrição do túnel são mantidos no objeto de túnel da OpenAI Platform, não no `config.yaml` do add-on. Portanto, a mudança do nome visível do add-on não renomeia automaticamente o túnel remoto.
+
+**Readback observado após a atualização 0.1.0-test.6:** o tunnel-client ainda recebeu os metadados históricos:
+- nome: `SSH MCP - Raspberry Pi`;
+- descrição: `conexão ChatGPT ↔ SSH MCP.`
+
+Metadados desejados para o mesmo túnel existente:
+- nome: `SSH MCP Forja`;
+- descrição: `Acesso ChatGPT restrito à Forja 01; não é acesso SSH ao Raspberry Pi/Home Assistant.`
+
+Renomear o objeto existente em [OpenAI Platform — Tunnels](https://platform.openai.com/settings/organization/tunnels), sem criar outro túnel e sem alterar o `tunnel_id`. A edição requer **Tunnels Read + Manage**. A chave de runtime do add-on foi criada para Tunnels Read + Use e não tem o escopo administrativo necessário; não a substituir por uma chave administrativa nem armazenar uma chave administrativa no add-on. Se a operação for feita por CLI, o `tunnel-client admin tunnels update` exige uma chave administrativa separada, que nunca deve ser enviada pelo chat.
+
+**Estado:** o add-on já aparece como SSH MCP Forja e está atualizado; o metadado remoto do túnel ainda precisa ser renomeado na Platform.
