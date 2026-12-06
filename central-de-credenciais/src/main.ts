@@ -52,6 +52,9 @@ async function saveCredentialForm(form: HTMLFormElement) {
   if (credentialsSaving) return;
   const data = new FormData(form);
   const consumers = String(data.get('consumers') || '').split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+  // O formulário rápido envia issuanceUrl/issuanceSteps em campos ocultos;
+  // o formulário manual não os tem — nesse caso preserva os do rascunho.
+  const formIssuanceSteps = data.getAll('issuanceSteps').map(value => String(value)).filter(Boolean);
   const input: CredentialInput = {
     id: String(data.get('id') || ''),
     name: String(data.get('name') || ''),
@@ -73,7 +76,9 @@ async function saveCredentialForm(form: HTMLFormElement) {
     responsible: String(data.get('responsible') || ''),
     rotationMethod: String(data.get('rotationMethod') || ''),
     revokeUrl: String(data.get('revokeUrl') || ''),
-    notes: String(data.get('notes') || '')
+    notes: String(data.get('notes') || ''),
+    issuanceUrl: String(data.get('issuanceUrl') || credentialsDraft?.issuanceUrl || ''),
+    issuanceSteps: formIssuanceSteps.length ? formIssuanceSteps : (credentialsDraft?.issuanceSteps || [])
   };
   const secretInput = form.querySelector<HTMLInputElement>('[name="secret"]');
   let secret = String(data.get('secret') || '');
@@ -81,6 +86,7 @@ async function saveCredentialForm(form: HTMLFormElement) {
   credentialsDraft = {
     ...input,
     id: input.id || '',
+    issuanceGuidance: credentialsDraft?.issuanceGuidance,
     createdAt: credentialsDraft?.createdAt || timestamp,
     updatedAt: timestamp
   } as CredentialRecord;
@@ -306,8 +312,14 @@ function render(){
   });
 
 
- if(credentialsLoading||credentialsError||credentialsSnapshot?.openBaoVerification?.state!=="verified"||credentialsSnapshot?.ownerInventoryStatus?.write_enabled!==true){main.querySelectorAll<HTMLButtonElement>('[data-credential-preset],.credential-quick-editor button[type="submit"]').forEach(b=>b.disabled=true);}
- if(credentialsLoading||credentialsSaving||credentialsSnapshot?.centralMetadataWritesEnabled!==true){main.querySelectorAll<HTMLButtonElement>('[data-credential-new],[data-credential-preset],[data-credential-edit],[data-credential-status],[data-credential-form] button[type="submit"]').forEach(b=>b.disabled=true);const note=document.createElement('p');note.setAttribute('role','status');note.textContent='Alterações no catálogo estão pausadas durante a migração. A consulta permanece disponível.';main.prepend(note);}
+ // A verificação do OpenBao e o gate de escrita no cofre bloqueiam somente
+ // o envio do segredo no formulário rápido; Abrir cadastro permanece
+ // habilitado para que a orientação de emissão seja consultada sem o cofre.
+ if(credentialsLoading||credentialsError||credentialsSnapshot?.openBaoVerification?.state!=="verified"||credentialsSnapshot?.ownerInventoryStatus?.write_enabled!==true){main.querySelectorAll<HTMLButtonElement>('.credential-quick-editor button[type="submit"]').forEach(b=>b.disabled=true);}
+ // O gate de escrita de metadados não desabilita Abrir cadastro (a emissão
+ // não precisa do cofre); o botão só pausa durante carregamento/salvamento.
+ if(credentialsLoading||credentialsSaving){main.querySelectorAll<HTMLButtonElement>('[data-credential-preset]').forEach(b=>b.disabled=true);}
+ if(credentialsLoading||credentialsSaving||credentialsSnapshot?.centralMetadataWritesEnabled!==true){main.querySelectorAll<HTMLButtonElement>('[data-credential-new],[data-credential-edit],[data-credential-status],[data-credential-form] button[type="submit"]').forEach(b=>b.disabled=true);const note=document.createElement('p');note.setAttribute('role','status');note.textContent='Alterações no catálogo estão pausadas durante a migração. A consulta permanece disponível.';main.prepend(note);}
 }
 render();void loadCredentials();
 function refreshWhenIdle(){if(document.visibilityState==="visible"&&!credentialsFormOpen&&!credentialsLoading&&!credentialsSaving&&!openBaoIdentityLoading&&!openBaoConnectionLoading&&!document.activeElement?.matches("input,textarea,select,button"))void loadCredentials();}

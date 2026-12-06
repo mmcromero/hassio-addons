@@ -9,14 +9,20 @@ async function apiRequest<T>(url:string,init?:RequestInit):Promise<T>{
 }
 export type CredentialType="password"|"api_token"|"api_key"|"ssh_key"|"certificate"|"license"|"database"|"totp"|"other";
 export type CredentialStatus="active"|"rotating"|"compromised"|"revoked"|"unknown";
+export type IssuanceGuidance={
+ provider:string;credentialFormat:string;url:string;buttonLabel:string;
+ summary:{account:string;permissions:string;validity:string};
+ steps:string[];warnings:string[];docsUrl:string;prefilled:boolean;
+};
 export type CredentialRecord={
  id:string;name:string;type:CredentialType;credentialFormat:string;provider:string;service:string;purpose:string;account:string;scope:string;
  projectIds:string[];consumers:string[];environment:string;configLocation:string;vaultItemName:string;vaultItemId:string;
  vaultState:"not_stored"|"pending"|"stored"|"unconfirmed";vaultVersion:number;
  expiresAt:string;status:CredentialStatus;responsible:string;rotationMethod:string;revokeUrl:string;notes:string;
+ issuanceUrl?:string;issuanceSteps?:string[];issuanceGuidance?:IssuanceGuidance|null;
  createdAt:string;updatedAt:string;
 };
-export type CredentialInput=Omit<CredentialRecord,"createdAt"|"updatedAt"|"vaultState"|"vaultVersion">;
+export type CredentialInput=Omit<CredentialRecord,"createdAt"|"updatedAt"|"vaultState"|"vaultVersion"|"issuanceGuidance">;
 export type CredentialAuditEvent={id:string;credentialId:string;action:string;at:string;actor:string;previousHash:string;itemHash:string;hash:string};
 export type OwnerInventoryStatus={state:"ready"|"blocked"|"unavailable"|"disabled";write_enabled:boolean;risk_state?:string;code?:string;stage?:string;remoteStatus?:number};
 export type OwnerInventoryItem={id:string;credential:string;label:string;state:string};

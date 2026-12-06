@@ -21,5 +21,10 @@
 .credential-quick-secret{display:grid;gap:.4rem;font-weight:700}
 .credential-quick-secret input{width:100%;min-height:2.8rem;border:1px solid var(--line);border-radius:.5rem;padding:.7rem;font:inherit}
 .credential-risk-warning{border-left:3px solid #c47a18;padding:.65rem .8rem;background:#fff8ed;color:#553500;border-radius:.25rem}
+.credential-issuance{display:grid;gap:.65rem;border:1px solid var(--line);border-radius:.65rem;padding:.85rem;background:var(--surface-secondary,#f5f7fa)}
+.credential-issuance h3{margin:0;font-size:.95rem}
+.credential-issuance p{margin:0;overflow-wrap:anywhere}
+.credential-issuance ol{margin:0;padding-left:1.25rem;display:grid;gap:.35rem;font-size:.88rem;line-height:1.5}
+.credential-issuance .btn{justify-self:start}
 .credential-quick-form{display:grid;gap:.8rem}
 @media(max-width:600px){.credential-presets,.credential-quick-editor{padding:.8rem}.credential-preset{width:100%}}

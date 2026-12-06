@@ -4,6 +4,7 @@ import {readFile} from "node:fs/promises";
 import {fileURLToPath} from "node:url";
 import path from "node:path";
 import {createCredentialCatalog} from "./credential-catalog.mjs";
+import {buildIssuanceGuidance} from "./issuance-guidance.mjs";
 import {configureExternalProfileAdmin,ownerPrincipal} from "./external-profile-admin.mjs";
 import {getIngressBasePath,isIngressPeer,isLoopbackPeer,stripIngressPath} from "./ingress.mjs";
 import {storeOwnerCredential} from "./credential-inventory.mjs";
@@ -117,7 +118,7 @@ const httpServer=createServer(async(req,res)=>{
    if(projectId&&!/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/.test(projectId))return error(res,400,"INVALID_PROJECT_FILTER");
    const {live,verification}=await verifyOwnerConnection(process.env.CENTRAL_OPENBAO_ADMIN_DIRECTORY,principal,report);
    const listed=await catalog.list({projectId});
-   const items=listed.items.map(item=>{const row=live.items.find(r=>r.id===item.vaultItemId);return {...item,vaultState:reconcileVaultState(item.vaultState,row?.state)};});
+   const items=listed.items.map(item=>{const row=live.items.find(r=>r.id===item.vaultItemId);return {...item,vaultState:reconcileVaultState(item.vaultState,row?.state),issuanceGuidance:buildIssuanceGuidance(item)};});
    const status={...live.status,write_enabled:secretWritesEnabled&&live.status.write_enabled};
    if(!secretWritesEnabled&&status.state==="ready")status.state="blocked";
    return json(res,200,{...listed,items,centralMetadataWritesEnabled:metadataWritesEnabled,centralSecretWritesEnabled:secretWritesEnabled,openBaoVerification:verification,metadataMcp:metadataStatus(),ownerInventoryStatus:status,ownerInventoryItems:live.items,ownerInventoryEnabled:status.write_enabled});

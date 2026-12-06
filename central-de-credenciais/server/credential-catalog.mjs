@@ -2,6 +2,7 @@ import {createHash,randomUUID} from "node:crypto";
 import {constants} from "node:fs";
 import {chmod,mkdir,lstat,open,readFile,rename,unlink} from "node:fs/promises";
 import path from "node:path";
+import {validateIssuanceUrl,ISSUANCE_MAX_STEPS,ISSUANCE_MAX_STEP_LENGTH} from "./issuance-guidance.mjs";
 
 const GENESIS="0".repeat(64);
 const MAX_FILE=2*1024*1024;
@@ -11,7 +12,7 @@ const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PROJECT_RE=/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/;
 const TYPES=new Set(["password","api_token","api_key","ssh_key","certificate","license","database","totp","other"]);
 const STATUSES=new Set(["active","rotating","compromised","revoked","unknown"]);
-const FIELDS=new Set(["id","name","type","credentialFormat","provider","service","purpose","account","scope","projectIds","consumers","environment","configLocation","vaultItemName","vaultItemId","vaultState","vaultVersion","expiresAt","status","responsible","rotationMethod","revokeUrl","notes"]);
+const FIELDS=new Set(["id","name","type","credentialFormat","provider","service","purpose","account","scope","projectIds","consumers","environment","configLocation","vaultItemName","vaultItemId","vaultState","vaultVersion","expiresAt","status","responsible","rotationMethod","revokeUrl","notes","issuanceUrl","issuanceSteps"]);
 const SECRET_PATTERNS=[
  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/i,
  /\bBearer\s+[A-Za-z0-9._~+/=-]{16,}/i,
@@ -24,7 +25,7 @@ const SECRET_PATTERNS=[
  /\b[A-Za-z0-9+/=_]{32,}\b/,
  /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/
 ];
-const digest=value=>createHash("sha256").update(JSON.stringify(value)).digest("hex");
+const digest=value=>createHash("sha256").update(JSON.stringify(value)??"undefined").digest("hex");
 const fail=(message,status=400,code="INVALID_CREDENTIAL")=>{throw Object.assign(new Error(message),{status,code});};
 
 function safeText(value,max,field,{required=false,multiline=false}={}){
@@ -80,9 +81,25 @@ function normalize(input){
   try{parsed=new URL(revokeUrl);}catch{fail("Link de revogação inválido.");}
   if(parsed.protocol!=="https:"||parsed.username||parsed.password||parsed.search||parsed.hash)fail("O link de revogação deve ser HTTPS e não pode conter usuário, senha, parâmetros ou fragmentos.");
  }
+ const provider=safeText(input.provider,120,"provedor");
+ // Orientação de emissão (override opcional). Campos vazios/ausentes são
+ // omitidos do registro normalizado para preservar o digest de snapshots
+ // antigos e a idempotência de prepare: um item antigo sem esses campos
+ // normaliza para exatamente o mesmo objeto de antes.
+ let issuanceUrl="";
+ if(input.issuanceUrl!==undefined&&input.issuanceUrl!==null&&input.issuanceUrl!==""){
+  if(typeof input.issuanceUrl!=="string")fail("Link de emissão inválido.");
+  issuanceUrl=validateIssuanceUrl(input.issuanceUrl,provider);
+ }
+ let issuanceSteps=[];
+ if(input.issuanceSteps!==undefined&&input.issuanceSteps!==null){
+  if(!Array.isArray(input.issuanceSteps))fail("Passos de emissão inválidos.");
+  if(input.issuanceSteps.length>ISSUANCE_MAX_STEPS)fail("Informe no máximo "+ISSUANCE_MAX_STEPS+" passos de emissão.");
+  issuanceSteps=input.issuanceSteps.map(value=>safeText(value,ISSUANCE_MAX_STEP_LENGTH,"passo de emissão")).filter(Boolean);
+ }
  return {
   id:id||null,name,type,
-  credentialFormat,provider:safeText(input.provider,120,"provedor"),
+  credentialFormat,provider,
   service:safeText(input.service,120,"serviço"),
   purpose:safeText(input.purpose,300,"finalidade"),
   account:safeText(input.account,160,"conta/identidade"),
@@ -95,7 +112,9 @@ function normalize(input){
   responsible:safeText(input.responsible,100,"responsável"),
   rotationMethod:safeText(input.rotationMethod,300,"procedimento de rotação"),
   revokeUrl,
-  notes:safeText(input.notes,1000,"observações",{multiline:true})
+  notes:safeText(input.notes,1000,"observações",{multiline:true}),
+  ...(issuanceUrl?{issuanceUrl}:{}),
+  ...(issuanceSteps.length?{issuanceSteps}:{})
  };
 }
 
@@ -262,7 +281,7 @@ export function createCredentialCatalog({filePath="/data/credential-catalog.json
  }
  async function prepare(input,actor="mcp-metadata"){
   if(!["mcp-metadata","assisted-migration"].includes(actor))fail("Origem inválida.");
-  const allowed=new Set(["name","type","credentialFormat","provider","service","purpose","account","scope","projectIds","consumers","environment","configLocation","expiresAt","responsible","rotationMethod","revokeUrl","notes"]);
+  const allowed=new Set(["name","type","credentialFormat","provider","service","purpose","account","scope","projectIds","consumers","environment","configLocation","expiresAt","responsible","rotationMethod","revokeUrl","notes","issuanceUrl","issuanceSteps"]);
   if(!input||typeof input!=="object"||Array.isArray(input)||Object.keys(input).some(k=>!allowed.has(k)))fail("Somente metadados permitidos.");
   const normalized=normalize({...input,status:"unknown",vaultItemId:"",vaultItemName:"",vaultState:"not_stored",vaultVersion:0});
   const identity=x=>JSON.stringify([x.provider,x.service,x.account,x.environment,x.configLocation||x.name].map(v=>String(v||"").trim().toLowerCase()));

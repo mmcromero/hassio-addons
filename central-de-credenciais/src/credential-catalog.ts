@@ -38,6 +38,19 @@ function statusInfo(item:CredentialRecord){
  return {label:"Ativa",variant:"success"};
 }
 function selected(value:string,expected:string){return value===expected?" selected":"";}
+function issuanceSection(current:CredentialRecord){
+ const guidance=current.issuanceGuidance;
+ if(!guidance)return "";
+ const steps=guidance.steps.map(step=>'<li>'+esc(step)+'</li>').join("");
+ const warnings=guidance.warnings.map(warning=>'<p class="credential-form-warning">'+esc(warning)+'</p>').join("");
+ return '<section class="credential-issuance"><h3>Emitir credencial no '+esc(guidance.provider)+'</h3>'+
+  '<p>Conta: <b>'+esc(guidance.summary.account)+'</b> · Permissões: '+esc(guidance.summary.permissions)+' · Validade: '+esc(guidance.summary.validity)+'.</p>'+
+  '<a class="btn primary" href="'+esc(guidance.url)+'" target="_blank" rel="noopener noreferrer">'+esc(guidance.buttonLabel)+'</a>'+
+  '<ol>'+steps+'</ol>'+warnings+
+  '<p class="repo-detail">A emissão acontece no site oficial do fornecedor, em nova aba; este cadastro permanece aberto. A Central não recebe nem gera o valor; cole-o somente no campo Valor secreto. <a href="'+esc(guidance.docsUrl)+'" target="_blank" rel="noopener noreferrer">Documentação oficial</a></p>'+
+  '</section>';
+}
+
 function quickCredentialForm({catalog,draft:current,saving}:CredentialCatalogPageOptions){
  if(!current)return "";
  const vaultReady=catalog?.centralSecretWritesEnabled===true&&catalog?.ownerInventoryStatus?.state==="ready"&&catalog.ownerInventoryStatus.write_enabled;
@@ -62,6 +75,8 @@ function quickCredentialForm({catalog,draft:current,saving}:CredentialCatalogPag
   hidden("vaultItemName",current.vaultItemName),hidden("vaultItemId",current.vaultItemId),
   hidden("expiresAt",current.expiresAt),hidden("status",current.status==="unknown"?"active":current.status),hidden("responsible",current.responsible),
   hidden("rotationMethod",current.rotationMethod),hidden("revokeUrl",current.revokeUrl),hidden("notes",current.notes),
+  hidden("issuanceUrl",current.issuanceUrl||""),
+  ...(current.issuanceSteps||[]).map(step=>hidden("issuanceSteps",step)),
   ...current.projectIds.map(id=>hidden("projectIds",id)),hidden("consumers",current.consumers.join("\n"))
  ].join("");
  const secretField=canStore
@@ -86,6 +101,7 @@ function quickCredentialForm({catalog,draft:current,saving}:CredentialCatalogPag
  return '<section class="credential-quick-editor"><div><p class="eyebrow">CADASTRO PREPARADO</p><h2>'+esc(current.name)+'</h2><p>Todos os metadados já estão preenchidos. Confira os metadados. Insira somente o valor secreto.</p></div>'+
   summary+repoScopeWarning+
   '<form class="credential-form credential-quick-form" data-credential-form autocomplete="off">'+hiddenFields+
+  issuanceSection(current)+
   secretField+
   '<p class="credential-form-warning">'+esc(canStore?(riskWarning||"O token não será exibido nem registrado na auditoria após a gravação."):vaultWarning)+'</p>'+
   '<div class="credential-actions"><button class="btn primary" type="submit" '+(saving||!canStore?"disabled":"")+'>'+(saving?"Salvando…":"Salvar segredo no OpenBao")+'</button><button class="btn" type="button" data-credential-cancel '+(saving?"disabled":"")+'>Cancelar</button></div></form></section>';
@@ -198,7 +214,12 @@ export function credentialCatalogPage(options:CredentialCatalogPageOptions):stri
  const prepared=items.filter(item=>!["revoked","compromised"].includes(item.status)&&item.vaultState!=="stored");
  const preparedCards=prepared.map(item=>{
   const pending=["pending","unconfirmed"].includes(item.vaultState);
-  const disabled=!metadataWritesEnabled||loading||options.saving||pending;
+  // Abrir cadastro não depende do cofre nem do gate de escrita de
+  // metadados: a seção de emissão orienta a criação no fornecedor e o
+  // campo secreto continua gated pelo vaultReady no formulário rápido.
+  // Somente carregamento/salvamento em andamento e estado não confirmado
+  // do registro desabilitam o botão.
+  const disabled=loading||options.saving||pending;
   return '<article class="credential-preset"><div><h3>'+esc(item.name)+'</h3><p>'+esc(item.credentialFormat||TYPE_LABELS[item.type]||"Credencial")+' · '+esc(item.provider||item.service||"")+'</p><p>'+esc(item.scope||item.purpose||"")+'</p></div><button class="btn" type="button" data-credential-preset="'+esc(item.id)+'" '+(disabled?"disabled":"")+'>'+(pending?"Gravação não confirmada":"Abrir cadastro")+'</button></article>';
  }).join("");
  const quickPresets='<section class="credential-presets"><div><p class="eyebrow">CADASTRO ASSISTIDO</p><h2>Solicitações de credenciais</h2><p>Metadados preparados no catálogo. Revise e insira somente o valor secreto.</p></div><div class="credential-preset-list">'+(preparedCards||'<p>Nenhum cadastro pendente.</p>')+'</div></section>';

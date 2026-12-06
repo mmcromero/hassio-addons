@@ -17,6 +17,29 @@ A Central prepara dois cadastros sem exigir o preenchimento manual dos metadados
 
 A interface apresenta somente o campo protegido do token. O GitHub emite os PATs; o proprietário insere cada valor diretamente na Central. Nenhum terceiro token é previsto.
 
+## Assistência à emissão de credenciais
+
+O formulário rápido do cadastro assistido inclui uma seção de emissão quando há orientação verificada para o registro: botão "Gerar credencial no [fornecedor]", que abre a página oficial em nova aba, resumo de conta/permissões/validade e passos numerados dos campos manuais. A emissão acontece no site do fornecedor; a Central não recebe nem gera o valor. Voltar à Central não perde o pedido: o campo secreto permanece vazio e o envio do segredo continua gated pela verificação do OpenBao. O botão Abrir cadastro e a seção de emissão não dependem do cofre nem do gate de escrita de metadados.
+
+### Contrato (extensível, independente do GitHub)
+
+Metadados opcionais de orientação, definidos em `server/issuance-guidance.mjs`:
+
+- `issuanceUrl` (string, até 500 caracteres): URL HTTPS oficial de emissão no fornecedor, quando conhecida e verificada.
+- `issuanceSteps` (array de até 10 strings, até 300 caracteres cada): passos manuais de emissão, sem segredos.
+
+Quando o registro não traz esses campos, a Central deriva a orientação dos campos existentes (nome, conta, escopo, finalidade, observações). Quando traz, o override é apenas validado (host/caminho/parâmetros/segredo): a URL exibida é sempre a canônica derivada dos dados autorizados do registro — um override integralmente equivalente não altera nada e qualquer outro override válido é ignorado, com fallback canônico; os passos exibidos são sempre os canônicos e passos livres nunca substituem a orientação autorizada. Um subconjunto nunca é retornado, porque o fornecedor aplicaria defaults não indicados no resumo. Campos vazios ou ausentes são omitidos do registro normalizado, para que snapshots antigos importem com digest idêntico e a idempotência de `credential_prepare` seja preservada. `credential_prepare` aceita os dois campos opcionais; `additionalProperties:false` e a rejeição de segredos são mantidos; nenhuma nova ferramenta de segredo foi criada.
+
+Validação do URL de emissão: HTTPS, sem userinfo nem fragmento, sem parâmetro com aparência de segredo, host oficial verificado por fornecedor e caminho de emissão conhecido. Novos fornecedores exigem a adição do host oficial verificado, dos caminhos e da allowlist de parâmetros ao registro em `server/issuance-guidance.mjs` — um host arbitrário vindo de um registro nunca é aceito. Fornecedor desconhecido ou sem URL verificada não gera orientação nem link, e o cadastro segue normalmente.
+
+### GitHub — valores verificados na documentação oficial
+
+Fonte: https://docs.github.com/pt/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens (lida em 06/12/2026).
+
+- Fine-grained PAT: endpoint https://github.com/settings/personal-access-tokens/new; parâmetros `name` (até 40 caracteres), `description` (até 1024), `target_name` (slug do usuário/organização), `expires_in` (inteiro de 1 a 366 dias ou `none`; padrão 30 dias quando omitido) e um parâmetro por permissão com nível `read`/`write`/`admin`. Para Central-Kanban-Repo-Read: `name`, `description` (finalidade), `target_name=mmcromero`, `expires_in=90` (derivado de "Validade solicitada: 90 dias"), `actions=read`, `contents=read`, `issues=read`, `pull_requests=read`. `metadata` é incluído automaticamente pelo GitHub e não é enviado como parâmetro. Não existe parâmetro para seleção de repositórios: All repositories permanece seleção manual. Somente níveis de leitura explicitamente declarados no escopo são pré-preenchidos; qualquer outro nível vira instrução manual.
+- Classic PAT: endpoint https://github.com/settings/tokens/new. A documentação oficial não define parâmetros de pré-preenchimento para o Classic; por isso o link é usado sem parâmetros, com instruções manuais de Note, Expiration (90 dias solicitados) e scopes repo e project. O aviso informa que o scope repo concede leitura e escrita nos repositórios acessíveis à conta.
+- A validade nunca é inventada: sem "Validade solicitada: N dias" nas observações, `expires_in` é omitido e a validade vira passo manual. Nenhuma data absoluta é presumida.
+
 ## Cadastro assistido dinâmico e MCP
 
 O catálogo é a fonte única: registros sem segredo aparecem no cadastro assistido, independentemente do provedor. Os dois pedidos já autorizados são migrados uma vez como metadados (sem segredo nem data de expiração presumida). Novas solicitações não exigem compilação.

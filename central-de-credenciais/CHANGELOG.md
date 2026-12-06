@@ -1,3 +1,28 @@
+## 0.1.0-dev.26 — 06/12/2026
+
+- Correção determinística final da terceira revisão independente do ChatGPT (CREDENTIAL-ISSUANCE-001, residual P1): escopos e permissões passam a seguir gramática ancorada positiva — somente uma declaração positiva completa conta como concessão. Classic: a frase inteira que contém "scopes" precisa corresponder exatamente a "Somente os scopes repo e project" (ou às combinações explicitamente suportadas: somente repo, somente project, ambos em qualquer ordem); qualquer outra expressão ("Scopes a evitar: repo e project", "Scopes a avaliar: repo e project", parciais, negações) vira orientação manual, sem inferência e sem lista de negações. Fine-grained igualmente: somente cláusulas completas "Permissão: read-only" e a cláusula inequívoca "All repositories" contam. README corrigido: a URL exibida é sempre a canônica derivada; override apenas validado e ignorado com fallback canônico.
+- Testes focais: os dois textos ambíguos da terceira revisão, declarações positivas ancoradas aceitas (ambos, cada singleton, ambas as ordens), duplicata e demais expressões para manual, cláusulas Fine-grained com texto ao redor, e regressão dos dois PATs Kanban.
+
+## 0.1.0-dev.25 — 06/12/2026
+
+- Correção final da segunda revisão independente do ChatGPT (CREDENTIAL-ISSUANCE-001, casos residuais P1/P2): a URL de emissão exibida é sempre a canônica derivada dos dados autorizados do registro; override válido é apenas validado e depois ignorado com fallback canônico — um subconjunto (ex.: só `contents=read` diante de derivada com conta e validade) nunca é retornado. Os passos exibidos são sempre os canônicos; passos livres nunca substituem a orientação autorizada.
+- Parser Classic conservador (gramática fechada): somente declaração explícita e inequívoca de scopes concede; negação antes ou depois de "scopes" ("Não conceder scopes repo e project", "scopes: não conceder repo e project", "Scopes repo e project não concedidos") vira orientação manual, sem scopes inferidos. Mesma prudência para Fine-grained: "All repositories" e permissões de leitura negadas em texto livre não são pré-preenchidas.
+- Testes focais: caso exato do override subconjunto, negação antes/depois de "scopes" e variantes, negação de All repositories/permissão Fine-grained, e regressão dos dois PATs Kanban.
+
+## 0.1.0-dev.24 — 06/12/2026
+
+- Correção focal da revisão independente do ChatGPT (CREDENTIAL-ISSUANCE-001, achados P1/P1/P2): override de URL de emissão só é aceito quando coerente com os dados autorizados do registro (mesmo caminho do formato; cada parâmetro presente na URL derivada, com o mesmo valor); conflito (nome, conta, validade, permissão ou formato divergente) não gera orientação, e o cadastro segue normalmente. Classic não aceita query; níveis write/admin nunca entram no link de emissão.
+- Validação de segredo em URL passa a rodar também sobre os valores decodificados dos parâmetros (percent-encoding não escapa mais do detector); rejeita parâmetros duplicados e porta não padrão.
+- Scopes Classic só são recomendados a partir de declaração explícita de scopes no pedido; negação ou mera ocorrência de "repo"/"project" em texto livre vira orientação manual, sem scopes inferidos.
+- Testes focais: coerência de override nos dois presets e por formato/conta/validade/permissão, segredo sintético percent-encoded, negação de escopo e regressão dos dois PATs Kanban.
+
+## 0.1.0-dev.23 — 06/12/2026
+
+- Assistência à emissão no cadastro assistido: seção com botão "Gerar credencial no [fornecedor]" (nova aba), resumo de conta/permissões/validade e passos manuais, sem depender do cofre nem do gate de escrita de metadados; o envio do segredo continua gated pelo OpenBao.
+- Derivação GitHub a partir dos metadados existentes: Fine-grained PAT com parâmetros oficiais verificados (nome, descrição, conta, 90 dias, Actions/Contents/Issues/Pull requests em leitura; Metadata automático; seleção de repositórios manual) e Classic PAT com link oficial e instruções manuais (Note, Expiration, scopes repo/project).
+- Contrato extensível: campos opcionais `issuanceUrl`/`issuanceSteps` em `credential_prepare` e no catálogo, com validação de URL oficial e omit-when-empty para preservar snapshots antigos, auditoria e idempotência.
+- Testes de URL, contrato MCP, UI/jornada (inclui clique real em Abrir cadastro) e regressão de importação; configuração do Vitest para importar o entrypoint da UI sem depender dos artefatos de build do design system.
+
 ## 0.1.0-dev.22 — 06/12/2026
 
 - Diagnóstico por etapa da credencial de runtime do OpenAI Secure MCP Tunnel, sem registrar conteúdo secreto.

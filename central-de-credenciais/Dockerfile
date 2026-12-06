@@ -13,7 +13,7 @@ RUN --mount=type=secret,id=build_ca,target=/etc/ssl/certs/ca-certificates.crt \
     --mount=type=bind,from=dependency_inputs,target=/offline \
     if [ -d /offline/npm ]; then cp -a /offline/npm /tmp/npm-cache && npm ci --offline --cache /tmp/npm-cache && rm -rf /tmp/npm-cache; \
     else NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt npm ci; fi
-COPY index.html tsconfig.json vite.config.ts ./
+COPY index.html tsconfig.json vite.config.ts vitest.config.ts ./
 COPY src ./src
 COPY server ./server
 COPY tests ./tests
