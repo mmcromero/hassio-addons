@@ -7,6 +7,7 @@
 - Preserva o slug técnico `ssh_mcp` e o nome interno de protocolo `ssh-mcp`.
 - Mantém a allowlist fixa `hostname|id|uname -m|publisher-inspect|publisher-upgrade` introduzida na candidata .5.
 - Documenta a instalação e qualificação do helper `publisher-upgrade` na Forja, sem liberar shell, argumentos, encadeamento ou sudo geral.
+- Registra que o nome do túnel OpenAI é metadado separado; o rótulo remoto antigo ainda precisa ser renomeado na Platform com permissão Tunnels Read + Manage.
 
 ## 0.1.0-test.5 — 06/12/2026
 
