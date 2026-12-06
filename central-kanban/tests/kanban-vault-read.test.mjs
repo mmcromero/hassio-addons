@@ -1,0 +1,90 @@
+import {expect, it} from 'vitest';
+import {allowedVaultReadMethod, createVaultReadKanban, vaultReadEnabled} from '../server/kanban-vault-read.mjs';
+
+const target = {projectId:'fixture',repository:'mmcromero/fixture'};
+const auth = {audience:'central-kanban-fixture',projectId:'fixture',repository:target.repository,boardId:'PVT_FIXTURE',
+  repositoryRead:{profile:'a'.repeat(32),scope:['contents:read']},
+  projects:{profile:'b'.repeat(32),scope:['project','repo']}};
+const readResult = structuredClone(auth);
+const connection = nodes => ({nodes,pageInfo:{hasNextPage:false,endCursor:null}});
+const fixture = async ({settings=readResult, refuse=false, linked=true}={}) => {
+  const reads=[], requests=[];
+  const client = await createVaultReadKanban({
+    target,load:async()=>({settings}),
+    makeProvider:({profile,audience})=>async()=>{
+      expect(audience).toBe(auth.audience);
+      reads.push(profile);
+      if(refuse && profile===auth.projects.profile) throw Error('sensitive detail not to surface');
+      return profile===auth.projects.profile?'synthetic-project':'synthetic-repo';
+    },
+    fetchImpl:async(url,init)=>{
+      requests.push([url.pathname,init.method]);
+      expect(url.origin).toBe('https://api.github.com');
+      expect(init.redirect).toBe('error');
+      if(init.method==='GET'){
+        expect(init.headers.Authorization).toBe('Bearer synthetic-repo');
+        if(url.pathname.includes('/contents/')) return Response.json({type:'file',content:Buffer.from(JSON.stringify({
+          schema_version:1,project:{id:'fixture',name:'Fixture',domain:'teste',description:'teste'}
+        })).toString('base64')});
+        expect(url.pathname).toBe('/repos/mmcromero/fixture');
+        return Response.json({full_name:target.repository,node_id:'R_FIXTURE',default_branch:'main',owner:{login:'mmcromero'}});
+      }
+      expect(init.headers.Authorization).toBe('Bearer synthetic-project');
+      const {query,variables}=JSON.parse(init.body);
+      expect(query.startsWith('query')).toBe(true);
+      if(query.includes('projectsV2(first:50')) return Response.json({data:{user:{projectsV2:connection([{
+        id:auth.boardId,title:'Fixture',url:'https://github.com/users/mmcromero/projects/9',number:9,
+        repositories:connection([{id:linked?'R_FIXTURE':'R_OUT',nameWithOwner:linked?target.repository:'mmcromero/outro'}])
+      },{id:'PVT_OTHER',title:'Outro',url:'https://github.com/users/mmcromero/projects/10',number:10,
+        repositories:connection([{id:'R_FIXTURE',nameWithOwner:target.repository}])}])}}});
+      expect(variables.id).toBe(auth.boardId);
+      if(query.includes('fields(first:50')) return Response.json({data:{node:{fields:{nodes:[{
+        id:'F_STATUS',name:'Status',options:[{id:'todo',name:'A fazer',color:'GRAY'}]
+      }]}}}});
+      if(query.includes('items(first:100')) return Response.json({data:{node:{items:connection([
+        {id:'I_OK',content:{__typename:'Issue',number:1,title:'Card do alvo',url:'https://github.com/mmcromero/fixture/issues/1'},fieldValueByName:{optionId:'todo'}},
+        {id:'I_OUT',content:{__typename:'Issue',number:2,title:'Card de fora',url:'https://github.com/mmcromero/outro/issues/2'},fieldValueByName:{optionId:'todo'}}
+      ])}}});
+      throw new Error('unexpected request');
+    }
+  });
+  return {client,reads,requests};
+};
+it('carrega só o quadro autorizado com os dois perfis por chamada',async()=>{
+  const {client,reads,requests}=await fixture();
+  const result=await client.getBoard({projectId:target.projectId});
+  expect(result.boards.map(x=>x.id)).toEqual([auth.boardId]);
+  expect(result.board.items.map(x=>x.id)).toEqual(['I_OK']);
+  expect(JSON.stringify(result)).not.toContain('synthetic-');
+  expect(reads).toEqual([auth.repositoryRead.profile,auth.projects.profile]);
+  expect(requests.some(x=>x[1]==='GET')).toBe(true);
+  expect(requests.some(x=>x[1]==='POST')).toBe(true);
+  await client.getBoard({projectId:target.projectId});
+  expect(reads).toHaveLength(4);
+});
+it('não usa credencial fora do alvo ou board configurado',async()=>{
+  const {client,reads}=await fixture();
+  await expect(client.getBoard({projectId:'outro'})).rejects.toMatchObject({status:403});
+  await expect(client.getBoard({projectId:'fixture',boardId:'PVT_OTHER'})).rejects.toMatchObject({status:403});
+  expect(reads).toEqual([]);
+});
+it('não usa GitHub quando um perfil falha e não repassa o erro do cofre',async()=>{
+  const {client,requests}=await fixture({refuse:true});
+  await expect(client.getBoard({projectId:'fixture'})).rejects.toMatchObject({code:'KANBAN_VAULT_CREDENTIAL_UNAVAILABLE',status:503});
+  expect(requests).toEqual([]);
+});
+it('não serve quadro cuja associação com o repositório não foi confirmada',async()=>{
+  const {client}=await fixture({linked:false});
+  await expect(client.getBoard({projectId:'fixture'})).rejects.toBeDefined();
+});
+it('rejeita vínculo diferente, perfil duplicado e configuração mista',async()=>{
+  await expect(fixture({settings:{...auth,repository:'mmcromero/outro'}})).rejects.toMatchObject({code:'KANBAN_VAULT_BINDING_INVALID'});
+  await expect(fixture({settings:{...auth,projects:{...auth.repositoryRead}}})).rejects.toMatchObject({code:'KANBAN_VAULT_BINDING_INVALID'});
+  expect(vaultReadEnabled({},[target])).toBe(false);
+  expect(vaultReadEnabled({vault_read_enabled:true},[target])).toBe(true);
+  for(const key of ['github_read_token','github_projects_token','kanban_mcp_enabled','event_sync_enabled','credential_admin_enabled']){
+    expect(()=>vaultReadEnabled({vault_read_enabled:true,[key]:true},[target])).toThrow();
+  }
+  expect(()=>vaultReadEnabled({vault_read_enabled:true},[target,target])).toThrow();
+  expect(['GET','HEAD','POST','PUT','PATCH','DELETE'].filter(allowedVaultReadMethod)).toEqual(['GET','HEAD']);
+});

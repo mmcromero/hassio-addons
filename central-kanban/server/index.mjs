@@ -4,6 +4,7 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import { allowedVaultReadMethod, createVaultReadKanban, vaultReadEnabled } from './kanban-vault-read.mjs';
 import { createGitHubClient } from './github.mjs';
 import { createProjectKanbanClient } from './kanban.mjs';
 import { createAgentJournal } from './kanban-agent.mjs';
@@ -48,6 +49,9 @@ function parseTargets(value) {
 }
 
 const allowedTargets = parseTargets(options.targets_json || '[]');
+const vaultRead = vaultReadEnabled(options, allowedTargets)
+  ? await createVaultReadKanban({directory:path.join(DATA,'vault-read'),target:allowedTargets[0]})
+  : null;
 const targetFor = projectId => {
   const target = allowedTargets.find(item => item.projectId === projectId);
   if (!target) throw Object.assign(Error('PROJECT_NOT_ALLOWLISTED'), { status: 403, code: 'PROJECT_NOT_ALLOWLISTED' });
@@ -334,6 +338,10 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (vaultRead && !allowedVaultReadMethod(req.method)) {
+    json(res, 405, {error:{code:'KANBAN_VAULT_READ_ONLY',message:'A conexão pelo cofre está em modo somente leitura.'}});
+    return;
+  }
   if (pathname.startsWith('/api/') && req.method !== 'GET' &&
       !(req.method === 'POST' && isAllowedPostPath(pathname))) {
     json(res, 405, { error: { code: 'METHOD_NOT_ALLOWED', message: 'Método não permitido.' } });
@@ -346,6 +354,7 @@ const server = http.createServer(async (req, res) => {
       contract_version: '1.0',
       status: 'ok',
       capabilities: {
+        ...(vaultRead && {vault_read_configured: true}),
         github_projects: Boolean(projectsToken),
         repository_read: Boolean(readToken),
         event_sync: eventSyncEnabled,
@@ -399,8 +408,8 @@ const server = http.createServer(async (req, res) => {
     try {
       const projectId = requestUrl.searchParams.get('project') || '';
       targetFor(projectId);
-      if (requestUrl.searchParams.get('refresh') === '1') projectKanban.invalidateCache();
-      json(res, 200, await projectKanban.getBoard({
+      if (!vaultRead && requestUrl.searchParams.get('refresh') === '1') projectKanban.invalidateCache();
+      json(res, 200, await (vaultRead || projectKanban).getBoard({
         projectId,
         boardId: requestUrl.searchParams.get('board') || null
       }));
@@ -409,6 +418,10 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/v1/kanban/card' && req.method === 'GET') {
+    if (vaultRead) {
+      json(res, 403, {error:{code:'KANBAN_VAULT_BOARD_ONLY',message:'Este vínculo permite somente consultar o quadro.'}});
+      return;
+    }
     try {
       const projectId = requestUrl.searchParams.get('project') || '';
       targetFor(projectId);

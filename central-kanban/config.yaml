@@ -1,5 +1,5 @@
 name: "Fábrica de Ideias - Central Kanban"
-version: "0.1.0-dev.2"
+version: "0.1.0-dev.3"
 slug: central_kanban
 description: "Aplicativo independente de GitHub Projects V2, MCP do Kanban e sincronização de cartões"
 url: "https://github.com/mmcromero/fabrica-de-ideias-central-kanban"
@@ -15,6 +15,7 @@ panel_admin: true
 panel_title: "Fábrica de Ideias - Central Kanban"
 panel_icon: "mdi:view-column"
 options:
+  vault_read_enabled: false
   github_read_token: ""
   github_projects_token: ""
   targets_json: '[{"projectId":"portal-governanca","repository":"mmcromero/portal-governanca"}]'
@@ -30,6 +31,7 @@ options:
   credential_admin_enabled: false
   kanban_g6_mcp_enabled: false
 schema:
+  vault_read_enabled: bool
   github_read_token: "password?"
   github_projects_token: "password?"
   targets_json: "str?"

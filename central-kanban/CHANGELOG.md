@@ -1,5 +1,9 @@
 # Changelog — Fábrica de Ideias - Central Kanban
 
+## 0.1.0-dev.3 — 2026-12-06
+
+- Modo opcional de leitura de um único quadro usando dois perfis do cofre, sem PAT em configuração. Modo desativado por padrão; não ativa poller, MCP, G6 ou escrita.
+
 ## 0.1.0-dev.2 — 2026-12-04
 
 - Corrigido o tipo do elemento raiz da interface: a validação de `#app` agora produz uma referência `HTMLElement` não anulável antes do uso nas funções de montagem.

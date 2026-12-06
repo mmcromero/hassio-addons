@@ -18,7 +18,7 @@ mkdir -p "$DATA_DIR"
 chown kanban:kanban "$DATA_DIR"
 chmod 0700 "$DATA_DIR"
 
-for directory in "$DATA_DIR/credential-admin" "$DATA_DIR/g6-credentials"; do
+for directory in "$DATA_DIR/credential-admin" "$DATA_DIR/g6-credentials" "$DATA_DIR/vault-read"; do
   if [ -L "$directory" ] || { [ -e "$directory" ] && [ ! -d "$directory" ]; }; then
     echo "[ERROR] Diretório privado inválido: $directory" >&2
     exit 1
