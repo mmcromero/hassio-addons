@@ -1,8 +1,7 @@
-# Candidata experimental — 0.2.0-dev.43
+# Candidata experimental — 0.2.0-dev.44
 
-- Fonte: `mmcromero/fabricacao_e_orcamentos:release-candidate` em `a76430e432ba73baef970ca85f3145b27b3c8208`.
-- Base instalada: 0.2.0-dev.42, fonte `79dbdaeb6fc88be22176027d850e65c5afb1f8f9`, catálogo `069d62c52fc7d6309038523facb23f0777c25376`. Checksums integrais da base conferidos antes de aplicar o delta.
-- Escopo: somente o fundo do logo oficial nas telas públicas de entrada (topo e rodapé). Nenhum novo asset, dependência, rota, migração, acesso, opção ou dado.
-- Empacotamento: transferência controlada do delta de três arquivos da RC para o catálogo, mais metadados e SHA256SUMS; verificação direta da evidência de schema do pacote. A aprovação nativa não é presumida.
-- Validação prévia de engenharia: npm ci, build, 43/43 testes e checksums dos cinco schemas executáveis sem abrir banco no Node 24.22.3 x86_64.
-- O catálogo mantém a receita ARM64 do add-on instalado, com as mesmas verificações; não há receita Forja registrada para o SHA desta candidata. Sem Actions, nova imagem ou alterações a outros serviços. A instalação autorizada pelo proprietário e a homologação visual ainda são etapas separadas.
+- Candidata integral em release-candidate: `e33a417785021a14c34c86beea0853efeb3a68e8`.
+- Base instalada e exportada 0.2.0-dev.43: `a76430e432ba73baef970ca85f3145b27b3c8208`. Transferência por delta exato, com os checksums do catálogo validados.
+- Preenchimento de fotos em lote de produtos próprios existentes, com prévia e conferência de vínculos. Preserva a foto existente e os demais campos do produto. Não altera autenticação, MCP, configurações, schema, marca ou dependências.
+- Verificação local de engenharia: build, 47 testes e cinco schemas conferidos. A receita inalterada do Supervisor repete hash, build, testes e validação de schema na arquitetura ARM64. Sem Actions ou nova infraestrutura.
+- Instalação e aplicação de fotos são operações separadas. O pacote não contém fotos do catálogo de produtos nem dados reais.

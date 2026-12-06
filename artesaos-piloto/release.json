@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0-dev.43",
+  "version": "0.2.0-dev.44",
   "stage": "offline-catalog",
   "distributions": [
     "home-assistant",
@@ -12,8 +12,8 @@
     "support": 2,
     "legal": 3
   },
-  "releaseVersion": "0.2.0-dev.43",
-  "sourceCommit": "a76430e432ba73baef970ca85f3145b27b3c8208",
+  "releaseVersion": "0.2.0-dev.44",
+  "sourceCommit": "e33a417785021a14c34c86beea0853efeb3a68e8",
   "distribution": "home-assistant",
   "packageKind": "source-addon",
   "architecture": "linux/arm64",
@@ -22,22 +22,22 @@
   "repositoryPath": "artesaos-piloto",
   "baseVersion": "0.1.23",
   "metadataVersion": 1,
-  "preparedAt": "2026-12-06T18:35:14Z",
+  "preparedAt": "2026-12-06T21:44:52Z",
   "builtAt": null,
-  "businessSourceSha256": "4b4ea57a7a92eb46e7cbc1b898ababe1c87a332927873d746bcec64bee425feb",
+  "businessSourceSha256": "91b2222707fd7a9f2b8348571aa18ca53c23b842c7f82350448e7b492ce2c849",
   "validation": {
-    "sourceCommit": "a76430e432ba73baef970ca85f3145b27b3c8208",
+    "sourceCommit": "e33a417785021a14c34c86beea0853efeb3a68e8",
     "status": "pending-supervisor",
     "directedChecks": [
       {
-        "name": "scope-and-pins",
+        "name": "scoped-source-delta",
         "status": "passed",
-        "evidence": "Delta da RC: entry.ts (CSS de marca) e dois manifests de versão; assets, dependências, schema e receita de build preservados."
+        "evidence": "Base .43 com checksums íntegros; apenas fonte do lote, teste e manifests. OAuth, dependências, marca, rede e schema preservados."
       },
       {
         "name": "local-build-tests-schema",
         "status": "passed",
-        "evidence": "Node 24.22.3 x86_64: npm ci, npm run build, npm test (43/43) e verificador executável dos cinco schemas sem abrir banco."
+        "evidence": "Node 24.22.3 x86_64: build, 47 testes e conferência dos cinco schemas. Caso de lote inclui prévia, preservação de campos e foto existente, conflito, vínculo ausente e PNG inválido."
       }
     ],
     "build": "not-performed",
@@ -173,10 +173,10 @@
   "schemaEvidence": {
     "mode": "unchanged-from-validated-source",
     "sourceCommit": "79dbdaeb6fc88be22176027d850e65c5afb1f8f9",
-    "publishedCommit": "069d62c52fc7d6309038523facb23f0777c25376",
+    "publishedCommit": "a762e9acddf1feda71c6d58dc224616858e80c99",
     "supervisorCheck": "pending",
     "localExecutableChecks": "passed",
-    "profile": "logo-only-exact-catalog-delta"
+    "profile": "photo-only-exact-catalog-delta"
   },
   "compatibility": {
     "policy": "same-schema-only",

@@ -1,3 +1,4 @@
+import {registerProductPhotoBatch} from './product-photo-batch.js';
 import type {FastifyInstance} from 'fastify';
 import type {DatabaseSync} from 'node:sqlite';
 import {createHash,randomBytes} from 'node:crypto';
@@ -48,6 +49,7 @@ export function photoReferenceAllowed(db:DatabaseSync,value:string|undefined,pre
 }
 export function registerProductPhotos(app:FastifyInstance,db:DatabaseSync,dataDir:string){
  const store=new ProductPhotos(dataDir);stores.set(db,store);
+ registerProductPhotoBatch(app,db,store);
  app.post<{Body:{png:string}}>('/api/product-photos',{bodyLimit:700000,schema:{body:{type:'object',additionalProperties:false,required:['png'],properties:{png:{type:'string',maxLength:683000}}}}},(req,reply)=>{
   try{return store.put(req.body.png);}catch(e){if((e as NodeJS.ErrnoException).code)return reply.code(503).send({message:'Não foi possível guardar a foto. Preserve o formulário e tente novamente.'});return reply.code(400).send({message:'Use uma foto PNG válida de até 1024 × 1024 pixels e 500 KB após otimização.'});}
  });
