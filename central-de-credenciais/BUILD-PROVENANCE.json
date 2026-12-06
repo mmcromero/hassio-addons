@@ -1,17 +1,17 @@
 {
   "source_repository": "mmcromero/central-de-credenciais",
   "source_branch": "desenvolvimento",
-  "source_commit": "fa22226ce9e5be0d445f3d2b6e339e55ea63279f",
-  "candidate": "0.1.0-dev.20",
-  "export_method": "Git Data API; exact development source snapshot; incremental source export with file modes preserved",
-  "execution_plan": "Plan C — Supervisor ARM64. Plan A Forja 01 has no admitted recipe for this repository (previous job_archive_retention_limit block); Plan B Home Assistant Factory Runner remains read-only; no GitHub Actions used for publication or installation.",
+  "source_commit": "05392f73dcb2df5d5d6d7aa14c41454be95504e1",
+  "candidate": "0.1.0-dev.21",
+  "export_method": "Git Data API; exact development source snapshot; incremental package export with file modes preserved",
+  "execution_plan": "Plan C — Supervisor ARM64 contingency. Plan A Forja Agent: current project catalog has no central-de-credenciais alias/recipe; job store is at 50 complete records and this repository cannot be admitted. Plan B Factory Runner HA 0.1.0-rc.72 is installed but not enabled for repository build execution (workspace_auto_prepare=false; current recorded capability is read-only). GitHub Actions are not an authorized catalog publication/build route. Supervisor build is the documented last-resort contingency.",
   "validation": {
     "status": "PENDING",
     "architecture": "aarch64",
-    "test_suite": "PENDING — Dockerfile npm test gate",
-    "build": "PENDING — Supervisor ARM64 build",
+    "test_suite": "PENDING — previous dev.20 Supervisor attempt: 81 passed, 1 failed; test expectation used node instead of /usr/local/bin/node. Corrected in dev.21.",
+    "build": "PENDING — Supervisor ARM64 build for dev.21",
     "runtime": "PENDING — installation, startup, health and existing OpenBao inventory check",
-    "mcp_stdio": "PENDING — local STDIO qualification; dedicated OpenAI Tunnel ID and runtime credential not configured",
+    "mcp_stdio": "PENDING — local STDIO qualification; Central-specific OpenAI Tunnel ID and runtime credential not configured",
     "openbao": "unchanged; no PAT or secret writes"
   },
   "security": {
@@ -19,13 +19,10 @@
     "runtime_tunnel_credential_in_git": false,
     "openbao_runtime_unchanged": true,
     "metadata_only_mcp": true,
+    "independent_tunnel_identity": true,
     "tools": [
       "credential_prepare",
       "credential_request_status"
     ]
-  },
-  "factory_runner": {
-    "validation_status": "BLOCKED",
-    "reason": "Forja project/recipe not admitted for this repository; Home Assistant Factory Runner is read-only"
   }
 }

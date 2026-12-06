@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-dev.21
+
+- Corrige a expectativa do teste do Secure MCP Tunnel para o caminho absoluto do Node no contêiner (`/usr/local/bin/node`); sem alterar o runtime.
+- Mantém identidade, Tunnel ID, credencial de runtime e processo independentes da instância SSH MCP.
+
+
 ## 0.1.0-dev.20
 
 - Substitui o gateway MCP OAuth/Tailscale Funnel pelo OpenAI Secure MCP Tunnel com transporte STDIO, seguindo o padrão do SSH MCP.

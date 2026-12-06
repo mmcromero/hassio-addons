@@ -25,7 +25,7 @@ O MCP tem somente `credential_prepare` (cria metadados; idempotente, não sobres
 
 ### MCP assistido via OpenAI Secure MCP Tunnel
 
-O servidor MCP da Central usa o mesmo padrão operacional do SSH MCP: **OpenAI Secure MCP Tunnel + transporte STDIO**. Não expõe listener HTTP, OAuth próprio, Tailscale Funnel nem porta pública.
+O servidor MCP da Central usa o mesmo padrão operacional do SSH MCP: **OpenAI Secure MCP Tunnel + transporte STDIO**. Não expõe listener HTTP público, OAuth próprio, Tailscale Funnel nem porta MCP pública; a ponte interna HTTP é restrita a loopback.
 
 Ferramentas exclusivas:
 - `credential_prepare`: cria somente metadados para revisão e cadastro manual pelo proprietário.
