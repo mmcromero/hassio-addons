@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0-dev.42",
+  "version": "0.2.0-dev.43",
   "stage": "offline-catalog",
   "distributions": [
     "home-assistant",

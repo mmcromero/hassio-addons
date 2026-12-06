@@ -70,6 +70,11 @@ export const entryCss=`
 :root .pilot-entry .entry-brand{display:block;text-align:center;margin-bottom:24px}
 :root .pilot-entry [data-pilot-brand]{padding:0;margin:0 auto;max-width:200px}
 :root .pilot-entry [data-pilot-brand] img{width:160px;min-width:120px;height:auto}
+/* The official horizontal lockup has light lettering and needs a dark surface. */
+:root .pilot-entry .entry-brand [data-pilot-brand=horizontal] img:not([hidden]),
+:root .pilot-entry-page #pilot-build-info .pilot-entry-footer-brand [data-pilot-brand=horizontal] img:not([hidden]){
+ background-color:var(--mata,#1E4D3B);border-radius:8px;padding:6px 10px;box-sizing:border-box
+}
 :root .pilot-entry .entry-card{max-width:560px;margin:0 auto;padding:32px;border:1px solid var(--entry-line);border-radius:16px;background:#fff;box-shadow:0 8px 32px #1e4d3b08}
 :root .pilot-entry h1{font:600 32px/1.25 system-ui,-apple-system,"Segoe UI",sans-serif;margin:0 0 16px;color:var(--entry-green);outline-offset:6px}
 :root .pilot-entry p{margin:0 0 24px}
