@@ -60,7 +60,7 @@ describe("jornada do cadastro assistido",()=>{
   expect(secret).not.toBeNull();
   expect(secret.value).toBe("");
   expect(secret.disabled).toBe(false);
-  expect(quick.querySelector('.credential-quick-form button[type="submit"]').disabled).toBe(false);
+  expect(document.querySelector('[data-credential-submit="secret"]').disabled).toBe(false);
  });
  it("com gates desligados, Abrir cadastro continua habilitado e abre a emissão sem campo de segredo",async()=>{
   await boot(catalogWith(gatesOff));
@@ -71,7 +71,7 @@ describe("jornada do cadastro assistido",()=>{
   const quick=document.querySelector(".credential-quick-editor");
   expect(quick.querySelector(".credential-issuance")).not.toBeNull();
   expect(quick.querySelector('input[name="secret"]')).toBeNull();
-  expect(quick.querySelector('.credential-quick-form button[type="submit"]').disabled).toBe(true);
+  expect(document.querySelector('[data-credential-submit="secret"]').disabled).toBe(true);
  });
  it("clique no segundo PAT abre o formulário rápido classic sem pré-preenchimento",async()=>{
   await boot(catalogWith(gatesOn));

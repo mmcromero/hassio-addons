@@ -8,6 +8,7 @@ import {defineConfig} from "vitest/config";
 // entrypoint da UI (src/main.ts) funcione em checkout limpo. O build da
 // aplicação (vite.config.ts) não usa estes aliases.
 export default defineConfig({
+ test: { environmentOptions: { happyDOM: { url: "https://central.example.test/" } } },
  resolve: {
   alias: [
    {find: /^@mmcromero\/ds-components$/, replacement: fileURLToPath(new URL("./vendor/design-system/packages/components/src/index.ts", import.meta.url))},

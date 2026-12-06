@@ -28,3 +28,46 @@
 .credential-issuance .btn{justify-self:start}
 .credential-quick-form{display:grid;gap:.8rem}
 @media(max-width:600px){.credential-presets,.credential-quick-editor{padding:.8rem}.credential-preset{width:100%}}
+
+/* Modal único de cadastro/edição (Issue #3). O <dialog> nativo usa as
+classes visuais do DS (.ds-dialog-native etc.); só o corpo rola, com
+cabeçalho e rodapé fixos. Sem overflow horizontal em 320 px; Cancelar e
+Salvar ao alcance inclusive com teclado virtual e área segura do Android. */
+.credential-dialog[open]{display:flex;flex-direction:column;max-height:85vh;max-height:85dvh;width:min(92vw,34rem);padding:0;border:none;border-radius:.8rem;background:white;color:inherit;overflow:hidden}
+.credential-dialog::backdrop{background:rgba(16,35,63,.55)}
+.credential-dialog .ds-dialog-header{flex:none;display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem;padding:1rem 1rem .75rem;border-bottom:1px solid var(--line)}
+.credential-dialog .ds-dialog-title{margin:0;font-size:1.05rem;line-height:1.35}
+.credential-dialog .ds-dialog-close{flex:none;min-width:2.75rem;min-height:2.75rem;border:1px solid var(--line);border-radius:.5rem;background:white;font:inherit;cursor:pointer}
+.credential-dialog [data-modal-form-view],.credential-dialog [data-modal-confirm-view]{display:flex;flex-direction:column;min-height:0;flex:1}
+.credential-dialog .ds-dialog-body{flex:1;min-height:0;overflow-y:auto;padding:1rem;display:grid;gap:.8rem;align-content:start}
+.credential-dialog .ds-dialog-footer{flex:none;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.5rem;padding:.85rem 1rem calc(.85rem + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:white}
+.credential-dialog .ds-dialog-footer .btn{min-height:2.75rem}
+.credential-dialog .credential-form{display:grid;gap:.8rem}
+.credential-dialog .credential-form-grid{display:grid;grid-template-columns:1fr;gap:.8rem}
+.credential-dialog label{display:grid;gap:.35rem;font-size:.9rem;font-weight:600}
+.credential-dialog input,.credential-dialog select,.credential-dialog textarea{width:100%;min-height:2.75rem;border:1px solid var(--line);border-radius:.5rem;padding:.6rem .7rem;font:inherit;background:white}
+.credential-dialog textarea{min-height:5rem;resize:vertical}
+.credential-dialog input[aria-invalid="true"],.credential-dialog select[aria-invalid="true"],.credential-dialog textarea[aria-invalid="true"]{border-color:#b42318;outline:2px solid #f2b8b5;outline-offset:1px}
+.credential-dialog :focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+.credential-dialog .credential-form-warning{border-left:3px solid #c47a18;padding:.65rem .8rem;background:#fff8ed;color:#553500;border-radius:.25rem;margin:0}
+.credential-error-summary{border:1px solid #b42318;border-radius:.5rem;background:#fdf3f2;padding:.75rem .9rem}
+.credential-error-summary p{margin:0 0 .4rem}
+.credential-error-summary ul{margin:0;padding-left:1.1rem;display:grid;gap:.3rem}
+.credential-error-summary button{background:none;border:none;padding:0;color:#8f1d14;text-decoration:underline;cursor:pointer;font:inherit;text-align:left}
+.credential-field-error{color:#8f1d14;font-size:.85rem;margin:.25rem 0 0;font-weight:500}
+.credential-days-result{font-size:.85rem;color:var(--muted);font-weight:500}
+.credential-row-feedback{display:flex;align-items:flex-start;justify-content:space-between;gap:.5rem;border-radius:.5rem;padding:.6rem .75rem;margin:.6rem 0 0;font-size:.88rem}
+.credential-row-feedback:empty{display:none}
+.credential-row-feedback--success{background:#eef7ee;border:1px solid #7fb069}
+.credential-row-feedback--error{background:#fdf3f2;border:1px solid #e0a19c}
+.credential-row-feedback--info{background:#eef4fb;border:1px solid #9db8d6}
+.credential-row-feedback button{flex:none;min-width:2.75rem;min-height:2.75rem;background:none;border:none;cursor:pointer;font:inherit}
+.credential-consult{display:grid;gap:.7rem}
+.credential-consult p{margin:0;line-height:1.5}
+.credential-visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+@media(max-width:600px){
+ .credential-dialog[open]{width:calc(100vw - 1rem);max-height:calc(100dvh - 1rem);border-radius:.65rem}
+ .credential-dialog .ds-dialog-footer{flex-direction:column-reverse}
+ .credential-dialog .ds-dialog-footer .btn{width:100%}
+ .credential-dialog .credential-quick-summary{grid-template-columns:1fr}
+}

@@ -4,7 +4,7 @@ import '@mmcromero/ds-components';
 import './styles.css';
 import './central.css';
 import {getCredentialCatalog,saveCredential,storeCredential,setCredentialStatus as updateCredentialStatusApi,type CredentialCatalog,type CredentialRecord,type CredentialInput,type CredentialStatus,type Project} from './api/client';
-import {credentialCatalogPage,type CredentialFilter} from './credential-catalog';
+import {credentialCatalogPage,vaultStateLabel,type CredentialFilter,type CredentialModalMode,type CredentialRowFeedback,type CredentialFieldError} from './credential-catalog';
 import {createOpenBaoClientIdentity,configureOpenBaoConnection,type OpenBaoClientIdentity} from './api/client';
 const main=document.querySelector<HTMLElement>('#app')!;
 const contextProjectId=null;
@@ -25,9 +25,246 @@ let openBaoConnectionLoading=false;
 let openBaoConnectionConfigured=false;
 let openBaoConnectionError:string|null=null;
 let openBaoConnectionFingerprint:string|null=null;
+// Estado do modal único (Issue #3): modo, acionador para retorno de foco,
+// baseline do rascunho para a confirmação de descarte, feedback da linha
+// e o rascunho em edição (preserva o digitado entre re-renders; o valor
+// secreto nunca é guardado em estado).
+let credentialsModalMode:CredentialModalMode|null=null;
+let credentialsModalTrigger:{kind:"new"|"edit"|"preset"|"assist"|"consult"|"verify",id?:string}|null=null;
+let credentialsModalBaseline:Record<string,string>|null=null;
+let credentialsModalScrollY=0;
+let credentialsWorkingDraft:CredentialRecord|null=null;
+let credentialsFormErrors:CredentialFieldError[]=[];
+let credentialsSecretAttempted=false;
+let credentialsSecretFilled=false;
+let credentialsRowFeedback:CredentialRowFeedback|null=null;
+let credentialsValidityDays="";
+let credentialsDaysResult:string|null=null;
+let credentialsVerifyingId:string|null=null;
+let modalFocusSelector:string|null=null;
+let liveRegion:HTMLElement|null=null;
 
 
 function projects():Project[]{return [...new Set((credentialsSnapshot?.items||[]).flatMap(item=>item.projectIds))].map(id=>({id,name:id,domain:'',summary:'',repositories:[]}));}
+
+// Lê os metadados do formulário do modal a partir do DOM. O valor secreto
+// NÃO é incluído aqui: quem envia lê o campo diretamente no submit, e
+// quem preserva o rascunho registra apenas se havia algo digitado.
+function readCredentialInput(form:HTMLFormElement){
+ const data=new FormData(form);
+ const consumers=String(data.get('consumers')||'').split(/\r?\n/).map(value=>value.trim()).filter(Boolean);
+ const formIssuanceSteps=data.getAll('issuanceSteps').map(value=>String(value)).filter(Boolean);
+ const input:CredentialInput={
+  id:String(data.get('id')||''),
+  name:String(data.get('name')||''),
+  type:String(data.get('type')||'password') as CredentialInput['type'],
+  credentialFormat:String(data.get('credentialFormat')||''),
+  provider:String(data.get('provider')||''),
+  service:String(data.get('service')||''),
+  purpose:String(data.get('purpose')||''),
+  account:String(data.get('account')||''),
+  scope:String(data.get('scope')||''),
+  projectIds:[...new Set([...data.getAll('projectIds').map(value=>String(value)),...String(data.get('projectIdsExtra')||'').split(',').map(v=>v.trim())].filter(Boolean))],
+  consumers,
+  environment:String(data.get('environment')||''),
+  configLocation:String(data.get('configLocation')||''),
+  vaultItemName:String(data.get('vaultItemName')||credentialsDraft?.vaultItemName||''),
+  vaultItemId:String(data.get('vaultItemId')||credentialsDraft?.vaultItemId||''),
+  expiresAt:String(data.get('expiresAt')||''),
+  status:String(data.get('status')||'active') as CredentialStatus,
+  responsible:String(data.get('responsible')||''),
+  rotationMethod:String(data.get('rotationMethod')||''),
+  revokeUrl:String(data.get('revokeUrl')||''),
+  notes:String(data.get('notes')||''),
+  issuanceUrl:String(data.get('issuanceUrl')||credentialsDraft?.issuanceUrl||''),
+  issuanceSteps:formIssuanceSteps.length?formIssuanceSteps:(credentialsDraft?.issuanceSteps||[])
+ };
+ const secretInput=form.querySelector<HTMLInputElement>('[name="secret"]');
+ return {input,secretFilled:!!(secretInput&&secretInput.value)};
+}
+function serializeModalForm(form:HTMLFormElement):Record<string,string>{
+ const data=new FormData(form);
+ const out:Record<string,string>={};
+ const multi:Record<string,string[]>={};
+ for(const [key,value] of data.entries()){
+  if(key==="secret")continue;
+  (multi[key]=multi[key]||[]).push(String(value));
+ }
+ for(const [key,values] of Object.entries(multi))out[key]=values.join("\n");
+ const secretInput=form.querySelector<HTMLInputElement>('[name="secret"]');
+ out.__secretFilled=secretInput&&secretInput.value?"1":"0";
+ return out;
+}
+function isModalDirty(){
+ const dialog=main.querySelector('[data-credential-dialog]');
+ const form=dialog?.querySelector<HTMLFormElement>('[data-credential-form]');
+ if(!form||!credentialsModalBaseline)return false;
+ return JSON.stringify(serializeModalForm(form))!==JSON.stringify(credentialsModalBaseline);
+}
+function captureWorkingDraft(){
+ const form=main.querySelector<HTMLFormElement>('[data-credential-form]');
+ if(!form||!credentialsFormOpen)return;
+ const {input,secretFilled}=readCredentialInput(form);
+ credentialsSecretFilled=secretFilled;
+ const timestamp=new Date().toISOString();
+ credentialsWorkingDraft={
+  ...input,
+  id:input.id||'',
+  issuanceGuidance:credentialsWorkingDraft?.issuanceGuidance||credentialsDraft?.issuanceGuidance,
+  createdAt:credentialsWorkingDraft?.createdAt||credentialsDraft?.createdAt||timestamp,
+  updatedAt:timestamp
+ } as CredentialRecord;
+}
+function localISODate(d:Date){
+ const p=(x:number)=>String(x).padStart(2,"0");
+ return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());
+}
+function formatShortDate(iso:string){
+ return new Intl.DateTimeFormat("pt-BR",{dateStyle:"short"}).format(new Date(iso+"T12:00:00"));
+}
+// Prazo em dias → data aceita pelo contrato (expiresAt continua sendo a
+// data enviada; o campo de dias é só um auxiliar e não altera o contrato).
+function computeDaysResult(days:string):string|null{
+ const n=Number(days);
+ if(!days||!Number.isInteger(n)||n<1||n>366)return null;
+ const d=new Date();d.setDate(d.getDate()+n);
+ return "Validade resultante: "+formatShortDate(localISODate(d))+" ("+n+" dias a partir de hoje).";
+}
+function validateModalForm(form:HTMLFormElement):CredentialFieldError[]{
+ const errors:CredentialFieldError[]=[];
+ const name=form.querySelector<HTMLInputElement>('[name="name"]');
+ if(name&&!name.value.trim())errors.push({field:"name",message:"Informe o nome do registro."});
+ const secret=form.querySelector<HTMLInputElement>('[name="secret"]');
+ if(secret&&!secret.disabled&&secret.required&&!secret.value)errors.push({field:"secret",message:"Insira o valor secreto."});
+ const days=form.querySelector<HTMLInputElement>('[data-validity-days]');
+ if(days&&days.value){const n=Number(days.value);if(!Number.isInteger(n)||n<1||n>366)errors.push({field:"validityDays",message:"Informe um prazo de 1 a 366 dias."});}
+ return errors;
+}
+function showDialog(dialog:HTMLDialogElement){
+ if(dialog.open)return;
+ if(typeof dialog.showModal==="function"){try{dialog.showModal();return;}catch{/* cai para o atributo open */}}
+ dialog.setAttribute("open","");
+}
+function clearModalState(){
+ credentialsFormOpen=false;credentialsModalMode=null;credentialsModalTrigger=null;
+ credentialsDraft=null;credentialsWorkingDraft=null;credentialsQuickPreset=null;
+ credentialsFormErrors=[];credentialsSecretAttempted=false;credentialsSecretFilled=false;
+ credentialsModalBaseline=null;credentialsValidityDays="";credentialsDaysResult=null;
+ modalFocusSelector=null;
+}
+function focusRowTrigger(trigger:{kind:string,id?:string}|null){
+ if(!trigger)return;
+ let el:HTMLElement|null=null;
+ if(trigger.kind==="new")el=main.querySelector('[data-credential-new]');
+ else if(trigger.id){
+  if(trigger.kind==="edit")el=main.querySelector('[data-credential-edit="'+trigger.id+'"]');
+  else if(trigger.kind==="assist")el=main.querySelector('[data-credential-assist="'+trigger.id+'"]')||main.querySelector('[data-credential-preset="'+trigger.id+'"]');
+  else if(trigger.kind==="preset")el=main.querySelector('[data-credential-preset="'+trigger.id+'"]')||main.querySelector('[data-credential-assist="'+trigger.id+'"]');
+  else if(trigger.kind==="consult")el=main.querySelector('[data-credential-consult="'+trigger.id+'"]');
+  else if(trigger.kind==="verify")el=main.querySelector('[data-credential-verify="'+trigger.id+'"]');
+ }
+ (el||main.querySelector('[data-credential-new]'))?.focus();
+}
+function restoreModalReturnFocus(trigger:{kind:string,id?:string}|null,scrollY:number){
+ window.scrollTo(0,scrollY);
+ focusRowTrigger(trigger);
+}
+function ensureLiveRegion(){
+ if(liveRegion?.isConnected)return liveRegion;
+ liveRegion=document.querySelector('#credential-live-status');
+ if(!liveRegion){
+  liveRegion=document.createElement("p");
+  liveRegion.id="credential-live-status";
+  liveRegion.className="credential-visually-hidden";
+  liveRegion.setAttribute("role","status");
+  document.body.append(liveRegion);
+ }
+ return liveRegion;
+}
+// Anúncio educado (polite) do resultado, em região viva persistente fora
+// do diálogo e fora do innerHTML reconstruído; o atraso evita colisão com
+// o anúncio do foco restaurado (DS-STD-FEEDBACK §4.5).
+function announceLive(text:string){
+ const region=ensureLiveRegion();
+ region.textContent="";
+ window.setTimeout(()=>{region.textContent=text;},400);
+}
+function showConfirmView(){
+ const dialog=main.querySelector('[data-credential-dialog]');
+ if(!dialog)return;
+ const formView=dialog.querySelector('[data-modal-form-view]');
+ const confirmView=dialog.querySelector('[data-modal-confirm-view]');
+ const title=dialog.querySelector('#credential-dialog-title');
+ if(!formView||!confirmView||!title)return;
+ formView.setAttribute("hidden","");
+ confirmView.removeAttribute("hidden");
+ title.textContent="Descartar alterações?";
+ confirmView.querySelector<HTMLButtonElement>('[data-credential-keep-editing]')?.focus();
+}
+function hideConfirmView(){
+ const dialog=main.querySelector('[data-credential-dialog]');
+ if(!dialog)return;
+ const formView=dialog.querySelector('[data-modal-form-view]');
+ const confirmView=dialog.querySelector('[data-modal-confirm-view]');
+ const title=dialog.querySelector<HTMLElement>('#credential-dialog-title');
+ if(!formView||!confirmView||!title)return;
+ confirmView.setAttribute("hidden","");
+ formView.removeAttribute("hidden");
+ title.textContent=title.dataset.modalTitle||title.textContent||"";
+ title.focus();
+}
+function closeDialogElement(dialog:HTMLDialogElement){
+ if(typeof dialog.close==="function")dialog.close();
+ else dialog.removeAttribute("open");
+ // Ambientes sem evento close (ex.: DOM simulado): garantir o tratamento
+ // quando o diálogo já não está aberto.
+ if(!dialog.open)handleDialogClosed();
+}
+function requestModalClose(){
+ const dialog=main.querySelector<HTMLDialogElement>('[data-credential-dialog]');
+ if(!dialog||credentialsSaving)return;
+ if(isModalDirty()){showConfirmView();return;}
+ closeDialogElement(dialog);
+}
+// Ponto único de limpeza após fechamento iniciado pelo usuário (X, Escape
+// limpo, clique no backdrop limpo, Cancelar limpo ou Descartar confirmado).
+// Idempotente: um segundo disparo (evento close assíncrono) não re-renderiza.
+function handleDialogClosed(){
+ if(!credentialsFormOpen&&!credentialsModalMode)return;
+ const trigger=credentialsModalTrigger;
+ const scrollY=credentialsModalScrollY;
+ clearModalState();
+ render();
+ restoreModalReturnFocus(trigger,scrollY);
+}
+function openModal(mode:CredentialModalMode,record:CredentialRecord|null,trigger:{kind:"new"|"edit"|"preset"|"assist"|"consult",id?:string}){
+ credentialsModalMode=mode;
+ credentialsModalTrigger=trigger;
+ credentialsModalScrollY=window.scrollY;
+ credentialsDraft=record;
+ credentialsWorkingDraft=null;
+ credentialsQuickPreset=mode==="assisted"&&record?record.id:null;
+ credentialsFormOpen=true;
+ credentialsFormErrors=[];
+ credentialsSecretAttempted=false;
+ credentialsModalBaseline=null;
+ credentialsValidityDays="";
+ credentialsDaysResult=null;
+ modalFocusSelector=null;
+ render();
+}
+function syncDialog(activeFieldName:string|null){
+ const dialog=main.querySelector<HTMLDialogElement>('[data-credential-dialog]');
+ if(!dialog||!credentialsFormOpen)return;
+ showDialog(dialog);
+ const form=dialog.querySelector<HTMLFormElement>('[data-credential-form]');
+ if(form&&credentialsModalBaseline===null)credentialsModalBaseline=serializeModalForm(form);
+ let target:HTMLElement|null=null;
+ if(modalFocusSelector){target=dialog.querySelector<HTMLElement>(modalFocusSelector);modalFocusSelector=null;}
+ else if(activeFieldName){target=dialog.querySelector<HTMLElement>('[name="'+activeFieldName+'"]');}
+ if(!target)target=dialog.querySelector<HTMLElement>('#credential-dialog-title');
+ target?.focus();
+}
 async function loadCredentials() {
   const requestVersion = ++credentialsRequestVersion;
   credentialsLoading = true;
@@ -50,51 +287,40 @@ async function loadCredentials() {
 
 async function saveCredentialForm(form: HTMLFormElement) {
   if (credentialsSaving) return;
+  // Validação inline antes de enviar: o erro fica no diálogo (resumo +
+  // campo), sem fechar e sem perder o digitado.
+  const validationErrors = validateModalForm(form);
+  if (validationErrors.length) {
+    credentialsFormErrors = validationErrors;
+    captureWorkingDraft();
+    modalFocusSelector = '[name="' + validationErrors[0].field + '"]';
+    render();
+    return;
+  }
+  credentialsFormErrors = [];
+  const {input,secretFilled}=readCredentialInput(form);
   const data = new FormData(form);
-  const consumers = String(data.get('consumers') || '').split(/\r?\n/).map(value => value.trim()).filter(Boolean);
-  // O formulário rápido envia issuanceUrl/issuanceSteps em campos ocultos;
-  // o formulário manual não os tem — nesse caso preserva os do rascunho.
-  const formIssuanceSteps = data.getAll('issuanceSteps').map(value => String(value)).filter(Boolean);
-  const input: CredentialInput = {
-    id: String(data.get('id') || ''),
-    name: String(data.get('name') || ''),
-    type: String(data.get('type') || 'password') as CredentialInput['type'],
-    credentialFormat: String(data.get('credentialFormat') || ''),
-    provider: String(data.get('provider') || ''),
-    service: String(data.get('service') || ''),
-    purpose: String(data.get('purpose') || ''),
-    account: String(data.get('account') || ''),
-    scope: String(data.get('scope') || ''),
-    projectIds: [...new Set([...data.getAll('projectIds').map(value => String(value)),...String(data.get('projectIdsExtra')||'').split(',').map(v=>v.trim())].filter(Boolean))],
-    consumers,
-    environment: String(data.get('environment') || ''),
-    configLocation: String(data.get('configLocation') || ''),
-    vaultItemName: String(data.get('vaultItemName') || credentialsDraft?.vaultItemName || ''),
-    vaultItemId: String(data.get('vaultItemId') || credentialsDraft?.vaultItemId || ''),
-    expiresAt: String(data.get('expiresAt') || ''),
-    status: String(data.get('status') || 'active') as CredentialStatus,
-    responsible: String(data.get('responsible') || ''),
-    rotationMethod: String(data.get('rotationMethod') || ''),
-    revokeUrl: String(data.get('revokeUrl') || ''),
-    notes: String(data.get('notes') || ''),
-    issuanceUrl: String(data.get('issuanceUrl') || credentialsDraft?.issuanceUrl || ''),
-    issuanceSteps: formIssuanceSteps.length ? formIssuanceSteps : (credentialsDraft?.issuanceSteps || [])
-  };
   const secretInput = form.querySelector<HTMLInputElement>('[name="secret"]');
   let secret = String(data.get('secret') || '');
+  credentialsSecretFilled = secretFilled;
   const timestamp = new Date().toISOString();
-  credentialsDraft = {
+  const submittedRecord = {
     ...input,
     id: input.id || '',
     issuanceGuidance: credentialsDraft?.issuanceGuidance,
     createdAt: credentialsDraft?.createdAt || timestamp,
     updatedAt: timestamp
   } as CredentialRecord;
+  credentialsDraft = submittedRecord;
+  credentialsWorkingDraft = submittedRecord;
   credentialsSaving = true;
   credentialsFormOpen = true;
   credentialsError = null;
   credentialsMessage = null;
+  credentialsSecretAttempted = false;
   render();
+  let savedId: string | null = null;
+  let savedOk = false;
   try {
     if (secret) {
       // Resolve the catalogue ID before sending a value, so retrying this form
@@ -103,31 +329,47 @@ async function saveCredentialForm(form: HTMLFormElement) {
         const {item} = await saveCredential(input);
         input.id = item.id;
         credentialsDraft = item;
+        credentialsWorkingDraft = item;
       }
       const result = await storeCredential(input, secret);
       credentialsMessage = 'Credencial cadastrada e segredo armazenado no OpenBao (versão ' + result.vault.version + '). O valor não será exibido.';
+      savedId = input.id;
     } else {
       const result = await saveCredential(input);
       credentialsMessage = result.action === 'created'
         ? 'Metadados cadastrados. O segredo ainda não foi armazenado no OpenBao.'
         : 'Metadados da credencial atualizados.';
+      savedId = result.item.id;
     }
-    credentialsDraft = null;
-    credentialsFormOpen = false;
-    credentialsQuickPreset = null;
+    savedOk = true;
+    // A renderização do sucesso precisa ver saving=false, senão o gate de
+    // escrita desabilita os botões da página (e o foco não volta ao
+    // acionador, pois botão desabilitado não recebe foco).
+    credentialsSaving = false;
+    const trigger = credentialsModalTrigger;
+    const scrollY = credentialsModalScrollY;
+    const successMessage = credentialsMessage;
+    clearModalState();
+    if (savedId && successMessage) credentialsRowFeedback = {id: savedId, text: successMessage, variant: "success"};
     try {
       credentialsSnapshot = await getCredentialCatalog(undefined);
     } catch {
       credentialsSnapshot = null;
       credentialsError = 'Metadados salvos, mas a atualização da lista falhou. Use Atualizar catálogo.';
     }
+    render();
+    restoreModalReturnFocus(trigger, scrollY);
+    if (successMessage) announceLive(successMessage);
   } catch (error) {
     credentialsError = error instanceof Error ? error.message : 'Falha ao salvar metadados da credencial';
+    // O segredo digitado não é preservado entre re-renders; avisar no diálogo.
+    credentialsSecretAttempted = credentialsSecretFilled;
+    modalFocusSelector = '[data-dialog-error]';
   } finally {
     secret = '';
     if (secretInput) secretInput.value = '';
     credentialsSaving = false;
-    render();
+    if (!savedOk) render();
   }
 }
 
@@ -135,10 +377,12 @@ async function changeCredentialStatus(id: string, status: CredentialStatus) {
   credentialsLoading = true;
   credentialsError = null;
   credentialsMessage = null;
+  credentialsRowFeedback = null;
   render();
   try {
     await updateCredentialStatusApi(id, status);
     credentialsMessage = 'Situação atualizada somente no catálogo. Nenhuma ação de rotação ou revogação foi executada no provedor.';
+    credentialsRowFeedback = {id, text: credentialsMessage, variant: "success"};
     try {
       credentialsSnapshot = await getCredentialCatalog(undefined);
     } catch {
@@ -150,7 +394,32 @@ async function changeCredentialStatus(id: string, status: CredentialStatus) {
   } finally {
     credentialsLoading = false;
     render();
+    if (credentialsRowFeedback) {
+      focusRowTrigger({kind: "edit", id});
+      announceLive(credentialsRowFeedback.text);
+    }
   }
+}
+
+// "Verificar status" relê o catálogo e mostra o estado do cofre junto à
+// linha, sem tratar o registro como vazio quando a gravação não confirmou.
+async function verifyCredentialStatus(id: string) {
+  if (credentialsVerifyingId) return;
+  credentialsVerifyingId = id;
+  credentialsRowFeedback = {id, text: "Verificando estado no cofre…", variant: "info"};
+  render();
+  try {
+    await loadCredentials();
+  } finally {
+    credentialsVerifyingId = null;
+  }
+  const fresh = credentialsSnapshot?.items.find(item => item.id === id);
+  credentialsRowFeedback = fresh
+    ? {id, text: "Estado verificado: " + vaultStateLabel(fresh) + ".", variant: "info"}
+    : {id, text: "Estado verificado: registro não encontrado no catálogo atualizado.", variant: "error"};
+  render();
+  focusRowTrigger({kind: "verify", id});
+  announceLive(credentialsRowFeedback.text);
 }
 
 
@@ -246,54 +515,124 @@ function renderMetadataMcpPanel():HTMLElement{
  return panel;
 }
 function render(){
- main.innerHTML=credentialCatalogPage({catalog:credentialsSnapshot,projects:projects(),contextProjectId,filter:credentialsFilter,draft:credentialsDraft,formOpen:credentialsFormOpen,loading:credentialsLoading,error:credentialsError,message:credentialsMessage,saving:credentialsSaving,quickMode:credentialsQuickPreset!==null});
+ // Antes de reconstruir o DOM, preservar o rascunho em edição e o campo
+ // com foco, para restaurar ambos depois (o diálogo é recriado).
+ const activeField=document.activeElement instanceof HTMLElement
+  ?(document.activeElement.getAttribute("name")||null):null;
+ captureWorkingDraft();
+ main.innerHTML=credentialCatalogPage({catalog:credentialsSnapshot,projects:projects(),contextProjectId,filter:credentialsFilter,draft:credentialsWorkingDraft||credentialsDraft,formOpen:credentialsFormOpen,loading:credentialsLoading,error:credentialsError,message:credentialsMessage,saving:credentialsSaving,quickMode:credentialsQuickPreset!==null,modalMode:credentialsModalMode??undefined,rowFeedback:credentialsRowFeedback,formErrors:credentialsFormErrors,validityDays:credentialsValidityDays,daysResult:credentialsDaysResult,secretAttempted:credentialsSecretAttempted,verifyingId:credentialsVerifyingId});
  const page=main.querySelector<HTMLElement>(".credential-page");if(page){const panel=renderOpenBaoIdentityPanel();const intro=page.querySelector(".intro");if(intro?.nextSibling)page.insertBefore(panel,intro.nextSibling);else page.prepend(panel);}
  const assisted=main.querySelector<HTMLElement>(".credential-presets");if(assisted)assisted.after(renderMetadataMcpPanel());
  const diagnostic=(credentialsSnapshot?.ownerInventoryStatus as {code?:string;stage?:string;remoteStatus?:number}|undefined);
  if(diagnostic?.code){const notice=document.createElement('p');notice.setAttribute('role','status');notice.textContent='Diagnóstico do cofre: '+diagnostic.code+(diagnostic.remoteStatus?' (HTTP '+diagnostic.remoteStatus+')':'');main.prepend(notice);}
+ ensureLiveRegion();
    main.querySelector<HTMLElement>('[data-credential-refresh]')?.addEventListener('click', () => void loadCredentials());
   main.querySelectorAll<HTMLButtonElement>('[data-credential-preset]').forEach(button => {
     button.addEventListener('click', () => {
       const presetId=button.dataset.credentialPreset;
       const existing=credentialsSnapshot?.items.find(item=>item.id===presetId);
       if(!presetId||!existing)return;
-      credentialsDraft=existing;
-      credentialsQuickPreset=presetId;
-      credentialsFormOpen=true;
-      render();
-      main.querySelector<HTMLElement>('.credential-quick-editor')?.scrollIntoView({behavior:'smooth',block:'start'});
+      openModal("assisted",existing,{kind:"preset",id:presetId});
     });
   });
   main.querySelector<HTMLElement>('[data-credential-new]')?.addEventListener('click', () => {
-    credentialsQuickPreset = null;
-    credentialsDraft = null;
-    credentialsFormOpen = true;
-    render();
-    main.querySelector<HTMLElement>('.credential-editor')?.scrollIntoView({behavior:'smooth',block:'start'});
+    openModal("new",null,{kind:"new"});
   });
-  main.querySelector<HTMLElement>('[data-credential-cancel]')?.addEventListener('click', () => {
-    credentialsQuickPreset = null;
-    credentialsDraft = null;
-    credentialsFormOpen = false;
-    render();
+  main.querySelectorAll<HTMLButtonElement>('[data-credential-assist]').forEach(button => {
+    button.addEventListener('click', () => {
+      const item=credentialsSnapshot?.items.find(entry=>entry.id===button.dataset.credentialAssist);
+      if(!item)return;
+      openModal("assisted",item,{kind:"assist",id:item.id});
+    });
   });
-  main.querySelector<HTMLDetailsElement>('.credential-editor')?.addEventListener('toggle', event => {
-    credentialsFormOpen = (event.currentTarget as HTMLDetailsElement).open;
+  main.querySelectorAll<HTMLButtonElement>('[data-credential-consult]').forEach(button => {
+    button.addEventListener('click', () => {
+      const item=credentialsSnapshot?.items.find(entry=>entry.id===button.dataset.credentialConsult);
+      if(!item)return;
+      openModal("consult",item,{kind:"consult",id:item.id});
+    });
   });
-  const credentialForm = main.querySelector<HTMLFormElement>('[data-credential-form]');
-  credentialForm?.addEventListener('submit', event => {
-    event.preventDefault();
-    void saveCredentialForm(credentialForm);
+  main.querySelectorAll<HTMLButtonElement>('[data-credential-verify]').forEach(button => {
+    button.addEventListener('click', () => {
+      const id=button.dataset.credentialVerify;
+      if(id)void verifyCredentialStatus(id);
+    });
   });
+  main.querySelectorAll<HTMLButtonElement>('[data-credential-feedback-dismiss]').forEach(button => {
+    button.addEventListener('click', () => {
+      const id=button.dataset.credentialFeedbackDismiss;
+      credentialsRowFeedback=null;
+      render();
+      if(id)focusRowTrigger({kind:"edit",id});
+    });
+  });
+  // Ciclo de vida do diálogo: Escape (cancel), clique no backdrop, X,
+  // Cancelar, confirmação de descarte, envio, validade em dias e foco.
+  const dialog=main.querySelector<HTMLDialogElement>('[data-credential-dialog]');
+  if(dialog){
+    dialog.addEventListener('cancel',event=>{
+      if(credentialsSaving||isModalDirty()){event.preventDefault();if(!credentialsSaving)showConfirmView();}
+    });
+    dialog.addEventListener('close',()=>{handleDialogClosed();});
+    dialog.addEventListener('click',event=>{
+      if(event.target!==dialog||credentialsSaving)return;
+      if(isModalDirty()){showConfirmView();return;}
+      closeDialogElement(dialog);
+    });
+    dialog.querySelector('[data-credential-close]')?.addEventListener('click',()=>{requestModalClose();});
+    dialog.querySelector('[data-credential-cancel]')?.addEventListener('click',()=>{requestModalClose();});
+    dialog.querySelector('[data-credential-keep-editing]')?.addEventListener('click',()=>{hideConfirmView();});
+    dialog.querySelector('[data-credential-discard]')?.addEventListener('click',()=>{closeDialogElement(dialog);});
+    dialog.querySelectorAll('[data-error-target]').forEach(link=>{
+      link.addEventListener('click',()=>{
+        const field=dialog.querySelector<HTMLElement>('[name="'+(link as HTMLElement).dataset.errorTarget+'"]');
+        field?.focus();
+      });
+    });
+    const credentialForm=dialog.querySelector<HTMLFormElement>('[data-credential-form]');
+    credentialForm?.addEventListener('submit',event=>{
+      event.preventDefault();
+      void saveCredentialForm(credentialForm);
+    });
+    // Limpar o erro do campo ao corrigi-lo, sem re-render (o diálogo vivo).
+    credentialForm?.addEventListener('input',event=>{
+      const target=event.target instanceof HTMLElement?event.target:null;
+      if(!target)return;
+      const field=target.getAttribute("name");
+      if(!field)return;
+      dialog.querySelector('#error-'+field)?.remove();
+      target.removeAttribute("aria-invalid");
+      target.removeAttribute("aria-describedby");
+      dialog.querySelector('[data-error-target="'+field+'"]')?.closest("li")?.remove();
+      if(!dialog.querySelector('[data-error-summary] li'))dialog.querySelector('[data-error-summary]')?.remove();
+      credentialsFormErrors=credentialsFormErrors.filter(issue=>issue.field!==field);
+    });
+    const daysInput=dialog.querySelector<HTMLInputElement>('[data-validity-days]');
+    const dateInput=dialog.querySelector<HTMLInputElement>('input[name="expiresAt"]');
+    const daysResult=dialog.querySelector('[data-validity-result]');
+    daysInput?.addEventListener('input',()=>{
+      credentialsValidityDays=daysInput.value;
+      credentialsDaysResult=computeDaysResult(daysInput.value);
+      if(daysResult)daysResult.textContent=credentialsDaysResult||"";
+      const n=Number(daysInput.value);
+      if(dateInput&&Number.isInteger(n)&&n>=1&&n<=366){
+        const d=new Date();d.setDate(d.getDate()+n);
+        dateInput.value=localISODate(d);
+      }
+    });
+    dateInput?.addEventListener('change',()=>{
+      if(!daysInput||!daysInput.value)return;
+      daysInput.value="";
+      credentialsValidityDays="";
+      credentialsDaysResult=null;
+      if(daysResult)daysResult.textContent="";
+    });
+  }
   main.querySelectorAll<HTMLButtonElement>('[data-credential-edit]').forEach(button => {
     button.addEventListener('click', () => {
       const item = credentialsSnapshot?.items.find(entry => entry.id === button.dataset.credentialEdit);
       if (!item) return;
-      credentialsQuickPreset = null;
-      credentialsDraft = item;
-      credentialsFormOpen = true;
-      render();
-      main.querySelector<HTMLElement>('.credential-editor')?.scrollIntoView({behavior:'smooth',block:'start'});
+      openModal("edit",item,{kind:"edit",id:item.id});
     });
   });
   main.querySelectorAll<HTMLButtonElement>('[data-credential-status]').forEach(button => {
@@ -315,13 +654,22 @@ function render(){
  // A verificação do OpenBao e o gate de escrita no cofre bloqueiam somente
  // o envio do segredo no formulário rápido; Abrir cadastro permanece
  // habilitado para que a orientação de emissão seja consultada sem o cofre.
- if(credentialsLoading||credentialsError||credentialsSnapshot?.openBaoVerification?.state!=="verified"||credentialsSnapshot?.ownerInventoryStatus?.write_enabled!==true){main.querySelectorAll<HTMLButtonElement>('.credential-quick-editor button[type="submit"]').forEach(b=>b.disabled=true);}
+ if(credentialsLoading||credentialsError||credentialsSnapshot?.openBaoVerification?.state!=="verified"||credentialsSnapshot?.ownerInventoryStatus?.write_enabled!==true){main.querySelectorAll<HTMLButtonElement>('[data-credential-submit="secret"]').forEach(b=>b.disabled=true);}
  // O gate de escrita de metadados não desabilita Abrir cadastro (a emissão
  // não precisa do cofre); o botão só pausa durante carregamento/salvamento.
  if(credentialsLoading||credentialsSaving){main.querySelectorAll<HTMLButtonElement>('[data-credential-preset]').forEach(b=>b.disabled=true);}
- if(credentialsLoading||credentialsSaving||credentialsSnapshot?.centralMetadataWritesEnabled!==true){main.querySelectorAll<HTMLButtonElement>('[data-credential-new],[data-credential-edit],[data-credential-status],[data-credential-form] button[type="submit"]').forEach(b=>b.disabled=true);const note=document.createElement('p');note.setAttribute('role','status');note.textContent='Alterações no catálogo estão pausadas durante a migração. A consulta permanece disponível.';main.prepend(note);}
+ if(credentialsLoading||credentialsSaving||credentialsSnapshot?.centralMetadataWritesEnabled!==true){main.querySelectorAll<HTMLButtonElement>('[data-credential-new],[data-credential-edit],[data-credential-status],[data-credential-submit="metadata"],[data-credential-submit="secret"]').forEach(b=>b.disabled=true);const note=document.createElement('p');note.setAttribute('role','status');note.textContent='Alterações no catálogo estão pausadas durante a migração. A consulta permanece disponível.';main.prepend(note);}
+ syncDialog(activeField);
 }
-render();void loadCredentials();
 function refreshWhenIdle(){if(document.visibilityState==="visible"&&!credentialsFormOpen&&!credentialsLoading&&!credentialsSaving&&!openBaoIdentityLoading&&!openBaoConnectionLoading&&!document.activeElement?.matches("input,textarea,select,button"))void loadCredentials();}
-window.addEventListener("focus",refreshWhenIdle);
-window.setInterval(refreshWhenIdle,60000);
+if(window.location.protocol==="http:"){
+ const title=document.createElement('h2');
+ title.textContent='Acesso seguro necessário';
+ const guidance=document.createElement('p');
+ guidance.textContent='Abra o Home Assistant pelo endereço HTTPS configurado (o externo, se necessário).';
+ main.replaceChildren(title,guidance);
+}else{
+ render();void loadCredentials();
+ window.addEventListener("focus",refreshWhenIdle);
+ window.setInterval(refreshWhenIdle,60000);
+}

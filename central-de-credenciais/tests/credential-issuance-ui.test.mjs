@@ -68,7 +68,7 @@ describe("seção de emissão no cadastro assistido",()=>{
   const html=page(repoRead,gatesOff);
   const quick=quickSection(html);
   expect(quick).not.toContain('name="secret" type="password"');
-  expect(quick).toMatch(/<button class="btn primary" type="submit" disabled>/);
+  expect(html).toMatch(/<button class="btn primary" type="submit" form="credential-dialog-form" data-credential-submit="secret" disabled>/);
  });
  it("formulário manual não ganha seção de emissão",()=>{
   const record=withGuidance(repoRead);

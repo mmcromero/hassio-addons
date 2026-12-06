@@ -1,4 +1,5 @@
 import {createServer} from "node:http";
+import {deniedIngressDocument} from "./ingress-feedback.mjs";
 import {randomBytes} from "node:crypto";
 import {readFile} from "node:fs/promises";
 import {fileURLToPath} from "node:url";
@@ -79,7 +80,15 @@ const httpServer=createServer(async(req,res)=>{
   let pathname=stripIngressPath(url.pathname,base);
   if(pathname===null)return error(res,404,"NOT_FOUND");
   const principal=ownerPrincipal(req,true,{allowMissingOrigin:req.method==="GET"||req.method==="HEAD"});
-  if(!principal){report({stage:"owner_session",code:"ADMIN_FORBIDDEN",principalHeaderPresent:Boolean(req.headers["x-remote-user-id"]),originPresent:Boolean(req.headers.origin)});return error(res,403,"ADMIN_FORBIDDEN","Sessão administrativa não autorizada.","owner_session");}
+  if(!principal){
+   report({stage:"owner_session",code:"ADMIN_FORBIDDEN",principalHeaderPresent:Boolean(req.headers["x-remote-user-id"]),originPresent:Boolean(req.headers.origin)});
+   const document=deniedIngressDocument(req,pathname);
+   if(document!==null){
+    res.writeHead(403,{...headers,"Content-Type":"text/html; charset=utf-8"});
+    return res.end(req.method==="HEAD"?undefined:document);
+   }
+   return error(res,403,"ADMIN_FORBIDDEN","Sessão administrativa não autorizada.","owner_session");
+  }
   if(url.pathname===base||pathname==="/embedded"){res.writeHead(308,{...headers,Location:url.pathname+"/"});return res.end();}
   if(pathname==="/embedded/health"&&req.method==="GET")return json(res,200,{service:"central-de-credenciais",contract:"1.0",mode:"embedded",ready:true});
   const embedded=pathname.startsWith("/embedded/");

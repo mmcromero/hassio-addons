@@ -1,28 +1,24 @@
 {
   "source_repository": "mmcromero/central-de-credenciais",
   "source_branch": "desenvolvimento",
-  "source_commit": "2b4780676a6d36cee375b0829c0de6acc4526660",
-  "candidate": "0.1.0-dev.26",
-  "export_method": "Git Data API; incremental export from catalog source 7b898311; modified base blobs and official asset blobs compared; other applications preserved",
-  "execution_plan": "Plan C Supervisor ARM64 contingency: Forja OCI preflight oci_base_digest_required; previous Node validation EAFNOSUPPORT; Factory Runner HA execution disabled. Issue #19 approval and prior Plan C authorization, review comment 7463595265.",
+  "source_commit": "97db42c2939e82c9afbb4abf1bc8d97094e56956",
+  "candidate": "0.1.0-dev.27",
+  "export_method": "Exact Git blob export of the consolidated product; only central-de-credenciais/ changed; official assets and manifest preserved",
+  "execution_plan": "Home Assistant Supervisor ARM64 (Plan C, same documented route as dev.26). Credential app is not available in the current Forja project catalog; HA Factory Runner code execution remains disabled. No GitHub Actions. Owner authorized consolidation and update on December 6.",
   "validation": {
     "status": "PENDING_SUPERVISOR_BUILD",
     "architecture": "aarch64",
-    "review": "GO for candidate qualification",
-    "muse_local_tests": "142 PASS reported, not independent ARM64 evidence",
+    "local_checks": "Build and 171 tests passed, including seven Ingress feedback cases",
     "build": "PENDING",
     "install": "PENDING",
-    "runtime": "PENDING",
-    "ingress_visual": "PENDING"
+    "ingress": "PENDING",
+    "device_http": "PENDING"
   },
   "runtime": {
     "addon_slug": "45c28620_central_de_credenciais",
-    "installed_version": "0.1.0-dev.22",
+    "previous_version": "0.1.0-dev.26",
     "preserve_existing_options": true,
-    "metadata_writes_enabled": true,
-    "secret_writes_enabled": true,
-    "mcp_transport_mode": "active",
-    "openbao_changed": false,
-    "pats_or_secrets_written": false
+    "change_openbao": false,
+    "change_tokens": false
   }
 }
