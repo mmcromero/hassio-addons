@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-test.5 — 06/12/2026
+
+- Prepara a allowlist para o comando fixo `publisher-upgrade`, sem argumentos.
+- O comando não fica operacional apenas com esta candidata: depende do helper específico e da regra sudoers já preparados no host.
+- Mantém `publisher-inspect` e os limites atuais. Não habilita shell, sudo geral, PTY, SFTP ou forwarding.
+
+
 ## 0.1.0-test.4 — 05/12/2026
 
 - Acrescenta `publisher-inspect` como comando SSH exato, sem argumentos, para diagnóstico somente leitura do código do Publicador OCI; a execução depende do forced-command e da regra sudoers restrita no host.

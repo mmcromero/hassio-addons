@@ -7,10 +7,13 @@ import tempfile
 from pathlib import Path
 from ssh_start import arguments, TOOLS, COMMAND_ALLOWLIST
 
-EXPECTED_COMMAND_ALLOWLIST = "hostname|id|uname -m|publisher-inspect"
+EXPECTED_COMMAND_ALLOWLIST = "hostname|id|uname -m|publisher-inspect|publisher-upgrade"
 assert COMMAND_ALLOWLIST == EXPECTED_COMMAND_ALLOWLIST, "Unexpected command allowlist"
 _PATTERN = re.compile("^(?:" + COMMAND_ALLOWLIST + ")$")
 assert _PATTERN.fullmatch("publisher-inspect"), "Fixed diagnostic command missing"
+assert _PATTERN.fullmatch("publisher-upgrade"), "Fixed publisher upgrade command missing"
+assert not _PATTERN.fullmatch("publisher-upgrade; id"), "Publisher upgrade command chaining must be denied"
+assert not _PATTERN.fullmatch("publisher-upgrade --help"), "Publisher upgrade arguments must be denied"
 assert not _PATTERN.fullmatch("publisher-inspect; id"), "Command chaining must be denied"
 assert not _PATTERN.fullmatch("publisher-inspect --help"), "Command arguments must be denied"
 

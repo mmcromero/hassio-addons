@@ -9,7 +9,7 @@ DISABLED = ("ssh_upload", "ssh_download", "ssh_edit_file", "ssh_read_file",
             "ssh_open_terminal", "ssh_send_input", "ssh_read_output", "ssh_close_terminal",
             "ssh_tunnel_create", "ssh_tunnel_list", "ssh_tunnel_close")
 TOOLS = {"ssh_connect", "ssh_execute", "ssh_disconnect", "ssh_list_sessions"}
-COMMAND_ALLOWLIST = "hostname|id|uname -m|publisher-inspect"
+COMMAND_ALLOWLIST = "hostname|id|uname -m|publisher-inspect|publisher-upgrade"
 
 def arguments(cidr, directory):
     network = ipaddress.IPv4Network(cidr, strict=True)

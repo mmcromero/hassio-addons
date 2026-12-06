@@ -12,8 +12,16 @@ Para ativar a candidata após revisar os testes:
 
 Configuração não contém senhas, tokens ou chaves privadas. A comunicação é de saída, sem portas do host, sem host_network, sem montagens de configuração de outros apps, sem permissões Supervisor.
 
-O perfil não inclui shell, comandos arbitrários ou sudo administrativo. A única extensão específica desta candidata é `publisher-inspect`: comando fixo, sem argumentos, somente leitura, limitado ao código do Publicador OCI e executado como `fr-oci-publisher` por uma regra sudoers exata no host. Sem o helper/forced-command correspondente, o host rejeita a chamada. Não confundir essa inspeção com homologação do Publicador OCI.
+O perfil não inclui shell, comandos arbitrários ou sudo administrativo. `publisher-inspect` é um comando fixo, sem argumentos e somente leitura. O host o executa como `fr-oci-publisher` por uma regra sudoers exata. Sem o helper/forced-command correspondente, o host rejeita a chamada. Não confundir essa inspeção com homologação do Publicador OCI.
 
 ## Diagnóstico restrito do Publicador OCI
 
 O comando `publisher-inspect` existe somente para a inspeção de concorrência do Publicador OCI na missão MUSE-MCP-PARITY-001. O SSH MCP permite essa string exata; no host, o forced-command chama `/usr/local/libexec/ssh-mcp-publisher-inspect`, sem argumentos. Uma regra sudoers única permite executá-lo como `fr-oci-publisher`, nunca como root. O helper consulta somente metadados e arquivos-fonte Python em `/opt/forja-oci-publisher`; não lê arquivos de credenciais, não altera o serviço e não oferece acesso interativo. A política de host deve manter os comandos e o destino estritamente limitados.
+
+## Atualização controlada do Publicador OCI
+
+A candidata 0.1.0-test.5 prepara a string exata `publisher-upgrade`, sem argumentos. Esta alteração só amplia a lista permitida pelo cliente SSH MCP. Ela **não instala nem ativa** a operação no host.
+
+A Forja ainda precisa do helper específico e da regra sudoers correspondente. O helper deverá aceitar somente a chamada sem argumentos, usar o SHA aprovado fixado no próprio código e executar o qualificador existente. O qualificador verifica o repositório, executa os testes, cria backups, reinicia somente `forja-oci-publisher.service` e faz rollback se a validação falhar.
+
+**Estado desta candidata:** o host ainda possui somente `publisher-inspect`. Não instalar nem ativar a 0.1.0-test.5 no Home Assistant até que o helper `publisher-upgrade` esteja instalado e homologado na Forja. Não testar o comando de atualização como se fosse uma leitura: ele altera o Publicador e reinicia o serviço.
