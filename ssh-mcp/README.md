@@ -31,3 +31,7 @@ Candidata ARM64: **0.1.0-test.6**. Cliente MCP SSH dedicado à Forja 01.
 A publicação no catálogo não comprova build, instalação ou homologação. A ativação remota exige teste de acesso real, rejeição de operações fora do grant e homologação ChatGPT web/Android.
 
 **Identidade técnica preservada:** slug `ssh_mcp` e nome interno do servidor MCP `ssh-mcp`. A alteração para **SSH MCP Forja** é o nome visível do add-on e da documentação.
+
+## Metadados do túnel OpenAI
+
+O nome visível do add-on e o nome do túnel hospedado na OpenAI são metadados distintos. Renomear este add-on não altera o objeto de túnel nem o nome que o tunnel-client recebe do control plane. O túnel existente deve ser renomeado separadamente para **SSH MCP Forja**, mantendo o mesmo ID e sem criar outro túnel. Essa operação exige permissão **Tunnels Read + Manage** na OpenAI Platform; a credencial de runtime do add-on é destinada a Read + Use e não deve ser substituída por uma chave administrativa.
