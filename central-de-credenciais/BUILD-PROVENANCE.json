@@ -1,21 +1,21 @@
 {
   "source_repository": "mmcromero/central-de-credenciais",
   "source_branch": "desenvolvimento",
-  "source_commit": "05392f73dcb2df5d5d6d7aa14c41454be95504e1",
-  "candidate": "0.1.0-dev.21",
+  "source_commit": "7b89831156e21082222b784bfc476b66f7d0f8d1",
+  "candidate": "0.1.0-dev.22",
   "export_method": "Git Data API; exact development source snapshot; incremental package export with file modes preserved",
-  "execution_plan": "Plan C — Supervisor ARM64 contingency. Plan A Forja Agent: current project catalog has no central-de-credenciais alias/recipe; job store is at 50 complete records and this repository cannot be admitted. Plan B Factory Runner HA 0.1.0-rc.72 is installed but not enabled for repository build execution (workspace_auto_prepare=false; current recorded capability is read-only). GitHub Actions are not an authorized catalog publication/build route. Supervisor build is the documented last-resort contingency.",
+  "execution_plan": "Plan C — Supervisor ARM64 contingency. Plan A Forja Agent: repository discovery/onboarding completed; validation job 3f6f80a95e8c427a9cb4a403f77f6569 reported 75 PASS, 4 FAIL (EAFNOSUPPORT when binding 127.0.0.1 in the restricted sandbox), 13 SKIP; the new credential/tunnel tests passed, but the full build did not run. Plan B Factory Runner HA 0.1.0-rc.72 is started but Supervisor logs report project code execution disabled. GitHub Actions are not an authorized catalog build/publication route. The add-on manifest has no image: field, so Supervisor may build the candidate directly on ARM64 as the documented last-resort contingency. Do not promote source release-candidate or main; this is a dev.22 diagnostic installation only.",
   "validation": {
-    "status": "PASS_LOCAL_QUALIFICATION",
+    "status": "PENDING_SUPERVISOR_BUILD",
     "architecture": "aarch64",
-    "test_suite": "PASS — npm test completed inside the Dockerfile build. Supervisor's successful-build log does not expose the detailed test count. The previous dev.20 failure (81 PASS / 1 FAIL) was only the test's expected Node path; dev.21 corrects it.",
-    "build": "PASS — Supervisor ARM64 log: Build 45c28620/aarch64-addon-central_de_credenciais:0.1.0-dev.21 done.",
-    "install": "PASS — Supervisor app_manager_update successful; app version 0.1.0-dev.21.",
-    "runtime": "PASS — app started; CENTRAL_READY; metadata_writes_enabled=true; secret_writes_enabled=true; OpenBao inventory HTTP 200, 1 record.",
-    "mcp_stdio": "PASS — MCP_STDIO_QUALIFICATION_READY; STDIO server test handshake/list/call for exactly credential_prepare and credential_request_status passed as part of npm test.",
-    "dedicated_tunnel": "PENDING — Central-specific Tunnel ID and runtime credential not yet provisioned; mode remains qualification; no SSH MCP tunnel resources are shared.",
-    "chatgpt_web": "PENDING — add the Central's own custom MCP server with type Tunnel after dedicated tunnel activation.",
-    "ingress_visual": "NOT TESTED — not required to qualify local STDIO transport."
+    "test_suite": "PENDING — Supervisor Dockerfile build must execute npm ci, npm test and npm run build. Forja result on source content 73db3d8: 75 PASS, 4 FAIL (EAFNOSUPPORT loopback restriction), 13 SKIP; the new credential/tunnel tests passed. No full-suite PASS yet.",
+    "build": "PENDING — no ARM64 build executed yet; Supervisor is the selected contingency.",
+    "install": "PENDING — Home Assistant still runs 0.1.0-dev.21.",
+    "runtime": "PENDING — after install inspect startup and mcp_tunnel_credential diagnostics; keep mcp_transport_mode=qualification.",
+    "mcp_stdio": "PENDING — requalify local STDIO initialize/tools/list/call; only credential_prepare and credential_request_status are permitted.",
+    "dedicated_tunnel": "PENDING — preserve qualification; no activation until local credential diagnostics PASS and owner authorizes the control-plane test.",
+    "chatgpt_web": "PENDING — no connector changes in this candidate.",
+    "ingress_visual": "NOT TESTED — not required for this transport qualification."
   },
   "security": {
     "secrets_or_private_keys_added": false,
@@ -36,12 +36,12 @@
       "metadata_writes_enabled": true,
       "secret_writes_enabled": true,
       "mcp_transport_mode": "qualification",
-      "mcp_tunnel_id": "",
+      "mcp_tunnel_id": "configured_in_runtime; value omitted from provenance",
       "mcp_tunnel_mode": "disabled",
       "mcp_public_origin": ""
     },
     "openbao_changed": false,
     "pats_or_secrets_written": false
   },
-  "catalog_commit": "bf7679b90c2e3967beacda762780d296a4239aeb"
+  "catalog_commit": "PENDING"
 }

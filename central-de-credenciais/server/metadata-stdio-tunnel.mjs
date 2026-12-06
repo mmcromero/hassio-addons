@@ -2,46 +2,31 @@ import {spawn as nodeSpawn} from "node:child_process";
 import {createInterface} from "node:readline";
 import {chmod,lstat,mkdir,rm,writeFile} from "node:fs/promises";
 import path from "node:path";
-const tunnelIdPattern=/^tunnel_[A-Za-z0-9]+$/;
-const tokenPattern=/^[A-Za-z0-9_-]{43}$/;
+const tunnelIdPattern=/^tunnel_[A-Za-z0-9]+$/,tokenPattern=/^[A-Za-z0-9_-]{43}$/;
 const configuredStates=new Set(["MCP_TUNNEL_STARTING","MCP_TUNNEL_CONTROL_PLANE_READY","MCP_TUNNEL_READY","MCP_TUNNEL_REQUEST_RECEIVED"]);
+const credentialCodes={missing:"MCP_TUNNEL_CREDENTIAL_MISSING",source_symlink:"MCP_TUNNEL_CREDENTIAL_SOURCE_SYMLINK",source_not_regular:"MCP_TUNNEL_CREDENTIAL_SOURCE_NOT_REGULAR",source_owner_invalid:"MCP_TUNNEL_CREDENTIAL_SOURCE_OWNER_INVALID",source_permissions_invalid:"MCP_TUNNEL_CREDENTIAL_SOURCE_PERMISSIONS_INVALID",source_size_invalid:"MCP_TUNNEL_CREDENTIAL_SOURCE_SIZE_INVALID",source_read_failed:"MCP_TUNNEL_CREDENTIAL_SOURCE_READ_FAILED",destination_clear_failed:"MCP_TUNNEL_CREDENTIAL_DESTINATION_CLEAR_FAILED",destination_not_regular:"MCP_TUNNEL_CREDENTIAL_DESTINATION_NOT_REGULAR",copy_failed:"MCP_TUNNEL_CREDENTIAL_COPY_FAILED",destination_owner_failed:"MCP_TUNNEL_CREDENTIAL_DESTINATION_OWNER_FAILED",destination_permissions_failed:"MCP_TUNNEL_CREDENTIAL_DESTINATION_PERMISSIONS_FAILED",destination_missing:"MCP_TUNNEL_CREDENTIAL_DESTINATION_MISSING",destination_read_failed:"MCP_TUNNEL_CREDENTIAL_DESTINATION_READ_FAILED",destination_symlink:"MCP_TUNNEL_CREDENTIAL_DESTINATION_SYMLINK",destination_owner_invalid:"MCP_TUNNEL_CREDENTIAL_DESTINATION_OWNER_INVALID",destination_permissions_invalid:"MCP_TUNNEL_CREDENTIAL_DESTINATION_PERMISSIONS_INVALID",destination_size_invalid:"MCP_TUNNEL_CREDENTIAL_DESTINATION_SIZE_INVALID",configuration_invalid:"MCP_TUNNEL_CREDENTIAL_CONFIGURATION_INVALID",preparation_failed:"MCP_TUNNEL_CREDENTIAL_PREPARATION_FAILED"};
+export function sanitizeTunnelClientLog(value){return String(value).replace(/\bsk-(?:proj-)?[A-Za-z0-9_-]{12,}\b/gi,"[REDACTED]").replace(/\bBearer\s+[^\s,;]+/gi,"Bearer [REDACTED]").replace(/(["']?(?:api[-_ ]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|authorization|password|secret|credential|token)["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi,"$1[REDACTED]").slice(0,500);}
+function classifyClientLog(line){if(/\b401\b|unauthori[sz]ed|invalid.{0,24}(?:api[- ]?)?key|authentication (?:failed|rejected)/i.test(line))return "MCP_TUNNEL_CONTROL_PLANE_AUTH_REJECTED";if(/\b403\b|forbidden|permission|scope|not authorized/i.test(line))return "MCP_TUNNEL_CONTROL_PLANE_ACCESS_DENIED";if(/\b404\b|unknown tunnel|tunnel.{0,32}not found/i.test(line))return "MCP_TUNNEL_NOT_FOUND";if(/\b429\b|rate.?limit|too many requests/i.test(line))return "MCP_TUNNEL_CONTROL_PLANE_RATE_LIMITED";if(/timeout|deadline|connection|network|dns|unavailable/i.test(line))return "MCP_TUNNEL_CONTROL_PLANE_UNAVAILABLE";if(/\b(?:FATAL|ERROR)\b/i.test(line))return "MCP_TUNNEL_CLIENT_ERROR";if(/\bWARN(?:ING)?\b/i.test(line))return "MCP_TUNNEL_CLIENT_WARNING";return null;}
+const uiCredentialState=keyState=>keyState==="ready"?"prepared":keyState;
 export function createMetadataStdioTunnel({mode="qualification",tunnelId="",keyFile="",keyState="missing",internalToken="",report=()=>{},spawnProcess=nodeSpawn,binary="/usr/local/bin/tunnel-client",tokenDirectory="/tmp/central-mcp"}={}){
- const tokenFile=path.join(tokenDirectory,"internal-token");let child=null,closing=false;
- let current={mode,tunnelId:"",tunnelState:"MCP_TUNNEL_DISABLED",configured:false,ready:false,connected:false,tools:["credential_prepare","credential_request_status"]};
- const state=name=>{current={mode,tunnelId:mode==="active"&&tunnelIdPattern.test(tunnelId)?tunnelId:"",tunnelState:name,configured:configuredStates.has(name),ready:name==="MCP_TUNNEL_READY"||name==="MCP_TUNNEL_REQUEST_RECEIVED",connected:name==="MCP_TUNNEL_REQUEST_RECEIVED",tools:["credential_prepare","credential_request_status"]};report({stage:"metadata_mcp",code:name});};
- async function writeInternalToken(){
-  await mkdir(tokenDirectory,{recursive:true,mode:0o700});const dir=await lstat(tokenDirectory);
-  if(!dir.isDirectory()||dir.isSymbolicLink()||dir.uid!==process.getuid()||(dir.mode&0o077)!==0)throw new Error("TOKEN_DIRECTORY_INVALID");
-  try{const old=await lstat(tokenFile);if(!old.isFile()||old.isSymbolicLink()||old.uid!==process.getuid()||(old.mode&0o077)!==0)throw new Error("TOKEN_FILE_INVALID");await rm(tokenFile);}catch(error){if(error?.code!=="ENOENT")throw error;}
-  await writeFile(tokenFile,internalToken,{flag:"wx",mode:0o600});await chmod(tokenFile,0o600);
- }
+ const tokenFile=path.join(tokenDirectory,"internal-token");let child=null,closing=false,credentialState=uiCredentialState(keyState),lastClientError=null;
+ let current={mode,tunnelId:"",tunnelState:"MCP_TUNNEL_DISABLED",configured:false,ready:false,connected:false,credentialState,clientErrorCode:null,tools:["credential_prepare","credential_request_status"]};
+ const state=name=>{current={mode,tunnelId:mode==="active"&&tunnelIdPattern.test(tunnelId)?tunnelId:"",tunnelState:name,configured:configuredStates.has(name),ready:name==="MCP_TUNNEL_READY"||name==="MCP_TUNNEL_REQUEST_RECEIVED",connected:name==="MCP_TUNNEL_REQUEST_RECEIVED",credentialState,clientErrorCode:lastClientError,tools:["credential_prepare","credential_request_status"]};report({stage:"metadata_mcp",code:name,credentialState,clientErrorCode:lastClientError});};
+ async function writeInternalToken(){await mkdir(tokenDirectory,{recursive:true,mode:0o700});const dir=await lstat(tokenDirectory);if(!dir.isDirectory()||dir.isSymbolicLink()||dir.uid!==process.getuid()||(dir.mode&0o077)!==0)throw Error("TOKEN_DIRECTORY_INVALID");try{const old=await lstat(tokenFile);if(!old.isFile()||old.isSymbolicLink()||old.uid!==process.getuid()||(old.mode&0o077)!==0)throw Error("TOKEN_FILE_INVALID");await rm(tokenFile);}catch(e){if(e?.code!=="ENOENT")throw e;}await writeFile(tokenFile,internalToken,{flag:"wx",mode:0o600});await chmod(tokenFile,0o600);}
  async function cleanupToken(){try{const info=await lstat(tokenFile);if(info.isFile()&&!info.isSymbolicLink()&&info.uid===process.getuid()&&(info.mode&0o077)===0)await rm(tokenFile);}catch{}try{await rm(tokenDirectory,{recursive:false});}catch{}}
  async function validateKey(){
-  if(keyState==="missing")return "MCP_TUNNEL_CREDENTIAL_MISSING";
-  if(keyState!=="ready")return "MCP_TUNNEL_CREDENTIAL_INVALID";
-  try{const info=await lstat(keyFile);if(!info.isFile()||info.isSymbolicLink()||info.uid!==process.getuid()||(info.mode&0o077)!==0||info.size<1||info.size>4096)return "MCP_TUNNEL_CREDENTIAL_INVALID";return "";}catch{return "MCP_TUNNEL_CREDENTIAL_MISSING";}
+  if(keyState!=="ready"){credentialState=uiCredentialState(keyState);return credentialCodes[keyState]||"MCP_TUNNEL_CREDENTIAL_PREPARATION_FAILED";}
+  try{const info=await lstat(keyFile);if(info.isSymbolicLink()){credentialState="destination_symlink";return credentialCodes.destination_symlink;}if(!info.isFile()){credentialState="destination_not_regular";return credentialCodes.destination_not_regular;}if(info.uid!==process.getuid()){credentialState="destination_owner_invalid";return credentialCodes.destination_owner_invalid;}if((info.mode&0o7777)!==0o600){credentialState="destination_permissions_invalid";return credentialCodes.destination_permissions_invalid;}if(info.size<1||info.size>4096){credentialState="destination_size_invalid";return credentialCodes.destination_size_invalid;}credentialState="validated";return "";}
+  catch(e){if(e?.code==="ENOENT"){credentialState="destination_missing";return credentialCodes.destination_missing;}credentialState="destination_read_failed";return credentialCodes.destination_read_failed;}
  }
- function inspect(stream){if(!stream)return;const lines=createInterface({input:stream,crlfDelay:Infinity});lines.on("line",line=>{if(line.includes("tunnel metadata fetched"))state("MCP_TUNNEL_CONTROL_PLANE_READY");else if(line.includes("poller started"))state("MCP_TUNNEL_READY");else if(line.includes("dispatcher forwarded command to MCP server"))state("MCP_TUNNEL_REQUEST_RECEIVED");});}
+ function inspect(stream,channel){if(!stream)return;const lines=createInterface({input:stream,crlfDelay:Infinity});lines.on("line",line=>{if(line.includes("tunnel metadata fetched")){lastClientError=null;state("MCP_TUNNEL_CONTROL_PLANE_READY");return;}if(line.includes("poller started")){lastClientError=null;state("MCP_TUNNEL_READY");return;}if(line.includes("dispatcher forwarded command to MCP server")){lastClientError=null;state("MCP_TUNNEL_REQUEST_RECEIVED");return;}const code=classifyClientLog(line);if(!code)return;lastClientError=code;const level=code==="MCP_TUNNEL_CLIENT_WARNING"?"warning":"error";report({stage:"metadata_mcp_client",code,level,channel,message:sanitizeTunnelClientLog(line)});state(code);});}
  async function start(){
-  if(mode==="qualification"){state("MCP_STDIO_QUALIFICATION_READY");return;}
-  if(mode!=="active"){state("MCP_TUNNEL_MODE_INVALID");return;}
-  if(!tunnelIdPattern.test(tunnelId)){state("MCP_TUNNEL_ID_REQUIRED");return;}
-  const keyError=await validateKey();if(keyError){state(keyError);return;}
-  if(!tokenPattern.test(internalToken)){state("MCP_TUNNEL_INTERNAL_TOKEN_INVALID");return;}
-  try{await writeInternalToken();}catch{state("MCP_TUNNEL_INTERNAL_TOKEN_INVALID");return;}
+  if(mode==="qualification"){state("MCP_STDIO_QUALIFICATION_READY");return;}if(mode!=="active"){state("MCP_TUNNEL_MODE_INVALID");return;}if(!tunnelIdPattern.test(tunnelId)){state("MCP_TUNNEL_ID_REQUIRED");return;}
+  const keyError=await validateKey();if(keyError){state(keyError);return;}if(!tokenPattern.test(internalToken)){credentialState="internal_token_invalid";state("MCP_TUNNEL_INTERNAL_TOKEN_INVALID");return;}try{await writeInternalToken();}catch{credentialState="internal_token_invalid";state("MCP_TUNNEL_INTERNAL_TOKEN_INVALID");return;}
   const args=["run","--control-plane.api-key=file:"+keyFile,"--control-plane.tunnel-id="+tunnelId,"--mcp.command=/usr/local/bin/node /app/server/metadata-mcp-stdio.mjs","--health.listen-addr=127.0.0.1:0"];
-  try{
-   child=spawnProcess(binary,args,{cwd:"/app",env:{PATH:"/usr/local/bin:/usr/bin:/bin",HOME:"/data"},stdio:["ignore","pipe","pipe"]});
-   const running=child;inspect(running.stdout);inspect(running.stderr);
-   running.once("error",error=>{if(child===running)child=null;void cleanupToken();state(error?.code==="ENOENT"?"MCP_TUNNEL_BINARY_UNAVAILABLE":"MCP_TUNNEL_PROCESS_ERROR");});
-   running.once("exit",()=>{if(child===running)child=null;void cleanupToken();if(!closing)state("MCP_TUNNEL_PROCESS_EXITED");});
-   state("MCP_TUNNEL_STARTING");
-  }catch{child=null;await cleanupToken();state("MCP_TUNNEL_PROCESS_ERROR");}
+  try{child=spawnProcess(binary,args,{cwd:"/app",env:{PATH:"/usr/local/bin:/usr/bin:/bin",HOME:"/data"},stdio:["ignore","pipe","pipe"]});const running=child;inspect(running.stdout,"stdout");inspect(running.stderr,"stderr");running.once("error",error=>{if(child===running)child=null;void cleanupToken();const code=error?.code==="ENOENT"?"MCP_TUNNEL_BINARY_UNAVAILABLE":"MCP_TUNNEL_PROCESS_ERROR";report({stage:"metadata_mcp_client",code,systemCode:error?.code||"UNKNOWN"});state(code);});running.once("exit",(exitCode,signal)=>{if(child===running)child=null;void cleanupToken();if(!closing){report({stage:"metadata_mcp_client",code:"MCP_TUNNEL_PROCESS_EXITED",exitCode:exitCode??null,signal:signal??null});state(lastClientError||"MCP_TUNNEL_PROCESS_EXITED");}});state("MCP_TUNNEL_STARTING");}
+  catch{child=null;await cleanupToken();state("MCP_TUNNEL_PROCESS_ERROR");}
  }
- async function stop(){
-  closing=true;const running=child;
-  if(running)await new Promise(resolve=>{let done=false;const finish=()=>{if(done)return;done=true;clearTimeout(timer);resolve();};running.once("exit",finish);const timer=setTimeout(()=>{try{running.kill("SIGKILL");}catch{}finish();},5000);try{running.kill("SIGTERM");}catch{finish();}});
-  if(child===running)child=null;await cleanupToken();state("MCP_TUNNEL_STOPPED");
- }
+ async function stop(){closing=true;const running=child;if(running)await new Promise(resolve=>{let done=false;const finish=()=>{if(done)return;done=true;clearTimeout(timer);resolve();};running.once("exit",finish);const timer=setTimeout(()=>{try{running.kill("SIGKILL");}catch{}finish();},5000);try{running.kill("SIGTERM");}catch{finish();}});if(child===running)child=null;await cleanupToken();state("MCP_TUNNEL_STOPPED");}
  return {start,stop,status:()=>({...current})};
 }

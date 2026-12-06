@@ -1,3 +1,10 @@
+## 0.1.0-dev.22 — 06/12/2026
+
+- Diagnóstico por etapa da credencial de runtime do OpenAI Secure MCP Tunnel, sem registrar conteúdo secreto.
+- Validação explícita de origem, proprietário, permissões, tamanho, cópia e destino privado.
+- Logs sanitizados de erros do cliente do túnel para distinguir autenticação, autorização, Tunnel ID e conectividade.
+- Estado da credencial e mensagens específicas apresentados no painel Cadastro assistido por IA.
+
 # Changelog
 
 ## 0.1.0-dev.21

@@ -192,23 +192,50 @@ function renderMetadataMcpPanel():HTMLElement{
  const title=document.createElement("h2");title.textContent="Cadastro assistido por IA";panel.append(title);
  const status=credentialsSnapshot?.metadataMcp;
  const messages:Record<string,string>={
-  MCP_STDIO_QUALIFICATION_READY:"Servidor MCP local qualificado. O túnel dedicado ainda não foi ativado.",
-  MCP_TUNNEL_DISABLED:"Conexão MCP desativada.",
-  MCP_TUNNEL_ID_REQUIRED:"Informe o ID do túnel dedicado nas configurações deste aplicativo.",
-  MCP_TUNNEL_CREDENTIAL_MISSING:"Credencial do túnel ausente. Adicione o arquivo privado /config/tunnel-api-key.",
-  MCP_TUNNEL_CREDENTIAL_INVALID:"Arquivo da credencial do túnel inválido. Exigidos proprietário root e permissão 0600 ou 0400.",
-  MCP_TUNNEL_INTERNAL_TOKEN_INVALID:"Não foi possível preparar a comunicação interna do MCP.",
-  MCP_TUNNEL_STARTING:"Iniciando o OpenAI Secure MCP Tunnel.",
-  MCP_TUNNEL_CONTROL_PLANE_READY:"Túnel autenticado com o OpenAI; aguardando disponibilidade do servidor MCP.",
-  MCP_TUNNEL_READY:"Túnel ativo. Ferramentas MCP disponíveis para descoberta no ChatGPT.",
-  MCP_TUNNEL_REQUEST_RECEIVED:"Túnel ativo; o ChatGPT já enviou uma solicitação.",
-  MCP_TUNNEL_BINARY_UNAVAILABLE:"Cliente OpenAI Secure MCP Tunnel não encontrado no pacote.",
-  MCP_TUNNEL_PROCESS_ERROR:"Falha ao iniciar o cliente do túnel. Consulte os logs do aplicativo.",
-  MCP_TUNNEL_PROCESS_EXITED:"O cliente do túnel foi encerrado. Consulte os logs do aplicativo.",
-  MCP_TUNNEL_MODE_INVALID:"Modo de transporte MCP inválido."
- };
- const info=document.createElement("p");info.setAttribute("role","status");info.textContent=messages[status?.tunnelState||""]||"Estado do MCP ainda não disponível.";panel.append(info);
- const tools=document.createElement("p");tools.textContent="Ferramentas exclusivas: credential_prepare e credential_request_status. Nenhuma delas acessa valores secretos.";panel.append(tools);
+   MCP_STDIO_QUALIFICATION_READY:"Servidor MCP local qualificado. O túnel dedicado ainda não foi ativado.",
+   MCP_TUNNEL_DISABLED:"Conexão MCP desativada.",MCP_TUNNEL_ID_REQUIRED:"Informe o ID do túnel dedicado nas configurações deste aplicativo.",
+   MCP_TUNNEL_CREDENTIAL_MISSING:"Arquivo /config/tunnel-api-key não encontrado.",
+   MCP_TUNNEL_CREDENTIAL_SOURCE_SYMLINK:"O caminho /config/tunnel-api-key é um link simbólico; é necessário um arquivo regular.",
+   MCP_TUNNEL_CREDENTIAL_SOURCE_NOT_REGULAR:"O caminho /config/tunnel-api-key não aponta para um arquivo regular.",
+   MCP_TUNNEL_CREDENTIAL_SOURCE_OWNER_INVALID:"O arquivo de origem não pertence ao root.",
+   MCP_TUNNEL_CREDENTIAL_SOURCE_PERMISSIONS_INVALID:"Permissões da origem inválidas. São aceitos somente 0600 ou 0400.",
+   MCP_TUNNEL_CREDENTIAL_SOURCE_SIZE_INVALID:"O arquivo de origem está vazio ou excede 4096 bytes.",
+   MCP_TUNNEL_CREDENTIAL_SOURCE_READ_FAILED:"Não foi possível inspecionar o arquivo de origem.",
+   MCP_TUNNEL_CREDENTIAL_DESTINATION_CLEAR_FAILED:"Não foi possível limpar a cópia anterior da credencial.",
+   MCP_TUNNEL_CREDENTIAL_DESTINATION_NOT_REGULAR:"O destino da cópia não é um arquivo regular.",
+   MCP_TUNNEL_CREDENTIAL_COPY_FAILED:"Falha ao copiar a credencial para o armazenamento privado.",
+   MCP_TUNNEL_CREDENTIAL_DESTINATION_OWNER_FAILED:"Não foi possível atribuir a cópia ao usuário interno da Central.",
+   MCP_TUNNEL_CREDENTIAL_DESTINATION_PERMISSIONS_FAILED:"Não foi possível aplicar permissão 0600 à cópia privada.",
+   MCP_TUNNEL_CREDENTIAL_DESTINATION_MISSING:"A cópia privada não foi encontrada após a preparação.",
+   MCP_TUNNEL_CREDENTIAL_DESTINATION_READ_FAILED:"Não foi possível validar a cópia privada.",
+   MCP_TUNNEL_CREDENTIAL_DESTINATION_SYMLINK:"A cópia privada foi identificada como link simbólico e foi rejeitada.",
+   MCP_TUNNEL_CREDENTIAL_DESTINATION_OWNER_INVALID:"A cópia privada não pertence ao usuário interno da Central.",
+   MCP_TUNNEL_CREDENTIAL_DESTINATION_PERMISSIONS_INVALID:"A cópia privada não está com permissão 0600.",
+   MCP_TUNNEL_CREDENTIAL_DESTINATION_SIZE_INVALID:"O tamanho da cópia privada não corresponde ao arquivo de origem.",
+   MCP_TUNNEL_CREDENTIAL_CONFIGURATION_INVALID:"A configuração interna da preparação da credencial está incompleta.",
+   MCP_TUNNEL_CREDENTIAL_PREPARATION_FAILED:"Falha inesperada ao preparar a credencial. Consulte o log sanitizado.",
+   MCP_TUNNEL_INTERNAL_TOKEN_INVALID:"Não foi possível preparar a comunicação interna do MCP.",
+   MCP_TUNNEL_STARTING:"Iniciando o OpenAI Secure MCP Tunnel.",
+   MCP_TUNNEL_CONTROL_PLANE_READY:"A OpenAI aceitou a credencial e entregou os metadados do túnel; aguardando disponibilidade do servidor MCP.",
+   MCP_TUNNEL_READY:"Túnel ativo. Ferramentas MCP disponíveis para descoberta no ChatGPT.",
+   MCP_TUNNEL_REQUEST_RECEIVED:"Túnel ativo; o ChatGPT já enviou uma solicitação.",
+   MCP_TUNNEL_CONTROL_PLANE_AUTH_REJECTED:"O control plane recusou a autenticação. O arquivo local passou pela validação; verificar API key e Service Account no projeto OpenAI.",
+   MCP_TUNNEL_CONTROL_PLANE_ACCESS_DENIED:"O control plane recusou a operação por autorização/permissão. Conferir escopo Tunnels Read/Use e o projeto do túnel.",
+   MCP_TUNNEL_NOT_FOUND:"O control plane não encontrou o Tunnel ID informado. Conferir se ele pertence ao projeto configurado.",
+   MCP_TUNNEL_CONTROL_PLANE_RATE_LIMITED:"O control plane aplicou limite de requisições.",
+   MCP_TUNNEL_CONTROL_PLANE_UNAVAILABLE:"O cliente não conseguiu alcançar o control plane. Verificar conectividade, DNS e disponibilidade.",
+   MCP_TUNNEL_CLIENT_ERROR:"O cliente do túnel registrou um erro. Consulte o log sanitizado do aplicativo.",
+   MCP_TUNNEL_CLIENT_WARNING:"O cliente do túnel registrou um aviso. Consulte o log sanitizado do aplicativo.",
+   MCP_TUNNEL_BINARY_UNAVAILABLE:"Cliente OpenAI Secure MCP Tunnel não encontrado no pacote.",
+   MCP_TUNNEL_PROCESS_ERROR:"Falha ao iniciar o cliente do túnel. Consulte os logs do aplicativo.",
+   MCP_TUNNEL_PROCESS_EXITED:"O cliente do túnel foi encerrado. Consulte os logs do aplicativo.",
+   MCP_TUNNEL_MODE_INVALID:"Modo de transporte MCP inválido."
+  };
+  const info=document.createElement("p");info.setAttribute("role","status");info.textContent=messages[status?.tunnelState||""]||"Estado do MCP ainda não disponível.";panel.append(info);
+  const credentialMessages:Record<string,string>={prepared:"Credencial runtime: arquivo original aceito e cópia privada preparada. A autenticação na OpenAI ainda não foi testada.",validated:"Credencial runtime: arquivo e cópia local validados. A aceitação pela OpenAI depende da resposta do control plane.",missing:"Credencial runtime: arquivo /config/tunnel-api-key ausente.",source_symlink:"Credencial runtime: a origem é um link simbólico; use um arquivo regular.",source_not_regular:"Credencial runtime: a origem não é um arquivo regular.",source_owner_invalid:"Credencial runtime: o proprietário do arquivo de origem não é root.",source_permissions_invalid:"Credencial runtime: a origem precisa ter permissão 0600 ou 0400.",source_size_invalid:"Credencial runtime: a origem está vazia ou excede 4096 bytes.",source_read_failed:"Credencial runtime: não foi possível ler os metadados da origem.",destination_clear_failed:"Credencial runtime: não foi possível remover a cópia anterior.",destination_not_regular:"Credencial runtime: o destino da cópia não é um arquivo regular.",copy_failed:"Credencial runtime: a cópia para /data/central falhou.",destination_owner_failed:"Credencial runtime: não foi possível atribuir a cópia ao usuário central.",destination_permissions_failed:"Credencial runtime: não foi possível aplicar 0600 à cópia.",destination_missing:"Credencial runtime: a cópia privada não foi encontrada.",destination_read_failed:"Credencial runtime: não foi possível validar a cópia privada.",destination_symlink:"Credencial runtime: a cópia privada é um link simbólico.",destination_owner_invalid:"Credencial runtime: a cópia não pertence ao usuário central.",destination_permissions_invalid:"Credencial runtime: a cópia não está em 0600.",destination_size_invalid:"Credencial runtime: o tamanho da cópia não confere.",configuration_invalid:"Credencial runtime: configuração interna incompleta.",preparation_failed:"Credencial runtime: falha inesperada na preparação."};
+  if(status?.credentialState){const credential=document.createElement("p");credential.setAttribute("role","status");credential.textContent=credentialMessages[status.credentialState]||"Credencial runtime: "+status.credentialState;panel.append(credential);}
+  if(status?.clientErrorCode){const diagnostic=document.createElement("p");diagnostic.className="repo-detail";diagnostic.textContent="Código do cliente: "+status.clientErrorCode;panel.append(diagnostic);}
+  const tools=document.createElement("p");tools.textContent="Ferramentas exclusivas: credential_prepare e credential_request_status. Nenhuma delas acessa valores secretos.";panel.append(tools);
  if(status?.tunnelId){const id=document.createElement("p");id.textContent="Tunnel ID: "+status.tunnelId;panel.append(id);}
  return panel;
 }
