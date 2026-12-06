@@ -18,5 +18,6 @@ export OPENBAO_CREDENTIAL_QA_PREPARE OPENBAO_CREDENTIAL_QA_PEER_CERT OPENBAO_CRE
 OPENBAO_OWNER_SETUP_ENABLED="$(python3 -c 'import json,pathlib; p=pathlib.Path("/data/options.json"); print("true" if p.is_file() and json.loads(p.read_text()).get("owner_setup_enabled") is True else "false")')"
 OPENBAO_OWNER_PEERS="$(python3 -c 'import json,pathlib; p=pathlib.Path("/data/options.json"); v=json.loads(p.read_text()).get("owner_peers_json","{}") if p.is_file() else "{}"; print(v if isinstance(v,str) and len(v)<=32768 else "{}")')"
 OPENBAO_EXTERNAL_ADMIN_PREPARE="$(python3 -c 'import json,pathlib; p=pathlib.Path("/data/options.json"); print("true" if p.is_file() and json.loads(p.read_text()).get("external_admin_prepare_enabled") is True else "false")')"
-export OPENBAO_OWNER_SETUP_ENABLED OPENBAO_OWNER_PEERS OPENBAO_EXTERNAL_ADMIN_PREPARE
+OPENBAO_KANBAN_PERSONAL_READ="$(python3 -c 'import json,pathlib; p=pathlib.Path("/data/options.json"); print("true" if p.is_file() and json.loads(p.read_text()).get("kanban_personal_read_enabled") is True else "false")')"
+export OPENBAO_OWNER_SETUP_ENABLED OPENBAO_OWNER_PEERS OPENBAO_EXTERNAL_ADMIN_PREPARE OPENBAO_KANBAN_PERSONAL_READ
 exec su-exec openbao:openbao python3 /opt/openbao-ha/runtime.py

@@ -24,6 +24,11 @@ PROFILE = re.compile(r"[a-f0-9]{32}\Z")
 PIN = re.compile(r"[a-f0-9]{64}\Z")
 IDENTIFIER = re.compile(r"[a-z0-9][a-z0-9_-]{0,79}\Z")
 SCOPE = re.compile(r"[a-z0-9][a-z0-9:_-]{0,79}\Z")
+KANBAN_INVENTORY_PROFILES = {
+    "repository_read": ("Central-Kanban-Repo-Read", "kanban-repository-read"),
+    "projects": ("Central-Kanban-Projects", "kanban-projects-read"),
+}
+KANBAN_INVENTORY_AUDIENCE = "central-kanban-read"
 FIELDS = {"service", "consumer", "credential", "label", "audience", "purpose",
           "scope", "fingerprint", "expires_at"}
 
@@ -144,11 +149,12 @@ class ExternalProfiles:
     Externally issued values are never stored in this directory.
     """
 
-    def __init__(self, client, directory, *, gate, now=time.time):
+    def __init__(self, client, directory, *, gate, now=time.time, kanban_preflight=None):
         self.parent = client
         self.client = NamespaceClient(client)
         self.directory = Path(directory)
         self.gate = gate
+        self.kanban_preflight = kanban_preflight
         self.now = now
         private_dir(self.directory)
         self.key = self.directory / "owner-signing.pem"
@@ -214,10 +220,13 @@ class ExternalProfiles:
 
     def register(self, record):
         profile = validate(record)
+        require(record["audience"] != KANBAN_INVENTORY_AUDIENCE)
         require(record["expires_at"] > self.now() and self.ready())
         self.gate()
         pid = profile_id(profile)
         with self.locked():
+            # Inventory uses its own intake key at this exact Vault path.
+            require(not os.path.lexists(self.inventory._path(pid)))
             path = self._path(pid)
             if not os.path.lexists(path):
                 require(len(self.ids()) < 16)
@@ -237,12 +246,102 @@ class ExternalProfiles:
                 save(path / "prepared.json", canonical({"contract_sha256": hashlib.sha256(canonical(record)).hexdigest()}))
         return {"id": pid, "state": "prepared"}
 
+    def _inventory_source(self, path, record):
+        marker = path / "inventory-source.json"
+        if not os.path.lexists(marker):
+            require(record["audience"] != KANBAN_INVENTORY_AUDIENCE)
+            return None
+        require(record["audience"] == KANBAN_INVENTORY_AUDIENCE)
+        source_path, source = self.inventory._load(path.name)
+        require(self.inventory._prepared(source_path, source))
+        require(profile_from(record) == ExternalProfile(source["service"], source["consumer"], source["credential"]))
+        require(private_read(marker) == canonical({
+            "profile": path.name, "source_sha256": hashlib.sha256(canonical(source)).hexdigest()
+        }))
+        return source_path, source
+
+    def kanban_memory_preflight(self):
+        if self.kanban_preflight is None:
+            self.gate()
+            return {}
+        sample = self.kanban_preflight()
+        require(isinstance(sample, dict) and sample.get("state") in ("NO_SWAP_OBSERVED", "SWAP_DETECTED"))
+        require(self.inventory._storage_ready())
+        return sample
+
+    def prepare_kanban_inventory_pair(self, request):
+        """Prepare two read identities. Explicit owner authorization still required to consume."""
+        require(isinstance(request, dict) and set(request) == {"fingerprint", *KANBAN_INVENTORY_PROFILES})
+        fingerprint = request["fingerprint"]
+        require(isinstance(fingerprint, str) and PIN.fullmatch(fingerprint))
+        require(self.ready() and self.inventory._storage_ready())
+        self.kanban_memory_preflight()
+        with self.locked():
+            planned = []
+            for slot, (label, scope) in KANBAN_INVENTORY_PROFILES.items():
+                entry = request[slot]
+                require(isinstance(entry, dict) and set(entry) == {"profile", "expires_at"})
+                pid = entry["profile"]
+                source_path, source = self.inventory._load(pid)
+                require(source["service"] == "github" and source["consumer"] == "owner-inventory"
+                        and source["label"] == label and source["scope"] == ["owner-inventory"])
+                require(self.inventory._prepared(source_path, source)
+                        and self.inventory._state(source_path, source) == "stored")
+                now = self.now()
+                expires = entry["expires_at"]
+                require(type(expires) is int and now < expires <= now + 92 * 86400)
+                record = {key: source[key] for key in ("service", "consumer", "credential", "label", "purpose")}
+                record.update(audience=KANBAN_INVENTORY_AUDIENCE, fingerprint=fingerprint,
+                              expires_at=expires, scope=[scope])
+                require(record_id(record) == pid)
+                path = self._path(pid)
+                marker = canonical({"profile": pid, "source_sha256": hashlib.sha256(canonical(source)).hexdigest()})
+                if os.path.lexists(path):
+                    private_dir(path)
+                    marker_path = path / "inventory-source.json"
+                    if not os.path.lexists(marker_path):
+                        require(not any(path.iterdir()))
+                    else:
+                        require(private_read(marker_path) == marker)
+                        if os.path.lexists(path / "contract.json"):
+                            require(private_read(path / "contract.json") == canonical(record))
+                        if os.path.lexists(path / "prepared.json"):
+                            require(self._is_prepared(path, record))
+                planned.append((path, record, marker))
+            require(planned[0][0] != planned[1][0])
+            new_count = sum(not os.path.lexists(path) for path, _, _ in planned)
+            require(len(self.ids()) + new_count <= 16)
+
+            for path, record, marker in planned:
+                if not os.path.lexists(path):
+                    path.mkdir(mode=0o700)
+                    sync_dir(self.directory)
+                private_dir(path)
+                marker_path = path / "inventory-source.json"
+                if not os.path.lexists(marker_path):
+                    save(marker_path, marker)
+                if not os.path.lexists(path / "contract.json"):
+                    save(path / "contract.json", canonical(record))
+                if not self._is_prepared(path, record):
+                    # Only the independent consumer role is provisioned. Never touch
+                    # the inventory intake identity, the KV value, or authorization.json.
+                    public = keypair(path / "consumer.pem")
+                    with session(self.parent, self.key) as (child, token):
+                        configure_identity(child, token, profile_from(record), "consumer", public)
+                    save(path / "prepared.json",
+                         canonical({"contract_sha256": hashlib.sha256(canonical(record)).hexdigest()}))
+            return {"profiles": [{"id": path.name, "state": self._authorization(path)}
+                                 for path, _, _ in planned]}
+
     def _store_state(self, path, record):
+        source = self._inventory_source(path, record)
+        if source is not None:
+            return self.inventory._state(*source)
         profile = profile_from(record)
         with identity(self.client, profile, "intake", path / "intake.pem") as token:
             return metadata_state(self.client, profile, token)
 
-    def list(self):
+    def list(self, *, kanban_only=False):
         if not self.ready():
             return []
         rows = []
@@ -252,6 +351,8 @@ class ExternalProfiles:
                 try:
                     path, record = self._load(pid)
                     label = record["label"]
+                    if kanban_only and record["audience"] != KANBAN_INVENTORY_AUDIENCE:
+                        continue
                     auth = self._authorization(path)
                     if auth == "suspended":
                         state = "suspended"
@@ -264,6 +365,8 @@ class ExternalProfiles:
                         if state == "stored" and auth == "active":
                             state = "authorized"
                 except Exception:
+                    if kanban_only:
+                        continue
                     state = "unavailable"
                 rows.append({"id": pid, "label": label, "state": state})
         return rows
@@ -273,6 +376,7 @@ class ExternalProfiles:
         self.gate()
         with self.locked():
             path, record = self._load(pid)
+            require(self._inventory_source(path, record) is None)
             profile = profile_from(record)
             require(self._is_prepared(path, record) and record["expires_at"] > self.now() and
                     self._authorization(path) == "pending")
@@ -282,14 +386,19 @@ class ExternalProfiles:
                 require(metadata_state(self.client, profile, token) == "stored")
             return receipt
 
-    def authorization(self, pid, action):
+    def authorization(self, pid, action, *, kanban_owner=False):
         require(action in ("authorize", "suspend") and self.ready())
         with self.locked():
             path, record = self._load(pid)
             require(self._is_prepared(path, record))
             current = self._authorization(path)
+            if kanban_owner:
+                require(self._inventory_source(path, record) is not None)
             if action == "authorize":
-                self.gate()
+                if kanban_owner:
+                    self.kanban_memory_preflight()
+                else:
+                    self.gate()
                 require(current in ("pending", "active") and record["expires_at"] > self.now()
                         and self._store_state(path, record) == "stored")
             state = "active" if action == "authorize" else "suspended"
@@ -306,13 +415,19 @@ class ExternalProfiles:
 
     def consume(self, fingerprint, request):
         require(self.ready())
-        self.gate()
         require(isinstance(request, dict) and set(request) == {"profile", "audience"})
+        kanban = request["audience"] == KANBAN_INVENTORY_AUDIENCE and self.kanban_preflight is not None
+        if not kanban:
+            self.gate()
         with self.locked():
             path, record = self._load(request["profile"])
             require(fingerprint == record["fingerprint"] and request["audience"] == record["audience"]
                     and self._authorization(path) == "active" and self._is_prepared(path, record)
                     and record["expires_at"] > self.now())
+            source = self._inventory_source(path, record)
+            if kanban:
+                require(source is not None)
+                self.kanban_memory_preflight()
             profile = profile_from(record)
             with identity(self.client, profile, "consumer", path / "consumer.pem") as token:
                 value = ExternalCredentialStore(self.client, profile).read_for_consumer(token)

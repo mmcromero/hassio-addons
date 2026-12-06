@@ -1,3 +1,6 @@
+# 0.1.0-test.39
+- Prepara vínculo dos dois PATs já guardados ao consumidor de leitura do Kanban. Modo pessoal opcional e desligado por padrão: swap vira aviso apenas para esse vínculo. Preserva desbloqueio manual, inventário, demais autorizações e piloto #21.
+
 # 0.1.0-test.38
 - Corrige as asserções do teste mTLS para verificar a presença/ausência do formulário HTML real, sem confundir o identificador usado pelo JavaScript com um elemento renderizado.
 

@@ -1,6 +1,7 @@
 """Optional technical mTLS delivery. The pilot listener has its own trust material."""
 
 import json
+import os
 import ssl
 import sys
 from pathlib import Path
@@ -10,6 +11,7 @@ from external_intake import private_read
 from external_profiles import ExternalProfileAdmin, ExternalProfiles
 from direct_risk_gate import DirectRiskGate
 from owner_recovery import private_dir
+from owner_admin_preflight import OwnerAdminPreflight
 from provision import check
 from runtime import Client
 
@@ -48,7 +50,9 @@ def run(root, administrative=False):
     risk = DirectRiskGate(root, directory)
     def healthy():
         check(risk.allowed())
-    profiles = ExternalProfiles(Client(8200, root / "tls"), directory, gate=healthy)
+    personal = not administrative and os.environ.get("OPENBAO_KANBAN_PERSONAL_READ") == "true"
+    profiles = ExternalProfiles(Client(8200, root / "tls"), directory, gate=healthy,
+                                kanban_preflight=OwnerAdminPreflight(root) if personal else None)
     serve = portal_admin_server if administrative else external_server
     with serve(root, profiles) as server:
         print("EXTERNAL_PORTAL_ADMIN=READY" if administrative else "EXTERNAL_DELIVERY=READY", flush=True)

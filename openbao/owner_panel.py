@@ -75,6 +75,35 @@ PROFILE_FORM = '''<form id="external-registration" autocomplete="off">
 <button type="submit" disabled>Preparar perfil</button>
 </form>'''
 
+KANBAN_BINDING_FORM = '''<form id="kanban-inventory-binding" autocomplete="off">
+<h2>Preparar vínculo dos dois tokens já cadastrados para leitura da Central Kanban</h2>
+<p>Use os IDs dos registros no cofre e o SHA-256 do certificado público do consumidor.
+Não informe os valores secretos. Preparar não autoriza o consumo.</p>
+<label>ID do token de leitura de repositórios <input name="repository_read" pattern="[a-f0-9]{32}" required></label>
+<label>Validade do token de leitura de repositórios <input name="repository_expiry" type="datetime-local" required></label>
+<label>ID do token de GitHub Projects <input name="projects" pattern="[a-f0-9]{32}" required></label>
+<label>Validade do token de GitHub Projects <input name="projects_expiry" type="datetime-local" required></label>
+<label>SHA-256 do certificado público do Kanban <input name="fingerprint" pattern="[a-f0-9]{64}" required></label>
+<button type="submit" disabled>Preparar vínculo sem autorizar</button>
+</form>'''
+
+def render_kanban_bindings(profiles):
+    rows = ['<h2>Autorizações de leitura do Kanban</h2>']
+    for row in profiles.list(kanban_only=True):
+        if row["state"] not in ("stored", "authorized", "suspended", "expired"):
+            continue
+        profile = html.escape(row["id"], quote=True)
+        label = html.escape(row["label"])
+        label_state = {"stored":"Aguarda autorização", "authorized":"Leitura autorizada",
+                       "suspended":"Suspenso", "expired":"Expirado"}[row["state"]]
+        rows.append(f"<p>{label}: {label_state}</p>")
+        action = {"stored":("authorize","Autorizar leitura"), "authorized":("suspend","Suspender leitura")}.get(row["state"])
+        if action:
+            value, button = action
+            rows.append(f'<button type="button" data-kanban-action="{value}" data-profile="{profile}" disabled>{button}</button>')
+    return "".join(rows)
+
+
 CENTRAL_IDENTITY_SCRIPT = '''
 if(window.isSecureContext && location.protocol==="https:"){
  const centralForm=document.getElementById("central-identity-form");
@@ -121,6 +150,9 @@ if (window.isSecureContext && location.protocol === "https:" && csrf) {
        body:JSON.stringify(payload)});
      out.textContent = response.ok ? "Operação confirmada. Consulte o estado atualizado." :
        "Operação não confirmada. Consulte o estado antes de repetir.";
+     if (response.ok && ["prepare_kanban_inventory_pair", "kanban_inventory_authorization"].includes(payload.operation)) {
+       window.location.reload();
+     }
    } catch { out.textContent = "Conexão interrompida. Consulte o estado atualizado."; }
  };
  if (registration) {
@@ -133,6 +165,26 @@ if (window.isSecureContext && location.protocol === "https:" && csrf) {
      contract.scope = contract.scope.split(",").map(value => value.trim()).sort();
      submitProfile({operation:"register",contract});
    });
+ }
+ const binding = document.getElementById("kanban-inventory-binding");
+ if (binding) {
+   binding.querySelector("button").disabled = false;
+   binding.addEventListener("submit", event => {
+     event.preventDefault();
+     const fields = new FormData(binding);
+     const slot = (name, expiry) => ({profile:String(fields.get(name)),
+       expires_at:Math.floor(Date.parse(String(fields.get(expiry))) / 1000)});
+     submitProfile({operation:"prepare_kanban_inventory_pair",binding:{
+       fingerprint:String(fields.get("fingerprint")),
+       repository_read:slot("repository_read","repository_expiry"),
+       projects:slot("projects","projects_expiry")
+     }});
+   });
+ }
+ for (const button of document.querySelectorAll("[data-kanban-action]")) {
+   button.disabled = false;
+   button.addEventListener("click", () => submitProfile({operation:"kanban_inventory_authorization",
+     action:button.dataset.kanbanAction,profile:button.dataset.profile}));
  }
  for (const button of document.querySelectorAll("[data-external-action]")) {
    button.disabled = false;
@@ -312,13 +364,28 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                                          and credential_admin_directory is not None)
             active = configured and csrf and memory_ok and phase in ("BOOTSTRAP_COMPLETE", "PILOT_AUTHORIZED")
             show_external = external is not None and active and (profile_admin is None or owner)
+            show_kanban_binding = bool(configured and csrf and owner and
+                                       phase in ("BOOTSTRAP_COMPLETE", "PILOT_AUTHORIZED") and
+                                       getattr(profile_admin, "kanban_preflight", None) is not None)
             if show_external:
                 try:
                     forms.append(render_external(external, base, csrf, administrative=owner))
                     if owner:
                         forms.append(PROFILE_FORM)
+                        if not show_kanban_binding:
+                            forms.append(KANBAN_BINDING_FORM)
                 except (OSError, ValueError):
                     forms.append("<p>Credenciais externas indisponíveis. Consulte o estado atualizado.</p>")
+            if show_kanban_binding:
+                try:
+                    sample = profile_admin.kanban_memory_preflight()
+                    if sample.get("state") == "SWAP_DETECTED":
+                        forms.append("<p>Swap detectado. No modo pessoal de leitura do Kanban, "
+                                     "isso é um aviso: credenciais em memória ainda podem ir para o disco. "
+                                     "As demais integrações mantêm o controle estrito.</p>")
+                    forms.extend((KANBAN_BINDING_FORM, render_kanban_bindings(profile_admin)))
+                except (OSError, ValueError, Failure):
+                    forms.append("<p>Não foi possível confirmar a memória ou o estado do cofre.</p>")
             if show_central_identity:
                 try:
                     forms.append(render_central_identity_panel(credential_admin_directory))
@@ -358,6 +425,8 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                 script += EXTERNAL_SCRIPT
                 if owner:
                     script += PROFILE_SCRIPT
+            elif show_kanban_binding:
+                script += PROFILE_SCRIPT
             if show_central_identity:
                 script += CENTRAL_IDENTITY_SCRIPT
             display_message = MESSAGES[phase]
@@ -430,16 +499,25 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                         self.accept(base, self.headers.get("X-Owner-CSRF", ""))
                         check(recovery.state()["phase"] == "BOOTSTRAP_COMPLETE")
                         recovery.readiness(active=True)
-                        if gate is not None:
-                            gate.preflight()
                         payload = json.loads(raw)
                         try:
                             check(isinstance(payload, dict))
+                            special = (path == "/external-admin" and profile_admin is not None
+                                       and getattr(profile_admin, "kanban_preflight", None) is not None
+                                       and payload.get("operation") in ("prepare_kanban_inventory_pair",
+                                                                        "kanban_inventory_authorization"))
+                            if not special and gate is not None:
+                                gate.preflight()
                             if path == "/external-intake":
                                 check(set(payload) == {"profile", "value"})
                                 external.submit(payload["profile"], payload["value"])
                             elif profile_admin is not None and set(payload) == {"operation", "contract"} and payload["operation"] == "register":
                                 profile_admin.register(payload["contract"])
+                            elif (profile_admin is not None and set(payload) == {"operation", "binding"}
+                                  and payload["operation"] == "prepare_kanban_inventory_pair"):
+                                profile_admin.prepare_kanban_inventory_pair(payload["binding"])
+                            elif special and set(payload) == {"operation", "action", "profile"} and payload["operation"] == "kanban_inventory_authorization":
+                                profile_admin.authorization(payload["profile"], payload["action"], kanban_owner=True)
                             elif profile_admin is not None and set(payload) == {"operation", "profile"}:
                                 profile_admin.authorization(payload["profile"], payload["operation"])
                             else:
@@ -503,7 +581,9 @@ def runtime_panel(maintenance=None):
             risk = DirectRiskGate(ROOT, directory)
             def can_manage():
                 check(risk.allowed())
-            profiles = ExternalProfiles(client, directory, gate=can_manage)
+            kanban_preflight = (OwnerAdminPreflight(ROOT)
+                                if os.environ.get("OPENBAO_KANBAN_PERSONAL_READ") == "true" else None)
+            profiles = ExternalProfiles(client, directory, gate=can_manage, kanban_preflight=kanban_preflight)
             if maintenance is not None:
                 from external_admin_recovery import NamespaceRecovery
                 ceremony = NamespaceRecovery(recovery, directory, maintenance, preflight=OwnerAdminPreflight(ROOT))
