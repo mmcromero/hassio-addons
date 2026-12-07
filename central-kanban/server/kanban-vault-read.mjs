@@ -94,7 +94,7 @@ export async function createVaultReadKanban({directory,target,
       } catch { throw unavailable(); }
       const github = createGitHubClient({token:readToken,fetchImpl:scopedFetch,logImpl:()=>{}});
       const client = createProjectKanbanClient({projectsToken,issuesToken:readToken,
-        fetchImpl:scopedFetch,getPortfolio:()=>github.getAuthorizedProjects([target])});
+        fetchImpl:scopedFetch,classifyBoardReadFailures:true,getPortfolio:()=>github.getAuthorizedProjects([target])});
       const result = await client.getBoard({projectId,boardId:pinned.boardId});
       if (result.board?.board?.id !== pinned.boardId) throw denied();
       return {...result,boards:result.boards.filter(board=>board.id===pinned.boardId).map(board=>({...board,

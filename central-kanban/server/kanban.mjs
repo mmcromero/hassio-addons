@@ -43,7 +43,7 @@ export class ProjectKanbanError extends Error {
   constructor(message, status = 502, code = "KANBAN_API_ERROR") { super(message); this.name = "ProjectKanbanError"; this.status = status; this.code = code; }
 }
 
-export function createProjectKanbanClient({ projectsToken = "", getProjectsToken = () => projectsToken, issuesToken = "", getPortfolio, getAgentPortfolio = getPortfolio, fetchImpl = fetch, cacheMs = 60000, now = () => Date.now() } = {}) {
+export function createProjectKanbanClient({ projectsToken = "", getProjectsToken = () => projectsToken, issuesToken = "", getPortfolio, getAgentPortfolio = getPortfolio, fetchImpl = fetch, cacheMs = 60000, now = () => Date.now(), classifyBoardReadFailures = false } = {}) {
   let cache = null, cachedAt = 0, inFlight = null;
   const locks = new Map();
 
@@ -74,7 +74,7 @@ export function createProjectKanbanClient({ projectsToken = "", getProjectsToken
       const errors = arr(payload?.errors).map(error => ({ message: safe(error?.message), code: text(error?.extensions?.type || error?.extensions?.code || error?.type, 80) || null, path: arr(error?.path).map(String).join(".") || null }));
       if (!response.ok) errors.push({ message: "GitHub respondeu HTTP " + response.status + ".", code: "HTTP_" + response.status, path: null });
       if (!payload?.data && !errors.length) errors.push({ message: "Resposta GraphQL sem dados.", code: "GRAPHQL_RESPONSE_INVALID", path: null });
-      return { data: response.ok ? payload?.data || null : null, errors, scopes: (response.headers?.get?.("x-oauth-scopes")||"").split(",").map(x=>x.trim()).filter(x=>["project","read:project","repo"].includes(x)), requestId: text(response.headers?.get?.("x-github-request-id"), 100) || null };
+      return { data: response.ok ? payload?.data || null : null, httpStatus: response.status, errors, scopes: (response.headers?.get?.("x-oauth-scopes")||"").split(",").map(x=>x.trim()).filter(x=>["project","read:project","repo"].includes(x)), requestId: text(response.headers?.get?.("x-github-request-id"), 100) || null };
     } catch {
       return { data: null, errors: [{ message: "Falha de rede ao consultar GitHub GraphQL.", code: "GITHUB_PROJECTS_NETWORK_ERROR", path: null }], requestId: null };
     }
@@ -184,6 +184,15 @@ export function createProjectKanbanClient({ projectsToken = "", getProjectsToken
     while (true) {
       const result = await readGraphql(Q_PROJECTS, { after });
       const connection = result.data?.user?.projectsV2;
+      if (classifyBoardReadFailures && !connection) {
+        const status = result.httpStatus;
+        if (status === 401) throw new ProjectKanbanError("O GitHub não aceitou a credencial de Projects. Confira se ela está ativa.", 401, "GITHUB_PROJECTS_HTTP_401");
+        if (status === 403) throw new ProjectKanbanError("O GitHub recusou a consulta de Projects. Confira as permissões e o limite da API.", 403, "GITHUB_PROJECTS_HTTP_403");
+        if (result.errors.some(error => error.code === "GITHUB_PROJECTS_NETWORK_ERROR")) {
+          throw new ProjectKanbanError("Não foi possível conectar ao GitHub Projects.", 503, "GITHUB_PROJECTS_NETWORK_ERROR");
+        }
+        throw new ProjectKanbanError("O GitHub não confirmou a lista de quadros. Tente novamente.", 502, "KANBAN_ASSOCIATION_INDETERMINATE");
+      }
       const nodes = arr(connection?.nodes);
       const pageErrors = result.errors.map(error => ({ ...error, requestId: result.requestId }));
       const boardErrors = new Map();

@@ -27,6 +27,13 @@ export function getProjectKanban(projectId: string, boardId?: string | null, ref
 export function ensureProjectKanban(projectId: string, refresh = false): Promise<KanbanSetupResponse> {
   return request("api/v1/kanban/ensure", { method: "POST", body: JSON.stringify({ projectId, refresh }) });
 }
+export async function loadProjectKanban(projectId: string, boardId: string | null, refresh: boolean, readOnly: boolean) {
+  if (readOnly) return { setup: null, result: await getProjectKanban(projectId, boardId, refresh) };
+  const setup = await ensureProjectKanban(projectId, refresh);
+  const result = await getProjectKanban(projectId, setup.action === "indeterminate" ? null : boardId);
+  return { setup, result };
+}
+
 export function diagnoseProjectKanban(projectId: string): Promise<KanbanDiagnosticResponse> {
   return request("api/v1/kanban/diagnostic", { method: "POST", body: JSON.stringify({ projectId }) });
 }

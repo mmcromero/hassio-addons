@@ -1,15 +1,15 @@
 import "./project-kanban.css";
 import { lastItemIdInColumn, previousItemIdForDrop } from "./kanban-order";
-import { createProjectKanbanCard, diagnoseProjectKanban, ensureProjectKanban, getProjectKanban, getProjectKanbanCard, moveProjectKanbanCard, reorderProjectKanbanCard, updateProjectKanbanColumns, type KanbanBoard, type KanbanBoardSummary, type KanbanCardDetail, type KanbanDiagnosticResponse, type KanbanItem, type KanbanSetupResponse } from "./kanban-api";
+import { createProjectKanbanCard, diagnoseProjectKanban, loadProjectKanban, getProjectKanbanCard, moveProjectKanbanCard, reorderProjectKanbanCard, updateProjectKanbanColumns, type KanbanBoard, type KanbanBoardSummary, type KanbanCardDetail, type KanbanDiagnosticResponse, type KanbanItem, type KanbanSetupResponse } from "./kanban-api";
 
 type Dialog = "details" | "move" | "create" | "columns" | null;
-type State = { projectId: string; root: HTMLElement | null; loaded: boolean; loading: boolean; busy: boolean; pendingItemId: string | null; error: string; message: string; setup: KanbanSetupResponse | null; boards: KanbanBoardSummary[]; board: KanbanBoard | null; selectedBoardId: string | null; search: string; dialog: Dialog; itemId: string | null; detail: KanbanCardDetail | null; detailLoading: boolean; columnsDraft: { id: string | null; name: string; color: string }[]; diagnosticLoading: boolean; diagnostic: KanbanDiagnosticResponse | null; diagnosticError: string };
+type State = { projectId: string; readOnly: boolean; root: HTMLElement | null; loaded: boolean; loading: boolean; busy: boolean; pendingItemId: string | null; error: string; message: string; setup: KanbanSetupResponse | null; boards: KanbanBoardSummary[]; board: KanbanBoard | null; selectedBoardId: string | null; search: string; dialog: Dialog; itemId: string | null; detail: KanbanCardDetail | null; detailLoading: boolean; columnsDraft: { id: string | null; name: string; color: string }[]; diagnosticLoading: boolean; diagnostic: KanbanDiagnosticResponse | null; diagnosticError: string };
 const states = new Map<string, State>();
 const esc = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] || c));
 const kindLabel = (kind: KanbanItem["kind"]) => kind === "pull_request" ? "Pull request" : kind === "draft" ? "Rascunho" : "Issue";
 const numberLabel = (item: KanbanItem) => item.number ? (item.kind === "pull_request" ? "PR #" : "#") + item.number : "Rascunho";
 const stateLabel = (state: string | null) => !state ? "Sem estado" : state.toLowerCase() === "open" ? "Aberta" : state.toLowerCase() === "closed" ? "Fechada" : state;
-function createState(projectId: string): State { return { projectId, root: null, loaded: false, loading: false, busy: false, pendingItemId: null, error: "", message: "", setup: null, boards: [], board: null, selectedBoardId: null, search: "", dialog: null, itemId: null, detail: null, detailLoading: false, columnsDraft: [], diagnosticLoading: false, diagnostic: null, diagnosticError: "" }; }
+function createState(projectId: string, readOnly: boolean): State { return { projectId, readOnly, root: null, loaded: false, loading: false, busy: false, pendingItemId: null, error: "", message: "", setup: null, boards: [], board: null, selectedBoardId: null, search: "", dialog: null, itemId: null, detail: null, detailLoading: false, columnsDraft: [], diagnosticLoading: false, diagnostic: null, diagnosticError: "" }; }
 function filteredItems(state: State): KanbanItem[] {
   const query = state.search.trim().toLocaleLowerCase("pt-BR");
   return (state.board?.items || []).filter(item => !query || (item.title + " " + (item.number || "") + " " + kindLabel(item.kind)).toLocaleLowerCase("pt-BR").includes(query));
@@ -21,7 +21,7 @@ function lanes(state: State): string {
   return groups.map(group => {
     const cards = filteredItems(state).filter(item => (item.columnId || "") === group.id);
     return '<section class="pk-lane" ' + (group.id ? 'data-drop-column="' + esc(group.id) + '"' : '') + ' style="--pk-lane-color:var(--pk-' + esc(group.color) + ',#98a2b3)"><header class="pk-lane-head"><h4>' + esc(group.name) + '</h4><span class="pk-count">' + cards.length + '</span></header><div class="pk-lane-stack">' +
-      (cards.length ? cards.map(item => '<article class="pk-card ' + (state.pendingItemId === item.id ? "is-pending" : "") + '" draggable="' + (!state.busy) + '" data-kanban-item="' + esc(item.id) + '" data-column-id="' + esc(item.columnId || '') + '" aria-busy="' + (state.pendingItemId === item.id) + '"><div class="pk-card-meta"><span>' + esc(numberLabel(item)) + '</span><span class="pk-kind">' + esc(kindLabel(item.kind)) + '</span>' + (state.pendingItemId === item.id ? '<span class="pk-pending-label">Aguardando confirmação</span>' : '') + '</div><h5>' + esc(item.title) + '</h5><div class="pk-card-foot"><span class="pk-state ' + (item.state?.toLowerCase() === "closed" ? "is-closed" : "") + '">' + esc(stateLabel(item.state)) + '</span><div class="pk-card-actions"><button type="button" data-action="details" data-item="' + esc(item.id) + '" ' + (state.busy ? "disabled" : "") + '>Detalhes</button><button type="button" data-action="move" data-item="' + esc(item.id) + '" ' + (state.busy ? "disabled" : "") + '>Mover</button></div></div></article>').join("") : '<p class="pk-empty">' + (state.search ? "Nenhum card corresponde à busca." : "Nenhum card nesta coluna.") + '</p>') +
+      (cards.length ? cards.map(item => '<article class="pk-card ' + (state.pendingItemId === item.id ? "is-pending" : "") + '" draggable="' + (!state.busy && !state.readOnly) + '" data-kanban-item="' + esc(item.id) + '" data-column-id="' + esc(item.columnId || '') + '" aria-busy="' + (state.pendingItemId === item.id) + '"><div class="pk-card-meta"><span>' + esc(numberLabel(item)) + '</span><span class="pk-kind">' + esc(kindLabel(item.kind)) + '</span>' + (state.pendingItemId === item.id ? '<span class="pk-pending-label">Aguardando confirmação</span>' : '') + '</div><h5>' + esc(item.title) + '</h5><div class="pk-card-foot"><span class="pk-state ' + (item.state?.toLowerCase() === "closed" ? "is-closed" : "") + '">' + esc(stateLabel(item.state)) + '</span>' + (state.readOnly ? '' : '<div class="pk-card-actions"><button type="button" data-action="details" data-item="' + esc(item.id) + '" ' + (state.busy ? "disabled" : "") + '>Detalhes</button><button type="button" data-action="move" data-item="' + esc(item.id) + '" ' + (state.busy ? "disabled" : "") + '>Mover</button></div>') + '</div></article>').join("") : '<p class="pk-empty">' + (state.search ? "Nenhum card corresponde à busca." : "Nenhum card nesta coluna.") + '</p>') +
       '</div></section>';
   }).join("");
 }
@@ -65,7 +65,7 @@ function diagnosticMarkup(state: State): string {
 }
 function render(root: HTMLElement, state: State): void {
   const selector = state.boards.length > 1 ? '<label class="pk-board-select"><span>Quadro</span><select data-board><option value="">Selecione</option>' + state.boards.map(board => '<option value="' + esc(board.id) + '" ' + (state.selectedBoardId === board.id ? "selected" : "") + '>' + esc(board.title) + ' · #' + board.number + '</option>').join("") + '</select></label>' : "";
-  const toolbar = '<div class="pk-toolbar"><label class="pk-search"><span class="pk-sr-only">Pesquisar cards</span><input type="search" data-search placeholder="Pesquisar Issue ou card" value="' + esc(state.search) + '"></label>' + selector + '<button type="button" data-action="columns" ' + (!state.board || state.busy ? "disabled" : "") + '>Colunas</button><button type="button" data-action="refresh" ' + (state.loading || state.busy ? "disabled" : "") + '>Atualizar</button><button type="button" class="pk-primary" data-action="create" ' + (!state.board || state.busy ? "disabled" : "") + '>+ Novo card</button></div>';
+  const toolbar = '<div class="pk-toolbar"><label class="pk-search"><span class="pk-sr-only">Pesquisar cards</span><input type="search" data-search placeholder="Pesquisar Issue ou card" value="' + esc(state.search) + '"></label>' + selector + (state.readOnly ? '<span>Somente leitura</span>' : '<button type="button" data-action="columns" ' + (!state.board || state.busy ? "disabled" : "") + '>Colunas</button>') + '<button type="button" data-action="refresh" ' + (state.loading || state.busy ? "disabled" : "") + '>Atualizar</button>' + (state.readOnly ? '' : '<button type="button" class="pk-primary" data-action="create" ' + (!state.board || state.busy ? "disabled" : "") + '>+ Novo card</button>') + '</div>';
   let content = "";
   const setupNeedsLink = Boolean(state.setup && (state.setup.action === "needs_link") && state.setup.repositoryProjectsUrl);
   const linkPanel = setupNeedsLink ? '<div class="pk-panel pk-link-panel"><strong>' + "Quadro encontrado. Falta vinculá-lo ao repositório." + '</strong><p>O quadro <strong>' + esc(state.setup?.boardTitle || "deste projeto") + '</strong> está pronto. No GitHub, abra Projects, clique em <strong>Link a project</strong> e selecione esse quadro. O endereço abaixo já aponta para o repositório correto: ' + esc(state.setup?.repositoryFullName || "") + '.</p>' + (state.setup?.warning ? '<p>' + esc(state.setup.warning) + '</p>' : '') + '<a class="pk-primary" href="' + esc(state.setup?.repositoryProjectsUrl || "") + '" target="_blank" rel="noopener noreferrer">Abrir Projects do repositório ↗</a><button type="button" data-action="diagnostic" ' + (state.loading || state.busy || state.diagnosticLoading ? "disabled" : "") + '>Diagnosticar acesso ao GitHub</button><button type="button" data-action="refresh" ' + (state.loading || state.busy || state.diagnosticLoading ? "disabled" : "") + '>Já vinculei — verificar</button>' + diagnosticMarkup(state) + '</div>' : "";
@@ -82,15 +82,14 @@ function render(root: HTMLElement, state: State): void {
 }
 async function load(root: HTMLElement, state: State, refresh = false): Promise<void> {
   if (state.loading) return;
+  if (state.readOnly) state.board = null;
   state.loading = true; state.error = ""; if (refresh) { state.diagnostic = null; state.diagnosticError = ""; } render(state.root || root, state);
   try {
-    const setup = await ensureProjectKanban(state.projectId, refresh);
+    const { setup, result } = await loadProjectKanban(state.projectId, state.selectedBoardId, refresh, state.readOnly);
     state.setup = setup;
-    // ensure já atualizou a lista de Projects quando refresh=true; reaproveitar essa leitura.
-    const result = await getProjectKanban(state.projectId, setup.action === "indeterminate" ? null : state.selectedBoardId);
     state.message = "";
     if (result.association === "indeterminate" && !result.boards.length) {
-      state.setup = { ...setup, action: "indeterminate", warning: "A leitura das associações do GitHub ficou incompleta." };
+      state.setup = { projectId: state.projectId, boardId: null, ...setup, action: "indeterminate", warning: "A leitura das associações do GitHub ficou incompleta." };
     }
     state.boards = result.boards; state.board = result.board;
     if (result.board) state.selectedBoardId = result.board.board.id;
@@ -184,14 +183,15 @@ async function reorder(root: HTMLElement, state: State, itemId: string, afterIte
     } finally { state.busy = false; render(state.root || root, state); }
   }
 }
-export function mountProjectKanban(root: HTMLElement, projectId: string): void {
-  let state = states.get(projectId); if (!state) { state = createState(projectId); states.set(projectId, state); }
+export function mountProjectKanban(root: HTMLElement, projectId: string, readOnly = false): void {
+  let state = states.get(projectId); if (!state || state.readOnly !== readOnly) { state = createState(projectId, readOnly); states.set(projectId, state); }
   state.root = root;
   if (root.dataset.kanbanBound !== "true") {
     root.dataset.kanbanBound = "true";
     root.addEventListener("click", event => {
       const target = (event.target as HTMLElement).closest<HTMLElement>("[data-action]"); if (!target) return;
       const action = target.dataset.action;
+      if (state!.readOnly && action !== "refresh") return;
       if (action === "refresh") { state!.message = ""; void load(root, state!, true); }
       else if (action === "diagnostic") void diagnose(root, state!);
       else if (action === "close") close(root, state!);
@@ -214,7 +214,7 @@ export function mountProjectKanban(root: HTMLElement, projectId: string): void {
     });
     root.addEventListener("dragstart", event => {
       const card = (event.target as HTMLElement).closest<HTMLElement>("[data-kanban-item]");
-      if (!card || state!.busy) { event.preventDefault(); return; }
+      if (!card || state!.busy || state!.readOnly) { event.preventDefault(); return; }
       const id = card.dataset.kanbanItem || "";
       if (event instanceof DragEvent && event.dataTransfer) { event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", id); }
     });

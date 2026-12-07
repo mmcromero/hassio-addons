@@ -99,6 +99,8 @@ async function publishEventSnapshot(projectId: string): Promise<void> {
   }
 }
 
+let readOnly = false;
+
 function mountTarget(target: Target): void {
   activeTarget = target;
   root.innerHTML = '<main class="app-shell"><header class="app-header"><div><p class="eyebrow">FÁBRICA DE IDEIAS</p><h1>Central Kanban</h1><p class="app-subtitle">' +
@@ -119,7 +121,7 @@ function mountTarget(target: Target): void {
     }
   });
   const boardRoot = root.querySelector<HTMLElement>("#kanban-root");
-  if (boardRoot) mountProjectKanban(boardRoot, target.projectId);
+  if (boardRoot) mountProjectKanban(boardRoot, target.projectId, readOnly);
   void publishEventSnapshot(target.projectId);
 }
 
@@ -139,6 +141,7 @@ async function loadTargets(): Promise<void> {
     const response = await fetch(new URL("api/v1/projects", document.baseURI), { cache: "no-store" });
     const payload = await response.json();
     if (!response.ok || !Array.isArray(payload?.targets)) throw new Error("PROJECTS_UNAVAILABLE");
+    readOnly = payload.readOnly === true;
     targets = payload.targets.filter((item: unknown): item is Target =>
       Boolean(item && typeof item === "object" &&
         typeof (item as Target).projectId === "string" &&

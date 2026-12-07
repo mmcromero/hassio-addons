@@ -7,7 +7,7 @@ const auth = {audience:'central-kanban-fixture',projectId:'fixture',repository:t
   projects:{profile:'b'.repeat(32),scope:['project','repo']}};
 const readResult = structuredClone(auth);
 const connection = nodes => ({nodes,pageInfo:{hasNextPage:false,endCursor:null}});
-const fixture = async ({settings=readResult, refuse=false, linked=true}={}) => {
+const fixture = async ({settings=readResult, refuse=false, linked=true, projectsFailure=null}={}) => {
   const reads=[], requests=[];
   const client = await createVaultReadKanban({
     target,load:async()=>({settings}),
@@ -32,6 +32,11 @@ const fixture = async ({settings=readResult, refuse=false, linked=true}={}) => {
       expect(init.headers.Authorization).toBe('Bearer synthetic-project');
       const {query,variables}=JSON.parse(init.body);
       expect(query.startsWith('query')).toBe(true);
+      if(query.includes('projectsV2(first:50') && projectsFailure) {
+        if (projectsFailure === 'network') throw Error('synthetic-project');
+        if (projectsFailure === 'nodata') return Response.json({errors:[{message:'synthetic-project'}]});
+        return Response.json({message:'synthetic-project'}, {status:projectsFailure});
+      }
       if(query.includes('projectsV2(first:50')) return Response.json({data:{user:{projectsV2:connection([{
         id:auth.boardId,title:'Fixture',url:'https://github.com/users/mmcromero/projects/9',number:9,
         repositories:connection([{id:linked?'R_FIXTURE':'R_OUT',nameWithOwner:linked?target.repository:'mmcromero/outro'}])
@@ -75,7 +80,7 @@ it('não usa GitHub quando um perfil falha e não repassa o erro do cofre',async
 });
 it('não serve quadro cuja associação com o repositório não foi confirmada',async()=>{
   const {client}=await fixture({linked:false});
-  await expect(client.getBoard({projectId:'fixture'})).rejects.toBeDefined();
+  await expect(client.getBoard({projectId:'fixture'})).rejects.toMatchObject({code:'KANBAN_BOARD_NOT_LINKED',status:404});
 });
 it('rejeita vínculo diferente, perfil duplicado e configuração mista',async()=>{
   await expect(fixture({settings:{...auth,repository:'mmcromero/outro'}})).rejects.toMatchObject({code:'KANBAN_VAULT_BINDING_INVALID'});
@@ -87,4 +92,17 @@ it('rejeita vínculo diferente, perfil duplicado e configuração mista',async()
   }
   expect(()=>vaultReadEnabled({vault_read_enabled:true},[target,target])).toThrow();
   expect(['GET','HEAD','POST','PUT','PATCH','DELETE'].filter(allowedVaultReadMethod)).toEqual(['GET','HEAD']);
+});
+
+it.each([
+  [401, 'GITHUB_PROJECTS_HTTP_401', 401],
+  [403, 'GITHUB_PROJECTS_HTTP_403', 403],
+  [502, 'KANBAN_ASSOCIATION_INDETERMINATE', 502],
+  ['nodata', 'KANBAN_ASSOCIATION_INDETERMINATE', 502],
+  ['network', 'GITHUB_PROJECTS_NETWORK_ERROR', 503],
+])('classifica falha GitHub %s sem dizer que o quadro é de outro projeto', async (projectsFailure, code, status) => {
+  const {client}=await fixture({projectsFailure});
+  const error=await client.getBoard({projectId:'fixture'}).catch(value=>value);
+  expect(error).toMatchObject({code,status});
+  expect(error.message).not.toContain('synthetic-project');
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createProjectKanbanClient, ProjectKanbanError } from "../server/kanban.mjs";
 
-function fixture({ linked = true, title = "Portal de Governança", repositories = null, viewerLogin = "mmcromero", repositoryAccessible = true, projectsErrors = [], projectsPageInfo = { hasNextPage: false, endCursor: null }, repositoryPage } = {}) {
+function fixture({ linked = true, title = "Portal de Governança", repositories = null, viewerLogin = "mmcromero", repositoryAccessible = true, projectsErrors = [], projectsPageInfo = { hasNextPage: false, endCursor: null }, repositoryPage, extraProjects = [], itemsByBoard = new Map() } = {}) {
   let column = "todo";
   let createdId = null;
   let options = [{ id: "todo", name: "A fazer", color: "GRAY" }, { id: "doing", name: "Em execução", color: "BLUE" }];
@@ -40,7 +40,7 @@ function fixture({ linked = true, title = "Portal de Governança", repositories 
       if (query.includes("linkProjectV2ToRepository")) throw new Error("A associação deve ser concluída pela interface do GitHub.");
       if (query.includes("fields(first:50)")) return response({ data: { node: { fields: { nodes: [{ id: "FIELD_STATUS", name: "Status", options }] } } } });
       if (query.includes("items(first:100")) {
-        const rows = [...items];
+        const rows = [...(itemsByBoard.get(body.variables.id) ?? items)];
         if (createdId) rows.push({ id: createdId, kind: "draft", title: "Novo rascunho", url: null, state: null, columnId: column, draftBody: "Descrição" });
         return response({ data: { node: { items: { nodes: rows.map(item => ({ id: item.id, updatedAt: "2026-11-28T12:00:00Z", content: item.kind === "draft" ? { __typename: "DraftIssue", title: item.title, body: item.draftBody } : item.kind === "pull_request" ? { __typename: "PullRequest", number: item.number, title: item.title, url: item.url, state: item.state } : { __typename: "Issue", number: item.number, title: item.title, url: item.url, state: item.state }, fieldValueByName: { optionId: item.columnId, name: options.find(option => option.id === item.columnId)?.name } })), pageInfo: { hasNextPage: false, endCursor: null } } } } });
       }
@@ -70,7 +70,7 @@ function fixture({ linked = true, title = "Portal de Governança", repositories 
   };
   const client = createProjectKanbanClient({
     projectsToken: "projects-token", issuesToken: "issues-token", fetchImpl,
-    getPortfolio: async () => ({ projects: [{ id: "portal-governanca", name: "Portal de Governança", repositories: [{ fullName: "mmcromero/portal-governanca", nodeId: "REPO_PORTAL" }] }] })
+    getPortfolio: async () => ({ projects: [{ id: "portal-governanca", name: "Portal de Governança", repositories: [{ fullName: "mmcromero/portal-governanca", nodeId: "REPO_PORTAL" }] }, ...extraProjects] })
   });
   return { client, calls, board, boards, items };
 }
@@ -334,5 +334,53 @@ describe("Interpretação das associações de repositórios", () => {
     await expect(client.ensureBoard({ projectId })).resolves.toMatchObject({ action: "indeterminate" });
     await expect(client.getBoard({ projectId })).resolves.toMatchObject({ association: "indeterminate", boards: [] });
     expect(calls.some(call => call.init.body?.includes("mutation"))).toBe(false);
+  });
+});
+
+
+describe("Seleção de projeto sem informar o ID do quadro", () => {
+  it("troca os cartões entre projetos homônimos e volta sem misturar quadros", async () => {
+    const first = "PVT_kwHOA";
+    const second = "PVT_OUTRO";
+    const item = (id, repository) => ({ id, kind: "issue", number: 1,
+      title: id, url: `https://github.com/mmcromero/${repository}/issues/1`,
+      state: "OPEN", columnId: "todo" });
+    const { client, boards, calls } = fixture({
+      title: "Kanban",
+      extraProjects: [{ id: "outro", name: "Outro projeto",
+        repositories: [{ fullName: "mmcromero/outro", nodeId: "REPO_OTHER" }] }],
+      itemsByBoard: new Map([[first, [item("A", "portal-governanca")]],
+                             [second, [item("B", "outro")]]]),
+    });
+    boards.push({ id: second, number: 8, title: "Kanban",
+      url: "https://github.com/users/mmcromero/projects/8",
+      repositories: ["mmcromero/outro"] });
+
+    for (const [projectId, expectedBoard, expectedCard] of [
+      ["portal-governanca", first, "A"], ["outro", second, "B"], ["portal-governanca", first, "A"],
+    ]) {
+      const result = await client.getBoard({ projectId });
+      expect(result.projectId).toBe(projectId);
+      expect(result.boards.map(board => board.id)).toEqual([expectedBoard]);
+      expect(result.board.board.id).toBe(expectedBoard);
+      expect(result.board.items.map(card => card.id)).toEqual([expectedCard]);
+    }
+    await expect(client.getBoard({ projectId: "portal-governanca", boardId: second }))
+      .rejects.toMatchObject({ code: "KANBAN_BOARD_NOT_LINKED" });
+    const queries = calls.filter(call => call.url.endsWith("/graphql")).map(call => JSON.parse(call.init.body));
+    expect(queries.filter(({query}) => query.includes("items(first:100")).map(({variables}) => variables.id))
+      .toEqual([first, second, first]);
+    expect(queries.every(({query}) => !query.includes("mutation"))).toBe(true);
+  });
+
+  it("retorna opções quando um repositório tem dois quadros vinculados", async () => {
+    const { client, boards, calls } = fixture();
+    boards.push({ id: "PVT_ALTERNATIVO", number: 8, title: "Outro quadro",
+      url: "https://github.com/users/mmcromero/projects/8", repositories: ["mmcromero/portal-governanca"] });
+
+    const result = await client.getBoard({ projectId: "portal-governanca" });
+    expect(result.boards.map(board => board.id)).toEqual(["PVT_kwHOA", "PVT_ALTERNATIVO"]);
+    expect(result.board).toBeNull();
+    expect(calls.some(call => call.init.body?.includes("items(first:100"))).toBe(false);
   });
 });

@@ -368,7 +368,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/v1/projects' && req.method === 'GET') {
-    json(res, 200, { contractVersion: '1.0', targets: allowedTargets });
+    json(res, 200, { contractVersion: '1.0', targets: allowedTargets, readOnly: Boolean(vaultRead) });
     return;
   }
 
