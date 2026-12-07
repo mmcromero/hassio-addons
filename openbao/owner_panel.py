@@ -125,6 +125,11 @@ main:has(.pane:target) #cofre:not(:target){display:none}
 .status-mark{display:grid;flex:0 0 44px;height:44px;place-items:center;border:1px solid currentColor;border-radius:11px;color:var(--accent)}
 .notice{background:var(--soft);color:var(--text);border-radius:10px;padding:.75rem 1rem}
 .notice:empty{display:none} main>.notice{margin-bottom:1rem}
+[hidden]{display:none!important}
+.https-notice{display:grid;justify-items:start;gap:.75rem;padding:clamp(1.2rem,4vw,2rem);border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+.https-notice h2,.https-notice p{margin:0}
+.https-notice .https-link{display:inline-flex;align-items:center;min-height:44px;padding:.6rem 1rem;border-radius:8px;background:#234fec;color:white;font-weight:700;text-decoration:none}
+.https-notice .https-link:focus-visible{outline:3px solid currentColor;outline-offset:-5px}
 .checked{color:var(--muted);font-size:.82rem;margin-top:.6rem}
 .file-step,form,.central-identity{display:grid;gap:.8rem;min-width:0}
 label{display:grid;gap:.35rem;font-weight:600}
@@ -315,11 +320,28 @@ if (window.isSecureContext && location.protocol === "https:" && csrf) {
 '''
 
 
+def https_panel_url(value):
+    # Only an explicit deployment option may supply the destination; never
+    # derive it from Host, forwarding headers, Ingress tokens or query strings.
+    if not isinstance(value, str) or not re.fullmatch(
+        r"https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?/app/[A-Za-z0-9_-]+", value
+    ):
+        return ""
+    try:
+        parsed = urlsplit(value)
+        if not parsed.hostname or parsed.port == 0:
+            return ""
+    except ValueError:
+        return ""
+    return value
+
+
 def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0.0.0.0", 8099),
-                intake=None, profile_admin=None, ceremony=None, credential_admin_directory=None, vault_only=False):
+                intake=None, profile_admin=None, ceremony=None, credential_admin_directory=None, vault_only=False, owner_https_url=""):
     nonces = {}
     lock = threading.Lock()
     external = profile_admin if profile_admin is not None else intake
+    secure_panel = https_panel_url(owner_https_url)
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -533,6 +555,12 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                   }
                 } catch {}
                 if(window.isSecureContext && location.protocol==="https:"){
+                  const secureContent=document.getElementById("secure-panel");
+                  const secureNotice=document.getElementById("https-notice");
+                  const refresh=document.getElementById("state-refresh");
+                  if(secureContent) secureContent.hidden=false;
+                  if(secureNotice) secureNotice.hidden=true;
+                  if(refresh) refresh.hidden=false;
                   if(form) form.querySelector("button").disabled=false;
                   if(button){
                     button.disabled=false;
@@ -567,7 +595,7 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                       }
                     };
                   }
-                }else out.textContent="Abra o Home Assistant por HTTPS.";
+                }
             """.replace("__OWNER_BASE_JSON__", json.dumps(base)).replace("__OWNER_CSRF_JSON__", json.dumps(csrf)).replace(
                 "__OWNER_RESULT_MESSAGES__", json.dumps(UNSEAL_RESULTS))
             script += NAV_SCRIPT
@@ -603,14 +631,30 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
             nav = "".join(f'<a href="#{key}">{name}</a>' for key, name, _ in sections)
             panes = "".join(f'<section class="pane" id="{key}" tabindex="-1" aria-label="{name}">{content}</section>'
                             for key, name, content in sections)
+            secure_link = (
+                f'<a class="https-link" href="{html.escape(secure_panel, quote=True)}" '
+                'target="_blank" rel="noopener noreferrer">Abrir OpenBao por HTTPS</a>'
+                if secure_panel else
+                '<p>Use o endereço HTTPS configurado no Home Assistant e abra o aplicativo OpenBao.</p>'
+            )
+            https_notice = (
+                '<section id="https-notice" class="https-notice" aria-labelledby="https-title">'
+                '<p class="eyebrow">CONEXÃO SEGURA</p>'
+                '<h2 id="https-title">Abra o cofre por HTTPS</h2>'
+                '<p>Por HTTP, o formulário fica oculto para proteger o arquivo de recuperação. '
+                'Abra o endereço seguro para continuar.</p>' + secure_link +
+                '<noscript><p>O desbloqueio também precisa de JavaScript ativo no navegador.</p></noscript>'
+                '</section>'
+            )
             data = ('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">'
                     '<meta name="viewport" content="width=device-width,initial-scale=1">'
                     f'<title>Cofre · OpenBao</title><style>{OWNER_STYLE}</style></head><body>'
                     '<div class="shell"><header class="mast"><div><p class="eyebrow">FÁBRICA DE IDEIAS</p>'
                     f'<h1>Cofre OpenBao</h1><p class="subtitle">{subtitle}</p></div>'
-                    f'<a class="refresh" id="state-refresh" href="{b}/">Atualizar estado</a></header>' +
+                    f'<a class="refresh" id="state-refresh" href="{b}/" hidden>Atualizar estado</a></header>' + https_notice +
+                    '<div id="secure-panel" hidden>' +
                     (f'<nav class="nav" aria-label="Seções do cofre">{nav}</nav>' if len(sections)>1 else "") +
-                    f'<main><p id="result" class="notice" role="status"></p>{panes}</main></div>'
+                    f'<main><p id="result" class="notice" role="status"></p>{panes}</main></div></div>'
                     f'<script nonce="{nonce}">{script}</script></body></html>').encode()
             self.reply(200, data, "text/html; charset=utf-8", {
                 "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; "
@@ -760,7 +804,8 @@ def runtime_panel(maintenance=None):
             print("EXTERNAL_INTAKE=CONFIGURATION_UNAVAILABLE", flush=True)
     return make_server(recovery, bool(peers), gate=gate, profile_admin=profiles, ceremony=ceremony,
                        credential_admin_directory=admin,
-                       vault_only=os.environ.get("OPENBAO_OWNER_VAULT_ONLY") == "true")
+                       vault_only=os.environ.get("OPENBAO_OWNER_VAULT_ONLY") == "true",
+                       owner_https_url=os.environ.get("OPENBAO_OWNER_HTTPS_URL", ""))
 
 
 def main():

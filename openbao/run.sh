@@ -20,6 +20,7 @@ OPENBAO_OWNER_PEERS="$(python3 -c 'import json,pathlib; p=pathlib.Path("/data/op
 OPENBAO_EXTERNAL_ADMIN_PREPARE="$(python3 -c 'import json,pathlib; p=pathlib.Path("/data/options.json"); print("true" if p.is_file() and json.loads(p.read_text()).get("external_admin_prepare_enabled") is True else "false")')"
 OPENBAO_KANBAN_PERSONAL_READ="$(python3 -c 'import json,pathlib; p=pathlib.Path("/data/options.json"); print("true" if p.is_file() and json.loads(p.read_text()).get("kanban_personal_read_enabled") is True else "false")')"
 OPENBAO_OWNER_VAULT_ONLY="$(python3 -c 'import json,pathlib; p=pathlib.Path("/data/options.json"); print("true" if p.is_file() and json.loads(p.read_text()).get("owner_vault_only") is True else "false")')"
-export OPENBAO_OWNER_VAULT_ONLY
+OPENBAO_OWNER_HTTPS_URL="$(python3 -c 'import json,pathlib; p=pathlib.Path("/data/options.json"); v=json.loads(p.read_text()).get("owner_https_url","") if p.is_file() else ""; print(v if isinstance(v,str) and len(v)<=512 else "")')"
+export OPENBAO_OWNER_VAULT_ONLY OPENBAO_OWNER_HTTPS_URL
 export OPENBAO_OWNER_SETUP_ENABLED OPENBAO_OWNER_PEERS OPENBAO_EXTERNAL_ADMIN_PREPARE OPENBAO_KANBAN_PERSONAL_READ
 exec su-exec openbao:openbao python3 /opt/openbao-ha/runtime.py
