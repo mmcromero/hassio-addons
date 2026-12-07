@@ -1,3 +1,6 @@
+# 0.1.0-test.47
+- O botão Abrir OpenBao por HTTPS abre a tela do cofre na aba atual.
+
 # 0.1.0-test.46
 - Em acesso sem HTTPS, apresenta apenas a orientação de conexão segura e um link direto configurável para o painel. O formulário continua disponível em HTTPS, sem mudança na recuperação ou nas permissões.
 - No teste mTLS, trata o reset durante a recusa como erro de transporte esperado e confirma que o cliente autorizado continua operacional.

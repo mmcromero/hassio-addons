@@ -44,7 +44,7 @@ try:
     assert 'id="kanban"' not in page and 'piloto #21' not in page.lower()
     assert 'class="checked-at"' in page
     assert '[hidden]{display:none!important}' in page
-    assert '<a class="https-link" href="' + HTTPS_URL + '" target="_blank" rel="noopener noreferrer">' in page
+    assert '<a class="https-link" href="' + HTTPS_URL + '" target="_top" rel="noreferrer">' in page
     secure_markup = page.split('<div id="secure-panel" hidden>', 1)
     assert len(secure_markup) == 2
     assert 'type="file"' not in secure_markup[0] and 'id="submit"' not in secure_markup[0]

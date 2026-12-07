@@ -1,12 +1,12 @@
 {
   "source_repository": "mmcromero/portal-governanca",
   "source_branch": "desenvolvimento",
-  "source_commit": "76254c8a6278c76dab2a72e40990280e71254737",
-  "candidate": "0.1.0-test.46",
+  "source_commit": "80fb1954ffa59bbeab8b6c26d6cd9084a9b1bb49",
+  "candidate": "0.1.0-test.47",
   "validation": {
     "status": "PENDING_SUPERVISOR_BUILD",
     "architecture": "aarch64",
-    "previous_installed_version": "0.1.0-test.44"
+    "previous_installed_version": "0.1.0-test.46"
   },
-  "scope": "Aviso HTTP com link HTTPS; teste mTLS trata reset de transporte na recusa. Sem mudança de permissões."
+  "scope": "Navegação HTTPS na aba atual; sem alteração de credenciais e permissões."
 }

@@ -633,7 +633,7 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                             for key, name, content in sections)
             secure_link = (
                 f'<a class="https-link" href="{html.escape(secure_panel, quote=True)}" '
-                'target="_blank" rel="noopener noreferrer">Abrir OpenBao por HTTPS</a>'
+                'target="_top" rel="noreferrer">Abrir OpenBao por HTTPS</a>'
                 if secure_panel else
                 '<p>Use o endereço HTTPS configurado no Home Assistant e abra o aplicativo OpenBao.</p>'
             )
