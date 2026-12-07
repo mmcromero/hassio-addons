@@ -3,6 +3,7 @@ import '@mmcromero/ds-components/styles.css';
 import '@mmcromero/ds-components';
 import './styles.css';
 import './central.css';
+import {accessNoticeMarkup} from '../server/access-notice.mjs';
 import {getCredentialCatalog,saveCredential,storeCredential,setCredentialStatus as updateCredentialStatusApi,type CredentialCatalog,type CredentialRecord,type CredentialInput,type CredentialStatus,type Project} from './api/client';
 import {credentialCatalogPage,vaultStateLabel,type CredentialFilter,type CredentialModalMode,type CredentialRowFeedback,type CredentialFieldError} from './credential-catalog';
 import {createOpenBaoClientIdentity,configureOpenBaoConnection,type OpenBaoClientIdentity} from './api/client';
@@ -663,11 +664,8 @@ function render(){
 }
 function refreshWhenIdle(){if(document.visibilityState==="visible"&&!credentialsFormOpen&&!credentialsLoading&&!credentialsSaving&&!openBaoIdentityLoading&&!openBaoConnectionLoading&&!document.activeElement?.matches("input,textarea,select,button"))void loadCredentials();}
 if(window.location.protocol==="http:"){
- const title=document.createElement('h2');
- title.textContent='Acesso seguro necessário';
- const guidance=document.createElement('p');
- guidance.textContent='Abra o Home Assistant pelo endereço HTTPS configurado (o externo, se necessário).';
- main.replaceChildren(title,guidance);
+ // Markup is constant and shared with the no-bundle HTML and the 403 page.
+ main.innerHTML=accessNoticeMarkup("http","h2");
 }else{
  render();void loadCredentials();
  window.addEventListener("focus",refreshWhenIdle);

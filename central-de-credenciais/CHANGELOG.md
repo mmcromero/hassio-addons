@@ -1,3 +1,8 @@
+## 0.1.0-dev.28 — 07/12/2026
+
+- Aviso responsivo de HTTPS e sessão recusada com os tokens visuais da Central, atalho de orientação textual e sem depender de JavaScript, CSS externo ou fontes remotas.
+- Nenhuma mudança de segurança, permissões, inventário ou configuração do OpenBao.
+
 ## Em desenvolvimento — aviso de acesso ao Ingress (#2)
 
 - Exibe orientação de HTTPS ou de sessão recusada sem depender do JavaScript em navegações rejeitadas pelo app. Em HTTP, a interface não carrega dados. APIs, permissões e configuração do cofre permanecem inalteradas.

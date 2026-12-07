@@ -1,3 +1,4 @@
+import {accessNoticeCss,accessNoticeMarkup} from "./access-notice.mjs";
 const pages=new Set(["/","/index.html","/embedded","/embedded/","/embedded/index.html"]);
 
 function isDocumentRequest(req,pathname){
@@ -18,9 +19,5 @@ function isKnownHttpOrigin(headers){
 export function deniedIngressDocument(req,pathname){
  if(!isDocumentRequest(req,pathname))return null;
  const httpOrigin=isKnownHttpOrigin(req.headersDistinct);
- const title=httpOrigin?"Acesso seguro necessário":"Acesso não autorizado";
- const guidance=httpOrigin
-  ?"Abra o Home Assistant pelo endereço HTTPS configurado (o externo, se necessário)."
-  :"Abra o Home Assistant pelo endereço HTTPS configurado, entre com sua conta de administrador e tente abrir a Central novamente.";
- return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Central de Credenciais</title><style>body{margin:0;font:1rem/1.5 system-ui,sans-serif;color:CanvasText;background:Canvas;color-scheme:light dark}main{max-width:38rem;margin:0 auto;padding:clamp(1rem,5vw,3rem)}h1{line-height:1.2}</style></head><body><main><p>Central de Credenciais</p><h1>${title}</h1><p>${guidance}</p></main></body></html>`;
+ return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Central de Credenciais</title><style>${accessNoticeCss}</style></head><body><main>${accessNoticeMarkup(httpOrigin?"http":"denied")}</main></body></html>`;
 }
