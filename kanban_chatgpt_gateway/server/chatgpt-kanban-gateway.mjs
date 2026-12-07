@@ -81,7 +81,7 @@ export class OwnerOAuth{
   return REDIRECT+"?"+new URLSearchParams({...base,code})
  }
  token(p){
-  require(p.client_id===CLIENT&&p.resource===this.resource&&scope(p.scope)&&!p.client_secret&&!p.client_assertion);
+  require(p.client_id===CLIENT&&(p.resource===undefined||p.resource===this.resource)&&scope(p.scope)&&!p.client_secret&&!p.client_assertion);
   let id,until;
   if(p.grant_type==="authorization_code"){
    require(p.redirect_uri===REDIRECT&&/^[A-Za-z0-9._~-]{43,128}$/.test(p.code_verifier||""));
@@ -122,6 +122,11 @@ export function createPublicGateway(oauth,transport,{now=Date.now,checkClient=ve
  const available=allowed;
  const consentText=centralShared?"Autorize leitura e escrita no quadro vinculado na Central Kanban.":"Autorize somente o quadro de teste #21.";
  const sessions=new Map();
+ const lastTrace=new Map();
+ const trace=(event)=>{
+  const t=now();if(t-(lastTrace.get(event)??-Infinity)<5000)return;
+  lastTrace.set(event,t);console.log("KANBAN_OAUTH="+event);
+ };
  const handle=async(req,res)=>{
   const unauthorized=()=>send(res,401,{error:"unauthorized"},{"WWW-Authenticate":oauth.challenge()});
   try{
@@ -139,7 +144,9 @@ export function createPublicGateway(oauth,transport,{now=Date.now,checkClient=ve
    }
    if(req.method==="POST"&&p==="/oauth/authorize"){
     require(req.headers.origin===oauth.origin&&req.headers["content-type"]?.split(";")[0]==="application/x-www-form-urlencoded");
-    const loc=oauth.consent(form(await body(req,8192)));return send(res,303,"",{Location:loc},"text/plain");
+    const loc=oauth.consent(form(await body(req,8192)));
+    trace(new URL(loc).searchParams.has("code")?"CONSENT_OK":"CONSENT_DENIED");
+    return send(res,303,"",{Location:loc},"text/plain");
    }
    if(req.method==="POST"&&p==="/oauth/token"){
     require(req.headers["content-type"]?.split(";")[0]==="application/x-www-form-urlencoded");
@@ -150,11 +157,16 @@ export function createPublicGateway(oauth,transport,{now=Date.now,checkClient=ve
     if(!["authorization_code","refresh_token"].includes(fields.grant_type))
      return send(res,400,{error:"unsupported_grant_type"});
     if(!scope(fields.scope))return send(res,400,{error:"invalid_scope"});
-    try{return send(res,200,oauth.token(fields))}catch{return send(res,400,{error:"invalid_grant"})}
+    if(fields.resource!==undefined&&fields.resource!==oauth.resource){
+     trace("TOKEN_TARGET_REJECTED");return send(res,400,{error:"invalid_target"});
+    }
+    const kind=fields.grant_type==="refresh_token"?"REFRESH":"EXCHANGE";
+    try{const tokens=oauth.token(fields);trace(kind+"_OK");return send(res,200,tokens)}
+    catch{trace(kind+"_REJECTED");return send(res,400,{error:"invalid_grant"})}
    }
    if(p!=="/mcp"||u.search)return send(res,404,{error:"not_found"});
    if(req.headers.origin!==undefined&&req.headers.origin!==oauth.origin)return send(res,403,{error:"origin"});
-   let owner;try{owner=oauth.resolve(req.headers.authorization)}catch{return unauthorized()}
+   let owner;try{owner=oauth.resolve(req.headers.authorization)}catch{if(req.headers.authorization)trace("MCP_TOKEN_REJECTED");return unauthorized()}
    for(const [k,v] of sessions)if(v.until<=now()||v.owner!==owner)sessions.delete(k);
    const sid=req.headers["mcp-session-id"];
    if(req.method==="GET")return send(res,405,{error:"stream_not_supported"},{Allow:"POST, DELETE"});
