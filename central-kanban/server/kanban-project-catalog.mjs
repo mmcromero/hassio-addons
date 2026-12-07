@@ -16,8 +16,20 @@ export function catalogReadFetch(fetchImpl) {
   };
 }
 
-export function createKanbanCatalog({fixed,read,now=Date.now,ttlMs=60000}) {
+export function createKanbanCatalog({fixed,read,now=Date.now,ttlMs=60000,diagnose=()=>{}}) {
   let cache=null, flight=null, fetchedAt=0;
+  const reasons=new Set(['KANBAN_CATALOG_REQUEST_DENIED','KANBAN_SHARED_CREDENTIAL_UNAVAILABLE',
+    'GITHUB_NOT_CONFIGURED','GITHUB_HTTP_401','GITHUB_HTTP_403','GITHUB_PERMISSION_DENIED',
+    'GITHUB_RATE_LIMIT','GITHUB_RATE_LIMITED','GITHUB_NETWORK_FAILURE','GITHUB_INVALID_REPOSITORY_LIST',
+    'GITHUB_REPOSITORY_LIMIT','GITHUB_INVALID_JSON','CATALOG_INVALID']);
+  const reason=error=>reasons.has(error?.code)?error.code:'OTHER';
+  let lastDiagnostic=0,lastReason='';
+  function report(event,codes){
+    const key=event+':'+codes.join(',');
+    if(key===lastReason&&now()-lastDiagnostic<60000)return;
+    lastReason=key;lastDiagnostic=now();
+    try{diagnose(event,codes);}catch{}
+  }
   function merge(rows) {
     const counts = new Map(), byRepo = new Map();
     const eligible = rows.filter(r=>r?.markerStatus==='registered' && r.archived===false &&
@@ -43,9 +55,14 @@ export function createKanbanCatalog({fixed,read,now=Date.now,ttlMs=60000}) {
       const task=(async()=>{
         try {
           const data=await read();
-          if(data?.owner!=='mmcromero'||!Array.isArray(data.repositories))throw Error('CATALOG_INVALID');
-          cache=merge(data.repositories);fetchedAt=now();return cache;
-        } catch {
+          if(data?.owner!=='mmcromero'||!Array.isArray(data.repositories))
+            throw Object.assign(Error('CATALOG_INVALID'),{code:'CATALOG_INVALID'});
+          cache=merge(data.repositories);fetchedAt=now();
+          if(cache.catalogUnavailable)
+            report('markers_partial',[...new Set(data.repositories.filter(r=>r?.markerStatus==='unavailable').map(r=>reason(r.error)))].sort());
+          return cache;
+        } catch (error) {
+          report('list_failed',[reason(error)]);
           // Never fall back to stale automatically discovered projects.
           cache=null;
           return {targets:fixed,catalogUnavailable:true};
