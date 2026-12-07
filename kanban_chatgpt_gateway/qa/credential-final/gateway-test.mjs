@@ -27,11 +27,15 @@ try{
  assert.throws(()=>oauth.consent({form:oauth.begin(auth),pair,action:"allow"}));
  const exchange={client_id:client,redirect_uri:redirect,resource,grant_type:"authorization_code",code:loc.searchParams.get("code"),code_verifier:verifier};
  assert.throws(()=>oauth.token({...exchange,code_verifier:"w".repeat(43)}));
- const grant=oauth.token(exchange);
+ assert.throws(()=>oauth.token({...exchange,resource:"https://wrong.invalid/mcp"}));
+ const {resource:originalResource,...exchangeWithoutResource}=exchange;
+ assert.equal(originalResource,resource);
+ const grant=oauth.token(exchangeWithoutResource);
  assert.throws(()=>oauth.token({client_id:client,redirect_uri:redirect,resource,grant_type:"authorization_code",code:loc.searchParams.get("code"),code_verifier:verifier}));
  const owner=oauth.resolve("Bearer "+grant.access_token);assert(!fs.readFileSync(file,"utf8").includes(grant.access_token));assert(!fs.readFileSync(file,"utf8").includes(grant.refresh_token));
  oauth=new OwnerOAuth(origin,file,()=>now);assert.equal(oauth.resolve("Bearer "+grant.access_token),owner);
- const refreshed=oauth.token({client_id:client,resource,grant_type:"refresh_token",refresh_token:grant.refresh_token});assert.throws(()=>oauth.resolve("Bearer "+grant.access_token));assert.equal(oauth.resolve("Bearer "+refreshed.access_token),owner);
+ assert.throws(()=>oauth.token({client_id:client,resource:"https://wrong.invalid/mcp",grant_type:"refresh_token",refresh_token:grant.refresh_token}));
+ const refreshed=oauth.token({client_id:client,grant_type:"refresh_token",refresh_token:grant.refresh_token});assert.throws(()=>oauth.resolve("Bearer "+grant.access_token));assert.equal(oauth.resolve("Bearer "+refreshed.access_token),owner);
  assert.throws(()=>oauth.token({client_id:client,resource,grant_type:"refresh_token",refresh_token:grant.refresh_token}));
  const events=[];let active="a".repeat(32),inside="b".repeat(64),failNotify=false,failWrite=false;
  const send=async(route,data)=>{if(route.endsWith("current"))return {lease_id:active,expires_at:999999};events.push(data.message.method);
@@ -94,7 +98,16 @@ try{
  failWrite=false;
  assert.equal((await call("/mcp",m("tools/list",6),refreshed.access_token,sid)).status,200);
  assert.deepEqual(events.slice(-3),["initialize","notifications/initialized","tools/list"]);
- oauth.revoke();assert.equal((await call("/mcp",m("tools/list",5),refreshed.access_token,sid)).status,401);
+ const endpointExchange={client_id:client,grant_type:"authorization_code",code:callback.searchParams.get("code"),code_verifier:verifier,redirect_uri:redirect};
+ const callToken=fields=>call("/oauth/token",new URLSearchParams(fields).toString(),null,undefined,{"Content-Type":"application/x-www-form-urlencoded"});
+ const badTarget=await callToken({...endpointExchange,resource:"https://wrong.invalid/mcp"});
+ assert.equal(badTarget.status,400);assert.equal(JSON.parse(badTarget.body).error,"invalid_target");
+ const exchanged=await callToken(endpointExchange);assert.equal(exchanged.status,200);
+ const endpointRefresh={client_id:client,grant_type:"refresh_token",refresh_token:JSON.parse(exchanged.body).refresh_token};
+ const endpointRenewed=await callToken(endpointRefresh);assert.equal(endpointRenewed.status,200);
+ const renewedToken=JSON.parse(endpointRenewed.body).access_token;
+ oauth.resolve("Bearer "+renewedToken);
+ oauth.revoke();assert.equal((await call("/mcp",m("initialize",1,{protocolVersion:"2025-11-25"}),renewedToken)).status,401);
  const panel=createOwnerPanel(()=>oauth,()=>origin+"/mcp",{peer:"127.0.0.1",now:()=>now});
  await new Promise(r=>panel.listen(0,"127.0.0.1",r));
  try{const r=await fetch("http://127.0.0.1:"+panel.address().port+"/");assert.equal(r.status,403);const p=await fetch("http://127.0.0.1:"+panel.address().port+"/",{headers:{"X-Ingress-Path":"/api/hassio_ingress/test-token"}});assert.equal(p.status,200);assert((await p.text()).includes("Gerar código de conexão"));}finally{panel.close()}
