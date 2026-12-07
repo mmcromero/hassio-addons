@@ -1,3 +1,7 @@
+## 0.1.0-dev.131 — 07/12/2026
+
+- Habilita formulários apenas na Central Kanban incorporada, mantendo o sandbox das demais ferramentas.
+
 ## 0.1.0-dev.130 — 07/12/2026
 
 - Atualiza a regressão da aba Kanban para verificar o iframe da Central, preservando as rotas do backend legado.

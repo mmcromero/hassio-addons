@@ -111,7 +111,7 @@ export function mountTools(root:HTMLElement,id:string|null,navigate:(id:string|n
    embedded.title=selected.displayName;
    embedded.setAttribute("allow","fullscreen");
    embedded.setAttribute("allowfullscreen","");
-   const openGitHub = selected.id==="central-kanban" ? " allow-popups allow-popups-to-escape-sandbox" : "";
+   const openGitHub = selected.id==="central-kanban" ? " allow-forms allow-popups allow-popups-to-escape-sandbox" : "";
    embedded.setAttribute("sandbox","allow-scripts allow-same-origin allow-downloads"+openGitHub);
    embedded.referrerPolicy="no-referrer";
    const currentFrame=()=>{
