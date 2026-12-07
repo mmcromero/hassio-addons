@@ -448,6 +448,12 @@ function renderVaultSummary(detailsOpen:boolean):HTMLElement{
  const details=document.createElement("details");details.className="credential-vault-details";details.open=detailsOpen;
  const summary=document.createElement("summary");summary.textContent="Detalhes da conexão";
  details.append(summary,renderOpenBaoIdentityPanel());
+ const risk=credentialsSnapshot?.ownerInventoryStatus?.risk_state;
+ if(view.tone==="success"&&risk==="SWAP_DETECTED"){
+  const warning=document.createElement("p");warning.textContent="O host está usando swap. O cadastro manual continua disponível, mas credenciais em memória podem ir para o disco.";details.append(warning);
+ }else if(view.tone==="success"&&(risk==="MONITOR_UNAVAILABLE"||risk==="MONITOR_STALE")){
+  const warning=document.createElement("p");warning.textContent="O monitor de memória não está atualizado. O cadastro manual continua disponível.";details.append(warning);
+ }
  const diagnostic=credentialsSnapshot?.ownerInventoryStatus;
  if(diagnostic?.code){
   const note=document.createElement("p");note.className="repo-detail";note.textContent="Diagnóstico: "+diagnostic.code+(diagnostic.remoteStatus?" (HTTP "+diagnostic.remoteStatus+")":"");details.append(note);
@@ -474,7 +480,7 @@ function renderOpenBaoIdentityPanel():HTMLElement{
   const facts=document.createElement("p");facts.className="repo-detail";facts.textContent="Fingerprint SHA-256: "+openBaoIdentity.fingerprint+" · Validade até "+openBaoIdentity.expiresAt;panel.append(facts);
   const label=document.createElement("label");label.textContent="Certificado público (não contém a chave privada)";const field=document.createElement("textarea");field.readOnly=true;field.rows=7;field.value=openBaoIdentity.certificate;field.setAttribute("aria-label","Certificado público mTLS da Central");label.append(field);panel.append(label);
   const copy=document.createElement("button");copy.type="button";copy.className="btn";copy.textContent="Copiar certificado público";copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(openBaoIdentity!.certificate);copy.textContent="Certificado copiado";}catch{field.focus();field.select();copy.textContent="Selecione e copie o certificado";}});panel.append(copy);
-  const instructions=document.createElement("p");instructions.textContent="Depois de cadastrar este certificado no painel owner-only do OpenBao, copie o certificado público do servidor OpenBao e cole abaixo. O endereço interno é fixo e validado: https://45c28620-openbao:18447.";panel.append(instructions);
+  const instructions=document.createElement("p");instructions.textContent="Abra o cofre e use “Configuração do cofre” para cadastrar este certificado público. Depois copie o certificado público do OpenBao e cole abaixo.";panel.append(instructions);
   const connectionForm=document.createElement("form");connectionForm.className="openbao-connection-form";
   const serverLabel=document.createElement("label");serverLabel.textContent="Certificado público do servidor OpenBao";
   const serverField=document.createElement("textarea");serverField.rows=7;serverField.required=true;serverField.maxLength=8192;serverField.setAttribute("aria-label","Certificado público do servidor OpenBao");serverLabel.append(serverField);connectionForm.append(serverLabel);
@@ -482,7 +488,7 @@ function renderOpenBaoIdentityPanel():HTMLElement{
   connectionForm.addEventListener("submit",async event=>{event.preventDefault();if(!serverField.value.trim())return;openBaoConnectionLoading=true;openBaoConnectionError=null;render();try{const result=await configureOpenBaoConnection(serverField.value);openBaoConnectionConfigured=result.configured;openBaoConnectionFingerprint=result.serverFingerprint;await loadCredentials();}catch(error){openBaoConnectionError=error instanceof Error?error.message:"Não foi possível configurar a conexão mTLS.";}finally{openBaoConnectionLoading=false;render();}});
   panel.append(connectionForm);
   if(openBaoConnectionError){const error=document.createElement("p");error.setAttribute("role","alert");error.textContent=openBaoConnectionError;panel.append(error);}
-  if(openBaoConnectionConfigured){const state=document.createElement("p");state.textContent="Conexão configurada. Fingerprint do servidor: "+openBaoConnectionFingerprint+". Registre o certificado público da Central no OpenBao e depois atualize o inventário para testar a leitura.";panel.append(state);}
+  if(openBaoConnectionConfigured){const state=document.createElement("p");state.textContent="Certificado do servidor salvo. Impressão digital: "+openBaoConnectionFingerprint+". Depois de cadastrar o certificado público da Central no OpenBao, use “Verificar conexão mTLS”.";panel.append(state);}
  }
  return panel;
 }
@@ -542,12 +548,19 @@ function render(){
  // Antes de reconstruir o DOM, preservar o rascunho em edição e o campo
  // com foco, para restaurar ambos depois (o diálogo é recriado).
  const vaultDetailsOpen=main.querySelector<HTMLDetailsElement>(".credential-vault-details")?.open===true;
+ const metadataDetailsOpen=main.querySelector<HTMLDetailsElement>("[data-credential-mcp-details]")?.open===true;
  const activeField=document.activeElement instanceof HTMLElement
   ?(document.activeElement.getAttribute("name")||null):null;
  captureWorkingDraft();
  main.innerHTML=credentialCatalogPage({catalog:credentialsSnapshot,projects:projects(),contextProjectId,filter:credentialsFilter,draft:credentialsWorkingDraft||credentialsDraft,formOpen:credentialsFormOpen,loading:credentialsLoading,error:credentialsError,message:credentialsMessage,saving:credentialsSaving,quickMode:credentialsQuickPreset!==null,modalMode:credentialsModalMode??undefined,rowFeedback:credentialsRowFeedback,formErrors:credentialsFormErrors,validityDays:credentialsValidityDays,daysResult:credentialsDaysResult,secretAttempted:credentialsSecretAttempted,verifyingId:credentialsVerifyingId});
  const page=main.querySelector<HTMLElement>(".credential-page");if(page){const panel=renderVaultSummary(vaultDetailsOpen);const intro=page.querySelector(".intro");if(intro?.nextSibling)page.insertBefore(panel,intro.nextSibling);else page.prepend(panel);panel.after(appAccessPanel);}
- const assisted=main.querySelector<HTMLElement>(".credential-presets");if(assisted)assisted.after(renderMetadataMcpPanel());
+ const assisted=main.querySelector<HTMLElement>(".credential-presets");if(assisted){
+  const diagnostic=document.createElement("details");diagnostic.className="credential-vault-details";
+  diagnostic.open=metadataDetailsOpen;
+  diagnostic.dataset.credentialMcpDetails="true";
+  const heading=document.createElement("summary");heading.textContent="Detalhes do cadastro assistido";
+  diagnostic.append(heading,renderMetadataMcpPanel());assisted.after(diagnostic);
+ }
  ensureLiveRegion();
    main.querySelector<HTMLElement>('[data-credential-refresh]')?.addEventListener('click', () => void loadCredentials());
   main.querySelectorAll<HTMLButtonElement>('[data-credential-preset]').forEach(button => {

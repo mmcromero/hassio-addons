@@ -310,8 +310,6 @@ export function credentialCatalogPage(options:CredentialCatalogPageOptions):stri
   const label=event.action==="created"?"Criada":event.action==="updated"?"Atualizada":event.action==="vault:stored"?"Segredo armazenado no OpenBao":event.action==="vault:pending"?"Armazenamento iniciado":event.action==="vault:unconfirmed"?"Armazenamento não confirmado":event.action.startsWith("status:")?"Situação: "+(STATUS_LABELS[event.action.slice(7)]||event.action.slice(7)):"Alteração";
   return '<li><b>'+esc(label)+'</b> · '+dateLabel(event.at)+' · registro <code>'+esc(event.credentialId.slice(0,8))+'</code></li>';
  }).join("");
- const metadataWritesEnabled=catalog?.centralMetadataWritesEnabled===true;
- const secretWritesEnabled=catalog?.centralSecretWritesEnabled===true;
  const prepared=items.filter(item=>!["revoked","compromised"].includes(item.status)&&item.vaultState!=="stored");
  const preparedCards=prepared.map(item=>{
   const pending=["pending","unconfirmed"].includes(item.vaultState);
@@ -324,17 +322,7 @@ export function credentialCatalogPage(options:CredentialCatalogPageOptions):stri
   return '<article class="credential-preset"><div><h3>'+esc(item.name)+'</h3><p>'+esc(item.credentialFormat||TYPE_LABELS[item.type]||"Credencial")+' · '+esc(item.provider||item.service||"")+'</p><p>'+esc(item.scope||item.purpose||"")+'</p></div><button class="btn" type="button" data-credential-preset="'+esc(item.id)+'" '+(disabled?"disabled":"")+'>'+(pending?"Gravação não confirmada":"Abrir cadastro")+'</button></article>';
  }).join("");
  const quickPresets='<section class="credential-presets"><div><p class="eyebrow">CADASTRO ASSISTIDO</p><h2>Solicitações de credenciais</h2><p>Metadados preparados no catálogo. Revise e insira somente o valor secreto.</p></div><div class="credential-preset-list">'+(preparedCards||'<p>Nenhum cadastro pendente.</p>')+'</div></section>';
- const vaultReady=secretWritesEnabled&&catalog?.ownerInventoryStatus?.state==="ready"&&catalog.ownerInventoryStatus.write_enabled;
- const riskState=catalog?.ownerInventoryStatus?.risk_state||"";
- const vaultAlert=vaultReady&&riskState==="SWAP_DETECTED"
-  ?"OpenBao disponível. Swap detectado: parte da memória do processo pode estar no swap do host. O cadastro manual permanece habilitado conforme decisão do proprietário."
-  :vaultReady&&["MONITOR_UNAVAILABLE","MONITOR_STALE"].includes(riskState)
-   ?"OpenBao disponível, mas o monitor de memória está indisponível ou desatualizado. O cadastro manual permanece habilitado; o risco não está sendo observado."
-   :vaultReady?"OpenBao disponível. Segredos são armazenados no cofre; a Central mantém apenas metadados e referência."
-   :!secretWritesEnabled?(metadataWritesEnabled?"A gravação de segredos está bloqueada durante a migração e a autorização da identidade própria da Central. O catálogo de metadados permanece disponível.":"O catálogo está em migração. Consulta disponível; alterações e gravação de segredos estão pausadas.")
-   :"Não foi possível confirmar a disponibilidade do OpenBao. A gravação de segredos permanece desabilitada.";
  return '<section class="credential-page"><div class="intro"><div><h2>Inventário de Credenciais</h2><p>Cadastro rastreável de chaves e tokens; segredos protegidos no OpenBao.</p></div></div>'+
-  '<ds-alert variant="warning" title="Estado do cofre">'+esc(vaultAlert)+'</ds-alert>'+
   '<div class="credential-metrics"><div><strong>'+items.length+'</strong><span>Registros</span></div><div><strong>'+active+'</strong><span>Ativas</span></div><div><strong>'+expiring+'</strong><span>Vencem em até 30 dias</span></div><div><strong>'+revoked+'</strong><span>Revogadas</span></div></div>'+
   projectContext+
   quickPresets+

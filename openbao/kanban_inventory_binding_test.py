@@ -283,7 +283,10 @@ class BindingTest(TestCase):
         class Recovery:
             def state(self):
                 return {"phase":"INITIALIZED_SEALED","initialized":True,"sealed":True}
-        (self.root / "central-client.pem").write_text("fixture")
+        # Do not require an already-paired certificate to keep the panel vault-only.
+        # The bootstrap form stays reachable under Configuração do cofre.
+        self.start_patch("owner_panel.render_central_identity_panel", return_value=
+                         '<section><form id="central-identity-form"><button>Confiar na Central</button></form></section>')
         server = make_server(Recovery(), True, peer="127.0.0.1", bind=("127.0.0.1",0),
                              profile_admin=self.profiles, credential_admin_directory=self.root, vault_only=True)
         thread = Thread(target=server.serve_forever,daemon=True)
@@ -298,6 +301,9 @@ class BindingTest(TestCase):
             self.assertNotIn('aria-label="Seções do cofre"',html)
             self.assertNotIn('id="central"',html)
             self.assertNotIn('id="kanban"',html)
+            self.assertIn('<details class="vault-configuration"><summary>Configuração do cofre</summary>',html)
+            self.assertIn('<form id="central-identity-form">',html)
+            self.assertNotIn('id="kanban-inventory-binding"',html)
         finally:
             server.shutdown()
             server.server_close()

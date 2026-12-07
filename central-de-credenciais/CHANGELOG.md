@@ -1,3 +1,7 @@
+# 0.1.0-dev.32
+
+- A Central mostra um único estado do cofre. Diagnóstico técnico da conexão e do cadastro assistido ficam sob demanda; catálogo e acessos continuam na Central.
+
 # 0.1.0-dev.31
 
 - Reúne os acessos de aplicativos em uma única seção. Lista, prepara, autoriza e suspende vínculos consoante as permissões já existentes no cofre. Os segredos salvos não são exibidos.

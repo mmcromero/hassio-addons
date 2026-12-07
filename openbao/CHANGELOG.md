@@ -1,3 +1,6 @@
+# 0.1.0-test.43
+- No modo só cofre, mantém estado e recuperação na tela principal, com preparo e certificados na seção recolhida Configuração do cofre. O modo não reintroduz abas administrativas de consumidores quando falta configurar a Central.
+
 # 0.1.0-test.42
 - Permite à Central listar, preparar, guardar, autorizar e suspender vínculos pelo canal administrativo autenticado, sem editar os perfis existentes. Adiciona modo de painel apenas para o cofre, desligado por padrão até a homologação da Central.
 

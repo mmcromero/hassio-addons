@@ -168,6 +168,12 @@ if(typeof window.addEventListener==="function"){
   });
   const checked=document.querySelector(".checked-at");
   if(checked) checked.textContent=new Intl.DateTimeFormat("pt-BR",{hour:"2-digit",minute:"2-digit",timeZoneName:"short"}).format(new Date(checked.dateTime));
+  const setup=document.querySelector(".vault-configuration");
+  if(setup){
+    const setupKey="openbao:configuration-open";
+    try{ setup.open=sessionStorage.getItem(setupKey)==="true"; }catch{}
+    setup.addEventListener("toggle",()=>{try{sessionStorage.setItem(setupKey,String(setup.open));}catch{}});
+  }
   window.addEventListener("hashchange",sync);
   sync();
 }
@@ -386,9 +392,10 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
             memory_ok = True
             csrf = ""
             principal = self.principal()
-            cofre_only = bool(vault_only and configured and profile_admin is not None
-                              and profile_admin.ready() and credential_admin_directory is not None
-                              and (Path(credential_admin_directory) / "central-client.pem").is_file())
+            # The product panel remains vault-first even on a new or repaired
+            # installation. Vault setup stays available below, not as legacy
+            # consumer tabs. The off switch is retained for technical recovery.
+            cofre_only = bool(vault_only)
             admin_setup_candidate = ceremony is not None and principal is not None and not ceremony.profiles.ready()
             admin_setup_pending = False
             admin_preflight = None
@@ -455,7 +462,7 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                              f'<button disabled>{label}</button></form>')
             if admin_setup_candidate and phase in ("BOOTSTRAP_COMPLETE", "PILOT_AUTHORIZED"):
                 if admin_preflight_ok:
-                    central.append("<h3>Preparar cadastro de credenciais</h3><p>" + MESSAGES["OWNER_ADMIN_PENDING"] + "</p>")
+                    central.append("<h3>Preparar a conexão com a Central</h3><p>" + MESSAGES["OWNER_ADMIN_PENDING"] + "</p>")
                     if admin_preflight.get("state") == "SWAP_DETECTED":
                         central.append("<p class='notice'>" + MESSAGES["OWNER_ADMIN_SWAP_WARNING"] + "</p>")
                     action = ("prepare-external-administration", "Habilitar cadastro na Central")
@@ -471,7 +478,7 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
             owner = profile_admin is not None and profile_admin.owns(principal)
             identity_phase = phase in ("INITIALIZED_SEALED", "INITIALIZED_UNSEALED",
                                        "BOOTSTRAP_PARTIAL", "BOOTSTRAP_COMPLETE", "PILOT_AUTHORIZED")
-            show_central_identity = bool(not cofre_only and configured and csrf and owner and identity_phase
+            show_central_identity = bool(configured and csrf and owner and identity_phase
                                          and credential_admin_directory is not None)
             active = configured and csrf and memory_ok and phase in ("BOOTSTRAP_COMPLETE", "PILOT_AUTHORIZED")
             show_external = not cofre_only and external is not None and active and (profile_admin is None or owner)
@@ -487,7 +494,7 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                             kanban.append('<details><summary>Preparar vínculo de leitura</summary>' + KANBAN_BINDING_FORM + '</details>')
                 except (OSError, ValueError):
                     advanced.append("<p>Credenciais externas indisponíveis. Atualize o estado antes de tentar novamente.</p>")
-            elif configured and csrf and phase in ("BOOTSTRAP_COMPLETE", "PILOT_AUTHORIZED") and not memory_ok and (owner or profile_admin is None) and external is not None:
+            elif not cofre_only and configured and csrf and phase in ("BOOTSTRAP_COMPLETE", "PILOT_AUTHORIZED") and not memory_ok and (owner or profile_admin is None) and external is not None:
                 advanced.append("<p>As credenciais externas estão indisponíveis: a verificação de memória não passou. Isso não bloqueia o cofre.</p>")
             if show_kanban_binding:
                 try:
@@ -508,7 +515,7 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
             elif (configured and csrf and profile_admin is not None and credential_admin_directory is not None
                   and identity_phase):
                 central.append("<p>Use a conta do Home Assistant que configurou o cofre para gerenciar esta conexão.</p>")
-            if owner and not kanban:
+            if not cofre_only and owner and not kanban:
                 kanban.append("<p>O vínculo do Kanban não está disponível neste estado. Consulte a aba Cofre antes de continuar.</p>")
             script = """
                 const out=document.getElementById("result");
@@ -580,6 +587,12 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
             status = (f'<div class="vault-status {tone}"><div class="status-mark" aria-hidden="true">{STATUS_ICON}</div>'
                       f'<div><p class="eyebrow">ESTADO DO COFRE</p><h2>{label}</h2>'
                       f'<p>{display_message}</p>{checked}</div></div>')
+            if cofre_only and central:
+                vault.append('<details class="vault-configuration"><summary>Configuração do cofre</summary>'
+                             '<p>Use esta área para conectar ou recuperar a Central. Cadastros e acessos dos aplicativos '
+                             'são gerenciados na Central de Credenciais.</p>' + "".join(central) + "</details>")
+            subtitle = ("Consulte o estado, desbloqueie ou configure o cofre." if cofre_only
+                        else "Gerencie o cofre e as conexões dos aplicativos.")
             sections = [("cofre", "Cofre", status + '<p id="last-unseal" class="notice"></p>' + "".join(vault))]
             if kanban and not cofre_only:
                 sections.append(("kanban", "Kanban", "".join(kanban)))
@@ -594,7 +607,7 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                     '<meta name="viewport" content="width=device-width,initial-scale=1">'
                     f'<title>Cofre · OpenBao</title><style>{OWNER_STYLE}</style></head><body>'
                     '<div class="shell"><header class="mast"><div><p class="eyebrow">FÁBRICA DE IDEIAS</p>'
-                    '<h1>Cofre OpenBao</h1><p class="subtitle">Gerencie o cofre e as conexões dos aplicativos.</p></div>'
+                    f'<h1>Cofre OpenBao</h1><p class="subtitle">{subtitle}</p></div>'
                     f'<a class="refresh" id="state-refresh" href="{b}/">Atualizar estado</a></header>' +
                     (f'<nav class="nav" aria-label="Seções do cofre">{nav}</nav>' if len(sections)>1 else "") +
                     f'<main><p id="result" class="notice" role="status"></p>{panes}</main></div>'
