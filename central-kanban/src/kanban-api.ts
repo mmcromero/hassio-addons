@@ -2,7 +2,7 @@ export type KanbanColumn = { id: string; name: string; color: string };
 export type KanbanItem = { id: string; kind: "issue" | "pull_request" | "draft"; number: number | null; title: string; url: string | null; state: string | null; columnId: string | null; updatedAt: string | null };
 export type KanbanBoardSummary = { id: string; number: number; title: string; url: string; repositories: string[] };
 export type KanbanBoard = { projectId: string; board: { id: string; number: number; title: string; url: string }; columns: KanbanColumn[]; items: KanbanItem[] };
-export type ProjectKanbanResponse = { projectId: string; boards: KanbanBoardSummary[]; board: KanbanBoard | null; association?: "indeterminate" };
+export type ProjectKanbanResponse = { projectId: string; boards: KanbanBoardSummary[]; board: KanbanBoard | null; association?: "indeterminate"; setup?: KanbanSetupResponse };
 export type KanbanSetupResponse = { action: "already_linked" | "needs_link" | "not_found" | "multiple" | "indeterminate"; projectId: string; boardId: string | null; boardNumber?: number | null; boardTitle?: string | null; boardUrl?: string; repositoryFullName?: string | null; repositoryProjectsUrl?: string | null; warning?: string };
 export type KanbanCardDetail = { id: string; kind: "issue" | "pull_request" | "draft"; number: number | null; title: string; url: string | null; state: string | null; column: string; labels: string[]; assignees: string[]; body: string; bodyError: string };
 export type KanbanAssociation = "confirmed" | "absent" | "indeterminate";
@@ -17,30 +17,34 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
-export function getProjectKanban(projectId: string, boardId?: string | null, refresh = false): Promise<ProjectKanbanResponse> {
+export function getProjectKanban(projectId: string, boardId?: string | null, refresh = false, signal?: AbortSignal): Promise<ProjectKanbanResponse> {
   const query = new URLSearchParams({ project: projectId });
   if (boardId) query.set("board", boardId);
   if (refresh) query.set("refresh", "1");
-  return request("api/v1/kanban?" + query.toString());
+  return request("api/v1/kanban?" + query.toString(), {signal});
 }
 
-export function ensureProjectKanban(projectId: string, refresh = false): Promise<KanbanSetupResponse> {
-  return request("api/v1/kanban/ensure", { method: "POST", body: JSON.stringify({ projectId, refresh }) });
+export function ensureProjectKanban(projectId: string, refresh = false, signal?: AbortSignal): Promise<KanbanSetupResponse> {
+  return request("api/v1/kanban/ensure", { method: "POST", body: JSON.stringify({ projectId, refresh }), signal });
 }
-export async function loadProjectKanban(projectId: string, boardId: string | null, refresh: boolean, readOnly: boolean) {
-  if (readOnly) return { setup: null, result: await getProjectKanban(projectId, boardId, refresh) };
-  const setup = await ensureProjectKanban(projectId, refresh);
-  const result = await getProjectKanban(projectId, setup.action === "indeterminate" ? null : boardId);
+export async function loadProjectKanban(projectId: string, boardId: string | null, refresh: boolean, readOnly: boolean, signal?: AbortSignal) {
+  if (readOnly) {
+    const result = await getProjectKanban(projectId, boardId, refresh, signal);
+    return { setup: result.setup ?? null, result };
+  }
+  const setup = await ensureProjectKanban(projectId, refresh, signal);
+  signal?.throwIfAborted();
+  const result = await getProjectKanban(projectId, setup.action === "indeterminate" ? null : boardId, false, signal);
   return { setup, result };
 }
 
-export function diagnoseProjectKanban(projectId: string): Promise<KanbanDiagnosticResponse> {
-  return request("api/v1/kanban/diagnostic", { method: "POST", body: JSON.stringify({ projectId }) });
+export function diagnoseProjectKanban(projectId: string, signal?: AbortSignal): Promise<KanbanDiagnosticResponse> {
+  return request("api/v1/kanban/diagnostic", { method: "POST", body: JSON.stringify({ projectId }), signal });
 }
 
-export function getProjectKanbanCard(projectId: string, boardId: string, itemId: string): Promise<KanbanCardDetail> {
+export function getProjectKanbanCard(projectId: string, boardId: string, itemId: string, signal?: AbortSignal): Promise<KanbanCardDetail> {
   const query = new URLSearchParams({ project: projectId, board: boardId, item: itemId });
-  return request("api/v1/kanban/card?" + query.toString());
+  return request("api/v1/kanban/card?" + query.toString(), {signal});
 }
 
 export function moveProjectKanbanCard(input: { projectId: string; boardId: string; itemId: string; toColumnId: string; expectedColumnId: string | null }): Promise<{ verified: boolean }> {

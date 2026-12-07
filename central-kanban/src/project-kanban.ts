@@ -3,13 +3,12 @@ import { lastItemIdInColumn, previousItemIdForDrop } from "./kanban-order";
 import { createProjectKanbanCard, diagnoseProjectKanban, loadProjectKanban, getProjectKanbanCard, moveProjectKanbanCard, reorderProjectKanbanCard, updateProjectKanbanColumns, type KanbanBoard, type KanbanBoardSummary, type KanbanCardDetail, type KanbanDiagnosticResponse, type KanbanItem, type KanbanSetupResponse } from "./kanban-api";
 
 type Dialog = "details" | "move" | "create" | "columns" | null;
-type State = { projectId: string; readOnly: boolean; root: HTMLElement | null; loaded: boolean; loading: boolean; busy: boolean; pendingItemId: string | null; error: string; message: string; setup: KanbanSetupResponse | null; boards: KanbanBoardSummary[]; board: KanbanBoard | null; selectedBoardId: string | null; search: string; dialog: Dialog; itemId: string | null; detail: KanbanCardDetail | null; detailLoading: boolean; columnsDraft: { id: string | null; name: string; color: string }[]; diagnosticLoading: boolean; diagnostic: KanbanDiagnosticResponse | null; diagnosticError: string };
-const states = new Map<string, State>();
+type State = { lifecycle: AbortController; loadRequest: AbortController | null; detailRequest: AbortController | null; projectId: string; readOnly: boolean; root: HTMLElement | null; loaded: boolean; loading: boolean; busy: boolean; pendingItemId: string | null; error: string; message: string; setup: KanbanSetupResponse | null; boards: KanbanBoardSummary[]; board: KanbanBoard | null; selectedBoardId: string | null; search: string; dialog: Dialog; itemId: string | null; detail: KanbanCardDetail | null; detailLoading: boolean; columnsDraft: { id: string | null; name: string; color: string }[]; diagnosticLoading: boolean; diagnostic: KanbanDiagnosticResponse | null; diagnosticError: string };
 const esc = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] || c));
 const kindLabel = (kind: KanbanItem["kind"]) => kind === "pull_request" ? "Pull request" : kind === "draft" ? "Rascunho" : "Issue";
 const numberLabel = (item: KanbanItem) => item.number ? (item.kind === "pull_request" ? "PR #" : "#") + item.number : "Rascunho";
 const stateLabel = (state: string | null) => !state ? "Sem estado" : state.toLowerCase() === "open" ? "Aberta" : state.toLowerCase() === "closed" ? "Fechada" : state;
-function createState(projectId: string, readOnly: boolean): State { return { projectId, readOnly, root: null, loaded: false, loading: false, busy: false, pendingItemId: null, error: "", message: "", setup: null, boards: [], board: null, selectedBoardId: null, search: "", dialog: null, itemId: null, detail: null, detailLoading: false, columnsDraft: [], diagnosticLoading: false, diagnostic: null, diagnosticError: "" }; }
+function createState(projectId: string, readOnly: boolean): State { return { lifecycle: new AbortController(), loadRequest: null, detailRequest: null, projectId, readOnly, root: null, loaded: false, loading: false, busy: false, pendingItemId: null, error: "", message: "", setup: null, boards: [], board: null, selectedBoardId: null, search: "", dialog: null, itemId: null, detail: null, detailLoading: false, columnsDraft: [], diagnosticLoading: false, diagnostic: null, diagnosticError: "" }; }
 function filteredItems(state: State): KanbanItem[] {
   const query = state.search.trim().toLocaleLowerCase("pt-BR");
   return (state.board?.items || []).filter(item => !query || (item.title + " " + (item.number || "") + " " + kindLabel(item.kind)).toLocaleLowerCase("pt-BR").includes(query));
@@ -64,16 +63,18 @@ function diagnosticMarkup(state: State): string {
   return '<section class="pk-diagnostic" role="status"><strong>Diagnóstico somente leitura · ' + esc(new Date(d.checkedAt).toLocaleString("pt-BR")) + '</strong><ul>' + rows + '</ul><p>' + esc(d.conclusion) + '</p>' + boards + errors + '</section>';
 }
 function render(root: HTMLElement, state: State): void {
+  if (state.lifecycle.signal.aborted) return;
   const selector = state.boards.length > 1 ? '<label class="pk-board-select"><span>Quadro</span><select data-board><option value="">Selecione</option>' + state.boards.map(board => '<option value="' + esc(board.id) + '" ' + (state.selectedBoardId === board.id ? "selected" : "") + '>' + esc(board.title) + ' · #' + board.number + '</option>').join("") + '</select></label>' : "";
   const toolbar = '<div class="pk-toolbar"><label class="pk-search"><span class="pk-sr-only">Pesquisar cards</span><input type="search" data-search placeholder="Pesquisar Issue ou card" value="' + esc(state.search) + '"></label>' + selector + (state.readOnly ? '<span>Somente leitura</span>' : '<button type="button" data-action="columns" ' + (!state.board || state.busy ? "disabled" : "") + '>Colunas</button>') + '<button type="button" data-action="refresh" ' + (state.loading || state.busy ? "disabled" : "") + '>Atualizar</button>' + (state.readOnly ? '' : '<button type="button" class="pk-primary" data-action="create" ' + (!state.board || state.busy ? "disabled" : "") + '>+ Novo card</button>') + '</div>';
   let content = "";
+  const diagnosticButton = state.readOnly ? "" : '<button type="button" data-action="diagnostic"' + (state.diagnosticLoading ? " disabled" : "") + '>Diagnosticar acesso ao GitHub</button>';
   const setupNeedsLink = Boolean(state.setup && (state.setup.action === "needs_link") && state.setup.repositoryProjectsUrl);
-  const linkPanel = setupNeedsLink ? '<div class="pk-panel pk-link-panel"><strong>' + "Quadro encontrado. Falta vinculá-lo ao repositório." + '</strong><p>O quadro <strong>' + esc(state.setup?.boardTitle || "deste projeto") + '</strong> está pronto. No GitHub, abra Projects, clique em <strong>Link a project</strong> e selecione esse quadro. O endereço abaixo já aponta para o repositório correto: ' + esc(state.setup?.repositoryFullName || "") + '.</p>' + (state.setup?.warning ? '<p>' + esc(state.setup.warning) + '</p>' : '') + '<a class="pk-primary" href="' + esc(state.setup?.repositoryProjectsUrl || "") + '" target="_blank" rel="noopener noreferrer">Abrir Projects do repositório ↗</a><button type="button" data-action="diagnostic" ' + (state.loading || state.busy || state.diagnosticLoading ? "disabled" : "") + '>Diagnosticar acesso ao GitHub</button><button type="button" data-action="refresh" ' + (state.loading || state.busy || state.diagnosticLoading ? "disabled" : "") + '>Já vinculei — verificar</button>' + diagnosticMarkup(state) + '</div>' : "";
+  const linkPanel = setupNeedsLink ? '<div class="pk-panel pk-link-panel"><strong>' + "Quadro encontrado. Falta vinculá-lo ao repositório." + '</strong><p>O quadro <strong>' + esc(state.setup?.boardTitle || "deste projeto") + '</strong> está pronto. No GitHub, abra Projects, clique em <strong>Link a project</strong> e selecione esse quadro. O endereço abaixo já aponta para o repositório correto: ' + esc(state.setup?.repositoryFullName || "") + '.</p>' + (state.setup?.warning ? '<p>' + esc(state.setup.warning) + '</p>' : '') + '<a class="pk-primary" href="' + esc(state.setup?.repositoryProjectsUrl || "") + '" target="_blank" rel="noopener noreferrer">Abrir Projects do repositório ↗</a>' + diagnosticButton + '<button type="button" data-action="refresh" ' + (state.loading || state.busy || state.diagnosticLoading ? "disabled" : "") + '>Já vinculei — verificar</button>' + diagnosticMarkup(state) + '</div>' : "";
   if (state.loading && !state.board) content = '<div class="pk-panel" role="status">Localizando o quadro existente deste projeto…</div>';
   else if (state.error && !state.board) content = '<div class="pk-panel pk-error" role="alert"><strong>Não foi possível carregar o Kanban.</strong><p>' + esc(state.error) + '</p><button type="button" data-action="refresh">Tentar novamente</button></div>';
-  else if (state.setup?.action === "indeterminate" && !state.board && !state.boards.length) content = '<div class="pk-panel" role="status"><strong>Associação indeterminada</strong><p>' + esc(state.setup.warning || "") + '</p><button type="button" data-action="diagnostic" ' + (state.diagnosticLoading ? "disabled" : "") + '>Diagnosticar acesso ao GitHub</button>' + diagnosticMarkup(state) + '</div>';
+  else if (state.setup?.action === "indeterminate" && !state.board && !state.boards.length) content = '<div class="pk-panel" role="status"><strong>Associação indeterminada</strong><p>' + esc(state.setup.warning || "") + '</p>' + diagnosticButton + diagnosticMarkup(state) + '</div>';
   else if (setupNeedsLink && !state.board) content = linkPanel;
-  else if (!state.boards.length && !state.board) content = '<div class="pk-panel"><strong>Nenhum quadro existente foi localizado.</strong><p>O Portal não cria quadros automaticamente. Se este repositório já tiver um Project V2, vincule-o pelo GitHub; se não tiver, crie-o por lá e depois atualize esta tela.</p>'+ (state.setup?.repositoryProjectsUrl ? '<a class="pk-primary" href="' + esc(state.setup.repositoryProjectsUrl) + '" target="_blank" rel="noopener noreferrer">Abrir Projects do repositório ↗</a>' : "") + '<button type="button" data-action="diagnostic" '+ (state.diagnosticLoading ? "disabled" : "") + '>Diagnosticar acesso ao GitHub</button><button type="button" data-action="refresh">Atualizar</button>'+ diagnosticMarkup(state) + '</div>';
+  else if (!state.boards.length && !state.board) content = '<div class="pk-panel"><strong>Nenhum quadro existente foi localizado.</strong><p>A Central não cria quadros automaticamente. Se este repositório já tiver um Project V2, vincule-o pelo GitHub; se não tiver, crie-o por lá e depois atualize esta tela.</p>' + (state.setup?.warning ? '<p>' + esc(state.setup.warning) + '</p>' : "") + (state.setup?.repositoryProjectsUrl ? '<a class="pk-primary" href="' + esc(state.setup.repositoryProjectsUrl) + '" target="_blank" rel="noopener noreferrer">Abrir Projects do repositório ↗</a>' : "") + diagnosticButton + '<button type="button" data-action="refresh">Atualizar</button>'+ diagnosticMarkup(state) + '</div>';
   else if (!state.board) content = '<div class="pk-panel"><strong>Selecione o quadro deste projeto.</strong><p>Mais de um Project V2 está vinculado aos repositórios cadastrados.</p>' + (state.boards.length > 1 ? '<select data-board><option value="">Selecione um quadro</option>' + state.boards.map(board => '<option value="' + esc(board.id) + '">' + esc(board.title) + ' · #' + board.number + '</option>').join("") + '</select>' : '') + '</div>';
   else content = linkPanel + '<div class="pk-board-toolbar"><div class="pk-board-heading"><div><h4>' + esc(state.board.board.title) + '</h4><p>GitHub Projects V2 · ' + state.board.items.length + ' cards · ' + state.board.columns.length + ' colunas</p></div></div>' + toolbar + '</div><div class="pk-board-link"><a href="' + esc(state.board.board.url) + '" target="_blank" rel="noopener noreferrer">Abrir quadro no GitHub ↗</a></div><div class="pk-board-scroll"><div class="pk-board">' + lanes(state) + '</div></div>';
   const feedback = state.error ? '<p class="pk-feedback is-error" role="alert">' + esc(state.error) + '</p>' : state.message ? '<p class="pk-feedback is-success" role="status">' + esc(state.message) + '</p>' : '<p class="pk-feedback" aria-live="polite">' + (state.loading ? "Sincronizando…" : state.board ? "Sincronizado com GitHub Projects V2." : "") + '</p>';
@@ -81,11 +82,15 @@ function render(root: HTMLElement, state: State): void {
   if (state.dialog) root.querySelector<HTMLDialogElement>("[data-dialog]")?.showModal();
 }
 async function load(root: HTMLElement, state: State, refresh = false): Promise<void> {
-  if (state.loading) return;
+  if (state.lifecycle.signal.aborted) return;
+  state.loadRequest?.abort();
+  const request = new AbortController();
+  state.loadRequest = request;
   if (state.readOnly) state.board = null;
   state.loading = true; state.error = ""; if (refresh) { state.diagnostic = null; state.diagnosticError = ""; } render(state.root || root, state);
   try {
-    const { setup, result } = await loadProjectKanban(state.projectId, state.selectedBoardId, refresh, state.readOnly);
+    const { setup, result } = await loadProjectKanban(state.projectId, state.selectedBoardId, refresh, state.readOnly, request.signal);
+    if (request.signal.aborted || state.lifecycle.signal.aborted) return;
     state.setup = setup;
     state.message = "";
     if (result.association === "indeterminate" && !result.boards.length) {
@@ -95,23 +100,40 @@ async function load(root: HTMLElement, state: State, refresh = false): Promise<v
     if (result.board) state.selectedBoardId = result.board.board.id;
     else if (!state.boards.some(board => board.id === state.selectedBoardId)) state.selectedBoardId = null;
     state.loaded = true;
-  } catch (error) { state.error = error instanceof Error ? error.message : "Falha ao consultar GitHub Projects."; state.loaded = true; }
-  finally { state.loading = false; render(state.root || root, state); }
+  } catch (error) {
+    if (!request.signal.aborted && !state.lifecycle.signal.aborted) {
+      state.error = error instanceof Error ? error.message : "Falha ao consultar GitHub Projects."; state.loaded = true;
+    }
+  } finally {
+    if (state.loadRequest === request) {
+      state.loadRequest = null; state.loading = false; render(state.root || root, state);
+    }
+  }
 }
 async function diagnose(root: HTMLElement, state: State): Promise<void> {
   if (state.diagnosticLoading || state.loading) return;
   state.diagnosticLoading = true; state.diagnostic = null; state.diagnosticError = ""; render(state.root || root, state);
-  try { state.diagnostic = await diagnoseProjectKanban(state.projectId); }
+  try { state.diagnostic = await diagnoseProjectKanban(state.projectId, state.lifecycle.signal); }
   catch (error) { state.diagnosticError = error instanceof Error ? error.message : "Falha ao consultar o GitHub."; }
   finally { state.diagnosticLoading = false; render(state.root || root, state); }
 }
-function close(root: HTMLElement, state: State): void { state.dialog = null; state.itemId = null; state.detail = null; state.detailLoading = false; render(root, state); }
+function close(root: HTMLElement, state: State): void { state.detailRequest?.abort(); state.detailRequest = null; state.dialog = null; state.itemId = null; state.detail = null; state.detailLoading = false; render(root, state); }
 async function details(root: HTMLElement, state: State, itemId: string): Promise<void> {
   if (!state.board) return;
+  state.detailRequest?.abort();
+  const request = new AbortController();
+  state.detailRequest = request;
   state.itemId = itemId; state.detail = null; state.detailLoading = true; state.dialog = "details"; render(root, state);
-  try { state.detail = await getProjectKanbanCard(state.projectId, state.board.board.id, itemId); }
-  catch (error) { state.error = error instanceof Error ? error.message : "Não foi possível abrir o card."; }
-  finally { state.detailLoading = false; render(state.root || root, state); }
+  try {
+    const detail = await getProjectKanbanCard(state.projectId, state.board.board.id, itemId, request.signal);
+    if (!request.signal.aborted) state.detail = detail;
+  } catch (error) {
+    if (!request.signal.aborted) state.error = error instanceof Error ? error.message : "Não foi possível abrir o card.";
+  } finally {
+    if (state.detailRequest === request) {
+      state.detailRequest = null; state.detailLoading = false; render(state.root || root, state);
+    }
+  }
 }
 async function move(root: HTMLElement, state: State, toColumnId: string, afterItemId: string | null = null, persistOrder = false): Promise<void> {
   if (!state.board || !state.itemId || state.busy || !toColumnId) return;
@@ -183,8 +205,8 @@ async function reorder(root: HTMLElement, state: State, itemId: string, afterIte
     } finally { state.busy = false; render(state.root || root, state); }
   }
 }
-export function mountProjectKanban(root: HTMLElement, projectId: string, readOnly = false): void {
-  let state = states.get(projectId); if (!state || state.readOnly !== readOnly) { state = createState(projectId, readOnly); states.set(projectId, state); }
+export function mountProjectKanban(root: HTMLElement, projectId: string, readOnly = false): () => void {
+  const state = createState(projectId, readOnly);
   state.root = root;
   if (root.dataset.kanbanBound !== "true") {
     root.dataset.kanbanBound = "true";
@@ -222,7 +244,7 @@ export function mountProjectKanban(root: HTMLElement, projectId: string, readOnl
       if ((event.target as HTMLElement).closest("[data-drop-column]")) event.preventDefault();
     });
     root.addEventListener("drop", event => {
-      if (!(event instanceof DragEvent) || !event.dataTransfer || state!.busy || !state!.board) return;
+      if (state.readOnly || !(event instanceof DragEvent) || !event.dataTransfer || state.busy || !state.board) return;
       const target = event.target as HTMLElement;
       const itemId = event.dataTransfer.getData("text/plain");
       const item = state!.board.items.find(entry => entry.id === itemId);
@@ -248,7 +270,7 @@ export function mountProjectKanban(root: HTMLElement, projectId: string, readOnl
       else void reorder(root, state!, itemId, afterItemId);
     });
     root.addEventListener("submit", event => {
-      const form = event.target as HTMLFormElement, kind = form.dataset.form; if (!kind) return; event.preventDefault();
+      const form = event.target as HTMLFormElement, kind = form.dataset.form; if (!kind) return; event.preventDefault(); if (state.readOnly) return;
       const data = new FormData(form);
       if (kind === "move") void move(root, state!, String(data.get("column") || ""));
       if (kind === "columns" && state!.board && !state!.busy) {
@@ -271,5 +293,11 @@ export function mountProjectKanban(root: HTMLElement, projectId: string, readOnl
     });
   }
   render(root, state);
-  if (!state.loaded && !state.loading) void load(root, state);
+  void load(root, state);
+  return () => {
+    state.lifecycle.abort();
+    state.loadRequest?.abort();
+    state.detailRequest?.abort();
+    state.root = null;
+  };
 }

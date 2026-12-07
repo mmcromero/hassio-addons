@@ -1,3 +1,4 @@
+import { catalogReadFetch, createKanbanCatalog } from "./kanban-project-catalog.mjs";
 import {lstat} from 'node:fs/promises';
 import path from 'node:path';
 import {readPrivate} from './credential-admin.mjs';
@@ -14,11 +15,18 @@ const keys = (value, names) => value && typeof value === 'object' && !Array.isAr
 
 export function vaultReadEnabled(options, targets) {
   if (options.vault_read_enabled !== true) return false;
-  if (targets.length !== 1 ||
+  if ((options.vault_read_use_project_catalog && options.vault_read_discover_linked !== true) ||
+      (options.vault_read_discover_linked === true ? !discoverableTargets(targets) : targets.length !== 1) ||
       ['github_read_token', 'github_projects_token', 'event_sync_enabled', 'kanban_mcp_enabled',
        'kanban_g6_mcp_enabled', 'kanban_mcp_direct_enabled', 'kanban_mcp_tls_enabled',
        'kanban_mcp_managed_grants', 'credential_admin_enabled'].some(k => options[k])) throw invalid();
   return true;
+}
+
+function discoverableTargets(targets) {
+  return Array.isArray(targets) && targets.length >= 1 && targets.length <= 50 &&
+    new Set(targets.map(target => target.projectId)).size === targets.length &&
+    new Set(targets.map(target => target.repository.toLowerCase())).size === targets.length;
 }
 
 export const allowedVaultReadMethod = method => method === 'GET' || method === 'HEAD';
@@ -65,8 +73,8 @@ function onlyGitHubReads(fetchImpl, repository) {
   };
 }
 
-function isTargetItem(item, repository) {
-  if (item.kind === 'draft') return true;
+function isTargetItem(item, repository, allowDrafts) {
+  if (item.kind === 'draft') return allowDrafts;
   try {
     const url = new URL(item.url);
     return url.origin === 'https://github.com' && !url.username && !url.password &&
@@ -74,31 +82,42 @@ function isTargetItem(item, repository) {
   } catch { return false; }
 }
 
-export async function createVaultReadKanban({directory,target,
+export async function createVaultReadKanban({directory,target,targets = [target], discoverLinked = false, useProjectCatalog = false,
     load = readBinding, makeProvider = createExternalCredentialProvider, fetchImpl = fetch}) {
   let pinned, providers;
   try {
     const {settings, ...transport} = await load(directory);
-    pinned = binding(settings, target);
+    if ((useProjectCatalog && !discoverLinked) || (discoverLinked ? !discoverableTargets(targets) : targets.length !== 1)) throw invalid();
+    const anchor = targets.find(entry => entry?.projectId === settings?.projectId);
+    pinned = binding(settings, anchor);
     providers = [pinned.repositoryRead,pinned.projects].map(profile =>
       makeProvider({...transport,...profile,audience:pinned.audience}));
   } catch { throw invalid(); }
   // OpenBao takes a nonblocking exclusive lock while delivering a credential.
   // Serialize pairs across requests, but never keep credentials in the queue tail.
   let deliveryTail = Promise.resolve();
-  const readCredentials = () => {
-    const delivery = deliveryTail.then(async () => {
-      const readToken = await providers[0]();
-      const projectsToken = await providers[1]();
-      return [readToken, projectsToken];
-    });
+  const serialize = task => {
+    const delivery = deliveryTail.then(task);
     deliveryTail = delivery.then(() => undefined, () => undefined);
     return delivery;
   };
-  const scopedFetch = onlyGitHubReads(fetchImpl, target.repository);
+  const readCredentials = () => serialize(async () => [await providers[0](), await providers[1]()]);
+  const catalog = useProjectCatalog && createKanbanCatalog({fixed:targets,read:async()=>{
+    const token=await serialize(providers[0]);
+    return createGitHubClient({token,fetchImpl:catalogReadFetch(fetchImpl),logImpl:()=>{}}).getRepositoryCatalog();
+  }});
+  const targetsById = new Map((discoverLinked ? targets : [targets.find(entry => entry?.projectId === pinned.projectId)]).map(entry => [entry.projectId,entry]));
   return Object.freeze({
+    async listTargets(refresh = false) {
+      return catalog ? catalog.list({refresh}) : {targets, catalogUnavailable:false};
+    },
     async getBoard({projectId,boardId}) {
-      if (projectId !== pinned.projectId || (boardId && boardId !== pinned.boardId)) throw denied();
+      if (typeof projectId!=="string" || !/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/.test(projectId)) throw denied();
+      const listed = targetsById.has(projectId) ? null : catalog ? await catalog.list() : null;
+      const target = targetsById.get(projectId) || listed?.targets.find(entry=>entry.projectId===projectId);
+      const isAnchor = projectId === pinned.projectId;
+      if (!target || (boardId && (isAnchor ? boardId !== pinned.boardId : !/^PVT_[A-Za-z0-9_=-]{1,100}$/.test(boardId)))) throw denied();
+      const scopedFetch = onlyGitHubReads(fetchImpl, target.repository);
       let readToken, projectsToken;
       try {
         [readToken, projectsToken] = await readCredentials();
@@ -106,12 +125,28 @@ export async function createVaultReadKanban({directory,target,
       } catch { throw unavailable(); }
       const github = createGitHubClient({token:readToken,fetchImpl:scopedFetch,logImpl:()=>{}});
       const client = createProjectKanbanClient({projectsToken,issuesToken:readToken,
-        fetchImpl:scopedFetch,classifyBoardReadFailures:true,getPortfolio:()=>github.getAuthorizedProjects([target])});
-      const result = await client.getBoard({projectId,boardId:pinned.boardId});
-      if (result.board?.board?.id !== pinned.boardId) throw denied();
-      return {...result,boards:result.boards.filter(board=>board.id===pinned.boardId).map(board=>({...board,
+        fetchImpl:scopedFetch,classifyBoardReadFailures:true,
+        requireCompleteDiscovery:discoverLinked && !isAnchor,getPortfolio:()=>github.getAuthorizedProjects([{projectId:target.projectId,repository:target.repository}])});
+      const selected = isAnchor ? pinned.boardId : boardId;
+      const result = await client.getBoard({projectId,boardId:selected});
+      let setup;
+      // The old link assistant only reads GitHub. It returns a guided link
+      // and never creates or links a Project; the operator confirms on GitHub.
+      if (!isAnchor && discoverLinked && !selected && !result.board && !result.boards.length &&
+          result.association !== "indeterminate") {
+        try { setup = await client.ensureBoard({projectId}); }
+        catch (err) {
+          if (!["KANBAN_PROJECT_MATCH_AMBIGUOUS","KANBAN_PROJECT_NAME_OWNED_BY_OTHER_REPOSITORY"].includes(err.code)) throw err;
+          setup = {action:"not_found",projectId,boardId:null,warning:
+            "Não foi possível escolher um quadro com segurança. Confira os Projects deste repositório."};
+        }
+        if (setup && ["needs_link","not_found"].includes(setup.action))
+          setup = {...setup,repositoryFullName:target.repository, repositoryProjectsUrl:"https://github.com/"+target.repository+"/projects"};
+      }
+      if ((isAnchor || selected) && result.board?.board?.id !== selected) throw denied();
+      return {...result,...(setup&&{setup}),boards:result.boards.filter(board=>!isAnchor || board.id===pinned.boardId).map(board=>({...board,
         repositories:board.repositories.filter(repository=>repository.toLowerCase()===target.repository.toLowerCase())})),
-        board:{...result.board,items:result.board.items.filter(item=>isTargetItem(item,target.repository))}};
+        board:result.board && {...result.board,items:result.board.items.filter(item=>isTargetItem(item,target.repository,!discoverLinked))}};
     }
   });
 }

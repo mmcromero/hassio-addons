@@ -43,7 +43,7 @@ export class ProjectKanbanError extends Error {
   constructor(message, status = 502, code = "KANBAN_API_ERROR") { super(message); this.name = "ProjectKanbanError"; this.status = status; this.code = code; }
 }
 
-export function createProjectKanbanClient({ projectsToken = "", getProjectsToken = () => projectsToken, issuesToken = "", getPortfolio, getAgentPortfolio = getPortfolio, fetchImpl = fetch, cacheMs = 60000, now = () => Date.now(), classifyBoardReadFailures = false } = {}) {
+export function createProjectKanbanClient({ projectsToken = "", getProjectsToken = () => projectsToken, issuesToken = "", getPortfolio, getAgentPortfolio = getPortfolio, fetchImpl = fetch, cacheMs = 60000, now = () => Date.now(), classifyBoardReadFailures = false, requireCompleteDiscovery = false } = {}) {
   let cache = null, cachedAt = 0, inFlight = null;
   const locks = new Map();
 
@@ -292,6 +292,8 @@ export function createProjectKanbanClient({ projectsToken = "", getProjectsToken
   async function getBoard({ projectId, boardId = null } = {}) {
     const { linked, indeterminate } = await boardsFor(projectId);
     const boards = linked.map(({ id, number, title, url, repositories }) => ({ id, number, title, url, repositories: repositories.map(repo => repo.fullName).filter(Boolean) }));
+    if (!boardId && requireCompleteDiscovery && indeterminate)
+      return { projectId, boards: [], board: null, association: "indeterminate" };
     if (!boardId && boards.length !== 1) return { projectId, boards, board: null, ...(indeterminate && { association: "indeterminate" }) };
     const data = await boardData(projectId, boardId || boards[0].id, { linked, indeterminate });
     const safeBoard = { projectId: data.projectId, board: data.board, columns: data.columns, items: data.items.map(({ draftBody, ...item }) => item) };

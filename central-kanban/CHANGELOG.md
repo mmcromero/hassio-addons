@@ -1,5 +1,23 @@
 # Changelog — Fábrica de Ideias - Central Kanban
 
+## 0.1.0-dev.7 — 2026-12-07
+
+- O seletor pode reaproveitar o catálogo de projetos já registrados na governança, sem cadastrar ID de quadro, editar a lista de alvos a cada projeto ou usar PowerShell.
+- Quando falta associação, o painel orienta o vínculo no GitHub pelo repositório certo e revalida pela própria Central. A Central não altera vínculos nem cria quadros por conta própria. A descoberta pelo catálogo é opcional e vem desligada.
+
+## 0.1.0-dev.6 — 2026-12-07
+
+- Candidata com descoberta de quadros por repositório autorizado, sem cadastrar ID de quadro, e a mesma interface no app independente e no Portal.
+- A descoberta multiprojeto fica desligada por padrão. Quando ativada, o quadro âncora continua fixado e rascunhos sem repositório ficam ocultos.
+
+## 0.1.0-dev.5 — 2026-12-07
+
+- Serializa a entrega dos perfis do OpenBao para evitar disputa pelo lock, sem cache de tokens.
+
+## 0.1.0-dev.4 — 2026-12-07
+
+- Modo cofre usa só GET. O diagnóstico distingue falhas de autenticação e permissão de falhas de consulta e quadro não associado.
+
 ## 0.1.0-dev.3 — 2026-12-06
 
 - Modo opcional de leitura de um único quadro usando dois perfis do cofre, sem PAT em configuração. Modo desativado por padrão; não ativa poller, MCP, G6 ou escrita.

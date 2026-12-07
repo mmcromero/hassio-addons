@@ -1,7 +1,7 @@
 import { mountProjectKanban } from "./project-kanban";
 import "./app.css";
 
-type Target = { projectId: string; repository: string };
+type Target = { projectId: string; repository: string; name?: string };
 type ContextMessage = {
   type: "portal-tool-context";
   contractVersion: "1.0";
@@ -19,6 +19,17 @@ const root: HTMLElement = (() => {
 let targets: Target[] = [];
 let activeTarget: Target | null = null;
 let contextPending: ContextMessage | null = null;
+const embedded = window.parent !== window && document.body.dataset.portalEmbedded === "1";
+let disposeBoard: (() => void) | null = null;
+let contextLifetime: AbortController | null = null;
+
+function disposeContext(): void {
+  disposeBoard?.();
+  disposeBoard = null;
+  contextLifetime?.abort();
+  contextLifetime = null;
+  activeTarget = null;
+}
 
 function escapeHtml(value: string): string {
   const entities: Record<string, string> = {
@@ -40,19 +51,20 @@ function safeEventText(value: unknown, max: number): string {
 }
 
 function showMessage(title: string, message: string, error = false): void {
+  disposeContext();
   root.innerHTML = '<main class="app-shell"><header class="app-header"><div><p class="eyebrow">FÁBRICA DE IDEIAS</p><h1>Central Kanban</h1></div></header><section class="app-message' +
     (error ? ' is-error' : '') + '"><strong>' + escapeHtml(title) + '</strong><p>' + escapeHtml(message) + '</p></section></main>';
 }
 
-async function publishEventSnapshot(projectId: string): Promise<void> {
-  if (window.parent === window) return;
+async function publishEventSnapshot(projectId: string, signal: AbortSignal): Promise<void> {
+  if (!embedded || readOnly) return;
   const repositories = targets.filter(item => item.projectId === projectId).map(item => item.repository);
   if (!repositories.length) return;
   try {
     const url = new URL("api/v1/agent-events", document.baseURI);
     url.searchParams.set("project", projectId);
     url.searchParams.set("limit", "100");
-    const response = await fetch(url, { cache: "no-store" });
+    const response = await fetch(url, { cache: "no-store", signal });
     if (!response.ok) return;
     const payload = await response.json();
     const allowed = new Set(repositories);
@@ -86,6 +98,7 @@ async function publishEventSnapshot(projectId: string): Promise<void> {
         } : null,
         createdAt: typeof event.createdAt === "string" ? event.createdAt : null
       })) : [];
+    if (signal.aborted || activeTarget?.projectId !== projectId) return;
     window.parent.postMessage({
       type: "central-kanban-agent-events",
       contractVersion: "1.0",
@@ -100,15 +113,29 @@ async function publishEventSnapshot(projectId: string): Promise<void> {
 }
 
 let readOnly = false;
+let catalogEnabled = false;
+let catalogUnavailable = false;
+function catalogMarkup(): string {
+  if (!catalogEnabled || embedded) return "";
+  return '<button type="button" id="refresh-projects">Atualizar projetos</button>' +
+    (catalogUnavailable ? '<p role="status">A lista do GitHub está incompleta. Só os projetos confirmados aparecem.</p>' : '');
+}
+function bindCatalogRefresh(): void {
+  root.querySelector<HTMLButtonElement>("#refresh-projects")?.addEventListener("click", () => void loadTargets(true));
+}
 
 function mountTarget(target: Target): void {
+  if (activeTarget === target) return;
+  disposeContext();
   activeTarget = target;
+  contextLifetime = new AbortController();
   root.innerHTML = '<main class="app-shell"><header class="app-header"><div><p class="eyebrow">FÁBRICA DE IDEIAS</p><h1>Central Kanban</h1><p class="app-subtitle">' +
-    escapeHtml(target.repository) + '</p></div><label class="project-picker"><span>Projeto</span><select id="project-picker">' +
+    escapeHtml(target.repository) + '</p></div>' + (embedded ? '' : '<label class="project-picker"><span>Projeto</span><select id="project-picker">' +
     targets.map(item => '<option value="' + escapeHtml(item.projectId) + '"' +
       (item.projectId === target.projectId ? ' selected' : '') + '>' +
-      escapeHtml(item.projectId) + ' · ' + escapeHtml(item.repository) + '</option>').join('') +
-    '</select></label></header><section id="kanban-root"></section></main>';
+      escapeHtml(item.name || item.projectId) + ' · ' + escapeHtml(item.repository) + '</option>').join('') +
+    '</select></label>') + catalogMarkup() + '</header><section id="kanban-root"></section></main>';
+  bindCatalogRefresh();
   const picker = root.querySelector<HTMLSelectElement>("#project-picker");
   picker?.addEventListener("change", () => {
     const selected = targets.find(item => item.projectId === picker.value);
@@ -121,8 +148,8 @@ function mountTarget(target: Target): void {
     }
   });
   const boardRoot = root.querySelector<HTMLElement>("#kanban-root");
-  if (boardRoot) mountProjectKanban(boardRoot, target.projectId, readOnly);
-  void publishEventSnapshot(target.projectId);
+  if (boardRoot) disposeBoard = mountProjectKanban(boardRoot, target.projectId, readOnly);
+  void publishEventSnapshot(target.projectId, contextLifetime.signal);
 }
 
 function applyContext(projectId: string, repository: string): boolean {
@@ -135,13 +162,18 @@ function applyContext(projectId: string, repository: string): boolean {
   return true;
 }
 
-async function loadTargets(): Promise<void> {
+async function loadTargets(refresh = false): Promise<void> {
+  const before=activeTarget;
   showMessage("Carregando Central Kanban", "Consultando os projetos autorizados.");
   try {
-    const response = await fetch(new URL("api/v1/projects", document.baseURI), { cache: "no-store" });
+    const url = new URL("api/v1/projects", document.baseURI);
+    if (refresh) url.searchParams.set("refresh","1");
+    const response = await fetch(url, { cache: "no-store" });
     const payload = await response.json();
     if (!response.ok || !Array.isArray(payload?.targets)) throw new Error("PROJECTS_UNAVAILABLE");
     readOnly = payload.readOnly === true;
+    catalogEnabled = payload.catalogEnabled === true;
+    catalogUnavailable = payload.catalogUnavailable === true;
     targets = payload.targets.filter((item: unknown): item is Target =>
       Boolean(item && typeof item === "object" &&
         typeof (item as Target).projectId === "string" &&
@@ -154,6 +186,11 @@ async function loadTargets(): Promise<void> {
       applyContext(contextPending.projectId, contextPending.repository);
       return;
     }
+    if (embedded) {
+      showMessage("Aguardando projeto do Portal", "Use o seletor do Portal para abrir um projeto.");
+      return;
+    }
+    if (before && applyContext(before.projectId, before.repository)) return;
     const query = new URLSearchParams(window.location.search);
     const projectId = query.get("projectId") || query.get("project") || "";
     const repository = query.get("repository") || "";
@@ -167,8 +204,9 @@ async function loadTargets(): Promise<void> {
     }
     showMessage("Selecione um projeto", "Escolha o projeto que deseja abrir.");
     root.innerHTML = '<main class="app-shell"><header class="app-header"><div><p class="eyebrow">FÁBRICA DE IDEIAS</p><h1>Central Kanban</h1><p class="app-subtitle">Selecione um projeto autorizado para continuar.</p></div></header><section class="app-message"><label class="project-picker project-picker-large"><span>Projeto</span><select id="initial-project"><option value="">Selecione…</option>' +
-      targets.map(item => '<option value="' + escapeHtml(item.projectId) + '">' + escapeHtml(item.projectId) + ' · ' + escapeHtml(item.repository) + '</option>').join('') +
-      '</select></label></section></main>';
+      targets.map(item => '<option value="' + escapeHtml(item.projectId) + '">' + escapeHtml(item.name || item.projectId) + ' · ' + escapeHtml(item.repository) + '</option>').join('') +
+      '</select></label>' + catalogMarkup() + '</section></main>';
+    bindCatalogRefresh();
     root.querySelector<HTMLSelectElement>("#initial-project")?.addEventListener("change", event => {
       const project = (event.currentTarget as HTMLSelectElement).value;
       const target = targets.find(item => item.projectId === project);
@@ -180,7 +218,7 @@ async function loadTargets(): Promise<void> {
 }
 
 window.addEventListener("message", event => {
-  if (event.source !== window.parent || event.origin !== window.location.origin) return;
+  if (!embedded || event.source !== window.parent || event.origin !== window.location.origin) return;
   const data = event.data as Partial<ContextMessage> | null;
   if (!data || data.type !== "portal-tool-context" || data.contractVersion !== "1.0" ||
       data.toolId !== "central-kanban" || typeof data.projectId !== "string" ||
@@ -190,7 +228,7 @@ window.addEventListener("message", event => {
   if (targets.length) applyContext(context.projectId, context.repository);
 });
 
-if (window.parent !== window) {
+if (embedded) {
   window.parent.postMessage({
     type: "portal-tool-ready",
     contractVersion: "1.0",

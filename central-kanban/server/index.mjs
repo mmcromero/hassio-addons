@@ -1,3 +1,4 @@
+import { embeddedDocument, embeddedHealth } from "./embedded.mjs";
 import http from 'node:http';
 import https from 'node:https';
 import { readFile, stat } from 'node:fs/promises';
@@ -50,7 +51,9 @@ function parseTargets(value) {
 
 const allowedTargets = parseTargets(options.targets_json || '[]');
 const vaultRead = vaultReadEnabled(options, allowedTargets)
-  ? await createVaultReadKanban({directory:path.join(DATA,'vault-read'),target:allowedTargets[0]})
+  ? await createVaultReadKanban({directory:path.join(DATA,'vault-read'),targets:allowedTargets,
+    discoverLinked:options.vault_read_discover_linked === true,
+    useProjectCatalog:options.vault_read_use_project_catalog === true})
   : null;
 const targetFor = projectId => {
   const target = allowedTargets.find(item => item.projectId === projectId);
@@ -348,6 +351,21 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // Same trusted peer/session checks as the standalone app. No alternate
+  // listener, token transport, or unauthenticated embedding convention.
+  if (pathname === '/embedded/health' && req.method === 'GET') {
+    json(res, 200, embeddedHealth); return;
+  }
+  if (pathname === '/embedded/' && (req.method === 'GET' || req.method === 'HEAD')) {
+    try {
+      const html = embeddedDocument(await readFile(path.join(DIST, 'index.html'), 'utf8'));
+      res.writeHead(200, securityHeaders({'Content-Type':'text/html; charset=utf-8',
+        'Cache-Control':'no-store','Content-Length':Buffer.byteLength(html)}));
+      res.end(req.method === 'HEAD' ? undefined : html);
+    } catch { text(res, 503, 'Interface unavailable'); }
+    return;
+  }
+
   if (pathname === '/api/health' || pathname === '/api/v1/health') {
     json(res, 200, {
       service: 'central-kanban',
@@ -368,7 +386,8 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/v1/projects' && req.method === 'GET') {
-    json(res, 200, { contractVersion: '1.0', targets: allowedTargets, readOnly: Boolean(vaultRead) });
+    const projects = vaultRead ? await vaultRead.listTargets(requestUrl.searchParams.get('refresh')==='1') : {targets:allowedTargets};
+    json(res, 200, { contractVersion: '1.0', ...projects, catalogEnabled:Boolean(vaultRead && options.vault_read_use_project_catalog), readOnly: Boolean(vaultRead) });
     return;
   }
 
@@ -407,7 +426,7 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/api/v1/kanban' && req.method === 'GET') {
     try {
       const projectId = requestUrl.searchParams.get('project') || '';
-      targetFor(projectId);
+      if (!vaultRead) targetFor(projectId);
       if (!vaultRead && requestUrl.searchParams.get('refresh') === '1') projectKanban.invalidateCache();
       json(res, 200, await (vaultRead || projectKanban).getBoard({
         projectId,
