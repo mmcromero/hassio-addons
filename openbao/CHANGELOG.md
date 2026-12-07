@@ -1,3 +1,6 @@
+# 0.1.0-test.50
+- Desbloqueio automático nativo opcional após migração pelo arquivo existente. Sem alterar inventário, tokens ou consumidores.
+
 # 0.1.0-test.49
 - Para credenciais compartilhadas, opção explícita de verificar a memória atual e conservar incidentes antigos no histórico. Swap ativo, medição vencida e erros continuam bloqueando. O modo padrão e os vínculos antigos não mudam.
 

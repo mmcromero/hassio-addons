@@ -49,7 +49,7 @@ def tls(path):
         if tmp.exists():
             shutil.rmtree(tmp)
 
-def configure(path, cert, port):
+def configure(path, cert, port, *, seal_config=''):
     path.mkdir(mode=0o700, parents=True, exist_ok=True)
     (path/"raft").mkdir(mode=0o700, exist_ok=True)
     cfg = path/"bao.hcl"
@@ -71,6 +71,7 @@ def configure(path, cert, port):
         '  tls_min_version = "tls12"\n'
         '  max_request_size = 8388608\n'
         '  max_request_duration = "30s"\n}\n'
+        + seal_config +
         'audit "file" "file" {\n'
         '  description = "Mandatory local HMAC audit"\n'
         '  options {\n'
@@ -145,9 +146,16 @@ def stop(proc):
 def init(client):
     result = client.put("sys/init",None,{"secret_shares":3,"secret_threshold":2})
     return result["root_token"],result["keys_base64"]
-def unseal(client, keys):
+def unseal(client, keys, *, migrate=False):
     for k in keys[:2]:
-        client.put("sys/unseal",None,{"key":k})
+        data = {"key": k}
+        if migrate:
+            data["migrate"] = True
+        client.put("sys/unseal", None, data)
+    wait_unsealed(client)
+
+
+def wait_unsealed(client):
     for _ in range(60):
         status = client.request("sys/seal-status")
         if status.get("sealed") is False:
@@ -341,7 +349,11 @@ def main():
     # An operator-controlled bootstrap and authenticated internal access are later gates.
     cert=ROOT/"tls"
     tls(cert)
-    cfg=configure(ROOT/"service",cert,8200)
+    from static_seal import configuration
+    seal = configuration(ROOT, enabled=os.environ.get("OPENBAO_LOCAL_AUTO_UNSEAL") == "true")
+    cfg=configure(ROOT/"service",cert,8200,seal_config=seal)
+    if seal:
+        print("OPENBAO_LOCAL_AUTO_UNSEAL=CONFIGURED", flush=True)
     print("OPENBAO_RUNTIME LOCAL_TLS_ONLY; manual bootstrap; no real secrets",flush=True)
     from memory_monitor import record, supervise
     record(ROOT,"MONITOR_STARTING",None,int(time.time()),emit=False)

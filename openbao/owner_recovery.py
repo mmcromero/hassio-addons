@@ -79,7 +79,8 @@ class OwnerRecovery:
             private_dir(self.custody)
         try:
             init=self.client.request("sys/init")["initialized"]
-            sealed=self.client.request("sys/seal-status")["sealed"]
+            seal_status=self.client.request("sys/seal-status")
+            sealed=seal_status["sealed"]
             check(type(init) is bool and type(sealed) is bool)
         except (OSError, Failure, KeyError, ValueError):
             raise RecoveryError("STORAGE_UNAVAILABLE") from None
@@ -114,7 +115,9 @@ class OwnerRecovery:
         else:
             phase="NOT_PREPARED"
         return {"phase":phase,"initialized":init,"sealed":sealed,"prepared":prepared,
-                "complete":complete,"intent":intent.exists()}
+                "complete":complete,"intent":intent.exists(),
+                "seal_migration":seal_status.get("migration") is True,
+                "auto_unseal":seal_status.get("type") == "static" and not sealed}
 
     def generate(self, *, replace=False):
         state=self.state()
@@ -207,13 +210,20 @@ class OwnerRecovery:
             self.open_key(home, raw, self.public)
             share = self.custody_share(home)
             try:
-                sealed = self.client.request("sys/seal-status")["sealed"]
-                check(type(sealed) is bool)
+                seal_status = self.client.request("sys/seal-status")
+                sealed = seal_status["sealed"]
+                migrate = seal_status.get("migration", False)
+                check(type(sealed) is bool and type(migrate) is bool)
+                if migrate:
+                    check(seal_status.get("initialized") is True and sealed is True)
             except (OSError, Failure, KeyError, ValueError):
                 raise RecoveryError("STORAGE_UNAVAILABLE") from None
             if sealed:
                 try:
-                    unseal(self.client, [share])
+                    if migrate:
+                        unseal(self.client, [share], migrate=True)
+                    else:
+                        unseal(self.client, [share])
                 except (OSError, Failure, ValueError):
                     try:
                         if self.client.request("sys/seal-status")["sealed"] is False:
@@ -222,6 +232,8 @@ class OwnerRecovery:
                         pass
                     raise RecoveryError("UNSEAL_INCOMPLETE") from None
             self.readiness(active=True)
+            if migrate:
+                return "LOCAL_AUTO_UNSEAL_MIGRATED"
             return "UNSEALED_ONLY"
 
     def root_active(self,token):

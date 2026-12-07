@@ -48,6 +48,7 @@ MESSAGES = {
     "UNSEAL_INCOMPLETE": "Não foi possível confirmar o desbloqueio. Atualize o estado antes de tentar novamente.",
     "UNSEAL_NOT_AVAILABLE": "Desbloqueio indisponível neste estado. Preserve o arquivo e consulte a recuperação.",
     "UNSEALED_ONLY": "Desbloqueio confirmado.",
+    "LOCAL_AUTO_UNSEAL_MIGRATED": "Migração concluída. O cofre agora está configurado para abrir sozinho.",
     "BOOTSTRAP_IDENTITY_MISMATCH": "As identidades de serviço divergiram. Preserve os recibos e siga o procedimento de recuperação.",
     "ROOT_RETIRED_WITHOUT_RECEIPT": "O token inicial foi recusado e falta o recibo de configuração. É necessária reconciliação administrativa.",
     "BOOTSTRAP_ROOT_ACTIVE": "A revogação do token inicial está pendente. Consulte o estado e retome a configuração.",
@@ -78,7 +79,7 @@ PHASE_VIEW = {
     "PILOT_AUTHORIZED": ("Cofre desbloqueado", "ready"),
 }
 UNSEAL_RESULTS = {code: MESSAGES[code] for code in (
-    "UNSEALED_ONLY", "RECOVERY_FILE_INVALID", "RECOVERY_IDENTITY_MISMATCH", "CUSTODY_UNAVAILABLE",
+    "UNSEALED_ONLY", "LOCAL_AUTO_UNSEAL_MIGRATED", "RECOVERY_FILE_INVALID", "RECOVERY_IDENTITY_MISMATCH", "CUSTODY_UNAVAILABLE",
     "STORAGE_UNAVAILABLE", "RAFT_LEADER_UNAVAILABLE", "UNSEAL_INCOMPLETE", "UNSEAL_NOT_AVAILABLE",
     "RECOVERY_REQUIRED", "INIT_UNCONFIRMED", "OPERATION_UNCONFIRMED",
 )}
@@ -413,6 +414,7 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                 return self.reply(403, b"Painel indisponivel.")
             memory_ok = True
             csrf = ""
+            seal_migration = auto_unseal = False
             principal = self.principal()
             # The product panel remains vault-first even on a new or repaired
             # installation. Vault setup stays available below, not as legacy
@@ -427,6 +429,8 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                     try:
                         state = recovery.state()
                         phase = state["phase"]
+                        seal_migration = state.get("seal_migration") is True
+                        auto_unseal = state.get("auto_unseal") is True
                         if state["initialized"] and not state["sealed"]:
                             recovery.readiness(active=True)
                     except (OSError, ValueError, Failure) as exc:
@@ -476,7 +480,11 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                 elif phase in ("RECOVERY_PREPARED", "INIT_PREPARED"):
                     vault.append("<p>" + MESSAGES["MEMORY_PREFLIGHT_BLOCKED"] + "</p>")
                 elif phase == "INITIALIZED_SEALED":
-                    action = ("unseal", "Desbloquear cofre")
+                    if seal_migration:
+                        vault.append("<p>Use o arquivo original uma última vez para ativar o desbloqueio automático.</p>")
+                    action = ("unseal", "Ativar desbloqueio automático" if seal_migration else "Desbloquear cofre")
+                if auto_unseal:
+                    vault.append("<p>Desbloqueio automático ativo. O cofre abre sozinho ao iniciar.</p>")
             if download:
                 route, label = download
                 vault.append(f'<form id="download" method="post" action="{b}/{route}">'
@@ -579,12 +587,12 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                           const code=response.headers?.get("X-Owner-State")||(response.status===403?"REFUSED":"OPERATION_UNCONFIRMED");
                           try {
                             if(Object.hasOwn(known,code)) sessionStorage.setItem(resultKey,JSON.stringify({code,at:Date.now()}));
-                            if(response.ok && code==="UNSEALED_ONLY"){
+                            if(response.ok && ["UNSEALED_ONLY","LOCAL_AUTO_UNSEAL_MIGRATED"].includes(code)){
                               document.getElementById("key").value="";
                               window.location.reload();
                             }
                           } catch {
-                            if(response.ok && code==="UNSEALED_ONLY") out.textContent+=" Atualize o estado para ver a confirmação no painel.";
+                            if(response.ok && ["UNSEALED_ONLY","LOCAL_AUTO_UNSEAL_MIGRATED"].includes(code)) out.textContent+=" Atualize o estado para ver a confirmação no painel.";
                           }
                         }
                       }catch{
@@ -751,8 +759,7 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                         # but do not couple unseal to the separate mTLS namespace owner.
                         self.protected_external_post()
                         self.accept(base, self.headers.get("X-Owner-CSRF", ""))
-                        recovery.unseal_only(raw)
-                        return self.report(200, "UNSEALED_ONLY")
+                        return self.report(200, recovery.unseal_only(raw) or "UNSEALED_ONLY")
                     check(self.headers.get_content_type() == "application/octet-stream")
                     self.accept(base, self.headers.get("X-Owner-CSRF", ""))
                     if path == "/confirm":
