@@ -7,6 +7,7 @@ import path from "node:path";
 import {createCredentialCatalog} from "./credential-catalog.mjs";
 import {buildIssuanceGuidance} from "./issuance-guidance.mjs";
 import {configureExternalProfileAdmin,ownerPrincipal} from "./external-profile-admin.mjs";
+import {consumerAccessRequest,consumerAccessReceipt} from "./consumer-access.mjs";
 import {getIngressBasePath,isIngressPeer,isLoopbackPeer,stripIngressPath} from "./ingress.mjs";
 import {storeOwnerCredential} from "./credential-inventory.mjs";
 import {inventoryDiagnostic,reconcileVaultState} from "./inventory-read.mjs";
@@ -121,6 +122,23 @@ const httpServer=createServer(async(req,res)=>{
     if(!admin)return error(res,503,"OPENBAO_ADMIN_CONFIGURATION_INVALID","A configuração mTLS não ficou disponível.","openbao_configuration");
     return json(res,200,{configured:configured.configured,origin:configured.origin,serverFingerprint:configured.fingerprint});
    });
+  }
+  if(pathname==="/api/v1/consumer-access"){
+   if(req.method!=="POST")return error(res,405,"METHOD_NOT_ALLOWED");
+   body=await readJson(req,16384);
+   const operation=consumerAccessRequest(body,principal);
+   if(!operation)return error(res,400,"CONSUMER_ACCESS_REQUEST_INVALID","Revise os campos do vínculo.");
+   try{
+    if(typeof admin?.consumerAccess!=="function")return error(res,503,"CONSUMER_ACCESS_UNAVAILABLE","O acesso administrativo ao cofre ainda não está disponível.");
+    if(operation.operation!=="access_list"&&!metadataWritesEnabled)return error(res,503,"METADATA_WRITES_DISABLED","As alterações estão pausadas na Central.");
+    if(operation.operation==="access_store"&&!secretWritesEnabled)return error(res,503,"SECRET_WRITES_DISABLED","O cadastro de segredos está pausado na Central.");
+    const run=async()=>{
+     const reply=await admin.consumerAccess(operation);
+     if(reply.status!==200)return error(res,reply.status===409?409:503,"CONSUMER_ACCESS_NOT_CONFIRMED","O cofre não confirmou a operação. Consulte o estado antes de tentar de novo.");
+     return json(res,200,consumerAccessReceipt(operation.operation,reply.data,operation));
+    };
+    return await (operation.operation==="access_list"?run():serialize(run));
+   }finally{if(Object.hasOwn(operation,"value"))operation.value="";}
   }
   if(pathname==="/api/v1/credentials"&&req.method==="GET"){
    const projectId=url.searchParams.get("project")||null;

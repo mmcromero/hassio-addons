@@ -1,3 +1,4 @@
+import {consumerAccessRequest} from "./consumer-access.mjs";
 import {request} from "node:https";
 import {checkServerIdentity} from "node:tls";
 import {lstat, open, readFile} from "node:fs/promises";
@@ -115,7 +116,17 @@ export function configureOwnerInventory({origin,ca,cert,key,fingerprint},{lookup
      ?Error("OPENBAO_SERVER_PIN_MISMATCH"):undefined);
   }
  };
- return {ownerInventory:createOwnerInventory(endpoint,tls,timeoutMs)};
+ return {ownerInventory:createOwnerInventory(endpoint,tls,timeoutMs),consumerAccess:async input=>{
+  const {principal,...payload}=input??{};
+  const expected=consumerAccessRequest(payload,principal);
+  try{
+   if(!expected)return {status:400,error:"CONSUMER_ACCESS_REQUEST_INVALID"};
+   return await send(endpoint,tls,expected,64*1024,INVENTORY_REQUEST_BYTES,timeoutMs);
+  }finally{
+   if(Object.hasOwn(payload,"value"))payload.value="";
+   if(expected&&Object.hasOwn(expected,"value"))expected.value="";
+  }
+ }};
 }
 
 function send(endpoint,tls,operation,limit=8192,requestLimit=4096,timeoutMs=20000){

@@ -19,6 +19,7 @@ from lease_identity import LeaseIdentity
 from service_identity import ServiceIdentity
 from direct_risk_gate import DirectRiskGate
 from owner_pilot_gate import OwnerPilotGate
+from owner_admin_preflight import OwnerAdminPreflight
 import hashlib
 from n8n_lifecycle import SecureN8n
 from direct_delivery import DirectDelivery
@@ -198,7 +199,24 @@ def run(directory, bao_port=8200):
             client, profiles_directory,
             gate=DirectRiskGate(directory.parent, profiles_directory).allowed,
         )
-        profile_admin = ExternalProfileAdmin(profiles, settings["portal_fingerprint"], additional_certificate=directory / "central-client.pem")
+        # The Central uses only the explicit console operations, with the same
+        # owner-panel gates. The Portal transport and its legacy policy do not change.
+        strict_risk = DirectRiskGate(directory.parent, profiles_directory)
+        strict_preflight = OwnerPilotGate(directory.parent, directory)
+
+        def console_gate():
+            strict_preflight.preflight()
+            check(strict_risk.allowed())
+
+        personal = os.environ.get("OPENBAO_KANBAN_PERSONAL_READ") == "true"
+        console_profiles = ExternalProfiles(
+            client, profiles_directory, gate=console_gate,
+            kanban_preflight=OwnerAdminPreflight(directory.parent) if personal else None,
+        )
+        profile_admin = ExternalProfileAdmin(
+            profiles, settings["portal_fingerprint"], additional_certificate=directory / "central-client.pem",
+            console_profiles=console_profiles,
+        )
         print("EXTERNAL_NAMESPACE=" + ("READY" if profiles.ready() else "WAITING_OWNER"), flush=True)
     except FileNotFoundError:
         pass

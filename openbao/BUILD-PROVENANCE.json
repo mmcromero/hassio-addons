@@ -1,13 +1,13 @@
 {
   "source_repository": "mmcromero/portal-governanca",
   "source_branch": "desenvolvimento",
-  "source_commit": "61e786e212a7e7a862bdfcd5e47c5fc998f70b14",
-  "candidate": "0.1.0-test.40",
-  "export_method": "Git Data API; exact source blobs, only openbao directory changed",
+  "source_commit": "968512528158ccca765ce8a474276bbff2f2748f",
+  "candidate": "0.1.0-test.42",
+  "export_method": "Git blob verification",
   "validation": {
     "status": "PENDING_SUPERVISOR_BUILD",
     "architecture": "aarch64",
-    "previous_installed_version": "0.1.0-test.39",
-    "scope": "Owner panel UX; no change to vault storage, access policies, or runtime wiring."
+    "previous_installed_version": "0.1.0-test.40",
+    "runtime": "No runtime changes during catalog staging; owner_vault_only defaults false."
   }
 }

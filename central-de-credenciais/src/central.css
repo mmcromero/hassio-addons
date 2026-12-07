@@ -79,3 +79,14 @@ Salvar ao alcance inclusive com teclado virtual e área segura do Android. */
 .credential-vault-details>summary{cursor:pointer;width:fit-content;min-height:44px;padding-block:.65rem}
 .credential-vault-details>summary:focus-visible{outline:2px solid var(--ds-color-focus,#1d4ed8);outline-offset:3px}
 .credential-vault-details .credential-identity-panel{margin:.25rem 0 0}
+
+.application-access>summary{font-weight:700;cursor:pointer;min-height:44px;padding-block:.55rem}
+.application-access>summary:focus-visible{outline:2px solid var(--ds-color-focus,#1d4ed8);outline-offset:3px}
+.app-access-toolbar,.app-access-row{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+.app-access-row{justify-content:space-between;padding:.6rem .8rem;border:1px solid var(--line);border-radius:.55rem;margin:.4rem 0}
+.app-access-toolbar .btn,.app-access-row .btn{min-height:44px}
+.app-access-form{display:grid;gap:.65rem}
+.application-access dialog{max-width:min(39rem,calc(100% - 2rem));max-height:calc(100% - 2rem);padding:1.15rem;border:1px solid var(--line);border-radius:.85rem}
+.application-access dialog::backdrop{background:#11182785}
+.application-access dialog form{display:grid;gap:.7rem}
+.application-access dialog input,.application-access dialog select{min-width:0;width:100%;min-height:44px}

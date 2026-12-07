@@ -206,6 +206,103 @@ class BindingTest(TestCase):
         with self.assertRaises(ValueError):
             self.consume(self.first)
 
+    def test_central_console_reuses_existing_pair_and_generic_policy(self):
+        # Validate two consumer types on the real policy implementation.
+        # The fixture supplies only cryptographic storage/peer plumbing.
+        portal = "1" * 64
+        central = "2" * 64
+        facade = ExternalProfileAdmin(self.profiles, portal, console_profiles=self.profiles)
+
+        def execute(operation, **payload):
+            principal = payload.pop("principal", OWNER)
+            peer = payload.pop("peer", central)
+            return facade.execute(peer, {"operation": operation, "principal": principal, **payload})
+
+        @contextmanager
+        def fixture_identity(client, profile, role, path):
+            self.assertTrue(path.is_file())
+            yield profile.path
+
+        class FixtureStore:
+            def __init__(inner, client, profile):
+                inner.path = profile.path
+            def intake(inner, token, value):
+                self.values[token] = value
+                return {"state":"stored", "version":1}
+
+        def create_distinct(path):
+            if not path.exists():
+                save(path, b"fixture-key-" + path.name.encode())
+            return "public-" + path.name
+
+        with patch.object(facade,"allows",side_effect=lambda pin: pin in (portal,central)), \
+             patch("external_profiles.keypair",side_effect=create_distinct), \
+             patch("external_profiles.identity",side_effect=fixture_identity), \
+             patch("external_profiles.ExternalCredentialStore",side_effect=FixtureStore), \
+             patch("external_profiles.metadata_state",side_effect=lambda _, profile, token: "stored" if token in self.values else "empty"):
+            with self.assertRaises(ValueError):
+                execute("access_list",principal="f"*32)
+            with self.assertRaises(ValueError):
+                execute("access_list",peer=portal)
+            with self.assertRaises(ValueError):
+                execute("list")   # No broader legacy Portal operations for the Central certificate.
+            old = self.profiles.prepare_kanban_inventory_pair(self.params())
+            saved = (self.root / self.first / "contract.json").read_bytes()
+            self.assertEqual(execute("access_prepare_pair",binding=self.params()),old)
+            self.assertEqual((self.root / self.first / "contract.json").read_bytes(),saved)
+            self.assertEqual(execute("access_authorize",profile=self.first)["state"],"active")
+            contract = {"service":"storage","consumer":"reports","credential":"daily",
+                        "label":"Relatórios diários","purpose":"Consulta de relatórios",
+                        "scope":["read"],"audience":"reports","fingerprint":"3"*64,"expires_at":NOW+7200}
+            with self.assertRaises(ValueError):
+                execute("access_prepare",contract={**contract,"fingerprint":central})
+            other = execute("access_prepare",contract=contract)["id"]
+            self.gate_ok = False
+            with self.assertRaises(ValueError):
+                execute("access_store",profile=other,value="fixture-secret-not-in-list")
+            self.gate_ok = True
+            self.assertEqual(execute("access_store",profile=other,value="fixture-secret-not-in-list"),
+                             {"state":"stored","version":1})
+            self.assertEqual(execute("access_authorize",profile=other)["state"],"active")
+            rows = {row["id"]:row for row in execute("access_list")["profiles"]}
+            self.assertEqual(rows[self.first]["audience"],KANBAN_INVENTORY_AUDIENCE)
+            self.assertEqual(rows[other]["audience"],"reports")
+            self.assertEqual(rows[other]["state"],"authorized")
+            self.parent.sealed = True
+            self.assertFalse(execute("access_list")["writable"])
+            with self.assertRaises(ValueError):
+                execute("access_suspend",profile=other)
+            self.parent.sealed = False
+            self.assertTrue(all(set(row)=={"id","label","state","audience","expires_at"} for row in rows.values()))
+            self.assertNotIn("fixture-secret-not-in-list",json.dumps(rows))
+            execute("access_suspend",profile=other)
+            self.assertEqual({x["id"]:x["state"] for x in execute("access_list")["profiles"]}[other],"suspended")
+            self.assertEqual({x["id"]:x["state"] for x in execute("access_list")["profiles"]}[self.first],"authorized")
+
+    def test_owner_vault_only_view_after_central_pairing(self):
+        class Recovery:
+            def state(self):
+                return {"phase":"INITIALIZED_SEALED","initialized":True,"sealed":True}
+        (self.root / "central-client.pem").write_text("fixture")
+        server = make_server(Recovery(), True, peer="127.0.0.1", bind=("127.0.0.1",0),
+                             profile_admin=self.profiles, credential_admin_directory=self.root, vault_only=True)
+        thread = Thread(target=server.serve_forever,daemon=True)
+        thread.start()
+        try:
+            req = Request(f"http://127.0.0.1:{server.server_port}/",headers={
+                "X-Ingress-Path":"/api/hassio_ingress/synthetic", "X-Remote-User-Id":OWNER})
+            with urlopen(req,timeout=5) as res:
+                html = res.read().decode()
+            self.assertIn("Cofre bloqueado",html)
+            self.assertIn('data-action="unseal"',html)
+            self.assertNotIn('aria-label="Seções do cofre"',html)
+            self.assertNotIn('id="central"',html)
+            self.assertNotIn('id="kanban"',html)
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(5)
+
     def test_owner_ingress_with_swap_offers_only_scoped_controls_and_keeps_csrf(self):
         class Recovery:
             def state(self):

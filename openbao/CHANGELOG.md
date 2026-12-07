@@ -1,3 +1,9 @@
+# 0.1.0-test.42
+- Permite à Central listar, preparar, guardar, autorizar e suspender vínculos pelo canal administrativo autenticado, sem editar os perfis existentes. Adiciona modo de painel apenas para o cofre, desligado por padrão até a homologação da Central.
+
+# 0.1.0-test.41
+- Informa o estado do cofre na consulta autenticada do inventário, sem alterar permissões ou a lógica de armazenamento.
+
 # 0.1.0-test.40
 - Reorganiza o painel do cofre em Cofre, Kanban, Central de Credenciais e, quando disponível, Avançado. Tira os rótulos e atalhos de piloto da interface operacional, sem alterar as rotas e políticas existentes.
 - Atualiza o estado e preserva por até dez minutos, na mesma aba, somente o código e o horário da última tentativa de desbloqueio. O arquivo e o conteúdo da resposta não são persistidos.

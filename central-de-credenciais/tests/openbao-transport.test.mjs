@@ -124,3 +124,16 @@ it("mantém o verificador e o bloqueio do cliente legado",async()=>{
  await expect(legacy({operation:"list"})).resolves.toMatchObject({status:403,error:"ADMIN_REAUTH_REQUIRED"});
  await expect(legacy({operation:"list",reauth:"invalid-synthetic-reauth"})).resolves.toMatchObject({status:403,error:"ADMIN_REAUTH_REQUIRED"});
 });
+
+it("transporta ações de acesso explícitas usando o mesmo mTLS fixado, sem rotear operações de inventário",async()=>{
+ const before=requests;
+ reply=(res,body)=>{
+  expect(body).toEqual({operation:"access_suspend",profile:"d".repeat(32),principal});
+  res.end(JSON.stringify({id:"d".repeat(32),state:"suspended"}));
+ };
+ const rejected=await client.consumerAccess({operation:"inventory_list",principal});
+ expect(rejected.status).toBe(400);
+ expect(requests).toBe(before);
+ const result=await client.consumerAccess({operation:"access_suspend",profile:"d".repeat(32),principal});
+ expect(result).toEqual({status:200,data:{id:"d".repeat(32),state:"suspended"}});
+});

@@ -60,3 +60,19 @@ export type OpenBaoConnectionConfiguration={configured:boolean;origin:string;ser
 export function configureOpenBaoConnection(serverCertificate:string):Promise<OpenBaoConnectionConfiguration>{
  return apiRequest("api/v1/openbao/configure",{method:"POST",body:JSON.stringify({serverCertificate})});
 }
+
+export type AppAccess={
+ id:string;label:string;audience:string;expires_at:number|null;
+ state:"empty"|"stored"|"authorized"|"suspended"|"expired"|"unconfirmed"|"unavailable";
+};
+export type AppAccessSlot={profile:string;expires_at:number};
+export type AppAccessCommand=
+ |{operation:"access_list"}
+ |{operation:"access_prepare";contract:{audience:string;consumer:string;credential:string;expires_at:number;fingerprint:string;label:string;purpose:string;scope:string[];service:string}}
+ |{operation:"access_prepare_pair";binding:{fingerprint:string;repository_read:AppAccessSlot;projects:AppAccessSlot}}
+ |{operation:"access_store";profile:string;value:string}
+ |{operation:"access_authorize"|"access_suspend";profile:string};
+export async function appAccessApi(input:AppAccessCommand):Promise<{profiles?:AppAccess[];writable?:boolean;prepared?:boolean;stored?:boolean;changed?:boolean}>{
+ try{return await apiRequest("api/v1/consumer-access",{method:"POST",body:JSON.stringify(input)});}
+ finally{if(input.operation==="access_store")input.value="";}
+}

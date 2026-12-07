@@ -310,7 +310,7 @@ if (window.isSecureContext && location.protocol === "https:" && csrf) {
 
 
 def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0.0.0.0", 8099),
-                intake=None, profile_admin=None, ceremony=None, credential_admin_directory=None):
+                intake=None, profile_admin=None, ceremony=None, credential_admin_directory=None, vault_only=False):
     nonces = {}
     lock = threading.Lock()
     external = profile_admin if profile_admin is not None else intake
@@ -386,6 +386,9 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
             memory_ok = True
             csrf = ""
             principal = self.principal()
+            cofre_only = bool(vault_only and configured and profile_admin is not None
+                              and profile_admin.ready() and credential_admin_directory is not None
+                              and (Path(credential_admin_directory) / "central-client.pem").is_file())
             admin_setup_candidate = ceremony is not None and principal is not None and not ceremony.profiles.ready()
             admin_setup_pending = False
             admin_preflight = None
@@ -468,11 +471,11 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
             owner = profile_admin is not None and profile_admin.owns(principal)
             identity_phase = phase in ("INITIALIZED_SEALED", "INITIALIZED_UNSEALED",
                                        "BOOTSTRAP_PARTIAL", "BOOTSTRAP_COMPLETE", "PILOT_AUTHORIZED")
-            show_central_identity = bool(configured and csrf and owner and identity_phase
+            show_central_identity = bool(not cofre_only and configured and csrf and owner and identity_phase
                                          and credential_admin_directory is not None)
             active = configured and csrf and memory_ok and phase in ("BOOTSTRAP_COMPLETE", "PILOT_AUTHORIZED")
-            show_external = external is not None and active and (profile_admin is None or owner)
-            show_kanban_binding = bool(configured and csrf and owner and
+            show_external = not cofre_only and external is not None and active and (profile_admin is None or owner)
+            show_kanban_binding = bool(not cofre_only and configured and csrf and owner and
                                        phase in ("BOOTSTRAP_COMPLETE", "PILOT_AUTHORIZED") and
                                        getattr(profile_admin, "kanban_preflight", None) is not None)
             if show_external:
@@ -578,11 +581,11 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                       f'<div><p class="eyebrow">ESTADO DO COFRE</p><h2>{label}</h2>'
                       f'<p>{display_message}</p>{checked}</div></div>')
             sections = [("cofre", "Cofre", status + '<p id="last-unseal" class="notice"></p>' + "".join(vault))]
-            if kanban:
+            if kanban and not cofre_only:
                 sections.append(("kanban", "Kanban", "".join(kanban)))
-            if central:
+            if central and not cofre_only:
                 sections.append(("central", "Central de Credenciais", "".join(central)))
-            if advanced:
+            if advanced and not cofre_only:
                 sections.append(("avancado", "Avançado", "".join(advanced)))
             nav = "".join(f'<a href="#{key}">{name}</a>' for key, name, _ in sections)
             panes = "".join(f'<section class="pane" id="{key}" tabindex="-1" aria-label="{name}">{content}</section>'
@@ -592,8 +595,8 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                     f'<title>Cofre · OpenBao</title><style>{OWNER_STYLE}</style></head><body>'
                     '<div class="shell"><header class="mast"><div><p class="eyebrow">FÁBRICA DE IDEIAS</p>'
                     '<h1>Cofre OpenBao</h1><p class="subtitle">Gerencie o cofre e as conexões dos aplicativos.</p></div>'
-                    f'<a class="refresh" id="state-refresh" href="{b}/">Atualizar estado</a></header>'
-                    f'<nav class="nav" aria-label="Seções do cofre">{nav}</nav>'
+                    f'<a class="refresh" id="state-refresh" href="{b}/">Atualizar estado</a></header>' +
+                    (f'<nav class="nav" aria-label="Seções do cofre">{nav}</nav>' if len(sections)>1 else "") +
                     f'<main><p id="result" class="notice" role="status"></p>{panes}</main></div>'
                     f'<script nonce="{nonce}">{script}</script></body></html>').encode()
             self.reply(200, data, "text/html; charset=utf-8", {
@@ -743,7 +746,8 @@ def runtime_panel(maintenance=None):
         except Exception:
             print("EXTERNAL_INTAKE=CONFIGURATION_UNAVAILABLE", flush=True)
     return make_server(recovery, bool(peers), gate=gate, profile_admin=profiles, ceremony=ceremony,
-                       credential_admin_directory=admin)
+                       credential_admin_directory=admin,
+                       vault_only=os.environ.get("OPENBAO_OWNER_VAULT_ONLY") == "true")
 
 
 def main():

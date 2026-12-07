@@ -84,11 +84,12 @@ def namespace_ready(path, key):
 class ExternalProfileAdmin:
     """Owner operations reachable only by a dedicated Portal service identity."""
 
-    def __init__(self, profiles, fingerprint, *, additional_certificate=None):
+    def __init__(self, profiles, fingerprint, *, additional_certificate=None, console_profiles=None):
         require(isinstance(fingerprint, str) and PIN.fullmatch(fingerprint))
         self.profiles = profiles
         self.fingerprint = fingerprint
         self.additional_certificate = Path(additional_certificate) if additional_certificate is not None else None
+        self.console_profiles = console_profiles
         self._inventory_ready_logged = False
 
     def allows(self, fingerprint):
@@ -105,12 +106,19 @@ class ExternalProfileAdmin:
     def execute(self, fingerprint, request):
         require(self.allows(fingerprint) and isinstance(request, dict))
         operation = request.get("operation")
-        if fingerprint != self.fingerprint:
-            require(operation in ("inventory_list", "inventory_register", "inventory_store"))
+        via_central = fingerprint != self.fingerprint
+        if via_central:
+            require(operation in ("inventory_list", "inventory_register", "inventory_store")
+                    or (self.console_profiles is not None and operation in (
+                        "access_list", "access_prepare", "access_prepare_pair",
+                        "access_store", "access_authorize", "access_suspend")))
         principal = request.get("principal")
         require(isinstance(principal, str) and PROFILE.fullmatch(principal) and self.profiles.owns(principal))
         operation = request.get("operation")
         common = {"principal", "operation"}
+        if isinstance(operation, str) and operation.startswith("access_"):
+            require(via_central and self.console_profiles is not None)
+            return self._console(fingerprint, request, operation, common)
         if operation == "inventory_list":
             require(set(request) == common)
             result = self.profiles.inventory.list()
@@ -140,6 +148,37 @@ class ExternalProfileAdmin:
             return self.profiles.submit(request["profile"], request["value"])
         require(operation in ("authorize", "suspend") and set(request) == common | {"profile"})
         return self.profiles.authorization(request["profile"], operation)
+
+
+    def _console(self, fingerprint, request, operation, common):
+        profiles = self.console_profiles
+        if operation == "access_list":
+            require(set(request) == common)
+            return {"profiles": profiles.list(include_audience=True), "writable": profiles.inventory._storage_ready()}
+        require(profiles.inventory._storage_ready())
+        if operation == "access_prepare":
+            require(set(request) == common | {"contract"})
+            contract = request["contract"]
+            require(isinstance(contract, dict) and contract.get("fingerprint") not in (fingerprint, self.fingerprint))
+            receipt = profiles.register(contract)
+        elif operation == "access_prepare_pair":
+            require(set(request) == common | {"binding"})
+            binding = request["binding"]
+            require(isinstance(binding, dict) and binding.get("fingerprint") not in (fingerprint, self.fingerprint))
+            receipt = profiles.prepare_kanban_inventory_pair(binding)
+        elif operation == "access_store":
+            require(set(request) == common | {"profile", "value"})
+            try:
+                stored = profiles.submit(request["profile"], request["value"])
+                require(stored.get("state") == "stored" and stored.get("version") == 1)
+                receipt = {"state": "stored", "version": 1}
+            finally:
+                request["value"] = ""
+        else:
+            require(operation in ("access_authorize", "access_suspend") and set(request) == common | {"profile"})
+            receipt = profiles.authorization(request["profile"], operation.removeprefix("access_"), owner_console=True)
+        print("CENTRAL_ACCESS=" + operation + ":confirmed", flush=True)
+        return receipt
 
 
 class ExternalProfiles:
@@ -341,16 +380,20 @@ class ExternalProfiles:
         with identity(self.client, profile, "intake", path / "intake.pem") as token:
             return metadata_state(self.client, profile, token)
 
-    def list(self, *, kanban_only=False):
+    def list(self, *, kanban_only=False, include_audience=False):
         if not self.ready():
             return []
         rows = []
         with self.locked():
             for pid in self.ids():
                 label = "Perfil em preparação"
+                audience = ""
+                expires_at = None
                 try:
                     path, record = self._load(pid)
                     label = record["label"]
+                    audience = record["audience"]
+                    expires_at = record["expires_at"]
                     if kanban_only and record["audience"] != KANBAN_INVENTORY_AUDIENCE:
                         continue
                     auth = self._authorization(path)
@@ -368,7 +411,10 @@ class ExternalProfiles:
                     if kanban_only:
                         continue
                     state = "unavailable"
-                rows.append({"id": pid, "label": label, "state": state})
+                row = {"id": pid, "label": label, "state": state}
+                if include_audience:
+                    row.update(audience=audience, expires_at=expires_at)
+                rows.append(row)
         return rows
 
     def submit(self, pid, value):
@@ -386,12 +432,16 @@ class ExternalProfiles:
                 require(metadata_state(self.client, profile, token) == "stored")
             return receipt
 
-    def authorization(self, pid, action, *, kanban_owner=False):
+    def authorization(self, pid, action, *, kanban_owner=False, owner_console=False):
         require(action in ("authorize", "suspend") and self.ready())
         with self.locked():
             path, record = self._load(pid)
             require(self._is_prepared(path, record))
             current = self._authorization(path)
+            if owner_console:
+                kanban_owner = record["audience"] == KANBAN_INVENTORY_AUDIENCE
+                if not kanban_owner and action == "suspend":
+                    self.gate()
             if kanban_owner:
                 require(self._inventory_source(path, record) is not None)
             if action == "authorize":

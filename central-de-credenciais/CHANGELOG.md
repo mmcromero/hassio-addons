@@ -1,3 +1,7 @@
+# 0.1.0-dev.31
+
+- Reúne os acessos de aplicativos em uma única seção. Lista, prepara, autoriza e suspende vínculos consoante as permissões já existentes no cofre. Os segredos salvos não são exibidos.
+
 # 0.1.0-dev.30
 
 - Abre o painel do cofre no Home Assistant sem depender de pop-up do iframe do Ingress.

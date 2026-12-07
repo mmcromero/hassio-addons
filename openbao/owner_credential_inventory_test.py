@@ -18,6 +18,10 @@ class FakeBaoClient:
         self.sealed = False
 
     def request(self, path, expected=(200,)):
+        if path == "sys/seal-status":
+            if getattr(self, "unreachable", False):
+                raise OSError("unreachable")
+            return {"initialized": not getattr(self, "not_initialized", False), "sealed": self.sealed}
         assert path == "sys/health"
         if self.sealed:
             raise ValueError("OPENBAO_SEALED")
@@ -120,10 +124,16 @@ def run():
             rows = inventory.list()
             assert rows == {"credentials": [{"id": prepared["id"], "credential": "github-pat-positive",
                              "label": CONTRACT["label"], "state": "stored"}],
-                            "write_enabled": True, "risk_state": "SWAP_DETECTED"}
+                            "write_enabled": True, "risk_state": "SWAP_DETECTED", "vault_state": "unlocked"}
             assert profiles.gate_calls == 0, "owner intake must not invoke the consumer risk gate"
             profiles.parent.sealed = True
-            assert inventory.list()["write_enabled"] is False, "sealed OpenBao must disable intake"
+            locked = inventory.list()
+            assert locked["write_enabled"] is False, "sealed OpenBao must disable intake"
+            assert locked["vault_state"] == "locked"
+            profiles.parent.not_initialized = True
+            assert inventory.list()["vault_state"] == "not_initialized"
+            profiles.parent.unreachable = True
+            assert inventory.list()["vault_state"] == "unknown"
             profiles.parent.sealed = False
             assert "synthetic-secret-value" not in repr(receipt)
             assert "synthetic-secret-value" not in repr(rows)

@@ -57,6 +57,23 @@ class OwnerCredentialInventory:
         except Exception:
             return False
 
+    def _vault_state(self):
+        # Metadata only, returned via the existing authenticated owner inventory.
+        # This state is descriptive and does not grant storage or write access.
+        try:
+            health = self.profiles.parent.request("sys/seal-status", expected=(200,))
+            if isinstance(health, dict):
+                if health.get("initialized") is False:
+                    return "not_initialized"
+                if health.get("initialized") is True:
+                    if health.get("sealed") is True:
+                        return "locked"
+                    if health.get("sealed") is False:
+                        return "unlocked"
+        except Exception:
+            pass
+        return "unknown"
+
     def _storage_ready(self):
         return self.profiles.ready() and self._vault_ready()
 
@@ -152,8 +169,9 @@ class OwnerCredentialInventory:
     def list(self):
         if not self.profiles.ready() or not self.directory.exists():
             return {"credentials": [], "write_enabled": False,
-                    "risk_state": self._risk_state()}
+                    "risk_state": self._risk_state(), "vault_state": self._vault_state()}
         write_enabled = self._vault_ready()
+        vault_state = "unlocked" if write_enabled else self._vault_state()
         risk_state = self._risk_state()
         rows = []
         with self.profiles.locked():
@@ -169,7 +187,7 @@ class OwnerCredentialInventory:
                     state = "unavailable"
                 rows.append({"id": pid, "credential": credential, "label": label, "state": state})
         return {"credentials": rows, "write_enabled": write_enabled,
-                "risk_state": risk_state}
+                "risk_state": risk_state, "vault_state": vault_state}
 
     def store(self, pid, value):
         require(self._storage_ready())
