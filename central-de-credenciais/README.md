@@ -44,7 +44,7 @@ Fonte: https://docs.github.com/pt/authentication/keeping-your-account-and-data-s
 
 O catálogo é a fonte única: registros sem segredo aparecem no cadastro assistido, independentemente do provedor. Os dois pedidos já autorizados são migrados uma vez como metadados (sem segredo nem data de expiração presumida). Novas solicitações não exigem compilação.
 
-O MCP tem somente `credential_prepare` (cria metadados; idempotente, não sobrescreve) e `credential_request_status` (estado local pelo ID de uma solicitação criada pelo MCP). O proprietário revisa e insere o valor na interface HTTPS. Não há rota MCP de emissão, leitura, gravação, rotação ou distribuição de segredos.
+O MCP do túnel ativo permite `credential_prepare`, `credential_request_status`, `credential_edit` e `credential_delete` para solicitações MCP; edição e exclusão ficam limitadas a registros sem segredo. A interface do proprietário também permite excluir cadastros vazios. A exclusão remove o item ativo e preserva um evento de auditoria, sem tocar no OpenBao. Registros com vínculos ao cofre não podem ser excluídos por esta operação. O proprietário revisa e insere o valor na interface HTTPS. Não há rota MCP de emissão, leitura, gravação, rotação ou distribuição de segredos.
 
 ### MCP assistido via OpenAI Secure MCP Tunnel
 

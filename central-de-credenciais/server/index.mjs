@@ -28,7 +28,7 @@ let admin=null;
 try{admin=await configureExternalProfileAdmin(process.env.CENTRAL_OPENBAO_ADMIN_DIRECTORY);}catch{report({stage:"admin_configuration",code:"OPENBAO_ADMIN_CONFIGURATION_INVALID"});}
 const dataDirectory=path.dirname(process.env.CENTRAL_CATALOG_PATH||"/data/central/credential-catalog.json");
 if(metadataWritesEnabled)try{await initializeAssistedRequests(catalog,path.join(dataDirectory,"assisted-initial-v1.done"));}catch{report({stage:"assisted_initial",code:"ASSISTED_INITIAL_FAILED"});}
-const allowedWrites=new Set(["/api/v1/credentials","/api/v1/credentials/status","/api/v1/credentials/store","/api/v1/openbao/identity","/api/v1/openbao/configure"]);
+const allowedWrites=new Set(["/api/v1/credentials","/api/v1/credentials/status","/api/v1/credentials/delete","/api/v1/credentials/store","/api/v1/openbao/identity","/api/v1/openbao/configure"]);
 const headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"};
 function json(res,status,body){res.writeHead(status,{...headers,"Content-Type":"application/json; charset=utf-8"});res.end(JSON.stringify(body));}
 function error(res,status,code,message="Operação não confirmada.",stage){json(res,status,{error:{code,message,...(stage?{stage}:{})}});}
@@ -47,7 +47,9 @@ const tunnelKeyState=process.env.CENTRAL_MCP_TUNNEL_KEY_STATE||"missing";
 const internalToken=randomBytes(32).toString("base64url");
 const metadataDispatch=createMetadataDispatch({
  prepare:input=>serialize(async()=>{if(!metadataWritesEnabled)fail(503,"METADATA_WRITES_DISABLED");return catalog.prepare(input);}),
- status:id=>catalog.requestStatus(id)
+ status:id=>catalog.requestStatus(id),
+ edit:(id,patch)=>serialize(async()=>{if(!metadataWritesEnabled)fail(503,"METADATA_WRITES_DISABLED");return catalog.changeRequest(id,patch);}),
+ remove:id=>serialize(async()=>{if(!metadataWritesEnabled)fail(503,"METADATA_WRITES_DISABLED");return catalog.removeEmpty(id,"mcp-metadata");})
 });
 const metadataInternalServer=createMetadataInternalServer({dispatch:metadataDispatch,token:internalToken});
 await new Promise((resolve,reject)=>{metadataInternalServer.once("error",reject);metadataInternalServer.listen(18100,"127.0.0.1",resolve);});
@@ -180,6 +182,7 @@ const httpServer=createServer(async(req,res)=>{
      const result=await storeOwnerCredential({catalog,externalProfileAdmin:admin,principal,input:body.input,secret:body.secret});return json(res,result.action==="created"?201:200,result);
     }
     if(!metadataWritesEnabled)return error(res,503,"METADATA_WRITES_DISABLED","As alterações no catálogo estão pausadas durante a migração.","metadata_write_gate");
+    if(pathname==="/api/v1/credentials/delete"){if(!body||Object.keys(body).join(",")!=="id")fail(400,"INVALID_CREDENTIAL");return json(res,200,await catalog.removeEmpty(body.id));}
     if(pathname==="/api/v1/credentials/status")return json(res,200,await catalog.setStatus(body?.id,body?.status));
     const result=await metadataOnly(body);return json(res,result.action==="created"?201:200,result);
    });

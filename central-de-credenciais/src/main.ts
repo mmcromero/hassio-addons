@@ -7,7 +7,7 @@ import {createSharedCatalog} from './shared-catalog';
 import {createAppAccessPanel} from './app-access';
 import {OPENBAO_PANEL_PATH,vaultSummary} from "./vault-summary.mjs";
 import {accessNoticeMarkup} from '../server/access-notice.mjs';
-import {getCredentialCatalog,saveCredential,storeCredential,setCredentialStatus as updateCredentialStatusApi,type CredentialCatalog,type CredentialRecord,type CredentialInput,type CredentialStatus,type Project} from './api/client';
+import {getCredentialCatalog,saveCredential,storeCredential,deleteCredential,setCredentialStatus as updateCredentialStatusApi,type CredentialCatalog,type CredentialRecord,type CredentialInput,type CredentialStatus,type Project} from './api/client';
 import {credentialCatalogPage,vaultStateLabel,type CredentialFilter,type CredentialModalMode,type CredentialRowFeedback,type CredentialFieldError} from './credential-catalog';
 import {createOpenBaoClientIdentity,configureOpenBaoConnection,type OpenBaoClientIdentity} from './api/client';
 const main=document.querySelector<HTMLElement>('#app')!;
@@ -379,6 +379,18 @@ async function saveCredentialForm(form: HTMLFormElement) {
   }
 }
 
+async function removeCredentialRecord(id:string){
+  if(credentialsLoading||credentialsSaving)return;
+  const item=credentialsSnapshot?.items.find(x=>x.id===id);
+  if(!item||!window.confirm('Excluir o cadastro sem segredo "'+item.name+'"?'))return;
+  credentialsLoading=true;credentialsError=null;credentialsMessage=null;credentialsRowFeedback=null;render();
+  try{
+    await deleteCredential(id);
+    credentialsMessage='Cadastro excluído.';
+    try{credentialsSnapshot=await getCredentialCatalog(undefined);}catch{credentialsSnapshot=null;credentialsError='Cadastro excluído; atualize o catálogo.';}
+  }catch(error){credentialsError=error instanceof Error?error.message:'Falha ao excluir cadastro.';}
+  finally{credentialsLoading=false;render();if(credentialsMessage)announceLive(credentialsMessage);}
+}
 async function changeCredentialStatus(id: string, status: CredentialStatus) {
   credentialsLoading = true;
   credentialsError = null;
@@ -673,7 +685,8 @@ function render(){
       openModal("edit",item,{kind:"edit",id:item.id});
     });
   });
-  main.querySelectorAll<HTMLButtonElement>('[data-credential-status]').forEach(button => {
+  main.querySelectorAll<HTMLButtonElement>('[data-credential-delete]').forEach(button=>{button.addEventListener('click',()=>{if(button.dataset.credentialDelete)void removeCredentialRecord(button.dataset.credentialDelete);});});
+   main.querySelectorAll<HTMLButtonElement>('[data-credential-status]').forEach(button => {
     button.addEventListener('click', () => {
       const id = button.dataset.credentialId;
       const status = button.dataset.credentialStatus as CredentialStatus | undefined;
@@ -696,7 +709,7 @@ function render(){
  // O gate de escrita de metadados não desabilita Abrir cadastro (a emissão
  // não precisa do cofre); o botão só pausa durante carregamento/salvamento.
  if(credentialsLoading||credentialsSaving){main.querySelectorAll<HTMLButtonElement>('[data-credential-preset]').forEach(b=>b.disabled=true);}
- if(credentialsLoading||credentialsSaving||credentialsSnapshot?.centralMetadataWritesEnabled!==true){main.querySelectorAll<HTMLButtonElement>('[data-credential-new],[data-credential-edit],[data-credential-status],[data-credential-submit="metadata"],[data-credential-submit="secret"]').forEach(b=>b.disabled=true);const note=document.createElement('p');note.setAttribute('role','status');note.textContent='Alterações no catálogo estão pausadas durante a migração. A consulta permanece disponível.';main.prepend(note);}
+ if(credentialsLoading||credentialsSaving||credentialsSnapshot?.centralMetadataWritesEnabled!==true){main.querySelectorAll<HTMLButtonElement>('[data-credential-new],[data-credential-edit],[data-credential-delete],[data-credential-status],[data-credential-submit="metadata"],[data-credential-submit="secret"]').forEach(b=>b.disabled=true);const note=document.createElement('p');note.setAttribute('role','status');note.textContent='Alterações no catálogo estão pausadas durante a migração. A consulta permanece disponível.';main.prepend(note);}
  syncDialog(activeField);
 }
 function refreshWhenIdle(){if(appAccessPanel.querySelector("dialog[open]")||sharedCatalog.querySelector("dialog[open]"))return;if(document.visibilityState==="visible"&&!credentialsFormOpen&&!credentialsLoading&&!credentialsSaving&&!openBaoIdentityLoading&&!openBaoConnectionLoading&&!document.activeElement?.matches("input,textarea,select,button"))void loadCredentials();}

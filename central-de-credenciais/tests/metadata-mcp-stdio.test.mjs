@@ -28,7 +28,7 @@ describe("MCP STDIO da Central",()=>{
   const call=async message=>{child.stdin.write(JSON.stringify(message)+"\n");const next=await iterator.next();if(next.done)throw new Error("STDIO closed");return JSON.parse(next.value);};
   const init=await call({jsonrpc:"2.0",id:1,method:"initialize",params:{protocolVersion:"2025-11-25",capabilities:{},clientInfo:{name:"fixture",version:"1"}}});expect(init.result.serverInfo.name).toBe("central-credential-metadata");
   child.stdin.write(JSON.stringify({jsonrpc:"2.0",method:"notifications/initialized",params:{}})+"\n");
-  const listed=await call({jsonrpc:"2.0",id:2,method:"tools/list"});expect(listed.result.tools.map(tool=>tool.name)).toEqual(["credential_prepare","credential_request_status"]);expect(metadataTools.map(tool=>tool.name)).toEqual(["credential_prepare","credential_request_status"]);
+  const listed=await call({jsonrpc:"2.0",id:2,method:"tools/list"});expect(listed.result.tools.map(tool=>tool.name)).toEqual(["credential_prepare","credential_request_status","credential_edit","credential_delete"]);expect(metadataTools.map(tool=>tool.name)).toEqual(["credential_prepare","credential_request_status","credential_edit","credential_delete"]);
   const prepared=await call({jsonrpc:"2.0",id:3,method:"tools/call",params:{name:"credential_prepare",arguments:{name:"Synthetic tunnel fixture",type:"api_key",provider:"Fixture",purpose:"MCP STDIO test"}}});
   const receipt=JSON.parse(prepared.result.content[0].text);expect(receipt.state).toBe("awaiting_owner");
   const status=await call({jsonrpc:"2.0",id:4,method:"tools/call",params:{name:"credential_request_status",arguments:{id:receipt.id}}});expect(JSON.parse(status.result.content[0].text)).toEqual({id:receipt.id,state:"awaiting_owner"});

@@ -286,7 +286,8 @@ function recordCard(item:CredentialRecord,projectNames:Map<string,string>,option
   '<div class="credential-actions">'+
   primaryAction+
   '<button class="repo-action" type="button" data-credential-edit="'+esc(item.id)+'">Editar metadados</button>'+
-  statusAction+
+  (vaultState==="not_stored"&&!item.vaultItemId&&!item.vaultItemName&&!item.vaultVersion?'<button class="repo-action" type="button" data-credential-delete="'+esc(item.id)+'">Excluir cadastro</button>':'')+
+   statusAction+
   (item.revokeUrl?'<a class="repo-action" href="'+esc(item.revokeUrl)+'" target="_blank" rel="noopener noreferrer">Abrir revogação</a>':'')+
   '</div>'+feedback+'<small class="repo-detail">Atualizada em '+dateLabel(item.updatedAt)+' · Ação de situação altera somente o catálogo; não revoga o token no provedor.</small></article>';
 }

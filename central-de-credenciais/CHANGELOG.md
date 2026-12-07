@@ -1,3 +1,7 @@
+# 0.1.0-dev.35
+
+- Permite editar e excluir pelo MCP solicitações sem segredo, excluir cadastros vazios pela interface e manter histórico de auditoria. Corrige identificação de credenciais distintas no mesmo serviço.
+
 # 0.1.0-dev.34
 
 - Adiciona a opção de compartilhar uma credencial já cadastrada, sem informar o valor outra vez.

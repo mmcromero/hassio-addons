@@ -15,7 +15,7 @@ describe("OpenAI Secure MCP Tunnel da Central",()=>{
   expect(spawned).toBe(false);
   expect(tunnel.status().tunnelState).toBe("MCP_STDIO_QUALIFICATION_READY");
   expect(tunnel.status().credentialState).toBe("missing");
-  expect(tunnel.status().tools).toEqual(["credential_prepare","credential_request_status"]);
+  expect(tunnel.status().tools).toEqual(["credential_prepare","credential_request_status","credential_edit","credential_delete"]);
  });
  it("exige Tunnel ID e arquivo de credencial antes de ativar",async()=>{
   const noId=createMetadataStdioTunnel({mode:"active",keyState:"ready",keyFile:"/tmp/key"});

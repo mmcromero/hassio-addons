@@ -46,6 +46,9 @@ export function storeCredential(input:CredentialInput,secret:string):Promise<{it
 export function saveCredential(input:CredentialInput):Promise<{item:CredentialRecord;action:"created"|"updated"}>{
  return apiRequest<{item:CredentialRecord;action:"created"|"updated"}>("api/v1/credentials",{method:"POST",body:JSON.stringify(input)});
 }
+export function deleteCredential(id:string):Promise<{id:string;state:"deleted"}>{
+ return apiRequest("api/v1/credentials/delete",{method:"POST",body:JSON.stringify({id})});
+}
 export function setCredentialStatus(id:string,status:CredentialStatus):Promise<{item:CredentialRecord}>{
  return apiRequest<{item:CredentialRecord}>("api/v1/credentials/status",{method:"POST",body:JSON.stringify({id,status})});
 }

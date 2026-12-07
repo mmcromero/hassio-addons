@@ -1,11 +1,10 @@
 {
   "source_repository": "mmcromero/central-de-credenciais",
-  "source_commit": "bcb9da6e210fc8c081d6ad37e0a6ffb70dacc011",
-  "candidate": "0.1.0-dev.34",
+  "source_commit": "b09ce61bd276ab8568cf4d5eb3647c2e9a43a0de",
+  "candidate": "0.1.0-dev.35",
   "validation": {
-    "status": "PENDING_SUPERVISOR_BUILD_AND_PROVISIONING",
-    "previous_installed_version": "0.1.0-dev.33",
-    "local_checks": "source syntax, build or focused integration as applicable"
+    "status": "LOCAL_BUILD_AND_186_CHECKS_PASS_PENDING_ARM64",
+    "previous_installed_version": "0.1.0-dev.34"
   },
-  "scope": "Final shared credential integration, read and write. No credential data is included."
+  "scope": "Somente Central. OpenBao, cofres, segredos, vínculos e demais apps não alterados nesta publicação."
 }
