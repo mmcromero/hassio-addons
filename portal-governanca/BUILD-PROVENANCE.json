@@ -1,13 +1,21 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.127",
+  "addon_version": "0.1.0-dev.130",
   "source_repository": "mmcromero/portal-governanca",
   "source_commit": "3c538505c0c3244e36d4261a2a0373c7be8da45c",
   "source_branch": "desenvolvimento",
   "source_worktree": {
-    "state": "clean",
-    "status_entries": [],
-    "fingerprint_sha256": "fd1cd7be61e6326b9708bd1c630a53d5d2889d904fed481cf5d3ab14e024d0b1"
+    "state": "modified",
+    "status_entries": [
+      "overlay server/tool-registry.mjs",
+      "overlay src/main.ts",
+      "overlay src/tools-view.ts",
+      "overlay tests/kanban-portal-context.test.mjs",
+      "overlay tests/project-context-ui.test.mjs",
+      "overlay config.yaml",
+      "overlay CHANGELOG.md"
+    ],
+    "fingerprint_sha256": "d91597c0159da9efb331f103f16a1559c117a9f81aaf9ea7005f421e577fda85"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -18,16 +26,16 @@
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
   "npm_lockfile_sha256": "f6308c4e3e68b536fba3faa64fde27f3a0aa6cf41c86c28dfcc5f7591b9cd843",
-  "package_manifest_sha256": "9f7f68fd11c55465b524f92c386754236b01b6b4e323074c95c0683f630bfc48",
+  "package_manifest_sha256": "556e2e4ef878078ca64562f1ab218800b7c0a27c1aaa52f819d838a986abdf5b",
   "build_strategy": "Supervisor Docker multi-stage build; npm ci + npm test + npm run build on target architecture",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "6fbbd9697de95d0713f8eec7491330cb8ead00e335f4fec7a346d98f81ab0566"
+      "sha256": "ea49b0347e5bfd572cedc676b3568f8c01525541eff1563bcdeeb58b74947175"
     },
     {
       "path": "config.yaml",
-      "sha256": "c9d27cc39756cd899253eb7f061d034574502ed35e8182a25f1d6e027db74234"
+      "sha256": "d8a535e48cee2fb6ba485242bd95f9e012db599cfbcde4120c9b924d944dd444"
     },
     {
       "path": "config/design-system.lock.json",
@@ -287,7 +295,7 @@
     },
     {
       "path": "server/tool-registry.mjs",
-      "sha256": "c7072c627ffd4e159a130ccc44f85bc812966b91eac3d2f1c16acd8bc773670b"
+      "sha256": "d5f90fe1fa19baf749ad8cf97575761f20389f8f4de6b710c1459cb112a1e87c"
     },
     {
       "path": "src/api/client.ts",
@@ -335,7 +343,7 @@
     },
     {
       "path": "src/main.ts",
-      "sha256": "c5fd2a5b4510528ef91955cee434ede50db572185d045b47bd6c532865b04869"
+      "sha256": "943f0eb5f6382aa2b4453af443df8a2a46a22c7047e4d04125e212774c69d054"
     },
     {
       "path": "src/project-age.ts",
@@ -375,7 +383,7 @@
     },
     {
       "path": "src/tools-view.ts",
-      "sha256": "8bc9fb5e2798ef86bd33f8b331c63042aaf8196de6389c38a9cebac2b448cc32"
+      "sha256": "08a2a3c98319310aee69ae33a2e162ef9a716326e04fe4ebd3eb5bd56345f810"
     },
     {
       "path": "tests/agent-event-automation.test.mjs",
@@ -506,6 +514,10 @@
       "sha256": "81d412c3a3283024c0b36987f150bfbc68be8c22f06877ca0b0dabfd3011e256"
     },
     {
+      "path": "tests/kanban-portal-context.test.mjs",
+      "sha256": "ada8c994bee90b7abaebf3f993bd966686b08061f29359bba5556859ba6de067"
+    },
+    {
       "path": "tests/kanban-qualification.test.mjs",
       "sha256": "5d851b304a5ee8fd10a2a4aec84e68f354cbcd7707d795dfc4d0dda00d64e17d"
     },
@@ -547,7 +559,7 @@
     },
     {
       "path": "tests/project-context-ui.test.mjs",
-      "sha256": "eed5f7fbe1b265b6c95e9497dd0c4e3de1b5b046b9bdd06683d0b99c3b17e8bb"
+      "sha256": "8bcc6dec1fe1fdbf7d3b291ab05447def813384ef50ab6e85cf8d5a34e694e72"
     },
     {
       "path": "tests/project-navigation.test.mjs",
@@ -702,9 +714,14 @@
       "sha256": "5004a1cfd3bad6346e04979f8ffc58cb8e769283dba4705edf32e3438a9e3ae3"
     }
   ],
-  "generated_by": "GitHub Git Data API; deterministic export following scripts/package-addon.mjs file map; npm script not executed",
+  "generated_by": "overlay restrito sobre a distribuição .127",
   "packaging_method": "github_git_data_api",
   "packaging_script_executed": false,
   "validation": "PENDING: package published; Supervisor ARM64 build, full test suite and runtime validation not yet executed.",
-  "fileCount": 170
+  "fileCount": 170,
+  "package_overlay": {
+    "base_catalog": "dc270d8a7c1012357bcefc3677d0ea45b227b710",
+    "integration_commit": "9137117d5de44183ae7abbf2f0eac0d219df355b",
+    "regression_commit": "b3fe9e4df5b1f4d1c13139999e695b709ca3e3b4"
+  }
 }

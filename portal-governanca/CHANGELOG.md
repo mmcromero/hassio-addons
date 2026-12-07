@@ -1,3 +1,8 @@
+## 0.1.0-dev.130 — 07/12/2026
+
+- Atualiza a regressão da aba Kanban para verificar o iframe da Central, preservando as rotas do backend legado.
+- Mesmo recorte funcional da .129, cujo build foi bloqueado pelo teste antigo.
+
 ## 0.1.0-dev.129 — 07/12/2026
 
 - Homologação do Kanban incorporado: mesma Central independente, contexto no seletor do Portal e leitura sem alteração de cartões.

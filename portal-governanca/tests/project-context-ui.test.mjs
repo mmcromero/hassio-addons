@@ -83,10 +83,11 @@ describe("central de projeto e contexto universal",()=>{
   expect(main).toContain("runnerProjectId(p.id)");
   expect(main).toContain("projectIdsMatch(m.projectId, projectId)");
  });
- it("monta o Kanban somente na aba do projeto e mantém a API isolada",()=>{
-  expect(main).toContain("projectSection === 'kanban'");
+ it("monta a Central registrada na aba do projeto sem acionar a UI legada",()=>{
+  expect(main).toContain('view==="projects"&&selected&&projectSection==="kanban"');
   expect(main).toContain("data-project-kanban");
-  expect(main).toContain("mountProjectKanban");
+  expect(main).toContain("mountTools(kanbanRoot,'central-kanban',()=>{},kanbanScope)");
+  expect(main).not.toContain("mountProjectKanban(");
   expect(server).toContain("/api/v1/kanban");
   expect(server).toContain("createProjectKanbanClient");
  });
