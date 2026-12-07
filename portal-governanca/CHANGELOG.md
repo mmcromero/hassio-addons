@@ -1,3 +1,8 @@
+## 0.1.0-dev.129 — 07/12/2026
+
+- Homologação do Kanban incorporado: mesma Central independente, contexto no seletor do Portal e leitura sem alteração de cartões.
+- Pacote derivado da .127 instalada; sem importar alterações paralelas da .128 ou modificar serviços de credenciais.
+
 ## 0.1.0-dev.127 — 04/12/2026
 
 - Instrumenta recusas `STALE_EVENT` com cursor anterior, evento recebido e diferença temporal, sem alterar nem resetar o journal.

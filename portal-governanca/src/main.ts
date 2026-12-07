@@ -60,7 +60,6 @@ import { buildProjectChatUrl } from './project-chat-link';
 import { orderRegisteredRepositories } from './repository-catalog-order';
 import { recordsForArea, recordSourceLabel } from './record-views';
 import { projectResourcesFor } from './data/project-resources';
-import { mountProjectKanban } from './project-kanban';
 import { parsePortalHash, buildPortalHash, projectIdsMatch, runnerProjectId, type PortalView, type ProjectSection } from './project-navigation';
 import { mountTools } from './tools-view';
 import { mountForjaMonitor } from './forja-monitor';
@@ -87,6 +86,7 @@ const initialRoute = parsePortalHash(window.location.hash);
 let view: View = initialRoute.view;
 let selectedToolId:string|null=initialRoute.toolId??null;
 let toolsMount:{id:string|null,dispose:()=>void}|null=null;
+let projectKanbanMount:{key:string,dispose:()=>void}|null=null;
 let forjaMonitorDispose:(()=>void)|null=null;
 let forjaMonitorKey:string|null=null;
 let contextProjectId: string | null = initialRoute.projectId;
@@ -584,7 +584,7 @@ function projectDetail(p: Project) {
     : projectSection === 'resources' ? projectResourcesPanel(p)
     : projectSection === 'development' ? '<section><div class="section-head"><div><h3>Repositórios e desenvolvimento</h3><p>Branches, commits, Issues, Pull Requests, workflows e releases identificados.</p></div></div><div class="repo-list">' + (p.repositories.length ? p.repositories.map(repoMarkup).join('') : '<ds-card><p>Nenhum repositório vinculado a este projeto.</p></ds-card>') + '</div></section>'
     : projectSection === 'executions' ? '<div data-forja-monitor></div>'
-    : projectSection === 'kanban' ? '<div class="project-kanban-host" data-project-kanban></div>'
+    : projectSection === 'kanban' ? '<div class="tools-page project-kanban-host" data-project-kanban></div>'
     : '<section>' + projectTimelineMarkup(p) + '<div class="section-head"><div><h3>Repositórios vinculados</h3><p>' + p.repositories.length + ' repositório(s) identificados.</p></div></div><div class="repo-list">' + p.repositories.map(repoMarkup).join('') + '</div></section>';
   const primaryRepo = p.repositories[0]?.fullName;
   const primaryUrl = primaryRepo ? (repoFor(primaryRepo)?.htmlUrl || 'https://github.com/' + primaryRepo) : null;
@@ -1677,6 +1677,13 @@ function render() {
     '<button class="btn primary" type="button" data-refresh ' + (loading ? 'disabled' : '') + '>' +
     uiIcon('refresh') + (loading ? 'Consultando…' : 'Atualizar GitHub') + '</button></div>';
   const priorMonitor=main.querySelector<HTMLElement>("[data-forja-monitor]");
+  const kanbanScope=view==="projects"&&selected&&projectSection==="kanban"
+    ? {projectId:selected.id,repositories:selected.repositories.map(repo=>repo.fullName)} : null;
+  const kanbanKey=kanbanScope?JSON.stringify(kanbanScope):null;
+  const reuseKanban=Boolean(projectKanbanMount&&projectKanbanMount.key===kanbanKey);
+  if(projectKanbanMount&&projectKanbanMount.key!==kanbanKey){
+    projectKanbanMount.dispose();projectKanbanMount=null;
+  }
   if(view==='tools'){
     if(!toolsMount||toolsMount.id!==selectedToolId){
       toolsMount?.dispose();
@@ -1688,7 +1695,13 @@ function render() {
     }
   }else{
     toolsMount?.dispose();toolsMount=null;
-    main.innerHTML = body();
+    if(!projectKanbanMount){
+      main.innerHTML = body();
+      const kanbanRoot=main.querySelector<HTMLElement>('[data-project-kanban]');
+      if(kanbanRoot&&kanbanKey&&kanbanScope)projectKanbanMount={
+        key:kanbanKey,dispose:mountTools(kanbanRoot,'central-kanban',()=>{},kanbanScope)
+      };
+    }
   }
   const monitorRoot=main.querySelector<HTMLElement>('[data-forja-monitor]');
   const monitorProject=view==='projects'?activeProject()?.id||null:null;
@@ -1698,18 +1711,14 @@ function render() {
     forjaMonitorDispose?.();forjaMonitorDispose=null;forjaMonitorKey=monitorKey;
     if(monitorRoot)forjaMonitorDispose=mountForjaMonitor(monitorRoot,monitorProject);
   }
-  main.querySelectorAll<HTMLElement>('[data-project-chat]').forEach(button =>
+  if (!reuseKanban) main.querySelectorAll<HTMLElement>('[data-project-chat]').forEach(button =>
     button.addEventListener('click', event => {
       event.preventDefault();
       event.stopPropagation();
       startProjectChat(button);
     })
   );
-  if (view === 'projects' && selected && projectSection === 'kanban') {
-    const kanbanRoot = main.querySelector<HTMLElement>('[data-project-kanban]');
-    if (kanbanRoot) mountProjectKanban(kanbanRoot, selected.id);
-  }
-  main.querySelectorAll<HTMLElement>('[data-view]').forEach(button => {
+  if (!reuseKanban) main.querySelectorAll<HTMLElement>('[data-view]').forEach(button => {
     button.addEventListener('click', () => {
       view = button.dataset.view as View;
       selected = view === 'projects' && contextProjectId ? projects().find(p => p.id === contextProjectId) || null : null;
@@ -1727,7 +1736,7 @@ function render() {
   });
   header.querySelector<HTMLElement>('[data-refresh]')?.addEventListener('click', () => void refresh(true));
 
-  main.querySelectorAll<HTMLElement>('[data-project]').forEach(b =>
+  if (!reuseKanban) main.querySelectorAll<HTMLElement>('[data-project]').forEach(b =>
     b.addEventListener('click', () => {
       selected = projects().find(p => p.id === b.dataset.project) || null;
       contextProjectId = selected?.id || null;
@@ -1740,7 +1749,7 @@ function render() {
     })
   );
 
-  main.querySelectorAll<HTMLButtonElement>('[data-project-section]').forEach(b =>
+  if (!reuseKanban) main.querySelectorAll<HTMLButtonElement>('[data-project-section]').forEach(b =>
     b.addEventListener('click', () => {
       const project = activeProject();
       if (!project) return;
@@ -1759,7 +1768,10 @@ function render() {
     const value = (event.currentTarget as HTMLSelectElement).value || null;
     contextProjectId = value;
     selected = value ? projects().find(p => p.id === value) || null : null;
-    if (value && ['overview','projects','register'].includes(view)) { view = 'projects'; projectSection = 'overview'; }
+    if (value && ['overview','projects','register'].includes(view)) {
+      const keepKanban = view === 'projects' && projectSection === 'kanban';
+      view = 'projects'; projectSection = keepKanban ? 'kanban' : 'overview';
+    }
     else if (!value && view === 'projects') projectSection = 'overview';
     syncRoute();
     render();
@@ -1778,7 +1790,7 @@ function render() {
     if (view === 'credentials') void loadCredentials();
   });
 
-  main.querySelector<HTMLElement>('[data-back]')?.addEventListener('click', () => {
+  if (!reuseKanban) main.querySelector<HTMLElement>('[data-back]')?.addEventListener('click', () => {
     selected = null;
     contextProjectId = null;
     projectSection = 'overview';

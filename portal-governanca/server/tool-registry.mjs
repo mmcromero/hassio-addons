@@ -2,6 +2,7 @@ import {getIngressBasePath} from "./ingress.mjs";
 
 // Only declared tools can be resolved. Never store an Ingress URL or credential.
 export const toolRegistry=Object.freeze([
+ Object.freeze({id:"central-kanban",projectId:"fabrica-de-ideias-central-kanban",displayName:"Central Kanban",icon:"columns",integrationVersion:"1.0",transport:"ha-ingress",slug:"45c28620_central_kanban",entrypoint:"/embedded/",healthPath:"/embedded/health",capabilities:Object.freeze(["project-context","kanban"])}),
  Object.freeze({id:"central-de-midias",projectId:"gerenciador-de-midias",displayName:"Central de Mídias",icon:"images",integrationVersion:"1.0",transport:"ha-ingress",slug:"45c28620_umdoislab_media_bridge",entrypoint:"/embedded/",healthPath:"/embedded/health",capabilities:Object.freeze(["libraries","categories","classification","streaming","download","fullscreen"])})
 ]);
 export function lookupTool(id){return toolRegistry.find(tool=>tool.id===id)||null;}

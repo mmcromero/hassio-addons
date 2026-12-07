@@ -1,4 +1,6 @@
 type ToolInfo={id:string;displayName:string;integrationVersion:string;transport:string;independentPath:string;capabilities:string[]};
+type ProjectScope={projectId:string;repositories:string[]};
+type ProjectToolContext={type:"portal-tool-context";contractVersion:"1.0";toolId:"central-kanban";projectId:string;repository:string};
 type Target=ToolInfo&{ingressBase:string;version:string|null};
 const validId=(v:unknown):v is string=>typeof v==="string"&&/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/.test(v);
 export const validIngressBase=(v:unknown):v is string=>typeof v==="string"&&/^\/api\/hassio_ingress\/[A-Za-z0-9._~=-]{1,512}\/$/.test(v)&&!v.endsWith("/./")&&!v.endsWith("/../");
@@ -15,6 +17,20 @@ export function matchesHealth(value:unknown,id:string):boolean{
  const h=value as Record<string,unknown>;
  return h.service===id&&h.contract==="1.0"&&h.mode==="embedded"&&h.ready===true;
 }
+export function kanbanContext(scope:ProjectScope, data:unknown):ProjectToolContext|null{
+ const raw=(data as {contractVersion?:unknown;targets?:unknown})||{};
+ if(raw.contractVersion!=="1.0"||!validId(scope.projectId)||!Array.isArray(raw.targets))return null;
+ const valid=raw.targets.filter(target=>target&&target.projectId===scope.projectId&&typeof target.repository==="string"&&
+  /^mmcromero\/[A-Za-z0-9_.-]{1,100}$/.test(target.repository)&&
+  scope.repositories.some(repo=>repo.toLowerCase()===target.repository.toLowerCase()));
+ if(valid.length!==1)return null;
+ return {type:"portal-tool-context",contractVersion:"1.0",toolId:"central-kanban",projectId:scope.projectId,repository:valid[0].repository};
+}
+export function isKanbanReady(event:Pick<MessageEvent,"source"|"origin"|"data">,frame:Window,origin:string):boolean {
+ if(event.source!==frame||event.origin!==origin||!event.data||typeof event.data!=="object")return false;
+ const {type,toolId,contractVersion}=event.data;
+ return type==="portal-tool-ready"&&toolId==="central-kanban"&&contractVersion==="1.0";
+}
 function node<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string,cls?:string):HTMLElementTagNameMap[K]{
  const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;
 }
@@ -26,7 +42,7 @@ async function readJSON(url:URL|string,signal:AbortSignal):Promise<unknown>{
  if(!response.headers.get("Content-Type")?.includes("application/json"))throw new Error("Resposta incompatível");
  return response.json();
 }
-export function mountTools(root:HTMLElement,id:string|null,navigate:(id:string|null)=>void):()=>void{
+export function mountTools(root:HTMLElement,id:string|null,navigate:(id:string|null)=>void,scope?:ProjectScope):()=>void{
  let stopped=false,run=0,controller:AbortController|null=null,frame:HTMLIFrameElement|null=null,watch:ReturnType<typeof setInterval>|null=null,timeout:ReturnType<typeof setTimeout>|null=null;
  let info:ToolInfo|null=null;
  const heading=node("h2",id?"Central de ferramentas":"Ferramentas");heading.hidden=!!id;
@@ -42,7 +58,7 @@ export function mountTools(root:HTMLElement,id:string|null,navigate:(id:string|n
  function fail(message:string){
   clear();root.classList.remove("tools-page-embedded");heading.hidden=false;controls.hidden=false;status.hidden=false;status.textContent=message;content.replaceChildren();
   controls.replaceChildren(action("Tentar novamente",()=>void start()));
-  if(id){controls.prepend(action("Voltar às ferramentas",()=>navigate(null)));if(info)controls.append(independent(info));}
+  if(id){if(!scope)controls.prepend(action("Voltar às ferramentas",()=>navigate(null)));if(info)controls.append(independent(info));}
  }
  function messageFor(error:unknown){
   const code=(error as {status?:number})?.status;
@@ -82,13 +98,34 @@ export function mountTools(root:HTMLElement,id:string|null,navigate:(id:string|n
    }
    await probe(abort.signal); // Gate: real browser cookie and target authorization, no token handling.
    if(!active())return;
+   let context:ProjectToolContext|null=null;
+   if(selected.id==="central-kanban"){
+    if(!scope){fail("Escolha um projeto no Portal para abrir o Kanban.");return;}
+    const allowed=await readJSON(base+"api/v1/projects",abort.signal);
+    if(!active())return;
+    context=kanbanContext(scope,allowed);
+    if(!context){fail("Este projeto ainda não está habilitado na Central Kanban, ou não tem um repositório confirmado.");return;}
+   }
    status.textContent="Abrindo ferramenta…";
    const embedded=node("iframe",undefined,"tools-frame");frame=embedded;
    embedded.title=selected.displayName;
    embedded.setAttribute("allow","fullscreen");
    embedded.setAttribute("allowfullscreen","");
-   embedded.setAttribute("sandbox","allow-scripts allow-same-origin allow-downloads");
+   const openGitHub = selected.id==="central-kanban" ? " allow-popups allow-popups-to-escape-sandbox" : "";
+   embedded.setAttribute("sandbox","allow-scripts allow-same-origin allow-downloads"+openGitHub);
    embedded.referrerPolicy="no-referrer";
+   const currentFrame=()=>{
+    if(!active()||frame!==embedded)return null;
+    try {
+     const target=embedded.contentWindow;
+     return target?.location.origin===location.origin&&target.location.pathname===base+"embedded/"?target:null;
+    } catch { return null; }
+   };
+   if(context)window.addEventListener("message",event=>{
+    const target=currentFrame();
+    if(target&&isKanbanReady(event,target,location.origin)&&context)target.postMessage(context,location.origin);
+   },{signal:abort.signal});
+
    // Same-origin sandbox is not a security boundary. Target server enforces the embedded allowlist.
    embedded.onload=()=>{
     if(!active()||frame!==embedded)return;
@@ -96,6 +133,7 @@ export function mountTools(root:HTMLElement,id:string|null,navigate:(id:string|n
      const w=embedded.contentWindow,d=embedded.contentDocument;
      if(!w||w.location.origin!==location.origin||w.location.pathname!==base+"embedded/"||d?.body?.dataset.portalEmbedded!=="1")throw new Error("Frame incompatível");
      if(timeout!==null){clearTimeout(timeout);timeout=null;}
+     if(context)w.postMessage(context,location.origin);
      heading.hidden=true;controls.replaceChildren();controls.hidden=true;status.hidden=true;root.classList.add("tools-page-embedded");
      if(watch!==null)clearInterval(watch);
      watch=setInterval(()=>{
