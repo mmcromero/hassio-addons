@@ -83,7 +83,9 @@ const currentGitHub = async()=>sharedAccess
   ? createGitHubClient({token:await sharedAccess.repository(),logImpl:()=>{}})
   : github;
 const sharedCatalog = sharedAccess && options.shared_project_catalog_enabled === true
-  ? createKanbanCatalog({fixed:allowedTargets,read:async()=>createGitHubClient({
+  ? createKanbanCatalog({fixed:allowedTargets,
+    diagnose:(event,codes)=>process.stderr.write('KANBAN_CATALOG='+event+' codes='+codes.join(',')+'\n'),
+    read:async()=>createGitHubClient({
       token:await sharedAccess.repository(),fetchImpl:catalogReadFetch(fetch),logImpl:()=>{}
     }).getRepositoryCatalog()})
   : null;
@@ -316,7 +318,7 @@ if (options.shared_mcp_enabled === true) {
       domain,runWithCredentials:sharedAccess.run,sendJson:json,readJson,
       ...(sharedCatalog&&{catalog:{
         resolve:resolveSharedScope,
-        list:async()=>sharedCatalog.list({refresh:true})
+        list:async()=>sharedCatalog.list()
       }})
     });
     server.on('error', () => process.stderr.write('[central-kanban] shared MCP listener unavailable\n'));
