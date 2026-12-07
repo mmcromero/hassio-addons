@@ -47,7 +47,7 @@ class CentralIdentityTest(unittest.TestCase):
             self.assertIn(central_fingerprint, panel)
             self.assertIn("Etapa 2 de 2", panel)
             self.assertIn("Configurar conexão mTLS", panel)
-            self.assertIn("ainda não foi testada", panel)
+            self.assertIn("Verificar conexão mTLS", panel)
             self.assertIn("Certificado público do servidor OpenBao", panel)
             self.assertNotIn("central-identity-form", panel)
             self.assertNotIn("PRIVATE KEY", panel)

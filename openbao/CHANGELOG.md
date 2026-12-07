@@ -1,3 +1,8 @@
+# 0.1.0-test.40
+- Reorganiza o painel do cofre em Cofre, Kanban, Central de Credenciais e, quando disponível, Avançado. Tira os rótulos e atalhos de piloto da interface operacional, sem alterar as rotas e políticas existentes.
+- Atualiza o estado e preserva por até dez minutos, na mesma aba, somente o código e o horário da última tentativa de desbloqueio. O arquivo e o conteúdo da resposta não são persistidos.
+- Mostra autorizações antes do formulário de configuração do Kanban e recolhe os detalhes dos certificados da Central.
+
 # 0.1.0-test.39
 - Prepara vínculo dos dois PATs já guardados ao consumidor de leitura do Kanban. Modo pessoal opcional e desligado por padrão: swap vira aviso apenas para esse vínculo. Preserva desbloqueio manual, inventário, demais autorizações e piloto #21.
 

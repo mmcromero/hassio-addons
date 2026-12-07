@@ -25,6 +25,9 @@ try:
     match = re.search(r'<script nonce="([^"]+)">(.*?)</script>', page, re.S)
     assert match and ("script-src 'nonce-" + match[1] + "'") in policy
     assert re.search(r'<button id="submit" data-action="unseal" disabled>', page)
+    assert 'id="cofre"' in page and '<h2>Cofre bloqueado</h2>' in page
+    assert 'id="kanban"' not in page and 'piloto #21' not in page.lower()
+    assert 'class="checked-at"' in page
     harness = r"""
 const vm=require("node:vm"), assert=require("node:assert/strict");
 const code=JSON.parse(require("node:fs").readFileSync(0,"utf8"));
@@ -49,6 +52,22 @@ const script=new vm.Script(code);
   if(secure){await button.onclick();assert.equal(requests,1);assert.equal(out.textContent,"ok");}
   else{assert.equal(requests,0);assert.match(out.textContent,/HTTPS/);}
  }
+ const label={textContent:""}, out={textContent:""}, button={disabled:true,dataset:{action:"unseal"}};
+ const key={files:[{size:128}],value:"private.asc"}, saved=new Map();
+ const nodes={result:out,submit:button,key,"last-unseal":label};
+ let refreshes=0;
+ const make=()=>({document:{getElementById:id=>nodes[id]||null},
+  sessionStorage:{getItem:id=>saved.get(id)||null,setItem:(id,v)=>saved.set(id,v)},
+  window:{isSecureContext:true,location:{reload:()=>refreshes++}},location:{protocol:"https:"},
+  fetch:async()=>({ok:true,headers:{get:()=>"UNSEALED_ONLY"},text:async()=>"Desbloqueio confirmado."})});
+ script.runInNewContext(make());
+ await button.onclick();
+ assert.equal(refreshes,1);
+ assert.equal(key.value,"");
+ assert.equal(saved.size,1);
+ assert.deepEqual(Object.keys(JSON.parse([...saved.values()][0])).sort(),["at","code"]);
+ script.runInNewContext(make());
+ assert.match(label.textContent,/Última tentativa de desbloqueio: Desbloqueio confirmado/);
 })().catch(e=>{console.error(e);process.exitCode=1});
 """
     subprocess.run(["node","-e",harness], input=json.dumps(match[2]), text=True, check=True, timeout=15)
@@ -122,14 +141,17 @@ try:
     req = urllib.request.Request(f"http://127.0.0.1:{admin_server.server_port}/", headers=headers)
     with urllib.request.urlopen(req, timeout=5) as response:
         page = response.read().decode()
-    assert "Falta preparar a administração manual de credenciais" in page
-    assert "Preparar administração manual de credenciais" in page
-    assert "Aviso: o monitor detectou uso de swap" in page
+    assert "Para habilitar o cadastro na Central de Credenciais" in page
+    assert "Habilitar cadastro na Central" in page
+    assert "O sistema está usando swap" in page
     assert "Piloto aguarda autorização" not in page
     assert 'data-action="prepare-external-administration"' in page
     assert page.count('data-action="prepare-external-administration"') == 1
     assert page.count('id="submit"') == 1
     assert 'data-action="authorize"' not in page
+    assert '<h2>Cofre desbloqueado</h2>' in page
+    assert 'href="#central"' in page
+    assert 'piloto #21' not in page.lower()
     script_match = re.search(r'<script nonce="([^"]+)">(.*?)</script>', page, re.S)
     assert script_match
     csrf_match = re.search(r'const csrf=(".*?");', script_match[2])

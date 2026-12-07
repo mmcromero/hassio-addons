@@ -262,7 +262,7 @@ class Integration(TestCase):
                 content_type="application/octet-stream"
             )
             self.assertEqual(status, 200, result)
-            self.assertIn("Nenhum bootstrap ou autorização do piloto #21", result)
+            self.assertIn("Desbloqueio confirmado", result)
             self.assertEqual(recovery.unseal_calls, 1)
             self.assertEqual(recovery.bootstrap_calls, 0)
             self.assertEqual(recovery.phase, "INITIALIZED_UNSEALED")

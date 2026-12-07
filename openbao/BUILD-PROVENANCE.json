@@ -1,14 +1,13 @@
 {
   "source_repository": "mmcromero/portal-governanca",
   "source_branch": "desenvolvimento",
-  "source_commit": "b3f2a56674c61bc08de6825575ec35873d262734",
-  "candidate": "0.1.0-test.39",
-  "export_method": "Git Data API; validated exact add-on source blobs; only app directory changed",
+  "source_commit": "cc03414e37264ad21d822eef7847d7f14b6a2432",
+  "candidate": "0.1.0-test.40",
+  "export_method": "Git Data API; exact source blobs, only openbao directory changed",
   "validation": {
     "status": "PENDING_SUPERVISOR_BUILD",
     "architecture": "aarch64",
-    "previous_installed_version": "0.1.0-test.38",
-    "execution_plan": "Plan C authorized; Forja could not download the Alpine package index before tests; HA Factory Runner execution disabled. No GitHub Actions.",
-    "runtime": "Installation and unseal pending. Personal Kanban read is opt-in and not enabled by this package."
+    "previous_installed_version": "0.1.0-test.39",
+    "scope": "Owner panel UX; no change to vault storage, access policies, or runtime wiring."
   }
 }

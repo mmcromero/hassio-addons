@@ -7,6 +7,7 @@ import secrets
 import subprocess
 import threading
 import time
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -31,34 +32,146 @@ MESSAGES = {
     "OPERATION_IN_PROGRESS": "Uma operação do cofre está em andamento. Consulte o estado atualizado após a resposta.",
     "INIT_UNCONFIRMED": "Inicialização não confirmada. Preserve o arquivo e o armazenamento e siga o procedimento de diagnóstico.",
     "INIT_INTERRUPTED": "A resposta de inicialização foi interrompida. Consulte o estado atualizado antes de agir.",
-    "INITIALIZED_SEALED": "Cofre inicializado e selado. Use o arquivo original para desbloquear sem iniciar o piloto #21.",
-    "INITIALIZED_UNSEALED": "Cofre desbloqueado. O bootstrap do piloto #21 não foi iniciado.",
-    "BOOTSTRAP_PARTIAL": "Bootstrap do piloto #21 incompleto. A retomada permanece separada do desbloqueio.",
-    "BOOTSTRAP_COMPLETE": "Configuração inicial concluída. O piloto aguarda autorização.",
-    "PILOT_AUTHORIZED": "Piloto #21 autorizado. Emissão do lease e conexão do Kanban são verificações separadas.",
+    "INITIALIZED_SEALED": "Selecione o arquivo de recuperação original (.asc) e clique em Desbloquear cofre.",
+    "INITIALIZED_UNSEALED": "Nenhuma ação necessária para o cofre.",
+    "BOOTSTRAP_PARTIAL": "O cofre está aberto, mas a configuração de algumas integrações não terminou.",
+    "BOOTSTRAP_COMPLETE": "Nenhuma ação necessária para o cofre.",
+    "PILOT_AUTHORIZED": "Nenhuma ação necessária para o cofre.",
     "RECOVERY_REQUIRED": "Cofre inicializado sem envelope de custódia acessível. Preserve os dados e o arquivo original.",
     "CUSTODY_UNAVAILABLE": "O envelope de custódia não pôde ser validado com este arquivo. Preserve os dados e siga o procedimento de recuperação.",
     "DOWNLOAD_NOT_AVAILABLE": "A geração de arquivo está indisponível neste estado.",
     "DOWNLOAD_NOT_CONFIRMED": "Confirme o arquivo recebido antes de continuar.",
-    "RECOVERY_FILE_INVALID": "Arquivo de recuperação inválido.",
-    "RECOVERY_IDENTITY_MISMATCH": "O arquivo pertence a outra identidade de recuperação.",
+    "RECOVERY_FILE_INVALID": "O arquivo selecionado não é válido. Selecione o arquivo de recuperação original (.asc).",
+    "RECOVERY_IDENTITY_MISMATCH": "Esse arquivo é de outro cofre. Selecione o arquivo original deste cofre.",
     "STORAGE_UNAVAILABLE": "Não foi possível consultar o armazenamento do cofre.",
-    "RAFT_LEADER_UNAVAILABLE": "O cofre está sem líder Raft ativo. Aguarde e consulte o estado.",
-    "UNSEAL_INCOMPLETE": "O desbloqueio não foi concluído. Consulte o estado do cofre.",
+    "RAFT_LEADER_UNAVAILABLE": "O OpenBao ainda não está pronto para responder. Aguarde alguns segundos e atualize o estado.",
+    "UNSEAL_INCOMPLETE": "Não foi possível confirmar o desbloqueio. Atualize o estado antes de tentar novamente.",
     "UNSEAL_NOT_AVAILABLE": "Desbloqueio indisponível neste estado. Preserve o arquivo e consulte a recuperação.",
-    "UNSEALED_ONLY": "Cofre desbloqueado. Nenhum bootstrap ou autorização do piloto #21 foi executado.",
+    "UNSEALED_ONLY": "Desbloqueio confirmado.",
     "BOOTSTRAP_IDENTITY_MISMATCH": "As identidades de serviço divergiram. Preserve os recibos e siga o procedimento de recuperação.",
     "ROOT_RETIRED_WITHOUT_RECEIPT": "O token inicial foi recusado e falta o recibo de configuração. É necessária reconciliação administrativa.",
     "BOOTSTRAP_ROOT_ACTIVE": "A revogação do token inicial está pendente. Consulte o estado e retome a configuração.",
-    "MEMORY_PREFLIGHT_BLOCKED": "O piloto de consumidores #21 continua bloqueado pela política estrita de memória. O cadastro manual owner-only usa preflight proporcional: swap detectado gera aviso, mas não bloqueia se o monitor estiver atualizado.",
-    "APPROVAL_PENDING": "O cofre está desbloqueado. Revise o estado para autorizar o piloto #21.",
-    "OWNER_ADMIN_PENDING": "Configuração inicial concluída. Falta preparar a administração manual de credenciais; isso é independente do piloto #21.",
+    "MEMORY_PREFLIGHT_BLOCKED": "Esta operação está indisponível porque a verificação de memória não passou. Atualize o estado antes de tentar de novo.",
+    "APPROVAL_PENDING": "Configuração inicial concluída. Atualize o estado do cofre.",
+    "OWNER_ADMIN_PENDING": "Para habilitar o cadastro na Central de Credenciais, prepare a administração usando o arquivo de recuperação original.",
     "OWNER_ADMIN_PREFLIGHT_BLOCKED": "A preparação da administração manual está temporariamente indisponível porque não foi possível validar uma amostra recente do monitor de memória.",
-    "OWNER_ADMIN_SWAP_WARNING": "Aviso: o monitor detectou uso de swap. O cadastro manual pelo proprietário pode prosseguir com esse risco registrado; o piloto #21 mantém seu controle de segurança separado.",
+    "OWNER_ADMIN_SWAP_WARNING": "O sistema está usando swap. Isso não impede o cadastro manual pelo proprietário.",
     "OPERATION_UNCONFIRMED": "A operação foi interrompida. Consulte o estado antes de continuar.",
     "EXTERNAL_GENERATION_UNCONFIRMED": "A geração da autoridade externa não foi confirmada. Siga a reconciliação antes de tentar novamente.",
     "EXTERNAL_AUTHORITY_UNCONFIRMED": "A autoridade temporária precisa de reconciliação. O consumo de credenciais permanece desabilitado.",
 }
+
+
+PHASE_VIEW = {
+    "NOT_PREPARED": ("Cofre ainda não configurado", "info"),
+    "DOWNLOAD_PENDING": ("Confirme o arquivo salvo", "info"),
+    "RECOVERY_PREPARED": ("Cofre pronto para inicializar", "info"),
+    "INIT_PREPARED": ("Inicialização pendente", "warning"),
+    "INIT_UNCONFIRMED": ("Inicialização não confirmada", "warning"),
+    "INIT_INTERRUPTED": ("Inicialização interrompida", "warning"),
+    "INITIALIZED_SEALED": ("Cofre bloqueado", "warning"),
+    "OPERATION_IN_PROGRESS": ("Operação em andamento", "info"),
+    "RECOVERY_REQUIRED": ("Cofre precisa de recuperação", "warning"),
+    "INITIALIZED_UNSEALED": ("Cofre desbloqueado", "ready"),
+    "BOOTSTRAP_PARTIAL": ("Cofre desbloqueado", "ready"),
+    "BOOTSTRAP_COMPLETE": ("Cofre desbloqueado", "ready"),
+    "PILOT_AUTHORIZED": ("Cofre desbloqueado", "ready"),
+}
+UNSEAL_RESULTS = {code: MESSAGES[code] for code in (
+    "UNSEALED_ONLY", "RECOVERY_FILE_INVALID", "RECOVERY_IDENTITY_MISMATCH", "CUSTODY_UNAVAILABLE",
+    "STORAGE_UNAVAILABLE", "RAFT_LEADER_UNAVAILABLE", "UNSEAL_INCOMPLETE", "UNSEAL_NOT_AVAILABLE",
+    "RECOVERY_REQUIRED", "INIT_UNCONFIRMED", "OPERATION_UNCONFIRMED",
+)}
+UNSEAL_RESULTS.update({
+    "REFUSED": "Solicitação recusada. Abra o painel pelo Home Assistant com HTTPS e atualize o estado.",
+    "CONNECTION_INTERRUPTED": "Conexão interrompida. Atualize o estado antes de repetir.",
+})
+STATUS_ICON = ('<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+               'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false">'
+               '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>')
+
+OWNER_STYLE = """
+:root{color-scheme:light dark;--bg:#f4f6fa;--surface:#fff;--text:#172338;--muted:#475975;
+--border:#cbd5e1;--accent:#1d4ed8;--button:#1d4ed8;--soft:#eef4ff;--ready:#07634b;--ready-bg:#eaf8f1;
+--warn:#85470e;--warn-bg:#fff4de;--radius:16px;--shadow:0 8px 28px #192a4510}
+@media(prefers-color-scheme:dark){:root{--bg:#111827;--surface:#182338;--text:#edf2fb;--muted:#b7c6dd;
+--border:#4b5c75;--accent:#adc6ff;--button:#2455cb;--soft:#23365a;--ready:#91e6c1;--ready-bg:#143c34;
+--warn:#ffd29a;--warn-bg:#49311c;--shadow:none}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:1rem/1.5 system-ui,sans-serif}
+.shell{max-width:66rem;margin:auto;padding:clamp(1rem,4vw,2.75rem)}
+.mast{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:1rem;margin-bottom:1.25rem}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(1.6rem,4vw,2.15rem);line-height:1.18;letter-spacing:-.035em}
+h2{font-size:1.25rem;line-height:1.28}h3{font-size:1rem;line-height:1.35}
+.eyebrow{font-size:.73rem;font-weight:750;letter-spacing:.1em;color:var(--muted);margin-bottom:.35rem}
+.subtitle{color:var(--muted);margin-top:.4rem}
+a{color:var(--accent);text-underline-offset:.22em}
+a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{
+outline:3px solid var(--accent);outline-offset:3px}
+.refresh,.nav a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;font-weight:650}
+.refresh{border:1px solid var(--border);background:var(--surface);border-radius:10px;padding:.5rem .85rem}
+.nav{position:sticky;top:0;z-index:2;display:flex;gap:.25rem;flex-wrap:wrap;background:var(--surface);
+border:1px solid var(--border);border-radius:12px;padding:.3rem;margin-bottom:1rem}
+.nav a{padding:.45rem .75rem;border-radius:8px;color:var(--muted);font-size:.91rem}
+.nav a:hover,.nav a[aria-current=location],.nav a.active{color:var(--accent);background:var(--soft)}
+.pane{display:none;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+box-shadow:var(--shadow);padding:clamp(.9rem,4vw,1.55rem);overflow-wrap:anywhere;scroll-margin-top:8rem}
+#cofre,.pane:target{display:grid;gap:1rem}
+main:has(.pane:target) #cofre:not(:target){display:none}
+.vault-status{display:flex;align-items:flex-start;gap:.9rem;border-radius:12px;padding:1rem;background:var(--soft)}
+.vault-status p:last-child{margin-top:.4rem}
+.vault-status.ready{background:var(--ready-bg)} .vault-status.ready .status-mark{color:var(--ready)}
+.vault-status.warning{background:var(--warn-bg)} .vault-status.warning .status-mark{color:var(--warn)}
+.status-mark{display:grid;flex:0 0 44px;height:44px;place-items:center;border:1px solid currentColor;border-radius:11px;color:var(--accent)}
+.notice{background:var(--soft);color:var(--text);border-radius:10px;padding:.75rem 1rem}
+.notice:empty{display:none} main>.notice{margin-bottom:1rem}
+.checked{color:var(--muted);font-size:.82rem;margin-top:.6rem}
+.file-step,form,.central-identity{display:grid;gap:.8rem;min-width:0}
+label{display:grid;gap:.35rem;font-weight:600}
+input:not([type=hidden]),textarea{display:block;min-width:0;max-width:100%;width:100%;min-height:44px;
+border-radius:8px;padding:.55rem .65rem;border:1px solid var(--border);background:var(--surface);color:var(--text);font:inherit}
+textarea{resize:vertical} input[type=file]::file-selector-button{margin-right:.55rem}
+button{justify-self:start;min-height:44px;font:inherit;font-weight:650;border:1px solid transparent;border-radius:9px;
+padding:.5rem .9rem;background:var(--button);color:#fff;cursor:pointer}
+button:hover:not(:disabled){filter:brightness(.9)} button:disabled{opacity:.63;cursor:not-allowed}
+details{border:1px solid var(--border);border-radius:11px;padding:0 .85rem}
+details[open]{padding-bottom:.85rem}
+details>*+*{margin-top:.6rem}
+summary{font-weight:650;cursor:pointer;padding:.7rem 0;color:var(--accent);min-height:44px}
+.status-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.7rem;border:1px solid var(--border);
+border-radius:11px;padding:.75rem .9rem}.status-row small{color:var(--muted);display:block}
+.status-row button{background:var(--surface);color:var(--accent);border-color:var(--border)}
+#kanban-inventory-binding h3,#kanban-inventory-binding p,#kanban-inventory-binding button{grid-column:1/-1}
+@media(min-width:42rem){#kanban-inventory-binding{grid-template-columns:repeat(2,minmax(0,1fr))}}
+"""
+
+NAV_SCRIPT = """
+if(typeof window.addEventListener==="function"){
+  const links=[...document.querySelectorAll(".nav a")];
+  const refresh=document.getElementById("state-refresh");
+  const refreshBase=refresh?.getAttribute("href");
+  const sync=()=>{
+    const hash=links.find(link=>link.hash===location.hash)?.hash||"#cofre";
+    for(const link of links){
+      if(link.hash===hash)link.setAttribute("aria-current","location");
+      else link.removeAttribute("aria-current");
+    }
+    if(refreshBase)refresh.setAttribute("href",refreshBase+hash);
+  };
+  refresh?.addEventListener("click",event=>{
+    if(event.button===0&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey){
+      event.preventDefault();
+      const next=new URL(refresh.href);
+      if(next.hash!==location.hash)history.replaceState(null,"",next.href);
+      window.location.reload();
+    }
+  });
+  const checked=document.querySelector(".checked-at");
+  if(checked) checked.textContent=new Intl.DateTimeFormat("pt-BR",{hour:"2-digit",minute:"2-digit",timeZoneName:"short"}).format(new Date(checked.dateTime));
+  window.addEventListener("hashchange",sync);
+  sync();
+}
+"""
 
 
 PROFILE_FORM = '''<form id="external-registration" autocomplete="off">
@@ -76,9 +189,8 @@ PROFILE_FORM = '''<form id="external-registration" autocomplete="off">
 </form>'''
 
 KANBAN_BINDING_FORM = '''<form id="kanban-inventory-binding" autocomplete="off">
-<h2>Preparar vínculo dos dois tokens já cadastrados para leitura da Central Kanban</h2>
-<p>Use os IDs dos registros no cofre e o SHA-256 do certificado público do consumidor.
-Não informe os valores secretos. Preparar não autoriza o consumo.</p>
+<h3>Vincular credenciais já salvas</h3>
+<p>Preencha os dois IDs da Central de Credenciais, as validades e a impressão digital do certificado público do Kanban. Não cole os tokens. A autorização de leitura é uma etapa separada.</p>
 <label>ID do token de leitura de repositórios <input name="repository_read" pattern="[a-f0-9]{32}" required></label>
 <label>Validade do token de leitura de repositórios <input name="repository_expiry" type="datetime-local" required></label>
 <label>ID do token de GitHub Projects <input name="projects" pattern="[a-f0-9]{32}" required></label>
@@ -96,11 +208,14 @@ def render_kanban_bindings(profiles):
         label = html.escape(row["label"])
         label_state = {"stored":"Aguarda autorização", "authorized":"Leitura autorizada",
                        "suspended":"Suspenso", "expired":"Expirado"}[row["state"]]
-        rows.append(f"<p>{label}: {label_state}</p>")
+        rows.append(f'<div class="status-row"><div><strong>{label}</strong><small>{label_state}</small></div>')
         action = {"stored":("authorize","Autorizar leitura"), "authorized":("suspend","Suspender leitura")}.get(row["state"])
         if action:
             value, button = action
             rows.append(f'<button type="button" data-kanban-action="{value}" data-profile="{profile}" disabled>{button}</button>')
+        rows.append("</div>")
+    if len(rows) == 1:
+        rows.append("<p>Nenhuma autorização de leitura disponível. Use o vínculo abaixo para preparar uma.</p>")
     return "".join(rows)
 
 
@@ -313,50 +428,43 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                 phase = "OPERATION_IN_PROGRESS"
             nonce = secrets.token_urlsafe(24)
             b = html.escape(base, quote=True)
-            forms = []
+            vault, kanban, central, advanced = [], [], [], []
             if not configured:
-                forms.append("<p>Aguardando as identidades do serviço.</p>")
-            if not memory_ok:
-                forms.append("<p>" + MESSAGES["MEMORY_PREFLIGHT_BLOCKED"] + "</p>")
+                vault.append("<p>O serviço ainda está sendo configurado. Aguarde e atualize o estado.</p>")
             action = None
             download = None
             if configured:
                 if phase == "NOT_PREPARED":
                     download = ("generate", "Gerar arquivo de recuperação")
                 elif phase == "DOWNLOAD_PENDING":
-                    download = ("regenerate", "Substituir download interrompido")
+                    download = ("regenerate", "Gerar outro arquivo")
                     action = ("confirm", "Confirmar arquivo salvo")
                 elif phase in ("RECOVERY_PREPARED", "INIT_PREPARED") and memory_ok:
                     action = ("activate", "Inicializar cofre")
+                elif phase in ("RECOVERY_PREPARED", "INIT_PREPARED"):
+                    vault.append("<p>" + MESSAGES["MEMORY_PREFLIGHT_BLOCKED"] + "</p>")
                 elif phase == "INITIALIZED_SEALED":
                     action = ("unseal", "Desbloquear cofre")
-                elif phase == "INITIALIZED_UNSEALED":
-                    forms.append("<p>O cofre está desbloqueado. A configuração do piloto #21 permanece separada e não será iniciada automaticamente.</p>")
-                elif phase == "BOOTSTRAP_PARTIAL":
-                    forms.append("<p>O cofre está desbloqueado, mas há uma configuração anterior do piloto #21 incompleta. A retomada permanece separada.</p>")
-                elif (phase == "BOOTSTRAP_COMPLETE" and memory_ok and gate is not None
-                      and not admin_setup_pending):
-                    action = ("authorize", "Autorizar piloto #21")
             if download:
                 route, label = download
-                forms.append(f'<form id="download" method="post" action="{b}/{route}">'
+                vault.append(f'<form id="download" method="post" action="{b}/{route}">'
                              f'<input type="hidden" name="csrf" value="{csrf}">'
                              f'<button disabled>{label}</button></form>')
+            if admin_setup_candidate and phase in ("BOOTSTRAP_COMPLETE", "PILOT_AUTHORIZED"):
+                if admin_preflight_ok:
+                    central.append("<h3>Preparar cadastro de credenciais</h3><p>" + MESSAGES["OWNER_ADMIN_PENDING"] + "</p>")
+                    if admin_preflight.get("state") == "SWAP_DETECTED":
+                        central.append("<p class='notice'>" + MESSAGES["OWNER_ADMIN_SWAP_WARNING"] + "</p>")
+                    action = ("prepare-external-administration", "Habilitar cadastro na Central")
+                else:
+                    central.append("<p>" + MESSAGES["OWNER_ADMIN_PREFLIGHT_BLOCKED"] + "</p>")
             if action:
                 route, label = action
-                forms.append(f'<label for="key">Arquivo de recuperação salvo</label> '
-                             f'<input id="key" type="file" accept=".asc">'
-                             f'<button id="submit" data-action="{route}" disabled>{label}</button>')
-            if admin_setup_pending and phase in ("BOOTSTRAP_COMPLETE", "PILOT_AUTHORIZED"):
-                if admin_preflight_ok:
-                    if admin_preflight.get("state") == "SWAP_DETECTED":
-                        forms.append("<p>" + MESSAGES["OWNER_ADMIN_SWAP_WARNING"] + "</p>")
-                    forms.append('<label for="key">Arquivo original de recuperação</label>'
-                                 '<input id="key" type="file" accept=".asc">'
-                                 '<button id="submit" data-action="prepare-external-administration" disabled>'
-                                 'Preparar administração manual de credenciais</button>')
-                else:
-                    forms.append("<p>" + MESSAGES["OWNER_ADMIN_PREFLIGHT_BLOCKED"] + "</p>")
+                destination = central if route == "prepare-external-administration" else vault
+                destination.append('<div class="file-step">'
+                                   '<label for="key">Arquivo de recuperação (.asc)</label>'
+                                   '<input id="key" type="file" accept=".asc">'
+                                   f'<button id="submit" data-action="{route}" disabled>{label}</button></div>')
             owner = profile_admin is not None and profile_admin.owns(principal)
             identity_phase = phase in ("INITIALIZED_SEALED", "INITIALIZED_UNSEALED",
                                        "BOOTSTRAP_PARTIAL", "BOOTSTRAP_COMPLETE", "PILOT_AUTHORIZED")
@@ -369,37 +477,51 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                                        getattr(profile_admin, "kanban_preflight", None) is not None)
             if show_external:
                 try:
-                    forms.append(render_external(external, base, csrf, administrative=owner))
+                    advanced.append(render_external(external, base, csrf, administrative=owner))
                     if owner:
-                        forms.append(PROFILE_FORM)
+                        advanced.append('<details><summary>Preparar perfil técnico</summary>' + PROFILE_FORM + '</details>')
                         if not show_kanban_binding:
-                            forms.append(KANBAN_BINDING_FORM)
+                            kanban.append('<details><summary>Preparar vínculo de leitura</summary>' + KANBAN_BINDING_FORM + '</details>')
                 except (OSError, ValueError):
-                    forms.append("<p>Credenciais externas indisponíveis. Consulte o estado atualizado.</p>")
+                    advanced.append("<p>Credenciais externas indisponíveis. Atualize o estado antes de tentar novamente.</p>")
+            elif configured and csrf and phase in ("BOOTSTRAP_COMPLETE", "PILOT_AUTHORIZED") and not memory_ok and (owner or profile_admin is None) and external is not None:
+                advanced.append("<p>As credenciais externas estão indisponíveis: a verificação de memória não passou. Isso não bloqueia o cofre.</p>")
             if show_kanban_binding:
                 try:
                     sample = profile_admin.kanban_memory_preflight()
+                    kanban.append(render_kanban_bindings(profile_admin))
                     if sample.get("state") == "SWAP_DETECTED":
-                        forms.append("<p>Swap detectado. No modo pessoal de leitura do Kanban, "
-                                     "isso é um aviso: credenciais em memória ainda podem ir para o disco. "
-                                     "As demais integrações mantêm o controle estrito.</p>")
-                    forms.extend((KANBAN_BINDING_FORM, render_kanban_bindings(profile_admin)))
+                        kanban.append("<details><summary>Ver aviso de memória</summary>"
+                                      "<p>O sistema está usando swap. A leitura do Kanban em modo pessoal continua disponível, "
+                                      "mas credenciais em memória ainda podem ir para o disco.</p></details>")
+                    kanban.append('<details><summary>Preparar vínculo de leitura</summary>' + KANBAN_BINDING_FORM + '</details>')
                 except (OSError, ValueError, Failure):
-                    forms.append("<p>Não foi possível confirmar a memória ou o estado do cofre.</p>")
+                    kanban.append("<p>Não foi possível consultar as autorizações do Kanban. Atualize o estado antes de tentar novamente.</p>")
             if show_central_identity:
                 try:
-                    forms.append(render_central_identity_panel(credential_admin_directory))
+                    central.append(render_central_identity_panel(credential_admin_directory))
                 except (OSError, ValueError):
-                    forms.append("<p>Certificado público do servidor OpenBao indisponível. Consulte o estado atualizado.</p>")
+                    central.append("<p>O certificado público do OpenBao não está disponível. Atualize o estado antes de continuar.</p>")
             elif (configured and csrf and profile_admin is not None and credential_admin_directory is not None
                   and identity_phase):
-                forms.append("<p>O pareamento mTLS está restrito à mesma conta do Home Assistant que preparou a administração do cofre.</p>")
+                central.append("<p>Use a conta do Home Assistant que configurou o cofre para gerenciar esta conexão.</p>")
+            if owner and not kanban:
+                kanban.append("<p>O vínculo do Kanban não está disponível neste estado. Consulte a aba Cofre antes de continuar.</p>")
             script = """
                 const out=document.getElementById("result");
                 const form=document.getElementById("download");
                 const button=document.getElementById("submit");
                 const base=__OWNER_BASE_JSON__;
                 const csrf=__OWNER_CSRF_JSON__;
+                const known=__OWNER_RESULT_MESSAGES__;
+                const resultKey="openbao:ultimo-desbloqueio:v1";
+                try {
+                  const last=JSON.parse(sessionStorage.getItem(resultKey));
+                  if(last && Object.hasOwn(known,last.code) && Date.now()-last.at>=0 && Date.now()-last.at<600000){
+                    const box=document.getElementById("last-unseal");
+                    if(box) box.textContent="Última tentativa de desbloqueio: "+known[last.code];
+                  }
+                } catch {}
                 if(window.isSecureContext && location.protocol==="https:"){
                   if(form) form.querySelector("button").disabled=false;
                   if(button){
@@ -408,19 +530,37 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                       const file=document.getElementById("key").files[0];
                       if(!file || file.size>65536){out.textContent="Selecione o arquivo salvo (até 64 KiB).";return}
                       button.disabled=true;
+                      out.textContent="Processando o arquivo. Aguarde…";
                       if(form) form.querySelector("button").disabled=true;
                       try{
                         const response=await fetch(base+"/"+button.dataset.action,{
                           method:"POST",credentials:"same-origin",body:file,
                           headers:{"Content-Type":"application/octet-stream","X-Owner-CSRF":csrf}});
                         out.textContent=await response.text();
+                        if(button.dataset.action==="unseal"){
+                          const code=response.headers?.get("X-Owner-State")||(response.status===403?"REFUSED":"OPERATION_UNCONFIRMED");
+                          try {
+                            if(Object.hasOwn(known,code)) sessionStorage.setItem(resultKey,JSON.stringify({code,at:Date.now()}));
+                            if(response.ok && code==="UNSEALED_ONLY"){
+                              document.getElementById("key").value="";
+                              window.location.reload();
+                            }
+                          } catch {
+                            if(response.ok && code==="UNSEALED_ONLY") out.textContent+=" Atualize o estado para ver a confirmação no painel.";
+                          }
+                        }
                       }catch{
-                        out.textContent="Conexão interrompida. Consulte o estado atualizado.";
+                        out.textContent="Conexão interrompida. Atualize o estado antes de repetir.";
+                        if(button.dataset.action==="unseal"){
+                          try { sessionStorage.setItem(resultKey,JSON.stringify({code:"CONNECTION_INTERRUPTED",at:Date.now()})); } catch {}
+                        }
                       }
                     };
                   }
                 }else out.textContent="Abra o Home Assistant por HTTPS.";
-            """.replace("__OWNER_BASE_JSON__", json.dumps(base)).replace("__OWNER_CSRF_JSON__", json.dumps(csrf))
+            """.replace("__OWNER_BASE_JSON__", json.dumps(base)).replace("__OWNER_CSRF_JSON__", json.dumps(csrf)).replace(
+                "__OWNER_RESULT_MESSAGES__", json.dumps(UNSEAL_RESULTS))
+            script += NAV_SCRIPT
             if show_external:
                 script += EXTERNAL_SCRIPT
                 if owner:
@@ -429,20 +569,33 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                 script += PROFILE_SCRIPT
             if show_central_identity:
                 script += CENTRAL_IDENTITY_SCRIPT
-            display_message = MESSAGES[phase]
-            if admin_setup_pending and phase in ("BOOTSTRAP_COMPLETE", "PILOT_AUTHORIZED"):
-                display_message = MESSAGES["OWNER_ADMIN_PENDING"] if admin_preflight_ok else MESSAGES["OWNER_ADMIN_PREFLIGHT_BLOCKED"]
-            data = ('<!doctype html><html lang="pt-BR"><meta charset="utf-8">'
+            label, tone = PHASE_VIEW.get(phase, ("Cofre indisponível", "warning"))
+            display_message = MESSAGES.get(phase, MESSAGES["STORAGE_UNAVAILABLE"])
+            now = datetime.now(timezone.utc)
+            checked = (f'<p class="checked">Consultado às <time class="checked-at" datetime="{now.isoformat()}">'
+                       f'{now:%H:%M} UTC</time></p>' if phase != "OPERATION_IN_PROGRESS" else "")
+            status = (f'<div class="vault-status {tone}"><div class="status-mark" aria-hidden="true">{STATUS_ICON}</div>'
+                      f'<div><p class="eyebrow">ESTADO DO COFRE</p><h2>{label}</h2>'
+                      f'<p>{display_message}</p>{checked}</div></div>')
+            sections = [("cofre", "Cofre", status + '<p id="last-unseal" class="notice"></p>' + "".join(vault))]
+            if kanban:
+                sections.append(("kanban", "Kanban", "".join(kanban)))
+            if central:
+                sections.append(("central", "Central de Credenciais", "".join(central)))
+            if advanced:
+                sections.append(("avancado", "Avançado", "".join(advanced)))
+            nav = "".join(f'<a href="#{key}">{name}</a>' for key, name, _ in sections)
+            panes = "".join(f'<section class="pane" id="{key}" tabindex="-1" aria-label="{name}">{content}</section>'
+                            for key, name, content in sections)
+            data = ('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">'
                     '<meta name="viewport" content="width=device-width,initial-scale=1">'
-                    '<title>OpenBao</title><style>body{font:16px system-ui;margin:24px;max-width:700px}'
-                    'button,input{font:inherit;margin:8px;padding:10px}</style>'
-                    '<h1>Ativação do cofre</h1><p>' + display_message + '</p>' + ''.join(forms) +
-                    f'<p id="result" role="status"></p>'
-                    f'<p>Atualizar o estado apenas recarrega esta tela; não remove certificados já cadastrados. '
-                    f'<a href="{b}/">Atualizar estado do cofre</a></p>'
-                    '<p><a target="_top" href="/hassio/ingress/45c28620_kanban_chatgpt_gateway">'
-                    'Conectividade Tailscale no painel MCP Kanban</a></p>'
-                    f'<script nonce="{nonce}">{script}</script></html>').encode()
+                    f'<title>Cofre · OpenBao</title><style>{OWNER_STYLE}</style></head><body>'
+                    '<div class="shell"><header class="mast"><div><p class="eyebrow">FÁBRICA DE IDEIAS</p>'
+                    '<h1>Cofre OpenBao</h1><p class="subtitle">Gerencie o cofre e as conexões dos aplicativos.</p></div>'
+                    f'<a class="refresh" id="state-refresh" href="{b}/">Atualizar estado</a></header>'
+                    f'<nav class="nav" aria-label="Seções do cofre">{nav}</nav>'
+                    f'<main><p id="result" class="notice" role="status"></p>{panes}</main></div>'
+                    f'<script nonce="{nonce}">{script}</script></body></html>').encode()
             self.reply(200, data, "text/html; charset=utf-8", {
                 "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; "
                 f"script-src 'nonce-{nonce}'; connect-src 'self'; form-action 'self'; frame-ancestors 'self'"
@@ -557,7 +710,7 @@ def make_server(recovery, configured, peer="172.30.32.2", gate=None, *, bind=("0
                 status = 503 if code in ("STORAGE_UNAVAILABLE", "RAFT_LEADER_UNAVAILABLE", "MEMORY_PREFLIGHT_BLOCKED") else 409
                 self.report(status, code)
             except (ValueError, KeyError):
-                self.reply(403, b"Solicitacao recusada. Consulte o estado.")
+                self.reply(403, "Solicitação recusada. Abra novamente pelo Home Assistant com HTTPS e atualize o estado antes de tentar de novo.".encode())
             except (OSError, Failure, subprocess.SubprocessError):
                 self.report(503, "OPERATION_UNCONFIRMED")
 

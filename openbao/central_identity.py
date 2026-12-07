@@ -89,29 +89,26 @@ def render_central_identity_panel(directory):
         except (OSError, UnicodeError, ValueError):
             invalid_existing = True
 
-    panel = '<section class="central-identity"><h2>Central de Credenciais — identidade mTLS</h2>'
+    panel = '<section class="central-identity"><h2>Conexão com a Central de Credenciais</h2>'
     panel += (
-        '<p>O cofre pode permanecer selado durante todo o pareamento. '
-        'Não use o botão “Desbloquear cofre” para concluir esta etapa.</p>'
+        '<p>Você pode configurar esta conexão mesmo com o cofre bloqueado. '
+        'O desbloqueio é uma operação separada.</p>'
     )
     if central_fingerprint:
         panel += (
             '<p role="status"><strong>Etapa 1 concluída: Identidade da Central cadastrada e validada.</strong></p>'
-            '<p>Fingerprint SHA-256 da identidade da Central <code>'
-            + central_fingerprint + '</code></p>'
+            
             '<h3>Etapa 2 de 2 — Configurar a Central para confiar no OpenBao</h3>'
             '<p>Copie o certificado público do servidor abaixo. Volte à Central de Credenciais, '
             'cole-o no campo de certificado do servidor OpenBao e clique em “Configurar conexão mTLS”.</p>'
-            '<p>A confiança do certificado da Central está cadastrada. A conexão mTLS entre os dois aplicativos '
-            'ainda não foi testada.</p>'
-            '<label>Fingerprint SHA-256 do servidor OpenBao <code>'
-            + server_fingerprint + '</code></label>'
+            '<p>Este painel confirma o certificado cadastrado. Para conferir a conexão completa, use “Verificar conexão mTLS” na Central de Credenciais.</p>'
             '<textarea id="openbao-server-certificate" readonly rows="7" '
             'aria-label="Certificado público do servidor OpenBao">'
             + html.escape(server_certificate) + '</textarea>'
             '<button id="copy-openbao-server-cert" type="button">Copiar certificado público do OpenBao</button>'
-            '<p>Somente a rota /v1/external-profiles aceitará esta identidade. '
-            'Grants e consumidores continuam exclusivos do Portal.</p>'
+            '<details><summary>Detalhes dos certificados</summary>'
+            '<p>Fingerprint SHA-256 da identidade da Central: <code>' + central_fingerprint + '</code></p>'
+            '<p>Fingerprint SHA-256 do servidor OpenBao: <code>' + server_fingerprint + '</code></p></details>'
         )
     elif invalid_existing:
         panel += (
