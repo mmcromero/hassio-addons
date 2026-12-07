@@ -1,7 +1,7 @@
 {
   "source_repository": "mmcromero/portal-governanca",
   "source_branch": "desenvolvimento",
-  "source_commit": "cc03414e37264ad21d822eef7847d7f14b6a2432",
+  "source_commit": "61e786e212a7e7a862bdfcd5e47c5fc998f70b14",
   "candidate": "0.1.0-test.40",
   "export_method": "Git Data API; exact source blobs, only openbao directory changed",
   "validation": {
