@@ -76,3 +76,16 @@ export async function appAccessApi(input:AppAccessCommand):Promise<{profiles?:Ap
  try{return await apiRequest("api/v1/consumer-access",{method:"POST",body:JSON.stringify(input)});}
  finally{if(input.operation==="access_store")input.value="";}
 }
+
+export type SharedContract={name:string;label:string;provider:string;scope:string[]};
+export type SharedCredential=SharedContract&{version:number|null;apps:Array<{app:string;active:boolean}>};
+export type SharedCommand=
+ |{operation:"shared_list"}
+ |{operation:"shared_register";contract:SharedContract}
+ |{operation:"shared_rotate";name:string;expected:number;value:string}
+ |{operation:"shared_grant";name:string;app:string;fingerprint:string}
+ |{operation:"shared_revoke";name:string;app:string};
+export async function sharedCredentialApi(input:SharedCommand):Promise<{credentials?:SharedCredential[];writable?:boolean;version?:number;prepared?:boolean;changed?:boolean}>{
+ try{return await apiRequest("api/v1/shared-credentials",{method:"POST",body:JSON.stringify(input)});}
+ finally{if(input.operation==="shared_rotate")input.value="";}
+}

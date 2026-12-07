@@ -19,6 +19,7 @@ from external_namespace import NAMESPACE, NamespaceClient
 from namespace_admin import session
 from owner_recovery import private_dir, save, sync_dir
 from owner_credential_inventory import OwnerCredentialInventory
+from shared_credentials import SERVICE as SHARED_SERVICE, SharedCredentials
 
 PROFILE = re.compile(r"[a-f0-9]{32}\Z")
 PIN = re.compile(r"[a-f0-9]{64}\Z")
@@ -111,7 +112,8 @@ class ExternalProfileAdmin:
             require(operation in ("inventory_list", "inventory_register", "inventory_store")
                     or (self.console_profiles is not None and operation in (
                         "access_list", "access_prepare", "access_prepare_pair",
-                        "access_store", "access_authorize", "access_suspend")))
+                        "access_store", "access_authorize", "access_suspend",
+                        "shared_list", "shared_register", "shared_rotate", "shared_grant", "shared_revoke")))
         principal = request.get("principal")
         require(isinstance(principal, str) and PROFILE.fullmatch(principal) and self.profiles.owns(principal))
         operation = request.get("operation")
@@ -119,6 +121,28 @@ class ExternalProfileAdmin:
         if isinstance(operation, str) and operation.startswith("access_"):
             require(via_central and self.console_profiles is not None)
             return self._console(fingerprint, request, operation, common)
+        if isinstance(operation, str) and operation.startswith("shared_"):
+            require(via_central and self.console_profiles is not None)
+            shared = self.console_profiles.shared
+            if operation == "shared_list":
+                require(set(request) == common)
+                return {"credentials": shared.list(), "writable": self.profiles.inventory._storage_ready()}
+            if operation == "shared_revoke":
+                require(set(request) == common | {"name", "app"})
+                return shared.revoke(request["name"], request["app"])
+            require(self.profiles.inventory._storage_ready())
+            if operation == "shared_register":
+                require(set(request) == common | {"contract"})
+                return shared.register(request["contract"])
+            if operation == "shared_grant":
+                require(set(request) == common | {"name", "app", "fingerprint"})
+                require(request["fingerprint"] not in (fingerprint, self.fingerprint))
+                return shared.grant(request["name"], request["app"], request["fingerprint"])
+            require(operation == "shared_rotate" and set(request) == common | {"name", "expected", "value"})
+            try:
+                return shared.rotate(request["name"], request["expected"], request["value"])
+            finally:
+                request["value"] = ""
         if operation == "inventory_list":
             require(set(request) == common)
             result = self.profiles.inventory.list()
@@ -127,7 +151,8 @@ class ExternalProfileAdmin:
                 self._inventory_ready_logged = True
             return result
         if operation == "inventory_register":
-            require(set(request) == common | {"contract"})
+            require(set(request) == common | {"contract"} and isinstance(request["contract"], dict)
+                    and request["contract"].get("service") != SHARED_SERVICE)
             return self.profiles.inventory.register(request["contract"])
         if operation == "inventory_store":
             require(set(request) == common | {"profile", "value"})
@@ -199,6 +224,7 @@ class ExternalProfiles:
         self.key = self.directory / "owner-signing.pem"
         self.receipt = self.directory / "namespace-ready.json"
         self.inventory = OwnerCredentialInventory(self)
+        self.shared = SharedCredentials(self, keypair)
 
     @contextmanager
     def locked(self):
@@ -259,7 +285,7 @@ class ExternalProfiles:
 
     def register(self, record):
         profile = validate(record)
-        require(record["audience"] != KANBAN_INVENTORY_AUDIENCE)
+        require(record["audience"] != KANBAN_INVENTORY_AUDIENCE and record["service"] != SHARED_SERVICE)
         require(record["expires_at"] > self.now() and self.ready())
         self.gate()
         pid = profile_id(profile)
@@ -465,6 +491,8 @@ class ExternalProfiles:
 
     def consume(self, fingerprint, request):
         require(self.ready())
+        if isinstance(request, dict) and set(request) == {"shared_credential", "app"}:
+            return self.shared.consume(fingerprint, request["shared_credential"], request["app"])
         require(isinstance(request, dict) and set(request) == {"profile", "audience"})
         kanban = request["audience"] == KANBAN_INVENTORY_AUDIENCE and self.kanban_preflight is not None
         if not kanban:

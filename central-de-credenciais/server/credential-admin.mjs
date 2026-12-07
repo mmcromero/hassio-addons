@@ -1,3 +1,4 @@
+import {sharedRequest} from "./shared-credentials.mjs";
 import {consumerAccessRequest} from "./consumer-access.mjs";
 import {request} from "node:https";
 import {checkServerIdentity} from "node:tls";
@@ -116,7 +117,17 @@ export function configureOwnerInventory({origin,ca,cert,key,fingerprint},{lookup
      ?Error("OPENBAO_SERVER_PIN_MISMATCH"):undefined);
   }
  };
- return {ownerInventory:createOwnerInventory(endpoint,tls,timeoutMs),consumerAccess:async input=>{
+ return {ownerInventory:createOwnerInventory(endpoint,tls,timeoutMs),sharedCredentials:async input=>{
+  const {principal,...payload}=input??{};
+  const expected=sharedRequest(payload,principal);
+  try{
+   if(!expected)return {status:400,error:"SHARED_REQUEST_INVALID"};
+   return await send(endpoint,tls,expected,144*1024,INVENTORY_REQUEST_BYTES,timeoutMs);
+  }finally{
+   if(Object.hasOwn(payload,"value"))payload.value="";
+   if(expected&&Object.hasOwn(expected,"value"))expected.value="";
+  }
+ },consumerAccess:async input=>{
   const {principal,...payload}=input??{};
   const expected=consumerAccessRequest(payload,principal);
   try{

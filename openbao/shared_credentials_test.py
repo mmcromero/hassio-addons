@@ -1,0 +1,140 @@
+"""Integration through the existing mTLS admin and delivery handlers with real OpenBao."""
+import hashlib
+import http.client
+import json
+import os
+from pathlib import Path
+import secrets
+import socket
+import ssl
+import subprocess
+import tempfile
+from unittest import TestCase, main
+
+from credential_admin import create_server
+from external_integration_test import certificates, fingerprint, served
+from external_intake import public_key
+from external_profiles import ExternalProfiles, ExternalProfileAdmin, keypair
+from namespace_admin import bootstrap
+from owner_ceremony_test import fixture, launch
+from owner_recovery import save
+from runtime import stop
+
+
+class SharedIntegration(TestCase):
+    def test_shared_record_rotation_and_revocation_through_both_mtls_routes(self):
+        with tempfile.TemporaryDirectory(prefix="shared-credential-pilot-") as tmp:
+            root = Path(tmp)
+            with socket.socket() as sock:
+                sock.bind(("127.0.0.1", 0))
+                port = sock.getsockname()[1]
+            cfg, bao, _ = fixture(root / "bao", port)
+            proc = launch(cfg, bao, root / "bao.log")
+            try:
+                init = bao.put("sys/init", None, {"secret_shares": 1, "secret_threshold": 1})
+                bao.put("sys/unseal", None, {"key": init["keys_base64"][0]})
+                directory = root / "profiles"
+                directory.mkdir(mode=0o700)
+                key = directory / "owner-signing.pem"
+                keypair(key)
+                public = public_key(key)
+                owner = "a" * 32
+                prepared = bootstrap(bao, init["root_token"], public)
+                init.clear()
+                save(directory / "namespace-ready.json", json.dumps({
+                    "schema": 1, "namespace": prepared["namespace"], "namespace_id": prepared["namespace_id"],
+                    "owner_public_sha256": hashlib.sha256(public.encode("ascii")).hexdigest(),
+                    "owner_principal": owner
+                }).encode())
+                profiles = ExternalProfiles(bao, directory, gate=lambda: self.assertTrue(profiles.inventory._storage_ready()))
+                certs = root / "certs"
+                certificates(certs)
+                central = certs / "admin.pem"
+                portal = "f"*64
+                api = ExternalProfileAdmin(profiles, portal, additional_certificate=central, console_profiles=profiles)
+
+                def tls():
+                    c = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH, cafile=str(certs / "clients.pem"))
+                    c.load_cert_chain(certs / "server.pem", certs / "server-key.pem")
+                    c.verify_mode = ssl.CERT_REQUIRED
+                    return c
+
+                def post(port, route, cert, payload):
+                    ctx = ssl.create_default_context(cafile=str(certs / "clients.pem"))
+                    ctx.load_cert_chain(certs / (cert+".pem"), certs / (cert+"-key.pem"))
+                    c = http.client.HTTPSConnection("localhost", port, context=ctx, timeout=20)
+                    try:
+                        c.request("POST", route, json.dumps(payload), {"Content-Type": "application/json"})
+                        res = c.getresponse()
+                        return res.status, json.loads(res.read())
+                    finally:
+                        c.close()
+
+                v1, v2, writer = ["synthetic-" + secrets.token_hex(16) for _ in range(3)]
+                with served(create_server(("127.0.0.1", 0), tls(), None, profile_admin=api)) as admin_port, \
+                     served(create_server(("127.0.0.1", 0), tls(), None, external=profiles)) as read_port:
+                    def admin(op, **kw):
+                        principal = kw.pop("principal", owner)
+                        return post(admin_port, "/v1/external-profiles", "admin",
+                                    {"operation": "shared_" + op, "principal": principal, **kw})
+                    def read(cert, name, app):
+                        return post(read_port, "/v1/external-credential", cert, {"shared_credential": name, "app": app})
+
+                    def configure(name, value, roles):
+                        contract = {"name": name, "provider": "github", "scope": roles, "label": name}
+                        self.assertEqual(admin("register", contract=contract)[0],200)
+                        self.assertEqual(admin("rotate", name=name, expected=0, value=value),(200,{"name":name,"version":1}))
+
+                    configure("repo-read",v1,["contents:read"])
+                    configure("repo-write",writer,["contents:write"])
+                    self.assertEqual(admin("list",principal="b"*32)[0],409)
+                    self.assertEqual(read("first","repo-read","app-a")[0],409)
+                    for app,cert in (("app-a","first"),("app-b","second")):
+                        self.assertEqual(admin("grant",name="repo-read",app=app,fingerprint=fingerprint(certs/(cert+".pem")))[0],200)
+                        self.assertEqual(read(cert,"repo-read",app), (200,{"name":"repo-read","version":1,"value":v1}))
+                        self.assertEqual(read(cert,"repo-write",app)[0],409)
+                    self.assertEqual(read("first","repo-read","app-b")[0],409)
+                    self.assertEqual(read("admin","repo-read","app-a")[0],409)
+                    self.assertEqual(admin("rotate",name="repo-read",expected=1,value=v2),(200,{"name":"repo-read","version":2}))
+                    self.assertEqual(admin("rotate",name="repo-read",expected=1,value=v1)[0],409)
+                    for cert,app in (("first","app-a"),("second","app-b")):
+                        self.assertEqual(read(cert,"repo-read",app),(200,{"name":"repo-read","version":2,"value":v2}))
+                    self.assertEqual(admin("revoke",name="repo-read",app="app-a")[0],200)
+                    self.assertEqual(read("first","repo-read","app-a")[0],409)
+                    self.assertEqual(read("second","repo-read","app-b")[1]["version"],2)
+                    # Optional cross-repository check of the actual Node client
+                    # against the same OpenBao and mTLS delivery listener.
+                    sdk = os.environ.get("CENTRAL_SHARED_SDK")
+                    if sdk:
+                        script = """
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {pathToFileURL} from 'node:url';
+const {sdk, dir, port, pin} = JSON.parse(readFileSync(0,'utf8'));
+const {createSharedCredentialReader} = await import(pathToFileURL(sdk).href);
+const file = name => readFileSync(dir+'/'+name);
+const reader = createSharedCredentialReader({origin:'https://localhost:'+port,app:'app-b',
+ ca:file('clients.pem'),cert:file('second.pem'),key:file('second-key.pem'),serverFingerprint:pin});
+const current = await reader.read('repo-read');
+process.stdout.write(JSON.stringify({version:current.version,sha256:createHash('sha256').update(current.value).digest('hex')}));
+"""
+                        run = subprocess.run(["node","--input-type=module","--eval",script], input=json.dumps({
+                            "sdk": str(Path(sdk).resolve(strict=True)), "dir": str(certs), "port": read_port,
+                            "pin": fingerprint(certs / "server.pem"),
+                        }), text=True, capture_output=True, timeout=15, check=True)
+                        self.assertEqual(json.loads(run.stdout), {"version":2, "sha256":hashlib.sha256(v2.encode()).hexdigest()})
+                        print("CENTRAL_SHARED_NODE_CLIENT=PASS")
+                    status, listed = admin("list")
+                    self.assertEqual(status,200)
+                    listing = json.dumps(listed)
+                    self.assertNotIn(v1,listing)
+                    self.assertNotIn(v2,listing)
+                    self.assertNotIn(writer,listing)
+                    self.assertNotIn(fingerprint(certs/"first.pem"),listing)
+                    self.assertEqual(len(listed["credentials"]),2)
+            finally:
+                stop(proc)
+
+
+if __name__ == "__main__":
+    main()

@@ -3,6 +3,7 @@ import '@mmcromero/ds-components/styles.css';
 import '@mmcromero/ds-components';
 import './styles.css';
 import './central.css';
+import {createSharedCatalog} from './shared-catalog';
 import {createAppAccessPanel} from './app-access';
 import {OPENBAO_PANEL_PATH,vaultSummary} from "./vault-summary.mjs";
 import {accessNoticeMarkup} from '../server/access-notice.mjs';
@@ -13,6 +14,7 @@ const main=document.querySelector<HTMLElement>('#app')!;
 const contextProjectId=null;
 let credentialsSnapshot: CredentialCatalog | null = null;
 const appAccessPanel=createAppAccessPanel(()=>credentialsSnapshot?.ownerInventoryItems??[]);
+const sharedCatalog=createSharedCatalog();
 let credentialsLoading = false;
 let credentialsRequestVersion = 0;
 let credentialsError: string | null = null;
@@ -553,7 +555,7 @@ function render(){
   ?(document.activeElement.getAttribute("name")||null):null;
  captureWorkingDraft();
  main.innerHTML=credentialCatalogPage({catalog:credentialsSnapshot,projects:projects(),contextProjectId,filter:credentialsFilter,draft:credentialsWorkingDraft||credentialsDraft,formOpen:credentialsFormOpen,loading:credentialsLoading,error:credentialsError,message:credentialsMessage,saving:credentialsSaving,quickMode:credentialsQuickPreset!==null,modalMode:credentialsModalMode??undefined,rowFeedback:credentialsRowFeedback,formErrors:credentialsFormErrors,validityDays:credentialsValidityDays,daysResult:credentialsDaysResult,secretAttempted:credentialsSecretAttempted,verifyingId:credentialsVerifyingId});
- const page=main.querySelector<HTMLElement>(".credential-page");if(page){const panel=renderVaultSummary(vaultDetailsOpen);const intro=page.querySelector(".intro");if(intro?.nextSibling)page.insertBefore(panel,intro.nextSibling);else page.prepend(panel);panel.after(appAccessPanel);}
+ const page=main.querySelector<HTMLElement>(".credential-page");if(page){const panel=renderVaultSummary(vaultDetailsOpen);const intro=page.querySelector(".intro");if(intro?.nextSibling)page.insertBefore(panel,intro.nextSibling);else page.prepend(panel);panel.after(sharedCatalog,appAccessPanel);}
  const assisted=main.querySelector<HTMLElement>(".credential-presets");if(assisted){
   const diagnostic=document.createElement("details");diagnostic.className="credential-vault-details";
   diagnostic.open=metadataDetailsOpen;
@@ -697,7 +699,7 @@ function render(){
  if(credentialsLoading||credentialsSaving||credentialsSnapshot?.centralMetadataWritesEnabled!==true){main.querySelectorAll<HTMLButtonElement>('[data-credential-new],[data-credential-edit],[data-credential-status],[data-credential-submit="metadata"],[data-credential-submit="secret"]').forEach(b=>b.disabled=true);const note=document.createElement('p');note.setAttribute('role','status');note.textContent='Alterações no catálogo estão pausadas durante a migração. A consulta permanece disponível.';main.prepend(note);}
  syncDialog(activeField);
 }
-function refreshWhenIdle(){if(appAccessPanel.querySelector("dialog[open]"))return;if(document.visibilityState==="visible"&&!credentialsFormOpen&&!credentialsLoading&&!credentialsSaving&&!openBaoIdentityLoading&&!openBaoConnectionLoading&&!document.activeElement?.matches("input,textarea,select,button"))void loadCredentials();}
+function refreshWhenIdle(){if(appAccessPanel.querySelector("dialog[open]")||sharedCatalog.querySelector("dialog[open]"))return;if(document.visibilityState==="visible"&&!credentialsFormOpen&&!credentialsLoading&&!credentialsSaving&&!openBaoIdentityLoading&&!openBaoConnectionLoading&&!document.activeElement?.matches("input,textarea,select,button"))void loadCredentials();}
 if(window.location.protocol==="http:"){
  // Markup is constant and shared with the no-bundle HTML and the 403 page.
  main.innerHTML=accessNoticeMarkup("http","h2");

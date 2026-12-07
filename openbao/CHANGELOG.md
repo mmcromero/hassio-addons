@@ -1,3 +1,6 @@
+# 0.1.0-test.44
+- Implementa registro versionado compartilhado, vínculo por identidade TLS de cada consumidor e rotação com controle de versão. Os contratos atuais permanecem intactos.
+
 # 0.1.0-test.43
 - No modo só cofre, mantém estado e recuperação na tela principal, com preparo e certificados na seção recolhida Configuração do cofre. O modo não reintroduz abas administrativas de consumidores quando falta configurar a Central.
 

@@ -1,12 +1,12 @@
 {
   "source_repository": "mmcromero/portal-governanca",
   "source_branch": "desenvolvimento",
-  "source_commit": "071f0daf076d62915b74cf07c543f7a2049f504d",
-  "candidate": "0.1.0-test.43",
+  "source_commit": "062bc12b1e1411e66af43b4d5b7f3dfa6d74c539",
+  "candidate": "0.1.0-test.44",
   "validation": {
     "status": "PENDING_SUPERVISOR_BUILD",
     "architecture": "aarch64",
-    "previous_installed_version": "0.1.0-test.42"
+    "previous_installed_version": "0.1.0-test.43"
   },
-  "scope": "Final vault product boundary; access policies and credential values unchanged."
+  "scope": "Shared versioned secrets. No migration or modification of existing bindings."
 }

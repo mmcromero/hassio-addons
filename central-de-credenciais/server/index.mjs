@@ -7,6 +7,7 @@ import path from "node:path";
 import {createCredentialCatalog} from "./credential-catalog.mjs";
 import {buildIssuanceGuidance} from "./issuance-guidance.mjs";
 import {configureExternalProfileAdmin,ownerPrincipal} from "./external-profile-admin.mjs";
+import {sharedRequest,sharedReceipt} from "./shared-credentials.mjs";
 import {consumerAccessRequest,consumerAccessReceipt} from "./consumer-access.mjs";
 import {getIngressBasePath,isIngressPeer,isLoopbackPeer,stripIngressPath} from "./ingress.mjs";
 import {storeOwnerCredential} from "./credential-inventory.mjs";
@@ -122,6 +123,25 @@ const httpServer=createServer(async(req,res)=>{
     if(!admin)return error(res,503,"OPENBAO_ADMIN_CONFIGURATION_INVALID","A configuração mTLS não ficou disponível.","openbao_configuration");
     return json(res,200,{configured:configured.configured,origin:configured.origin,serverFingerprint:configured.fingerprint});
    });
+  }
+  if(pathname==="/api/v1/shared-credentials"){
+   if(req.method!=="POST")return error(res,405,"METHOD_NOT_ALLOWED");
+   body=await readJson(req,16384);
+   const operation=sharedRequest(body,principal);
+   if(!operation)return error(res,400,"SHARED_REQUEST_INVALID","Confira os campos da credencial compartilhada.");
+   try{
+    if(typeof admin?.sharedCredentials!=="function")return error(res,503,"SHARED_UNAVAILABLE","O cofre não está disponível.");
+    if(!["shared_list","shared_revoke"].includes(operation.operation)&&!metadataWritesEnabled)
+     return error(res,503,"METADATA_WRITES_DISABLED","As alterações estão pausadas.");
+    if(operation.operation==="shared_rotate"&&!secretWritesEnabled)
+     return error(res,503,"SECRET_WRITES_DISABLED","A gravação de segredos está pausada.");
+    const run=async()=>{
+     const reply=await admin.sharedCredentials(operation);
+     if(reply.status!==200)return error(res,reply.status===409?409:503,"SHARED_NOT_CONFIRMED","O cofre não confirmou. Atualize a lista antes de repetir.");
+     return json(res,200,sharedReceipt(operation,reply.data));
+    };
+    return await (operation.operation==="shared_list"?run():serialize(run));
+   }finally{if(Object.hasOwn(operation,"value"))operation.value="";}
   }
   if(pathname==="/api/v1/consumer-access"){
    if(req.method!=="POST")return error(res,405,"METHOD_NOT_ALLOWED");

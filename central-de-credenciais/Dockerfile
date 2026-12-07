@@ -17,6 +17,7 @@ COPY index.html tsconfig.json vite.config.ts vitest.config.ts ./
 COPY src ./src
 COPY server ./server
 COPY tests ./tests
+COPY clients ./clients
 COPY scripts ./scripts
 RUN npm test && npm run build && node --check server/index.mjs && node --check server/metadata-mcp-internal.mjs && node --check server/metadata-mcp-stdio.mjs && node --check server/metadata-stdio-tunnel.mjs
 FROM node:22-alpine@sha256:286344ef340c151df65af44a8c8cf2996c1783073d49b88fabcf90a56ea82023

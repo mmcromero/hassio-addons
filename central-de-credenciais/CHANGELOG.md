@@ -1,3 +1,7 @@
+# 0.1.0-dev.33
+
+- Inclui credenciais compartilhadas por finalidade, rotação em um cadastro e autorização independente por aplicativo. Os vínculos anteriores continuam disponíveis.
+
 # 0.1.0-dev.32
 
 - A Central mostra um único estado do cofre. Diagnóstico técnico da conexão e do cadastro assistido ficam sob demanda; catálogo e acessos continuam na Central.
