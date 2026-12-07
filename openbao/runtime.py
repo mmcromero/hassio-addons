@@ -93,7 +93,7 @@ class Client:
         self.http = urllib.request.build_opener(urllib.request.ProxyHandler({}),
             NoRedirect(), urllib.request.HTTPSHandler(context=ctx))
     def request(self, path, token=None, data=None, method=None, expected=(200,204), raw=False,
-                with_status=False):
+                with_status=False, timeout=15):
         require(not path.startswith("/") and ".." not in path, "API_PATH")
         headers = {}
         if token:
@@ -105,7 +105,7 @@ class Client:
             data = json.dumps(data).encode()
         req = urllib.request.Request(self.base+path, data=data, headers=headers, method=method)
         try:
-            with self.http.open(req, timeout=15) as response:
+            with self.http.open(req, timeout=timeout) as response:
                 status = response.status
                 body = response.read(16*1024*1024)
         except urllib.error.HTTPError as exc:
@@ -151,19 +151,34 @@ def unseal(client, keys, *, migrate=False):
         data = {"key": k}
         if migrate:
             data["migrate"] = True
-        client.put("sys/unseal", None, data)
-    wait_unsealed(client)
-
-
-def wait_unsealed(client):
-    for _ in range(60):
-        status = client.request("sys/seal-status")
-        if status.get("sealed") is False:
+        if not migrate:
+            client.put("sys/unseal", None, data)
+            continue
+        try:
+            client.put("sys/unseal", None, data, timeout=35)
+        except (Failure, OSError) as exc:
+            # A disconnect/error response can arrive after Raft accepted the
+            # migration. Never re-send the share solely because of that.
             try:
+                wait_unsealed(client, seconds=45)
+            except (Failure, OSError):
+                cause = str(exc) if isinstance(exc, Failure) else type(exc).__name__
+                require(re.fullmatch(r"[A-Za-z0-9_]{1,100}", cause) is not None,
+                        "SEAL_MIGRATION_REQUEST_FAILED")
+                raise Failure("SEAL_MIGRATION_" + cause) from None
+    wait_unsealed(client, seconds=60 if migrate else 30)
+
+
+def wait_unsealed(client, *, seconds=30):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        try:
+            status = client.request("sys/seal-status")
+            if status.get("sealed") is False:
                 client.request("sys/health")
                 return
-            except Failure:
-                pass
+        except (Failure, OSError):
+            pass
         time.sleep(0.5)
     raise Failure("UNSEAL_TIMEOUT")
 

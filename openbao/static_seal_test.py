@@ -4,6 +4,7 @@ import hashlib
 import os
 from pathlib import Path
 import socket
+import time
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -39,9 +40,17 @@ class NativeAutoUnseal(unittest.TestCase):
     def test_owner_file_migrates_existing_raft_and_next_start_needs_no_file(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d) / "vault"
-            with socket.socket() as sock:
-                sock.bind(("127.0.0.1", 0))
-                port = sock.getsockname()[1]
+            for _ in range(20):
+                with socket.socket() as sock, socket.socket() as cluster:
+                    sock.bind(("127.0.0.1", 0))
+                    port = sock.getsockname()[1]
+                    try:
+                        cluster.bind(("127.0.0.1", port + 1))
+                    except OSError:
+                        continue
+                    break
+            else:
+                self.fail("no free adjacent loopback ports")
             _, c, recovery = fixture(root, port)
             service = root / "service"
             cfg = configure(service, root / "tls", port)
@@ -88,6 +97,10 @@ class NativeAutoUnseal(unittest.TestCase):
                     recovery.unseal_only(b"not-the-owner-file")
                 self.assertTrue(c.request("sys/seal-status")["sealed"])
                 self.assertEqual(recovery.unseal_only(owner_file), "LOCAL_AUTO_UNSEAL_MIGRATED")
+                for _ in range(40):
+                    if not c.request("sys/seal-status")["migration"]:
+                        break
+                    time.sleep(0.25)
                 self.assertFalse(c.request("sys/seal-status")["migration"])
                 stop(proc)
                 # Rebuild configuration exactly as the app does on another

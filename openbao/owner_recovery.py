@@ -224,7 +224,12 @@ class OwnerRecovery:
                         unseal(self.client, [share], migrate=True)
                     else:
                         unseal(self.client, [share])
-                except (OSError, Failure, ValueError):
+                except (OSError, Failure, ValueError) as exc:
+                    if migrate:
+                        stage = str(exc) if isinstance(exc, Failure) else type(exc).__name__
+                        # Runtime migration errors are sanitized fixed identifiers.
+                        if all(c.isalnum() or c == "_" for c in stage) and len(stage) <= 140:
+                            print("OPENBAO_LOCAL_AUTO_UNSEAL=" + stage, flush=True)
                     try:
                         if self.client.request("sys/seal-status")["sealed"] is False:
                             self.readiness(active=True)

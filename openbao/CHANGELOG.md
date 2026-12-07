@@ -1,3 +1,6 @@
+# 0.1.0-test.51
+- Confirma migração com Raft após resposta lenta e não repete o envio da chave por tentativa.
+
 # 0.1.0-test.50
 - Desbloqueio automático nativo opcional após migração pelo arquivo existente. Sem alterar inventário, tokens ou consumidores.
 
