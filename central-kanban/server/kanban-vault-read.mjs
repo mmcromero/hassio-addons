@@ -83,13 +83,25 @@ export async function createVaultReadKanban({directory,target,
     providers = [pinned.repositoryRead,pinned.projects].map(profile =>
       makeProvider({...transport,...profile,audience:pinned.audience}));
   } catch { throw invalid(); }
+  // OpenBao takes a nonblocking exclusive lock while delivering a credential.
+  // Serialize pairs across requests, but never keep credentials in the queue tail.
+  let deliveryTail = Promise.resolve();
+  const readCredentials = () => {
+    const delivery = deliveryTail.then(async () => {
+      const readToken = await providers[0]();
+      const projectsToken = await providers[1]();
+      return [readToken, projectsToken];
+    });
+    deliveryTail = delivery.then(() => undefined, () => undefined);
+    return delivery;
+  };
   const scopedFetch = onlyGitHubReads(fetchImpl, target.repository);
   return Object.freeze({
     async getBoard({projectId,boardId}) {
       if (projectId !== pinned.projectId || (boardId && boardId !== pinned.boardId)) throw denied();
       let readToken, projectsToken;
       try {
-        [readToken, projectsToken] = await Promise.all(providers.map(get => get()));
+        [readToken, projectsToken] = await readCredentials();
         if (!readToken || !projectsToken) throw unavailable();
       } catch { throw unavailable(); }
       const github = createGitHubClient({token:readToken,fetchImpl:scopedFetch,logImpl:()=>{}});

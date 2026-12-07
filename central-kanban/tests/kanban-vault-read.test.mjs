@@ -7,13 +7,14 @@ const auth = {audience:'central-kanban-fixture',projectId:'fixture',repository:t
   projects:{profile:'b'.repeat(32),scope:['project','repo']}};
 const readResult = structuredClone(auth);
 const connection = nodes => ({nodes,pageInfo:{hasNextPage:false,endCursor:null}});
-const fixture = async ({settings=readResult, refuse=false, linked=true, projectsFailure=null}={}) => {
+const fixture = async ({settings=readResult, refuse=false, linked=true, projectsFailure=null, onRead=async()=>{}}={}) => {
   const reads=[], requests=[];
   const client = await createVaultReadKanban({
     target,load:async()=>({settings}),
     makeProvider:({profile,audience})=>async()=>{
       expect(audience).toBe(auth.audience);
       reads.push(profile);
+      await onRead(profile);
       if(refuse && profile===auth.projects.profile) throw Error('sensitive detail not to surface');
       return profile===auth.projects.profile?'synthetic-project':'synthetic-repo';
     },
@@ -105,4 +106,26 @@ it.each([
   const error=await client.getBoard({projectId:'fixture'}).catch(value=>value);
   expect(error).toMatchObject({code,status});
   expect(error.message).not.toContain('synthetic-project');
+});
+
+it('não disputa o lock de entrega entre os perfis nem entre pedidos simultâneos', async () => {
+  let locked = false;
+  const {client,reads} = await fixture({onRead:async()=>{
+    if (locked) throw Error('fixture: lock ocupado');
+    locked = true;
+    try { await Promise.resolve(); } finally { locked = false; }
+  }});
+  const replies = await Promise.all([client.getBoard({projectId:'fixture'}),client.getBoard({projectId:'fixture'})]);
+  expect(replies.map(r=>r.board.items[0].id)).toEqual(['I_OK','I_OK']);
+  expect(reads).toEqual([auth.repositoryRead.profile,auth.projects.profile,auth.repositoryRead.profile,auth.projects.profile]);
+});
+it('uma falha do cofre não trava o próximo pedido', async () => {
+  let failure = true;
+  const {client} = await fixture({onRead:async()=>{
+    if (failure) { failure = false; throw Error('fixture: primeira entrega indisponível'); }
+  }});
+  const first = client.getBoard({projectId:'fixture'});
+  const second = client.getBoard({projectId:'fixture'});
+  await expect(first).rejects.toMatchObject({code:'KANBAN_VAULT_CREDENTIAL_UNAVAILABLE'});
+  await expect(second).resolves.toMatchObject({board:{items:[{id:'I_OK'}]}});
 });
