@@ -47,3 +47,11 @@ class OwnerAdminPreflight:
             check(incident is not None)
         return {"state": status["state"], "swap_bytes": swap,
                 "bao_swap_bytes": bao_swap, "incident_recorded": incident is not None}
+
+
+    def shared_current_memory(self):
+        """Opt-in for shared credentials; a prior incident remains auditable."""
+        status = self()
+        check(status["state"] == "NO_SWAP_OBSERVED"
+              and status["swap_bytes"] == 0 and status["bao_swap_bytes"] == 0)
+        return status

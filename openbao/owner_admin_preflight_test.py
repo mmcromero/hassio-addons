@@ -41,6 +41,18 @@ class Tests(unittest.TestCase):
         self.assertEqual(result["state"], "SWAP_DETECTED")
         self.assertEqual(result["swap_bytes"], 4096)
 
+    def test_shared_mode_keeps_historical_incident_but_requires_current_zero_swap(self):
+        self.save("memory-incident.json", {"state": "SWAP_DETECTED", "observed_at": 950})
+        self.save("memory-status.json", self.status(incident=True, ever=True))
+        self.assertTrue(self.gate.shared_current_memory()["incident_recorded"])
+        self.save("memory-status.json", self.status("SWAP_DETECTED", swap=4096,
+                                                    incident=True, ever=True))
+        with self.assertRaises(ValueError):
+            self.gate.shared_current_memory()
+        self.save("memory-status.json", self.status(incident=True, ever=True, observed=900))
+        with self.assertRaises(ValueError):
+            self.gate.shared_current_memory()
+
     def test_stale_monitor_is_rejected(self):
         self.save("memory-status.json", self.status(observed=900))
         with self.assertRaises(ValueError):

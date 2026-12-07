@@ -1,3 +1,6 @@
+# 0.1.0-test.49
+- Para credenciais compartilhadas, opção explícita de verificar a memória atual e conservar incidentes antigos no histórico. Swap ativo, medição vencida e erros continuam bloqueando. O modo padrão e os vínculos antigos não mudam.
+
 # 0.1.0-test.48
 - Compartilha uma credencial do inventário sem copiar o valor; o app autorizado lê a mesma versão no cofre.
 

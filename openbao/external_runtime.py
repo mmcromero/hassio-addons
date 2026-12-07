@@ -51,8 +51,11 @@ def run(root, administrative=False):
     def healthy():
         check(risk.allowed())
     personal = not administrative and os.environ.get("OPENBAO_KANBAN_PERSONAL_READ") == "true"
+    shared_memory = (OwnerAdminPreflight(root).shared_current_memory
+                     if not administrative and os.environ.get("OPENBAO_SHARED_CURRENT_MEMORY") == "true" else None)
     profiles = ExternalProfiles(Client(8200, root / "tls"), directory, gate=healthy,
-                                kanban_preflight=OwnerAdminPreflight(root) if personal else None)
+                                kanban_preflight=OwnerAdminPreflight(root) if personal else None,
+                                shared_memory_gate=shared_memory)
     serve = portal_admin_server if administrative else external_server
     with serve(root, profiles) as server:
         print("EXTERNAL_PORTAL_ADMIN=READY" if administrative else "EXTERNAL_DELIVERY=READY", flush=True)

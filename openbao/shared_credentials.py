@@ -48,9 +48,10 @@ class InventoryAliasProfile(SharedProfile):
 
 
 class SharedCredentials:
-    def __init__(self, profiles, keypair):
+    def __init__(self, profiles, keypair, *, memory_gate=None):
         self.profiles = profiles
         self.keypair = keypair
+        self.memory_gate = profiles.gate if memory_gate is None else memory_gate
         self.root = profiles.directory / "shared-catalog"
 
     def _path(self, name):
@@ -154,7 +155,7 @@ class SharedCredentials:
 
     def _register(self, record):
         self.validate(record)
-        self.profiles.gate()
+        self.memory_gate()
         with self.profiles.locked():
             if not self.root.exists():
                 self.root.mkdir(mode=0o700)
@@ -192,7 +193,7 @@ class SharedCredentials:
         return {"name": record["name"], "state": "prepared"}
 
     def rotate(self, name, expected, value):
-        self.profiles.gate()
+        self.memory_gate()
         require(type(expected) is int and 0 <= expected <= 9007199254740990 and isinstance(value, str)
                 and 1 <= len(value.encode()) <= 8192 and all(ord(x) >= 32 and ord(x) != 127 for x in value))
         with self.profiles.locked():
@@ -213,7 +214,7 @@ class SharedCredentials:
         return record
 
     def grant(self, name, app, fingerprint):
-        self.profiles.gate()
+        self.memory_gate()
         require(matches(app, ID) and matches(fingerprint, PIN))
         with self.profiles.locked():
             path, record, profile = self._load(name)
@@ -254,7 +255,7 @@ class SharedCredentials:
         # The peer fingerprint is supplied by the verified TLS session, not JSON.
         require(matches(app, ID) and matches(name, ID) and matches(fingerprint, PIN))
         try:
-            self.profiles.gate()
+            self.memory_gate()
             with self.profiles.locked():
                 path, record, profile = self._load(name)
                 grant = self._read_grant(path, "grant-" + app)

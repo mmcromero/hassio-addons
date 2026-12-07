@@ -209,9 +209,12 @@ def run(directory, bao_port=8200):
             check(strict_risk.allowed())
 
         personal = os.environ.get("OPENBAO_KANBAN_PERSONAL_READ") == "true"
+        shared_memory = (OwnerAdminPreflight(directory.parent).shared_current_memory
+                         if os.environ.get("OPENBAO_SHARED_CURRENT_MEMORY") == "true" else None)
         console_profiles = ExternalProfiles(
             client, profiles_directory, gate=console_gate,
             kanban_preflight=OwnerAdminPreflight(directory.parent) if personal else None,
+            shared_memory_gate=shared_memory,
         )
         profile_admin = ExternalProfileAdmin(
             profiles, settings["portal_fingerprint"], additional_certificate=directory / "central-client.pem",

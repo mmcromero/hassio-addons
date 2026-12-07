@@ -15,7 +15,9 @@ from credential_admin import create_server
 from external_integration_test import certificates, fingerprint, served
 from external_intake import public_key
 from external_profiles import ExternalProfiles, ExternalProfileAdmin, keypair
+from memory_monitor import record
 from namespace_admin import bootstrap
+from owner_admin_preflight import OwnerAdminPreflight
 from owner_ceremony_test import fixture, launch
 from owner_recovery import save
 from runtime import stop
@@ -46,7 +48,20 @@ class SharedIntegration(TestCase):
                     "owner_public_sha256": hashlib.sha256(public.encode("ascii")).hexdigest(),
                     "owner_principal": owner
                 }).encode())
-                profiles = ExternalProfiles(bao, directory, gate=lambda: self.assertTrue(profiles.inventory._storage_ready()))
+                # Reproduce the deployment blocker: a historical incident with
+                # a currently clean sample. The legacy gate stays closed.
+                now = 1_801_000_000
+                def memory(state="NO_SWAP_OBSERVED", swap=0):
+                    record(root, state, {"swap_bytes": swap, "bao_swap_bytes": 0}, now, emit=False)
+
+                def legacy_closed():
+                    raise ValueError("LEGACY_GATE_CLOSED")
+
+                memory("SWAP_DETECTED", 4096)
+                incident = (root / "memory-incident.json").read_bytes()
+                memory()
+                profiles = ExternalProfiles(bao, directory, gate=legacy_closed,
+                    shared_memory_gate=OwnerAdminPreflight(root, clock=lambda: now).shared_current_memory)
                 certs = root / "certs"
                 certificates(certs)
                 central = certs / "admin.pem"
@@ -86,7 +101,22 @@ class SharedIntegration(TestCase):
                         self.assertEqual(admin("rotate", name=name, expected=0, value=value),(200,{"name":name,"version":1}))
 
                     configure("repo-read",v1,["contents:read"])
-                    configure("repo-write",writer,["contents:write"])
+                    contract = {"service":"github", "consumer":"owner-inventory",
+                                "credential":"cred-"+"d"*32, "label":"Existing GitHub writer",
+                                "purpose":"Owner inventory", "scope":["owner-inventory"]}
+                    source = profiles.inventory.register(contract)["id"]
+                    self.assertEqual(profiles.inventory.store(source, writer)["version"], 1)
+                    self.assertEqual(admin("link",source_id=source,name="repo-write",scope=["contents:write"])[0], 200)
+                    self.assertEqual(admin("grant",name="repo-write",app="writer",fingerprint=fingerprint(certs/"second.pem"))[0],200)
+                    self.assertEqual(read("second","repo-write","writer"),(200,{"name":"repo-write","version":1,"value":writer}))
+                    self.assertEqual((root / "memory-incident.json").read_bytes(),incident)
+                    memory("SWAP_DETECTED", 4096)
+                    self.assertEqual(read("second","repo-write","writer")[0],409)
+                    self.assertEqual(admin("rotate",name="repo-write",expected=1,value=v2)[0],409)
+                    incident = (root / "memory-incident.json").read_bytes()
+                    memory()
+                    self.assertEqual(read("second","repo-write","writer")[1]["value"],writer)
+                    self.assertEqual((root / "memory-incident.json").read_bytes(),incident)
                     self.assertEqual(admin("list",principal="b"*32)[0],409)
                     self.assertEqual(read("first","repo-read","app-a")[0],409)
                     for app,cert in (("app-a","first"),("app-b","second")):

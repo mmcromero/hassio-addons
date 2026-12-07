@@ -220,7 +220,7 @@ class ExternalProfiles:
     Externally issued values are never stored in this directory.
     """
 
-    def __init__(self, client, directory, *, gate, now=time.time, kanban_preflight=None):
+    def __init__(self, client, directory, *, gate, now=time.time, kanban_preflight=None, shared_memory_gate=None):
         self.parent = client
         self.client = NamespaceClient(client)
         self.directory = Path(directory)
@@ -231,7 +231,7 @@ class ExternalProfiles:
         self.key = self.directory / "owner-signing.pem"
         self.receipt = self.directory / "namespace-ready.json"
         self.inventory = OwnerCredentialInventory(self)
-        self.shared = SharedCredentials(self, keypair)
+        self.shared = SharedCredentials(self, keypair, memory_gate=shared_memory_gate)
 
     @contextmanager
     def locked(self):
