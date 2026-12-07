@@ -108,7 +108,10 @@ class SameListenerIdentityTest(unittest.TestCase):
                 self.assertEqual(self.request(port,portal,"/v1/external-profiles",inventory)[0],200)
                 self.assertEqual(self.request(port,portal,"/v1/credential-grants",{})[0],200)
                 self.assertEqual(self.request(port,portal,"/v1/credentials",{})[0],200)
-                with self.assertRaises(ssl.SSLError):
+                # Depending on TLS alert/TCP timing, Python can report the
+                # refusal while sending the request as a connection reset.
+                # Any HTTP response still fails these denial assertions.
+                with self.assertRaises((ssl.SSLError, ConnectionResetError)):
                     self.request(port,central,"/v1/external-profiles",inventory)
                 central_trust.write_text("Fixture: invalid public certificate")
                 central_trust.chmod(0o600)
@@ -122,8 +125,12 @@ class SameListenerIdentityTest(unittest.TestCase):
                 self.assertEqual(self.request(port,unknown,"/v1/external-profiles",inventory)[0],403)
                 central_trust.write_text("Fixture: invalid update")
                 self.assertEqual(self.request(port,portal,"/v1/credentials",{})[0],200)
-                with self.assertRaises(ssl.SSLError):
+                # Depending on TLS alert/TCP timing, Python can report the
+                # refusal while sending the request as a connection reset.
+                # Any HTTP response still fails these denial assertions.
+                with self.assertRaises((ssl.SSLError, ConnectionResetError)):
                     self.request(port,central,"/v1/external-profiles",inventory)
+                self.assertEqual(self.request(port,portal,"/v1/credentials",{})[0],200)
             finally:
                 server.shutdown();server.server_close();thread.join(timeout=5)
 

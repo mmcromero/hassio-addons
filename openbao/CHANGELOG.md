@@ -1,5 +1,6 @@
-# 0.1.0-test.45
+# 0.1.0-test.46
 - Em acesso sem HTTPS, apresenta apenas a orientação de conexão segura e um link direto configurável para o painel. O formulário continua disponível em HTTPS, sem mudança na recuperação ou nas permissões.
+- No teste mTLS, trata o reset durante a recusa como erro de transporte esperado e confirma que o cliente autorizado continua operacional.
 
 # 0.1.0-test.44
 - Implementa registro versionado compartilhado, vínculo por identidade TLS de cada consumidor e rotação com controle de versão. Os contratos atuais permanecem intactos.
