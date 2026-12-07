@@ -1,3 +1,12 @@
+# 0.1.0-dev.9
+
+- Acesso compartilhado de leitura e escrita no Kanban, na interface e no MCP direto.
+
+# 0.1.0-dev.8
+
+- Leitura de credenciais compartilhadas no OpenBao.
+- MCP privado de leitura, com identidade do gateway, quadro fixado e autorização com vencimento.
+
 # Changelog — Fábrica de Ideias - Central Kanban
 
 ## 0.1.0-dev.7 — 2026-12-07

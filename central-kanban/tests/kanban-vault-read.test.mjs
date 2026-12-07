@@ -6,11 +6,18 @@ const auth = {audience:'central-kanban-fixture',projectId:'fixture',repository:t
   repositoryRead:{profile:'a'.repeat(32),scope:['contents:read']},
   projects:{profile:'b'.repeat(32),scope:['project','repo']}};
 const readResult = structuredClone(auth);
+const shared = {source:'shared-v1',app:'central-kanban-fixture',projectId:target.projectId,repository:target.repository,
+  boardId:auth.boardId,repositoryRead:'github-repo-read',projects:'github-projects-read',serverFingerprint:'c'.repeat(64)};
 const connection = nodes => ({nodes,pageInfo:{hasNextPage:false,endCursor:null}});
-const fixture = async ({settings=readResult, refuse=false, linked=true, projectsFailure=null, onRead=async()=>{}}={}) => {
+const fixture = async ({settings=readResult, refuse=false, linked=true, projectsFailure=null, onRead=async()=>{}, sharedReader, providerHeaders}={}) => {
   const reads=[], requests=[];
   const client = await createVaultReadKanban({
     target,load:async()=>({settings}),
+    ...(sharedReader && {makeSharedReader:({app,serverFingerprint})=>{
+      expect(app).toBe(shared.app);
+      expect(serverFingerprint).toBe(shared.serverFingerprint);
+      return {read:async name=>{reads.push(name);return sharedReader(name);}};
+    }}),
     makeProvider:({profile,audience})=>async()=>{
       expect(audience).toBe(auth.audience);
       reads.push(profile);
@@ -23,14 +30,14 @@ const fixture = async ({settings=readResult, refuse=false, linked=true, projects
       expect(url.origin).toBe('https://api.github.com');
       expect(init.redirect).toBe('error');
       if(init.method==='GET'){
-        expect(init.headers.Authorization).toBe('Bearer synthetic-repo');
+        expect(init.headers.Authorization).toBe(providerHeaders?.repository() ?? 'Bearer synthetic-repo');
         if(url.pathname.includes('/contents/')) return Response.json({type:'file',content:Buffer.from(JSON.stringify({
           schema_version:1,project:{id:'fixture',name:'Fixture',domain:'teste',description:'teste'}
         })).toString('base64')});
         expect(url.pathname).toBe('/repos/mmcromero/fixture');
         return Response.json({full_name:target.repository,node_id:'R_FIXTURE',default_branch:'main',owner:{login:'mmcromero'}});
       }
-      expect(init.headers.Authorization).toBe('Bearer synthetic-project');
+      expect(init.headers.Authorization).toBe(providerHeaders?.projects() ?? 'Bearer synthetic-project');
       const {query,variables}=JSON.parse(init.body);
       expect(query.startsWith('query')).toBe(true);
       if(query.includes('projectsV2(first:50') && projectsFailure) {
@@ -128,4 +135,48 @@ it('uma falha do cofre não trava o próximo pedido', async () => {
   const second = client.getBoard({projectId:'fixture'});
   await expect(first).rejects.toMatchObject({code:'KANBAN_VAULT_CREDENTIAL_UNAVAILABLE'});
   await expect(second).resolves.toMatchObject({board:{items:[{id:'I_OK'}]}});
+});
+
+it('lê pelo nome compartilhado e mantém as duas permissões distintas quando indicado', async()=>{
+  const {client,reads}=await fixture({settings:shared,sharedReader:async name=>({
+    value:name===shared.repositoryRead?'synthetic-repo':'synthetic-project',version:1
+  })});
+  expect((await client.getBoard({projectId:target.projectId})).board.items).toHaveLength(1);
+  expect(reads).toEqual([shared.repositoryRead,shared.projects]);
+});
+it('busca uma vez por consulta se os dois usos apontam para o mesmo cadastro e enxerga troca', async()=>{
+  let version=1;
+  const header=()=> 'Bearer synthetic-shared-'+version;
+  const {client,reads}=await fixture({
+    settings:{...shared,projects:shared.repositoryRead},
+    sharedReader:async ()=>({value:'synthetic-shared-'+version,version}),
+    providerHeaders:{repository:header,projects:header}
+  });
+  for(const next of [1,2]){
+    version=next;
+    const result=await client.getBoard({projectId:target.projectId});
+    expect(JSON.stringify(result)).not.toContain('synthetic-shared');
+  }
+  expect(reads).toEqual([shared.repositoryRead,shared.repositoryRead]);
+});
+it('não recorre ao vínculo anterior quando o cofre nega a credencial compartilhada', async()=>{
+  const {client,reads,requests}=await fixture({settings:shared,sharedReader:async ()=>{throw Error('detalhe privado');}});
+  await expect(client.getBoard({projectId:target.projectId})).rejects.toMatchObject({code:'KANBAN_VAULT_CREDENTIAL_UNAVAILABLE',status:503});
+  expect(reads).toEqual([shared.repositoryRead]);
+  expect(requests).toEqual([]);
+});
+it('recusa configuração que misture os contratos, use origem solta ou mude o alvo', async()=>{
+  for(const value of [
+    {...shared,projects:auth.projects},
+    {...shared,repositoryRead:'../github-repo-read'},
+    {...shared,repository:'mmcromero/outro'},
+    {...shared,serverFingerprint:'abc'},
+    {...shared,source:'shared-v2'}
+  ]) await expect(fixture({settings:value})).rejects.toMatchObject({code:'KANBAN_VAULT_BINDING_INVALID'});
+});
+it('confere o node id do repositório para não aceitar um repositório recriado com o mesmo nome',async()=>{
+  const {client,requests}=await fixture();
+  await expect(client.getBoard({projectId:'fixture',expectedRepository:target.repository,expectedRepositoryId:'R_OTHER'})).rejects.toMatchObject({status:403});
+  expect(requests.some(([,method])=>method==='POST')).toBe(false);
+  await expect(client.getBoard({projectId:'fixture',expectedRepository:target.repository,expectedRepositoryId:'R_FIXTURE'})).resolves.toMatchObject({board:{board:{id:auth.boardId}}});
 });

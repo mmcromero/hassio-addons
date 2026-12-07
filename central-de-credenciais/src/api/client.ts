@@ -80,12 +80,13 @@ export async function appAccessApi(input:AppAccessCommand):Promise<{profiles?:Ap
 export type SharedContract={name:string;label:string;provider:string;scope:string[]};
 export type SharedCredential=SharedContract&{version:number|null;apps:Array<{app:string;active:boolean}>};
 export type SharedCommand=
- |{operation:"shared_list"}
+ |{operation:"shared_list"|"shared_sources"}
+ |{operation:"shared_link";source_id:string;name:string;scope:string[]}
  |{operation:"shared_register";contract:SharedContract}
  |{operation:"shared_rotate";name:string;expected:number;value:string}
  |{operation:"shared_grant";name:string;app:string;fingerprint:string}
  |{operation:"shared_revoke";name:string;app:string};
-export async function sharedCredentialApi(input:SharedCommand):Promise<{credentials?:SharedCredential[];writable?:boolean;version?:number;prepared?:boolean;changed?:boolean}>{
+export async function sharedCredentialApi(input:SharedCommand):Promise<{credentials?:SharedCredential[];sources?:Array<{id:string;label:string}>;writable?:boolean;version?:number;prepared?:boolean;changed?:boolean}>{
  try{return await apiRequest("api/v1/shared-credentials",{method:"POST",body:JSON.stringify(input)});}
  finally{if(input.operation==="shared_rotate")input.value="";}
 }

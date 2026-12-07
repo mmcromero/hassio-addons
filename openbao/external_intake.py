@@ -33,7 +33,7 @@ def private_read(path, limit=65536):
 
 
 def profile_id(profile):
-    return hashlib.sha256(profile.path.encode('ascii')).hexdigest()[:32]
+    return hashlib.sha256(getattr(profile, 'identity_path', profile.path).encode('ascii')).hexdigest()[:32]
 
 
 def role_name(profile, role):

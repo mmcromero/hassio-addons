@@ -7,6 +7,7 @@ import {promisify} from "node:util";
 import {pathToFileURL} from "node:url";
 import {X509Certificate,createPrivateKey,createPublicKey} from "node:crypto";
 import {OwnerOAuth,createOwnerPanel,createPublicGateway} from "../server/chatgpt-kanban-gateway.mjs";
+import {createCentralSharedTransport} from "../scripts/central-kanban-shared-transport.mjs";
 const root="/data/kanban-gateway",host="45c28620-kanban-chatgpt-gateway",consumerHost="45c28620-direct-credential-consumer";
 const need=v=>{if(!v)throw Error("GATEWAY_CONFIGURATION")};
 process.umask(0o077);
@@ -108,7 +109,10 @@ async function run(){
   console.log("KANBAN_GATEWAY=PREPARED_NO_PUBLIC_ROUTE");return;
  }
  need(!(opts.funnel_enabled&&opts.prepare_tunnel));
- const send=opts.funnel_enabled?transport(opts,id):null;
+ const central=opts.funnel_enabled&&opts.central_shared_backend?createCentralSharedTransport({
+  origin:privateFile("direct-origin",512).toString("utf8").trim(),ca:privateFile("direct-ca.pem"),
+  pin:privateFile("direct-server-fingerprint",128).toString("ascii").trim(),id}):null;
+ const send=opts.funnel_enabled&&!central?transport(opts,id):null;
  if(!fs.existsSync(stateDir))fs.mkdirSync(stateDir,{mode:0o700});
  const st=fs.lstatSync(stateDir);
  need(st.isDirectory()&&st.uid===process.getuid()&&!(st.mode&0o077));
@@ -118,13 +122,13 @@ async function run(){
  daemon.on("error",()=>stop(1));
  daemon.on("exit",()=>{if(!stopping)stop(1)});
  stage="readiness";
- let last="",nextLogin=0,nextFunnel=0,routingNormalized=false;
+ let last="",nextLogin=0,nextFunnel=0,routingNormalized=false,activeGrant=null;
  const transition=(key,message)=>{
   tailState=message;
   if(last!==key){console.log("KANBAN_GATEWAY="+key);last=key}
  };
  const deactivate=async()=>{
-  publicReady=false;
+  publicReady=false;activeGrant=null;
   if(publicServer){
    publicServer.closeAllConnections();publicServer.close();publicServer=null;
   }
@@ -138,6 +142,8 @@ async function run(){
    await removeFunnel();
    routingNormalized=true;
   }
+  const grant=central&&q.eligible&&q.state==="Running"?await central.current().catch(()=>null):null;
+  if(central&&publicServer&&activeGrant!==grant?.lease_id)await deactivate();
   if(q.state!=="Running"){
    if(publicServer)await deactivate();
    if(["NeedsLogin","Stopped","NoState"].includes(q.state)&&!login&&!loginURL&&Date.now()>=nextLogin){
@@ -149,20 +155,21 @@ async function run(){
     InUseOtherUser:"O estado dedicado pertence a outra conta Tailscale.",
    };
    transition("TAILNET_STATE "+q.state,messages[q.state]||"Aguardando o nó dedicado Tailscale.");
-  }else if(!send){
+  }else if(!send&&!central){
    transition("TAILNET_READY_PRIVATE",q.dns?"Nó dedicado conectado. Entrada pública desativada.":
     "O Tailscale está conectado. A identidade DNS do nó dedicado está pendente.");
-  }else if(!q.eligible||!await confirmed(send)){
+  }else if(!q.eligible||!(central?grant:await confirmed(send))){
    if(publicServer)await deactivate();
    transition(q.eligible?"WAITING_CONFIRMED_LEASE":"TAILNET_PREREQUISITES_MISSING",
-    q.eligible?"O nó está conectado. Aguardando lease confirmado pelo consumidor.":
+    q.eligible?(central?"Aguardando vínculo autorizado na Central Kanban.":"O nó está conectado. Aguardando lease confirmado pelo consumidor."):
      "Confira identidade do nó, MagicDNS, HTTPS e permissão de Funnel na porta 443.");
   }else if(!publicServer&&Date.now()>=nextFunnel){
    nextFunnel=Date.now()+60000;
    try{
     origin="https://"+q.dns;
-    owner=new OwnerOAuth(origin,file("oauth-state.json"));
-    publicServer=createPublicGateway(owner,send);
+    activeGrant=grant?.lease_id??null;
+    owner=new OwnerOAuth(origin,file(central?"oauth-shared-"+activeGrant+".json":"oauth-state.json"));
+    publicServer=createPublicGateway(owner,central?central.bind(activeGrant):send,{centralShared:Boolean(central)});
     await new Promise((resolve,reject)=>{
      publicServer.once("error",reject);publicServer.listen(8765,"127.0.0.1",resolve);
     });

@@ -1,6 +1,6 @@
 import {sharedCredentialApi,type SharedCredential,type SharedCommand} from "./api/client";
 const make=<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
-type Field=[string,string,number,string?];
+type Field=[string,string,number,string?,Array<{id:string;label:string}>?];
 const id=/^[a-z0-9][a-z0-9_-]{0,79}$/;
 
 export function createSharedCatalog(){
@@ -19,7 +19,23 @@ export function createSharedCatalog(){
   return id.test(name)&&id.test(provider)&&scope.length&&value(data,"label")?
    {operation:"shared_register",contract:{name,provider,label:value(data,"label"),scope}}:null;
  }));
- add.disabled=true;menu.append(refresh,add);panel.append(menu,status,body);
+ const link=button("Usar credencial já cadastrada",()=>void chooseExisting());
+ add.disabled=link.disabled=true;menu.append(refresh,add,link);panel.append(menu,status,body);
+ async function chooseExisting(){
+  link.disabled=true;
+  try{
+   const data=await sharedCredentialApi({operation:"shared_sources"});
+   if(!data.writable||!data.sources?.length){status.textContent="Não há credenciais armazenadas disponíveis para compartilhar.";return;}
+   edit("Compartilhar credencial existente","Escolha uma credencial já armazenada. O valor fica onde está; você não precisa copiá-lo nem gerar outro.",[
+    ["Credencial salva","source_id",32,"select",data.sources],["Identificador para os apps","name",80],["Permissões separadas por vírgula","scope",648]
+   ],f=>{
+    const name=value(f,"name"),source_id=value(f,"source_id");
+    const scope=[...new Set(value(f,"scope").split(",").map(x=>x.trim()).filter(Boolean))].sort();
+    return id.test(name)&&/^[a-f0-9]{32}$/.test(source_id)&&scope.length?{operation:"shared_link",name,source_id,scope}:null;
+   });
+  }catch{status.textContent="Não foi possível carregar as credenciais já cadastradas.";}
+  finally{link.disabled=false;}
+ }
  let loaded=false,busy=false;
  panel.addEventListener("toggle",()=>{if(panel.open&&!loaded&&!busy)void load();});
 
@@ -54,10 +70,10 @@ export function createSharedCatalog(){
  }
 
  async function load(note=""){
-  if(busy)return;busy=true;refresh.disabled=true;add.disabled=true;status.textContent="Consultando o cofre…";
+  if(busy)return;busy=true;refresh.disabled=true;add.disabled=link.disabled=true;status.textContent="Consultando o cofre…";
   try{
    const response=await sharedCredentialApi({operation:"shared_list"});if(!response.credentials)throw Error();
-   render(response.credentials,response.writable===true);loaded=true;add.disabled=response.writable!==true;status.textContent=note||(!response.writable?"O cofre não está pronto para gravar. Confira o estado antes de cadastrar ou trocar valores.":"");
+   render(response.credentials,response.writable===true);loaded=true;add.disabled=link.disabled=response.writable!==true;status.textContent=note||(!response.writable?"O cofre não está pronto para gravar. Confira o estado antes de cadastrar ou trocar valores.":"");
   }catch{body.replaceChildren();loaded=true;status.textContent="Não foi possível consultar as credenciais compartilhadas. Confira a conexão com o cofre antes de tentar novamente.";}
   finally{busy=false;refresh.disabled=false;}
  }
@@ -66,10 +82,19 @@ export function createSharedCatalog(){
   if(!dialog.isConnected)panel.append(dialog);
   dialog.replaceChildren();
   const form=make("form");form.autocomplete="off";form.append(make("h3",title),make("p",description));
-  for(const [text,name,max,type] of fields){
-   const label=make("label",text);const input=make("input");input.name=name;input.maxLength=max;
-   input.type=type||"text";input.required=true;if(type==="password")input.autocomplete="new-password";
-   label.append(input);form.append(label);
+  for(const [text,name,max,type,choices] of fields){
+   const label=make("label",text);
+   if(choices){
+    const select=make("select");select.name=name;select.required=true;
+    const first=make("option","Selecione");first.value="";select.append(first);
+    for(const choice of choices){const option=make("option",choice.label);option.value=choice.id;select.append(option);}
+    label.append(select);
+   }else{
+    const input=make("input");input.name=name;input.maxLength=max;
+    input.type=type||"text";input.required=true;if(type==="password")input.autocomplete="new-password";
+    label.append(input);
+   }
+   form.append(label);
   }
   const feedback=make("p");feedback.setAttribute("role","status");
   const controls=make("div");controls.className="app-access-toolbar";

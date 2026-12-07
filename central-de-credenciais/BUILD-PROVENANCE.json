@@ -1,24 +1,11 @@
 {
   "source_repository": "mmcromero/central-de-credenciais",
-  "source_branch": "desenvolvimento",
-  "source_commit": "97db42c2939e82c9afbb4abf1bc8d97094e56956",
-  "candidate": "0.1.0-dev.27",
-  "export_method": "Exact Git blob export of the consolidated product; only central-de-credenciais/ changed; official assets and manifest preserved",
-  "execution_plan": "Home Assistant Supervisor ARM64 (Plan C, same documented route as dev.26). Credential app is not available in the current Forja project catalog; HA Factory Runner code execution remains disabled. No GitHub Actions. Owner authorized consolidation and update on December 6.",
+  "source_commit": "bcb9da6e210fc8c081d6ad37e0a6ffb70dacc011",
+  "candidate": "0.1.0-dev.34",
   "validation": {
-    "status": "PENDING_SUPERVISOR_BUILD",
-    "architecture": "aarch64",
-    "local_checks": "Build and 171 tests passed, including seven Ingress feedback cases",
-    "build": "PENDING",
-    "install": "PENDING",
-    "ingress": "PENDING",
-    "device_http": "PENDING"
+    "status": "PENDING_SUPERVISOR_BUILD_AND_PROVISIONING",
+    "previous_installed_version": "0.1.0-dev.33",
+    "local_checks": "source syntax, build or focused integration as applicable"
   },
-  "runtime": {
-    "addon_slug": "45c28620_central_de_credenciais",
-    "previous_version": "0.1.0-dev.26",
-    "preserve_existing_options": true,
-    "change_openbao": false,
-    "change_tokens": false
-  }
+  "scope": "Final shared credential integration, read and write. No credential data is included."
 }

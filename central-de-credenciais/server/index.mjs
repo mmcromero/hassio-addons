@@ -131,7 +131,7 @@ const httpServer=createServer(async(req,res)=>{
    if(!operation)return error(res,400,"SHARED_REQUEST_INVALID","Confira os campos da credencial compartilhada.");
    try{
     if(typeof admin?.sharedCredentials!=="function")return error(res,503,"SHARED_UNAVAILABLE","O cofre não está disponível.");
-    if(!["shared_list","shared_revoke"].includes(operation.operation)&&!metadataWritesEnabled)
+    if(!["shared_list","shared_sources","shared_revoke"].includes(operation.operation)&&!metadataWritesEnabled)
      return error(res,503,"METADATA_WRITES_DISABLED","As alterações estão pausadas.");
     if(operation.operation==="shared_rotate"&&!secretWritesEnabled)
      return error(res,503,"SECRET_WRITES_DISABLED","A gravação de segredos está pausada.");
@@ -140,7 +140,7 @@ const httpServer=createServer(async(req,res)=>{
      if(reply.status!==200)return error(res,reply.status===409?409:503,"SHARED_NOT_CONFIRMED","O cofre não confirmou. Atualize a lista antes de repetir.");
      return json(res,200,sharedReceipt(operation,reply.data));
     };
-    return await (operation.operation==="shared_list"?run():serialize(run));
+    return await (["shared_list","shared_sources"].includes(operation.operation)?run():serialize(run));
    }finally{if(Object.hasOwn(operation,"value"))operation.value="";}
   }
   if(pathname==="/api/v1/consumer-access"){

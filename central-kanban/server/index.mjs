@@ -9,6 +9,8 @@ import { allowedVaultReadMethod, createVaultReadKanban, vaultReadEnabled } from 
 import { createGitHubClient } from './github.mjs';
 import { createProjectKanbanClient } from './kanban.mjs';
 import { createAgentJournal } from './kanban-agent.mjs';
+import { createSharedMcpServer } from './shared-mcp.mjs';
+import { loadSharedProjectCredentials } from './shared-project-credentials.mjs';
 import { createKanbanMcpHandler, parseKanbanGrants } from './kanban-mcp.mjs';
 import { createKanbanG6McpHandler, createKanbanMcpComposition } from './kanban-g6-runtime.mjs';
 import { createLedger } from './ledger.mjs';
@@ -60,15 +62,24 @@ const targetFor = projectId => {
   if (!target) throw Object.assign(Error('PROJECT_NOT_ALLOWLISTED'), { status: 403, code: 'PROJECT_NOT_ALLOWLISTED' });
   return target;
 };
+const sharedEnabled = options.shared_credentials_enabled === true;
+if(sharedEnabled && (vaultRead || readToken || projectsToken || !allowedTargets.length))
+  throw Error('KANBAN_SHARED_MODE_CONFLICT');
+const sharedAccess = sharedEnabled ? await loadSharedProjectCredentials(path.join(DATA,'shared-credentials')) : null;
 const github = createGitHubClient({
   token: readToken,
   cacheMs: 5 * 60_000,
   cacheFilePath: path.join(DATA, 'portfolio-snapshot.json')
 });
-const getAuthorizedPortfolio = () => github.getAuthorizedProjects(allowedTargets);
+const currentGitHub = async()=>sharedAccess
+  ? createGitHubClient({token:await sharedAccess.repository(),logImpl:()=>{}})
+  : github;
+const getAuthorizedPortfolio = async projectId => (await currentGitHub()).getAuthorizedProjects(
+  sharedAccess && projectId ? [targetFor(projectId)] : allowedTargets);
 const projectKanban = createProjectKanbanClient({
   projectsToken,
   issuesToken: readToken,
+  ...(sharedAccess&&{getProjectsToken:sharedAccess.projects,getIssuesToken:sharedAccess.repository,cacheMs:0}),
   getPortfolio: getAuthorizedPortfolio,
   getAgentPortfolio: getAuthorizedPortfolio
 });
@@ -121,7 +132,7 @@ let agentEventPoller = null;
 let eventSyncEnabled = false;
 if (options.event_sync_enabled === true) {
   try {
-    if (!readToken || !projectsToken || !allowedTargets.length) throw Error('EVENT_SYNC_CREDENTIALS_MISSING');
+    if (sharedEnabled || !readToken || !projectsToken || !allowedTargets.length) throw Error('EVENT_SYNC_CREDENTIALS_MISSING');
     const eventDomain = projectKanban.agentDomain(
       createAgentJournal(path.join(DATA, 'kanban-event-sync-operations')),
       { getAgentPortfolioOverride: getAuthorizedPortfolio, repositoryScopedInventory: true }
@@ -263,6 +274,21 @@ if (mcpTlsRequested && kanbanMcp) {
   }
 }
 
+if (options.shared_mcp_enabled === true) {
+  try {
+    if (tlsMcp || mcpEnabled || g6Enabled || !sharedAccess) throw Error('SHARED_MCP_INCOMPATIBLE_MODE');
+    const domain = projectKanban.agentDomain(createAgentJournal(path.join(DATA,'kanban-agent-journal')),
+      {getAgentPortfolioOverride:getAuthorizedPortfolio,repositoryScopedInventory:true});
+    const server = await createSharedMcpServer({directory:path.join(DATA,'mcp-shared'),targets:allowedTargets,
+      domain:{dispatch:(...args)=>sharedAccess.run(()=>domain.dispatch(...args))},sendJson:json,readJson});
+    server.on('error', () => process.stderr.write('[central-kanban] shared MCP listener unavailable\n'));
+    server.listen(8444,HOST);
+    tlsMcp=server;
+  } catch {
+    process.stderr.write('[central-kanban] shared MCP configuration unavailable\n');
+  }
+}
+
 const MIME = new Map([
   ['.html', 'text/html; charset=utf-8'],
   ['.js', 'text/javascript; charset=utf-8'],
@@ -302,7 +328,7 @@ async function serveStatic(pathname, req, res) {
   else res.end(body);
 }
 
-const server = http.createServer(async (req, res) => {
+const handleRequest = async (req, res) => {
   let requestUrl;
   try { requestUrl = new URL(req.url || '/', 'http://localhost'); }
   catch { text(res, 400, 'Bad request'); return; }
@@ -373,8 +399,8 @@ const server = http.createServer(async (req, res) => {
       status: 'ok',
       capabilities: {
         ...(vaultRead && {vault_read_configured: true}),
-        github_projects: Boolean(projectsToken),
-        repository_read: Boolean(readToken),
+        github_projects: Boolean(projectsToken || sharedAccess),
+        repository_read: Boolean(readToken || sharedAccess),
         event_sync: eventSyncEnabled,
         mcp: Boolean(kanbanMcp),
         mcp_tls: Boolean(tlsMcp)
@@ -502,6 +528,13 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   await serveStatic(pathname, req, res).catch(() => text(res, 500, 'Internal server error'));
+};
+const server=http.createServer((req,res)=>{
+ const action=()=>handleRequest(req,res);
+ (sharedAccess?sharedAccess.run(action):action()).catch(()=>{
+  if(res.headersSent)res.destroy();
+  else text(res,500,'Internal server error');
+ });
 });
 
 server.on('error', error => process.stderr.write('[central-kanban] http server error: ' + (error?.code || 'unknown') + '\n'));

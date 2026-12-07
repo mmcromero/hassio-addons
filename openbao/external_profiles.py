@@ -113,7 +113,7 @@ class ExternalProfileAdmin:
                     or (self.console_profiles is not None and operation in (
                         "access_list", "access_prepare", "access_prepare_pair",
                         "access_store", "access_authorize", "access_suspend",
-                        "shared_list", "shared_register", "shared_rotate", "shared_grant", "shared_revoke")))
+                        "shared_list", "shared_sources", "shared_link", "shared_register", "shared_rotate", "shared_grant", "shared_revoke")))
         principal = request.get("principal")
         require(isinstance(principal, str) and PROFILE.fullmatch(principal) and self.profiles.owns(principal))
         operation = request.get("operation")
@@ -127,6 +127,13 @@ class ExternalProfileAdmin:
             if operation == "shared_list":
                 require(set(request) == common)
                 return {"credentials": shared.list(), "writable": self.profiles.inventory._storage_ready()}
+            if operation == "shared_sources":
+                require(set(request) == common)
+                return shared.sources()
+            if operation == "shared_link":
+                require(set(request) == common | {"source_id", "name", "scope"}
+                        and self.profiles.inventory._storage_ready())
+                return shared.link(request["source_id"], request["name"], request["scope"])
             if operation == "shared_revoke":
                 require(set(request) == common | {"name", "app"})
                 return shared.revoke(request["name"], request["app"])

@@ -1,0 +1,11 @@
+{
+  "source_repository": "mmcromero/fabrica-de-ideias-central-kanban",
+  "source_commit": "b62ab634725d6b130a0d269467a4410d1793d79f",
+  "candidate": "0.1.0-dev.9",
+  "validation": {
+    "status": "PENDING_SUPERVISOR_BUILD_AND_PROVISIONING",
+    "previous_installed_version": "0.1.0-dev.7",
+    "local_checks": "source syntax, build or focused integration as applicable"
+  },
+  "scope": "Final shared credential integration, read and write. No credential data is included."
+}

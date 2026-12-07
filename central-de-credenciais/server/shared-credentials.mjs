@@ -11,8 +11,10 @@ const scopes=v=>Array.isArray(v)&&v.length>=1&&v.length<=8&&v.every(s=>match(s,S
 
 export function sharedRequest(input,principal){
  if(!isObject(input)||!match(principal,PRINCIPAL))return null;
- const {operation,name,app,fingerprint,expected,value,contract}=input;
- if(operation==="shared_list"&&exact(input,"operation"))return {operation,principal};
+ const {operation,name,app,fingerprint,expected,value,contract,source_id,scope}=input;
+ if(["shared_list","shared_sources"].includes(operation)&&exact(input,"operation"))return {operation,principal};
+ if(operation==="shared_link"&&exact(input,"name,operation,scope,source_id")&&match(name,ID)&&match(source_id,PRINCIPAL)&&scopes(scope))
+  return {operation,principal,name,source_id,scope};
  if(operation==="shared_register"&&exact(input,"contract,operation")&&exact(contract,"label,name,provider,scope")&&
     match(contract.name,ID)&&match(contract.provider,ID)&&label(contract.label)&&scopes(contract.scope))return {operation,principal,contract};
  if(!match(name,ID))return null;
@@ -27,6 +29,14 @@ export function sharedRequest(input,principal){
 }
 
 export function sharedReceipt(req,data){
+ if(req.operation==="shared_sources"&&Array.isArray(data?.sources)&&data.sources.length<=64&&typeof data.writable==="boolean"){
+  const ids=new Set();
+  return {writable:data.writable,sources:data.sources.map(row=>{
+   if(!match(row?.id,PRINCIPAL)||ids.has(row.id)||typeof row.label!=="string"||
+      Array.from(row.label).length<1||Array.from(row.label).length>160||/[\x00-\x1f\x7f]/u.test(row.label))throw Error("SHARED_RESPONSE_INVALID");
+   ids.add(row.id);return {id:row.id,label:row.label};
+  })};
+ }
  if(req.operation==="shared_list"&&Array.isArray(data?.credentials)&&data.credentials.length<=32&&typeof data.writable==="boolean"){
   const names=new Set();
   return {writable:data.writable,credentials:data.credentials.map(row=>{
@@ -41,7 +51,7 @@ export function sharedReceipt(req,data){
   })};
  }
  if(isObject(data)&&(data.name===req.name||data.name===req.contract?.name)){
-  if(req.operation==="shared_register"&&data.state==="prepared")return {prepared:true};
+  if(["shared_register","shared_link"].includes(req.operation)&&data.state==="prepared")return {prepared:true};
   if(req.operation==="shared_rotate"&&data.version===req.expected+1)return {version:data.version};
   if(["shared_grant","shared_revoke"].includes(req.operation)&&data.app===req.app&&
       data.active===(req.operation==="shared_grant"))return {changed:true};

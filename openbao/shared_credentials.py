@@ -13,6 +13,7 @@ from owner_recovery import private_dir, save, sync_dir
 
 SERVICE = "central-shared"
 ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,79}\Z")
+SOURCE_ID = re.compile(r"[a-f0-9]{32}\Z")
 PIN = re.compile(r"[a-f0-9]{64}\Z")
 SCOPE = re.compile(r"[a-z0-9][a-z0-9:_-]{0,79}\Z")
 
@@ -33,6 +34,19 @@ class SharedProfile(ExternalProfile):
                 if role == "intake" else super().policy(role))
 
 
+@dataclass(frozen=True)
+class InventoryAliasProfile(SharedProfile):
+    stored_path: str
+
+    @property
+    def identity_path(self):
+        return super().path
+
+    @property
+    def path(self):
+        return self.stored_path
+
+
 class SharedCredentials:
     def __init__(self, profiles, keypair):
         self.profiles = profiles
@@ -51,7 +65,32 @@ class SharedCredentials:
         record = json.loads(private_read(path / "contract.json"))
         self.validate(record)
         require(record["name"] == name)
-        return path, record, SharedProfile(SERVICE, "registry", name)
+        return path, record, self._profile(record)
+
+    def _profile(self, record):
+        if "source" not in record:
+            return SharedProfile(SERVICE, "registry", record["name"])
+        source_path, source = self.profiles.inventory._load(record["source"])
+        require(self.profiles.inventory._prepared(source_path, source)
+                and record["provider"] == source["service"]
+                and record["source_sha256"] == hashlib.sha256(canonical(source)).hexdigest())
+        stored = ExternalProfile(source["service"], source["consumer"], source["credential"])
+        return InventoryAliasProfile(SERVICE, "registry", record["name"], stored.path)
+
+    def sources(self):
+        listing = self.profiles.inventory.list()
+        return {"sources": [{"id": row["id"], "label": row["label"]}
+                            for row in listing["credentials"] if row["state"] == "stored"],
+                "writable": listing["write_enabled"]}
+
+    def link(self, source_id, name, scope):
+        require(matches(source_id, SOURCE_ID) and matches(name, ID))
+        source_path, source = self.profiles.inventory._load(source_id)
+        require(self.profiles.inventory._prepared(source_path, source))
+        record = {"name": name, "label": source["label"][:120], "provider": source["service"],
+                  "scope": scope, "source": source_id,
+                  "source_sha256": hashlib.sha256(canonical(source)).hexdigest()}
+        return self._register(record)
 
     def _prepared(self, path, record):
         return private_read(path / "prepared.json") == canonical({
@@ -60,7 +99,10 @@ class SharedCredentials:
 
     @staticmethod
     def validate(record):
-        require(isinstance(record, dict) and set(record) == {"name", "label", "provider", "scope"})
+        fields = {"name", "label", "provider", "scope"}
+        require(isinstance(record, dict) and set(record) in (fields, fields | {"source", "source_sha256"}))
+        if "source" in record:
+            require(matches(record["source"], SOURCE_ID) and matches(record["source_sha256"], PIN))
         require(matches(record["name"], ID) and matches(record["provider"], ID))
         require(isinstance(record["label"], str) and 1 <= len(record["label"]) <= 120
                 and record["label"].isprintable())
@@ -103,10 +145,14 @@ class SharedCredentials:
                     version = self._version(path, profile) if prepared else None
                 except (KeyError, OSError, ValueError, RuntimeError):
                     version = None
-                out.append({**rec, "version": version, "apps": safe})
+                out.append({**{k: rec[k] for k in ("name","label","provider","scope")}, "version": version, "apps": safe})
         return out
 
     def register(self, record):
+        require(isinstance(record, dict) and "source" not in record and "source_sha256" not in record)
+        return self._register(record)
+
+    def _register(self, record):
         self.validate(record)
         self.profiles.gate()
         with self.profiles.locked():
@@ -115,6 +161,14 @@ class SharedCredentials:
                 sync_dir(self.root.parent)
             private_dir(self.root)
             path = self.root / record["name"]
+            if "source" in record:
+                source_path, source = self.profiles.inventory._load(record["source"])
+                require(self.profiles.inventory._prepared(source_path, source)
+                        and self.profiles.inventory._state(source_path, source) == "stored")
+                for other in self.root.glob("*/contract.json"):
+                    if other.parent != path:
+                        private_dir(other.parent)
+                        require(json.loads(private_read(other)).get("source") != record["source"])
             if not path.exists():
                 require(sum(1 for entry in self.root.iterdir() if matches(entry.name, ID)) < 32)
                 path.mkdir(mode=0o700)
@@ -125,7 +179,7 @@ class SharedCredentials:
                 require(not any(path.iterdir()))
                 save(contract, canonical(record))
             require(private_read(contract) == canonical(record))
-            profile = SharedProfile(SERVICE, "registry", record["name"])
+            profile = self._profile(record)
             if not (path / "prepared.json").exists():
                 keys = {role: self.keypair(path / (role + ".pem")) for role in ("intake", "consumer")}
                 require(keys["intake"] != keys["consumer"])

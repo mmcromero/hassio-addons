@@ -118,7 +118,9 @@ async function body(req,limit=32768){
 }
 const rpcError=(id,code,message)=>({jsonrpc:"2.0",id,error:{code,message}});
 const page=(title,body)=>'<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+title+'</title><style>body{font:16px system-ui;margin:24px;max-width:650px}input,button{font:inherit;max-width:100%;padding:10px;margin:8px 0}code{overflow-wrap:anywhere}</style><h1>'+title+'</h1>'+body+'</html>';
-export function createPublicGateway(oauth,transport,{now=Date.now,checkClient=verifyChatGPTClient({now})}={}){
+export function createPublicGateway(oauth,transport,{now=Date.now,checkClient=verifyChatGPTClient({now}),centralShared=false}={}){
+ const available=allowed;
+ const consentText=centralShared?"Autorize leitura e escrita no quadro vinculado na Central Kanban.":"Autorize somente o quadro de teste #21.";
  const sessions=new Map();
  const handle=async(req,res)=>{
   const unauthorized=()=>send(res,401,{error:"unauthorized"},{"WWW-Authenticate":oauth.challenge()});
@@ -133,7 +135,7 @@ export function createPublicGateway(oauth,transport,{now=Date.now,checkClient=ve
     require(fields.client_id===CLIENT&&fields.redirect_uri===REDIRECT);
     try{await checkClient()}catch{return send(res,503,{error:"client_metadata_unavailable"})}
     const f=oauth.begin(fields);
-    return send(res,200,page("Conectar Kanban ao ChatGPT",'<p>Autorize somente o quadro de teste #21. Obtenha o código de conexão no painel privado do Home Assistant.</p><form method="post" action="/oauth/authorize"><input type="hidden" name="form" value="'+escape(f)+'"><label>Código de conexão <input type="password" name="pair" autocomplete="off" maxlength="43"></label><br><button name="action" value="allow">Autorizar</button><button name="action" value="deny">Cancelar</button></form>'),{"Referrer-Policy":"origin","Content-Security-Policy":headers["Content-Security-Policy"].replace("form-action 'self'","form-action 'self' "+REDIRECT)},"text/html; charset=utf-8");
+    return send(res,200,page("Conectar Kanban ao ChatGPT",'<p>'+escape(consentText)+' Obtenha o código de conexão no painel privado do Home Assistant.</p><form method="post" action="/oauth/authorize"><input type="hidden" name="form" value="'+escape(f)+'"><label>Código de conexão <input type="password" name="pair" autocomplete="off" maxlength="43"></label><br><button name="action" value="allow">Autorizar</button><button name="action" value="deny">Cancelar</button></form>'),{"Referrer-Policy":"origin","Content-Security-Policy":headers["Content-Security-Policy"].replace("form-action 'self'","form-action 'self' "+REDIRECT)},"text/html; charset=utf-8");
    }
    if(req.method==="POST"&&p==="/oauth/authorize"){
     require(req.headers.origin===oauth.origin&&req.headers["content-type"]?.split(";")[0]==="application/x-www-form-urlencoded");
@@ -194,11 +196,11 @@ export function createPublicGateway(oauth,transport,{now=Date.now,checkClient=ve
     }
     if(!s.ready)return send(res,400,rpcError(msg.id,-32000,"Session initialization pending"));
     if(!["ping","tools/list","tools/call"].includes(msg.method))return send(res,200,rpcError(msg.id,-32601,"Method not found"));
-    if(msg.method==="tools/call"&&!allowed.has(msg.params?.name))return send(res,400,rpcError(msg.id,-32602,"Tool not allowed"));
+    if(msg.method==="tools/call"&&!available.has(msg.params?.name))return send(res,400,rpcError(msg.id,-32602,"Tool not allowed"));
     const reply=await s.dispatch(msg);
     if(!authenticated())return unauthorized();
     if(reply?.result?.tools){
-     reply.result.tools=reply.result.tools.filter(t=>allowed.has(t.name)).map(t=>({...t,annotations:{readOnlyHint:readOnly.has(t.name),destructiveHint:destructive.has(t.name),openWorldHint:false},securitySchemes:[{type:"oauth2",scopes:[SCOPE]}],_meta:{securitySchemes:[{type:"oauth2",scopes:[SCOPE]}]}}))
+     reply.result.tools=reply.result.tools.filter(t=>available.has(t.name)).map(t=>({...t,annotations:{readOnlyHint:readOnly.has(t.name),destructiveHint:destructive.has(t.name),openWorldHint:false},securitySchemes:[{type:"oauth2",scopes:[SCOPE]}],_meta:{securitySchemes:[{type:"oauth2",scopes:[SCOPE]}]}}))
     }
     require(reply);return send(res,200,reply);
    }finally{s.busy=false;}

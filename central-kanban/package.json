@@ -1,13 +1,13 @@
 {
   "name": "@mmcromero/central-kanban",
-  "version": "0.1.0-dev.7",
+  "version": "0.1.0-dev.9",
   "private": true,
   "type": "module",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "check:server": "node --check server/index.mjs && node --check server/kanban-vault-read.mjs && node --check server/github.mjs && node --check server/portfolio-cache.mjs && node --check server/kanban-qualification.mjs && node --check server/kanban.mjs && node --check server/kanban-agent.mjs && node --check server/kanban-mcp.mjs && node --check server/kanban-g6-runtime.mjs && node --check server/isolated-kanban.mjs && node --check server/isolated-kanban-mcp.mjs && node --check server/external-credential-client.mjs && node --check server/agent-events.mjs && node --check server/agent-event-processor.mjs && node --check server/agent-event-poller.mjs && node --check server/agent-kanban-sync.mjs && node --check server/ledger.mjs && node --check server/credential-admin.mjs && node --check server/credential-proof.mjs && node --check server/kanban-credential-intake.mjs && node --check server/ingress.mjs",
+    "check:server": "node --check server/index.mjs && node --check server/kanban-vault-read.mjs && node --check server/shared-credential.mjs && node --check server/shared-mcp.mjs && node --check server/github.mjs && node --check server/portfolio-cache.mjs && node --check server/kanban-qualification.mjs && node --check server/kanban.mjs && node --check server/kanban-agent.mjs && node --check server/kanban-mcp.mjs && node --check server/kanban-g6-runtime.mjs && node --check server/isolated-kanban.mjs && node --check server/isolated-kanban-mcp.mjs && node --check server/external-credential-client.mjs && node --check server/agent-events.mjs && node --check server/agent-event-processor.mjs && node --check server/agent-event-poller.mjs && node --check server/agent-kanban-sync.mjs && node --check server/ledger.mjs && node --check server/credential-admin.mjs && node --check server/credential-proof.mjs && node --check server/kanban-credential-intake.mjs && node --check server/ingress.mjs",
     "test": "vitest run",
     "build": "npm run check:server && tsc --noEmit && vite build"
   },

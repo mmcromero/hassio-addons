@@ -1,3 +1,7 @@
+# 0.1.0-dev.34
+
+- Adiciona a opção de compartilhar uma credencial já cadastrada, sem informar o valor outra vez.
+
 # 0.1.0-dev.33
 
 - Inclui credenciais compartilhadas por finalidade, rotação em um cadastro e autorização independente por aplicativo. Os vínculos anteriores continuam disponíveis.

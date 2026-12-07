@@ -43,7 +43,7 @@ export class ProjectKanbanError extends Error {
   constructor(message, status = 502, code = "KANBAN_API_ERROR") { super(message); this.name = "ProjectKanbanError"; this.status = status; this.code = code; }
 }
 
-export function createProjectKanbanClient({ projectsToken = "", getProjectsToken = () => projectsToken, issuesToken = "", getPortfolio, getAgentPortfolio = getPortfolio, fetchImpl = fetch, cacheMs = 60000, now = () => Date.now(), classifyBoardReadFailures = false, requireCompleteDiscovery = false } = {}) {
+export function createProjectKanbanClient({ projectsToken = "", getProjectsToken = () => projectsToken, issuesToken = "", getIssuesToken = () => issuesToken, getPortfolio, getAgentPortfolio = getPortfolio, fetchImpl = fetch, cacheMs = 60000, now = () => Date.now(), classifyBoardReadFailures = false, requireCompleteDiscovery = false } = {}) {
   let cache = null, cachedAt = 0, inFlight = null;
   const locks = new Map();
 
@@ -81,6 +81,7 @@ export function createProjectKanbanClient({ projectsToken = "", getProjectsToken
   }
 
   async function diagnosticRepository(fullName) {
+    const issuesToken = await getIssuesToken();
     if (!issuesToken) return { data: null, errors: [{ message: "Credencial Fine-grained de leitura do GitHub não configurada.", code: "GITHUB_REPOSITORY_READ_NOT_CONFIGURED", path: null }], requestId: null };
     const [owner, name, extra] = String(fullName || "").split("/");
     if (owner !== OWNER || !name || extra !== undefined) return { data: null, errors: [{ message: "Referência do repositório inválida.", code: "GITHUB_REPOSITORY_REFERENCE_INVALID", path: null }], requestId: null };
@@ -113,6 +114,7 @@ export function createProjectKanbanClient({ projectsToken = "", getProjectsToken
   }
 
   async function issueDetails(url, number) {
+    const issuesToken = await getIssuesToken();
     if (!issuesToken) throw new ProjectKanbanError("Credencial de leitura de Issues não configurada.", 503, "GITHUB_ISSUES_NOT_CONFIGURED");
     const parsed = new URL(url), parts = parsed.pathname.split("/").filter(Boolean);
     if (parsed.hostname !== "github.com" || parts.length < 4 || parts[0] !== OWNER) throw new ProjectKanbanError("Referência da Issue inválida.", 400, "KANBAN_ISSUE_URL_INVALID");
@@ -139,7 +141,7 @@ export function createProjectKanbanClient({ projectsToken = "", getProjectsToken
 
   async function resolveProject(projectId, source = getPortfolio) {
     if (typeof projectId !== "string" || !/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/.test(projectId)) throw new ProjectKanbanError("Projeto inválido.", 400, "KANBAN_INVALID_PROJECT");
-    const portfolio = await source?.();
+    const portfolio = await source?.(projectId);
     const project = arr(portfolio?.projects).find(item => item?.id === projectId);
     if (!project) throw new ProjectKanbanError("Projeto não encontrado no Portfólio.", 404, "KANBAN_PROJECT_NOT_FOUND");
     const name = text(project.name, 120).trim();
@@ -238,6 +240,7 @@ export function createProjectKanbanClient({ projectsToken = "", getProjectsToken
   }
 
   async function listProjects({ forceRefresh = false } = {}) {
+    if(cacheMs===0)return readProjects();
     if (forceRefresh && inFlight) await inFlight;
     if (forceRefresh) { cache = null; cachedAt = 0; }
     if (cache && now() - cachedAt < cacheMs) return cache;

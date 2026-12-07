@@ -1,3 +1,6 @@
+# 0.1.0-test.48
+- Compartilha uma credencial do inventário sem copiar o valor; o app autorizado lê a mesma versão no cofre.
+
 # 0.1.0-test.47
 - O botão Abrir OpenBao por HTTPS abre a tela do cofre na aba atual.
 

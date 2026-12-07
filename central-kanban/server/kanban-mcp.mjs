@@ -27,7 +27,7 @@ export function parseKanbanGrants(text){
  if(value.version!==1||!Array.isArray(value.grants)||value.grants.length>100||!value.grants.every(g=>validGrant(g)&&Object.keys(g).every(k=>["actor","projectId","repository","repositoryId","tokenHash","expiresAt","operations"].includes(k)))||new Set(value.grants.map(g=>g.tokenHash)).size!==value.grants.length)throw Error('GRANT_FILE_INVALID');
  return value.grants;
 }
-export function createKanbanMcpHandler({domain,loadGrants,readJson,sendJson,now=()=>Date.now()}){
+export function createKanbanMcpHandler({domain,loadGrants,readJson,sendJson,now=()=>Date.now(),authenticatePeer}){
  const sessions=new Map();
  const fingerprint=g=>createHash('sha256').update(JSON.stringify(g)).digest('hex');
  async function handle(req,res){
@@ -36,12 +36,19 @@ export function createKanbanMcpHandler({domain,loadGrants,readJson,sendJson,now=
   try{
    // The outer router enforces an explicitly authorized internal peer and exact path. Never accept Origin.
    if(req.method!=='POST'||req.headers.origin!==undefined)return deny(403);
-   const header=req.headers.authorization;
-   if(typeof header!=='string'||!/^Bearer [a-f0-9]{64}$/.test(header))return deny(401);
-   const digest=createHash('sha256').update(header.slice(7)).digest();
-   const grants=await loadGrants();
-   if(!Array.isArray(grants)||!grants.every(validGrant)||new Set(grants.map(x=>x.tokenHash)).size!==grants.length)return deny(503);
-   const grant=grants.find(g=>timingSafeEqual(digest,Buffer.from(g.tokenHash,'hex')));
+   let grant;
+   if (authenticatePeer) {
+    if(req.headers.authorization!==undefined)return deny(401);
+    grant=await authenticatePeer(req);
+    if(grant&&!validGrant(grant))return deny(503);
+   } else {
+    const header=req.headers.authorization;
+    if(typeof header!=='string'||!/^Bearer [a-f0-9]{64}$/.test(header))return deny(401);
+    const digest=createHash('sha256').update(header.slice(7)).digest();
+    const grants=await loadGrants();
+    if(!Array.isArray(grants)||!grants.every(validGrant)||new Set(grants.map(x=>x.tokenHash)).size!==grants.length)return deny(503);
+    grant=grants.find(g=>timingSafeEqual(digest,Buffer.from(g.tokenHash,'hex')));
+   }
    if(!grant||grant.expiresAt<=now())return deny(401);
    for(const [key,value] of sessions)if(value.expiresAt<=now())sessions.delete(key);
    const msg=await readJson(req,32768);
