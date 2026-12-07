@@ -1,4 +1,5 @@
 const STATES=new Set(["empty","stored","unconfirmed","unavailable"]);
+const VAULT_STATES=new Set(["locked","unlocked","not_initialized","unknown"]);
 const RISK=new Set(["SWAP_DETECTED","MONITOR_UNAVAILABLE","MONITOR_STALE","OK","NORMAL","NO_SWAP"]);
 export function inventoryDiagnostic(error){
  const code=error?.code;
@@ -26,7 +27,7 @@ export async function readOwnerInventory(admin,principal,report=()=>{}){
  }
  const risk=RISK.has(data.risk_state)?data.risk_state:"MONITOR_UNAVAILABLE";
  report({stage:"inventory_list",code:"OPENBAO_INVENTORY_READ",remoteStatus:200,records:items.length});
- return {status:{state:data.write_enabled?"ready":"blocked",write_enabled:data.write_enabled,risk_state:risk},items};
+ return {status:{state:data.write_enabled?"ready":"blocked",write_enabled:data.write_enabled,risk_state:risk,...(VAULT_STATES.has(data.vault_state)?{vault_state:data.vault_state}:{})},items};
 }
 
 export function reconcileVaultState(catalogState,rowState){

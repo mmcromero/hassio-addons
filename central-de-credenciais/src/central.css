@@ -71,3 +71,11 @@ Salvar ao alcance inclusive com teclado virtual e área segura do Android. */
  .credential-dialog .ds-dialog-footer .btn{width:100%}
  .credential-dialog .credential-quick-summary{grid-template-columns:1fr}
 }
+
+.credential-vault-summary{border-inline-start:4px solid var(--line)}
+.credential-vault-summary[data-vault-tone="success"]{border-inline-start-color:var(--ds-color-success,#16764f)}
+.credential-vault-summary[data-vault-tone="warning"]{border-inline-start-color:#a35b14}
+.credential-vault-summary>.btn{justify-self:start;min-height:44px;display:inline-flex;align-items:center}
+.credential-vault-details>summary{cursor:pointer;width:fit-content;min-height:44px;padding-block:.65rem}
+.credential-vault-details>summary:focus-visible{outline:2px solid var(--ds-color-focus,#1d4ed8);outline-offset:3px}
+.credential-vault-details .credential-identity-panel{margin:.25rem 0 0}

@@ -1,3 +1,7 @@
+# 0.1.0-dev.29
+
+- Mostra o estado do cofre na Central, oferece acesso ao OpenBao em uma aba separada quando necessário e recolhe diagnóstico e pareamento manual.
+
 ## 0.1.0-dev.28 — 07/12/2026
 
 - Aviso responsivo de HTTPS e sessão recusada com os tokens visuais da Central, atalho de orientação textual e sem depender de JavaScript, CSS externo ou fontes remotas.

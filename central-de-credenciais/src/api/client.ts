@@ -24,7 +24,7 @@ export type CredentialRecord={
 };
 export type CredentialInput=Omit<CredentialRecord,"createdAt"|"updatedAt"|"vaultState"|"vaultVersion"|"issuanceGuidance">;
 export type CredentialAuditEvent={id:string;credentialId:string;action:string;at:string;actor:string;previousHash:string;itemHash:string;hash:string};
-export type OwnerInventoryStatus={state:"ready"|"blocked"|"unavailable"|"disabled";write_enabled:boolean;risk_state?:string;code?:string;stage?:string;remoteStatus?:number};
+export type OwnerInventoryStatus={state:"ready"|"blocked"|"unavailable"|"disabled";write_enabled:boolean;vault_state?:"locked"|"unlocked"|"not_initialized"|"unknown";risk_state?:string;code?:string;stage?:string;remoteStatus?:number};
 export type OwnerInventoryItem={id:string;credential:string;label:string;state:string};
 export type OpenBaoVerification={state:"verified"|"identity_missing"|"identity_invalid"|"configuration_missing"|"configuration_invalid"|"connection_failed";checkedAt:string;expiresAt?:string};
 export type MetadataMcpStatus={mode:"qualification"|"active";configured:boolean;ready:boolean;connected:boolean;tunnelId:string;tunnelState:string;credentialState?:string;clientErrorCode?:string|null;tools:string[]};

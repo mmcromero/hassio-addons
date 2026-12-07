@@ -3,6 +3,7 @@ import '@mmcromero/ds-components/styles.css';
 import '@mmcromero/ds-components';
 import './styles.css';
 import './central.css';
+import {OPENBAO_PANEL_PATH,vaultSummary} from "./vault-summary.mjs";
 import {accessNoticeMarkup} from '../server/access-notice.mjs';
 import {getCredentialCatalog,saveCredential,storeCredential,setCredentialStatus as updateCredentialStatusApi,type CredentialCatalog,type CredentialRecord,type CredentialInput,type CredentialStatus,type Project} from './api/client';
 import {credentialCatalogPage,vaultStateLabel,type CredentialFilter,type CredentialModalMode,type CredentialRowFeedback,type CredentialFieldError} from './credential-catalog';
@@ -431,6 +432,26 @@ async function prepareOpenBaoIdentity(){
  catch(error){openBaoIdentityError=error instanceof Error?error.message:"Não foi possível preparar a identidade mTLS.";}
  finally{openBaoIdentityLoading=false;render();}
 }
+function renderVaultSummary(detailsOpen:boolean):HTMLElement{
+ const panel=document.createElement("section");panel.className="credential-identity-panel credential-vault-summary";panel.setAttribute("aria-labelledby","credential-vault-title");
+ const status=document.createElement("div");status.setAttribute("role","status");
+ const tag=document.createElement("p");tag.className="eyebrow";tag.textContent="COFRE";
+ const title=document.createElement("h2");title.id="credential-vault-title";
+ const description=document.createElement("p");
+ const view=vaultSummary(credentialsSnapshot?.ownerInventoryStatus,credentialsSnapshot?.openBaoVerification,{loading:credentialsLoading,checked:Boolean(credentialsSnapshot),failed:Boolean(credentialsError)});
+ panel.dataset.vaultTone=view.tone;title.textContent=view.title;description.textContent=view.description;status.append(tag,title,description);panel.append(status);
+ if(view.showLink){
+  const link=document.createElement("a");link.href=OPENBAO_PANEL_PATH;link.target="_blank";link.rel="noopener noreferrer";link.className="btn primary";link.textContent="Abrir cofre";link.setAttribute("aria-label","Abrir cofre em outra aba");panel.append(link);
+ }
+ const details=document.createElement("details");details.className="credential-vault-details";details.open=detailsOpen;
+ const summary=document.createElement("summary");summary.textContent="Detalhes da conexão";
+ details.append(summary,renderOpenBaoIdentityPanel());
+ const diagnostic=credentialsSnapshot?.ownerInventoryStatus;
+ if(diagnostic?.code){
+  const note=document.createElement("p");note.className="repo-detail";note.textContent="Diagnóstico: "+diagnostic.code+(diagnostic.remoteStatus?" (HTTP "+diagnostic.remoteStatus+")":"");details.append(note);
+ }
+ panel.append(details);return panel;
+}
 function renderOpenBaoIdentityPanel():HTMLElement{
  const panel=document.createElement("section");panel.className="credential-identity-panel";
  const heading=document.createElement("div");heading.innerHTML='<p class="eyebrow">INTEGRAÇÃO COM O COFRE</p><h2>Identidade mTLS da Central</h2><p>A Central terá certificado próprio. A chave privada permanece no volume deste add-on; somente o certificado público será apresentado ao OpenBao para confiança.</p>';
@@ -518,14 +539,13 @@ function renderMetadataMcpPanel():HTMLElement{
 function render(){
  // Antes de reconstruir o DOM, preservar o rascunho em edição e o campo
  // com foco, para restaurar ambos depois (o diálogo é recriado).
+ const vaultDetailsOpen=main.querySelector<HTMLDetailsElement>(".credential-vault-details")?.open===true;
  const activeField=document.activeElement instanceof HTMLElement
   ?(document.activeElement.getAttribute("name")||null):null;
  captureWorkingDraft();
  main.innerHTML=credentialCatalogPage({catalog:credentialsSnapshot,projects:projects(),contextProjectId,filter:credentialsFilter,draft:credentialsWorkingDraft||credentialsDraft,formOpen:credentialsFormOpen,loading:credentialsLoading,error:credentialsError,message:credentialsMessage,saving:credentialsSaving,quickMode:credentialsQuickPreset!==null,modalMode:credentialsModalMode??undefined,rowFeedback:credentialsRowFeedback,formErrors:credentialsFormErrors,validityDays:credentialsValidityDays,daysResult:credentialsDaysResult,secretAttempted:credentialsSecretAttempted,verifyingId:credentialsVerifyingId});
- const page=main.querySelector<HTMLElement>(".credential-page");if(page){const panel=renderOpenBaoIdentityPanel();const intro=page.querySelector(".intro");if(intro?.nextSibling)page.insertBefore(panel,intro.nextSibling);else page.prepend(panel);}
+ const page=main.querySelector<HTMLElement>(".credential-page");if(page){const panel=renderVaultSummary(vaultDetailsOpen);const intro=page.querySelector(".intro");if(intro?.nextSibling)page.insertBefore(panel,intro.nextSibling);else page.prepend(panel);}
  const assisted=main.querySelector<HTMLElement>(".credential-presets");if(assisted)assisted.after(renderMetadataMcpPanel());
- const diagnostic=(credentialsSnapshot?.ownerInventoryStatus as {code?:string;stage?:string;remoteStatus?:number}|undefined);
- if(diagnostic?.code){const notice=document.createElement('p');notice.setAttribute('role','status');notice.textContent='Diagnóstico do cofre: '+diagnostic.code+(diagnostic.remoteStatus?' (HTTP '+diagnostic.remoteStatus+')':'');main.prepend(notice);}
  ensureLiveRegion();
    main.querySelector<HTMLElement>('[data-credential-refresh]')?.addEventListener('click', () => void loadCredentials());
   main.querySelectorAll<HTMLButtonElement>('[data-credential-preset]').forEach(button => {
