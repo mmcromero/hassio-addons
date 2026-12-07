@@ -1,3 +1,8 @@
+## 0.1.0-dev.12
+
+- MCP usa a mesma janela breve de catálogo do aplicativo, sem forçar varredura completa a cada chamada.
+- Registra se a falha ocorreu na listagem ou na leitura dos marcadores, publicando somente categorias de erro autorizadas nos logs privados.
+
 # 0.1.0-dev.11
 
 - Reaproveita o endereço HTTPS privado já configurado para o cofre, sem supor seu alias DNS nem porta. Mantém TLS, validação da autoridade e pin do servidor.
