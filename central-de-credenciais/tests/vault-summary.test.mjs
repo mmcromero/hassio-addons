@@ -1,3 +1,4 @@
+import {readFileSync} from "node:fs";
 import {describe,it,expect} from "vitest";
 import {OPENBAO_PANEL_PATH,vaultSummary} from "../src/vault-summary.mjs";
 import {readOwnerInventory} from "../server/inventory-read.mjs";
@@ -12,6 +13,7 @@ describe("estado e acesso ao cofre",()=>{
   expect(vaultSummary({vault_state:"locked",write_enabled:false},verified,checked)).toMatchObject({title:"Cofre bloqueado",showLink:true});
   expect(vaultSummary({vault_state:"locked"},verified,{loading:true}).showLink).toBe(false);
   expect(OPENBAO_PANEL_PATH).toBe("/app/45c28620_openbao");
+  expect(readFileSync(new URL("../src/main.ts",import.meta.url),"utf8")).toContain('link.target="_top"');
  });
  it("não pede para abrir o OpenBao quando o cofre está disponível",()=>{
   expect(vaultSummary({write_enabled:true},verified,checked)).toMatchObject({title:"Cofre disponível",showLink:false});

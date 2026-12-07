@@ -1,5 +1,5 @@
 name: "Fábrica de Ideias - Central de Credenciais"
-version: "0.1.0-dev.29"
+version: "0.1.0-dev.30"
 slug: central_de_credenciais
 description: "Inventário independente, integrado ao OpenBao existente"
 url: "https://github.com/mmcromero/central-de-credenciais"

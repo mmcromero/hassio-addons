@@ -1,3 +1,7 @@
+# 0.1.0-dev.30
+
+- Abre o painel do cofre no Home Assistant sem depender de pop-up do iframe do Ingress.
+
 # 0.1.0-dev.29
 
 - Mostra o estado do cofre na Central, oferece acesso ao OpenBao em uma aba separada quando necessário e recolhe diagnóstico e pareamento manual.

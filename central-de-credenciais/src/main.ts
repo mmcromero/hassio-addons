@@ -441,7 +441,7 @@ function renderVaultSummary(detailsOpen:boolean):HTMLElement{
  const view=vaultSummary(credentialsSnapshot?.ownerInventoryStatus,credentialsSnapshot?.openBaoVerification,{loading:credentialsLoading,checked:Boolean(credentialsSnapshot),failed:Boolean(credentialsError)});
  panel.dataset.vaultTone=view.tone;title.textContent=view.title;description.textContent=view.description;status.append(tag,title,description);panel.append(status);
  if(view.showLink){
-  const link=document.createElement("a");link.href=OPENBAO_PANEL_PATH;link.target="_blank";link.rel="noopener noreferrer";link.className="btn primary";link.textContent="Abrir cofre";link.setAttribute("aria-label","Abrir cofre em outra aba");panel.append(link);
+  const link=document.createElement("a");link.href=OPENBAO_PANEL_PATH;link.target="_top";link.className="btn primary";link.textContent="Abrir cofre";panel.append(link);
  }
  const details=document.createElement("details");details.className="credential-vault-details";details.open=detailsOpen;
  const summary=document.createElement("summary");summary.textContent="Detalhes da conexão";
