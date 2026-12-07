@@ -1,3 +1,6 @@
+# 0.1.0-test.52
+- No consumo de credenciais compartilhadas, swap ativo com medição válida passa a ser aviso auditável para qualquer app autorizado. Cadastro de vínculos, verificações TLS e políticas de consumo legado permanecem intactos.
+
 # 0.1.0-test.51
 - Confirma migração com Raft após resposta lenta e não repete o envio da chave por tentativa.
 

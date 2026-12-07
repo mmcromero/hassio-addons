@@ -48,10 +48,11 @@ class InventoryAliasProfile(SharedProfile):
 
 
 class SharedCredentials:
-    def __init__(self, profiles, keypair, *, memory_gate=None):
+    def __init__(self, profiles, keypair, *, memory_gate=None, consumer_memory_gate=None):
         self.profiles = profiles
         self.keypair = keypair
         self.memory_gate = profiles.gate if memory_gate is None else memory_gate
+        self.consumer_memory_gate = consumer_memory_gate
         self.root = profiles.directory / "shared-catalog"
 
     def _path(self, name):
@@ -255,12 +256,17 @@ class SharedCredentials:
         # The peer fingerprint is supplied by the verified TLS session, not JSON.
         require(matches(app, ID) and matches(name, ID) and matches(fingerprint, PIN))
         try:
-            self.memory_gate()
+            if self.consumer_memory_gate is None:
+                self.memory_gate()
             with self.profiles.locked():
                 path, record, profile = self._load(name)
                 grant = self._read_grant(path, "grant-" + app)
                 require(grant["active"] and hmac.compare_digest(grant["fingerprint"], fingerprint)
                         and self._prepared(path, record))
+                if self.consumer_memory_gate is not None:
+                    memory = self.consumer_memory_gate()
+                    if memory["state"] == "SWAP_DETECTED":
+                        self._audit("memory_warning", name=name, app=app, outcome="swap_detected")
                 with identity(self.profiles.client, profile, "consumer", path / "consumer.pem") as token:
                     data = self.profiles.client.request(profile.path, token)["data"]
                     meta = data["metadata"]
