@@ -1,5 +1,5 @@
 name: "Fábrica de Ideias - Central Kanban"
-version: "0.1.0-dev.10"
+version: "0.1.0-dev.11"
 slug: central_kanban
 description: "Aplicativo independente de GitHub Projects V2, MCP do Kanban e sincronização de cartões"
 url: "https://github.com/mmcromero/fabrica-de-ideias-central-kanban"

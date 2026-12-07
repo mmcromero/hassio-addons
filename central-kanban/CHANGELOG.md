@@ -1,3 +1,7 @@
+# 0.1.0-dev.11
+
+- Reaproveita o endereço HTTPS privado já configurado para o cofre, sem supor seu alias DNS nem porta. Mantém TLS, validação da autoridade e pin do servidor.
+
 # 0.1.0-dev.10
 
 - Usa o catálogo de projetos no modo de escrita e MCP. Resolve o quadro por vínculo real, com criação privada apenas quando solicitada.

@@ -2,7 +2,8 @@
 import {X509Certificate,createPrivateKey,createPublicKey} from 'node:crypto';
 import {execFile} from 'node:child_process';
 import {lstat,mkdtemp,rename,rm} from 'node:fs/promises';
-import {connect} from 'node:tls';
+import {checkServerIdentity,connect} from 'node:tls';
+import {isIP} from 'node:net';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {readPrivate} from './credential-admin.mjs';
@@ -28,7 +29,9 @@ function peerCert(bytes,host,use){
 }
 function peerPin({hostname,port,ca,cert,key}){
  return new Promise((resolve,reject)=>{
-  const s=connect({host:hostname,servername:hostname,port:Number(port),ca,cert,key,rejectUnauthorized:true,minVersion:'TLSv1.2'});
+  const s=connect({host:hostname,...(!isIP(hostname)&&{servername:hostname}),port:Number(port||443),
+   ca,cert,key,rejectUnauthorized:true,minVersion:'TLSv1.2',
+   checkServerIdentity:(_,peer)=>checkServerIdentity(hostname,peer)});
   s.once('secureConnect',()=>{
    const raw=s.getPeerCertificate()?.raw;
    s.destroy();
@@ -42,12 +45,14 @@ export async function reuseKanbanIdentity(directory){
  await ownedDir(directory);
  const get=(name,n)=>readPrivate(path.join(directory,name),n);
  const [raw,ca,cert,key]=await Promise.all([get('origin',512),...['ca.pem','client.pem','client-key.pem'].map(n=>get(n,65536))]);
- const origin=new URL(raw.toString('utf8').trim());
- if(origin.protocol!=='https:'||origin.hostname!=='45c28620-openbao'||!origin.port||
-    origin.username||origin.password||origin.pathname!=='/'||origin.search||origin.hash)throw invalid();
+ // Use exactly the owner-provisioned private binding already used by the
+ // old connection; don't assume its local DNS alias or a non-default port.
+ const boundOrigin=raw.toString('utf8').trim(),origin=new URL(boundOrigin);
+ if(origin.protocol!=='https:'||origin.origin!==boundOrigin)throw Error('KANBAN_EXISTING_VAULT_ORIGIN_INVALID');
  const x=new X509Certificate(cert);
- if(x.ca||!x.keyUsage?.includes(clientUse)||Date.parse(x.validTo)<=Date.now()||
-    !x.publicKey.export({type:'spki',format:'der'}).equals(createPublicKey(createPrivateKey(key)).export({type:'spki',format:'der'})))throw invalid();
+ if(Date.parse(x.validFrom)>Date.now()||Date.parse(x.validTo)<=Date.now()||
+    !x.publicKey.export({type:'spki',format:'der'}).equals(createPublicKey(createPrivateKey(key)).export({type:'spki',format:'der'})))
+   throw Error('KANBAN_EXISTING_VAULT_IDENTITY_INVALID');
  let transport;
  const app='central-kanban';
  const access=operationCredentials({reader:{async read(name){
