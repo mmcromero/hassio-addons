@@ -612,7 +612,11 @@ export function createProjectKanbanClient({ projectsToken = "", getProjectsToken
       columns:[M_COLUMNS,x=>x.updateProjectV2Field?.projectV2Field]
     };
     async function mutate(op,vars){const m=mutations[op];need(m,"OPERATION_FORBIDDEN");try{const x=m[1](await graphql(m[0],vars));need(x,"MUTATION_UNCONFIRMED");return x;}finally{cache=null;cachedAt=0;}}
-    const inventoryReader=repositoryScopedInventory?readRepositoryInventory:readInventory;
+    // Provisioning needs the complete owner's inventory to detect a homonym
+    // and to reconcile the exact newly created ID before it is linked.
+    const inventoryReader=repositoryScopedInventory
+      ? (target,{includeUnlinked=false}={})=>includeUnlinked?readInventory():readRepositoryInventory(target)
+      : readInventory;
     return createKanbanAgentDomain({resolveScope,readInventory:inventoryReader,readBoard:strictBoard,readIssue,mutate,withLock,journal,now,requireInitialAbsence});
   }
 

@@ -1,6 +1,6 @@
 import "./project-kanban.css";
 import { lastItemIdInColumn, previousItemIdForDrop } from "./kanban-order";
-import { createProjectKanbanCard, diagnoseProjectKanban, loadProjectKanban, getProjectKanbanCard, moveProjectKanbanCard, reorderProjectKanbanCard, updateProjectKanbanColumns, type KanbanBoard, type KanbanBoardSummary, type KanbanCardDetail, type KanbanDiagnosticResponse, type KanbanItem, type KanbanSetupResponse } from "./kanban-api";
+import { createProjectKanbanCard, provisionProjectKanban, diagnoseProjectKanban, loadProjectKanban, getProjectKanbanCard, moveProjectKanbanCard, reorderProjectKanbanCard, updateProjectKanbanColumns, type KanbanBoard, type KanbanBoardSummary, type KanbanCardDetail, type KanbanDiagnosticResponse, type KanbanItem, type KanbanSetupResponse } from "./kanban-api";
 
 type Dialog = "details" | "move" | "create" | "columns" | null;
 type State = { lifecycle: AbortController; loadRequest: AbortController | null; detailRequest: AbortController | null; projectId: string; readOnly: boolean; root: HTMLElement | null; loaded: boolean; loading: boolean; busy: boolean; pendingItemId: string | null; error: string; message: string; setup: KanbanSetupResponse | null; boards: KanbanBoardSummary[]; board: KanbanBoard | null; selectedBoardId: string | null; search: string; dialog: Dialog; itemId: string | null; detail: KanbanCardDetail | null; detailLoading: boolean; columnsDraft: { id: string | null; name: string; color: string }[]; diagnosticLoading: boolean; diagnostic: KanbanDiagnosticResponse | null; diagnosticError: string };
@@ -74,7 +74,7 @@ function render(root: HTMLElement, state: State): void {
   else if (state.error && !state.board) content = '<div class="pk-panel pk-error" role="alert"><strong>Não foi possível carregar o Kanban.</strong><p>' + esc(state.error) + '</p><button type="button" data-action="refresh">Tentar novamente</button></div>';
   else if (state.setup?.action === "indeterminate" && !state.board && !state.boards.length) content = '<div class="pk-panel" role="status"><strong>Associação indeterminada</strong><p>' + esc(state.setup.warning || "") + '</p>' + diagnosticButton + diagnosticMarkup(state) + '</div>';
   else if (setupNeedsLink && !state.board) content = linkPanel;
-  else if (!state.boards.length && !state.board) content = '<div class="pk-panel"><strong>Nenhum quadro existente foi localizado.</strong><p>A Central não cria quadros automaticamente. Se este repositório já tiver um Project V2, vincule-o pelo GitHub; se não tiver, crie-o por lá e depois atualize esta tela.</p>' + (state.setup?.warning ? '<p>' + esc(state.setup.warning) + '</p>' : "") + (state.setup?.repositoryProjectsUrl ? '<a class="pk-primary" href="' + esc(state.setup.repositoryProjectsUrl) + '" target="_blank" rel="noopener noreferrer">Abrir Projects do repositório ↗</a>' : "") + diagnosticButton + '<button type="button" data-action="refresh">Atualizar</button>'+ diagnosticMarkup(state) + '</div>';
+  else if (!state.boards.length && !state.board) content = '<div class="pk-panel"><strong>Nenhum quadro existente foi localizado.</strong><p>' + (state.setup?.provisionAvailable && !state.readOnly ? 'A Central pode criar e vincular um quadro privado a este repositório.' : 'Se precisar, abra o repositório no GitHub para criar ou vincular um quadro.') + '</p>' + (state.setup?.provisionAvailable && !state.readOnly ? '<button type="button" class="pk-primary" data-action="provision" ' + (state.busy ? 'disabled' : '') + '>Criar e vincular quadro</button>' : '') + (state.setup?.warning && !state.setup.provisionAvailable ? '<p>' + esc(state.setup.warning) + '</p>' : "") + (state.setup?.repositoryProjectsUrl ? '<a class="pk-primary" href="' + esc(state.setup.repositoryProjectsUrl) + '" target="_blank" rel="noopener noreferrer">Abrir Projects do repositório ↗</a>' : "") + diagnosticButton + '<button type="button" data-action="refresh">Atualizar</button>'+ diagnosticMarkup(state) + '</div>';
   else if (!state.board) content = '<div class="pk-panel"><strong>Selecione o quadro deste projeto.</strong><p>Mais de um Project V2 está vinculado aos repositórios cadastrados.</p>' + (state.boards.length > 1 ? '<select data-board><option value="">Selecione um quadro</option>' + state.boards.map(board => '<option value="' + esc(board.id) + '">' + esc(board.title) + ' · #' + board.number + '</option>').join("") + '</select>' : '') + '</div>';
   else content = linkPanel + '<div class="pk-board-toolbar"><div class="pk-board-heading"><div><h4>' + esc(state.board.board.title) + '</h4><p>GitHub Projects V2 · ' + state.board.items.length + ' cards · ' + state.board.columns.length + ' colunas</p></div></div>' + toolbar + '</div><div class="pk-board-link"><a href="' + esc(state.board.board.url) + '" target="_blank" rel="noopener noreferrer">Abrir quadro no GitHub ↗</a></div><div class="pk-board-scroll"><div class="pk-board">' + lanes(state) + '</div></div>';
   const feedback = state.error ? '<p class="pk-feedback is-error" role="alert">' + esc(state.error) + '</p>' : state.message ? '<p class="pk-feedback is-success" role="status">' + esc(state.message) + '</p>' : '<p class="pk-feedback" aria-live="polite">' + (state.loading ? "Sincronizando…" : state.board ? "Sincronizado com GitHub Projects V2." : "") + '</p>';
@@ -215,6 +215,17 @@ export function mountProjectKanban(root: HTMLElement, projectId: string, readOnl
       const action = target.dataset.action;
       if (state!.readOnly && action !== "refresh") return;
       if (action === "refresh") { state!.message = ""; void load(root, state!, true); }
+      else if (action === "provision" && !state.busy && state.setup?.provisionAvailable) {
+        state.busy=true;state.error="";state.message="Criando e vinculando no GitHub…";render(root,state);
+        void provisionProjectKanban(state.projectId,state.lifecycle.signal)
+          .then(async (result)=>{
+            if(!result.verified)throw Error("O GitHub não confirmou o quadro.");
+            await load(root,state,true);
+            if(!state.lifecycle.signal.aborted&&!state.error)state.message="Quadro criado e vinculado no GitHub.";
+          })
+          .catch(error=>{if(!state.lifecycle.signal.aborted){state.message="";state.error=error instanceof Error?error.message:"Quadro não confirmado.";}})
+          .finally(()=>{state.busy=false;render(root,state);});
+      }
       else if (action === "diagnostic") void diagnose(root, state!);
       else if (action === "close") close(root, state!);
       else if (action === "details" && target.dataset.item) void details(root, state!, target.dataset.item);

@@ -5,10 +5,12 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import { reuseKanbanIdentity, prepareCatalogMcp } from './automatic-kanban-identity.mjs';
+import { catalogReadFetch, createKanbanCatalog } from './kanban-project-catalog.mjs';
 import { allowedVaultReadMethod, createVaultReadKanban, vaultReadEnabled } from './kanban-vault-read.mjs';
 import { createGitHubClient } from './github.mjs';
 import { createProjectKanbanClient } from './kanban.mjs';
-import { createAgentJournal } from './kanban-agent.mjs';
+import { agentOperations, createAgentJournal } from './kanban-agent.mjs';
 import { createSharedMcpServer } from './shared-mcp.mjs';
 import { loadSharedProjectCredentials } from './shared-project-credentials.mjs';
 import { createKanbanMcpHandler, parseKanbanGrants } from './kanban-mcp.mjs';
@@ -57,15 +59,21 @@ const vaultRead = vaultReadEnabled(options, allowedTargets)
     discoverLinked:options.vault_read_discover_linked === true,
     useProjectCatalog:options.vault_read_use_project_catalog === true})
   : null;
-const targetFor = projectId => {
-  const target = allowedTargets.find(item => item.projectId === projectId);
+const targetFor = async projectId => {
+  const targets = sharedCatalog ? (await sharedCatalog.list()).targets : allowedTargets;
+  const target = targets.find(item => item.projectId === projectId);
   if (!target) throw Object.assign(Error('PROJECT_NOT_ALLOWLISTED'), { status: 403, code: 'PROJECT_NOT_ALLOWLISTED' });
   return target;
 };
 const sharedEnabled = options.shared_credentials_enabled === true;
 if(sharedEnabled && (vaultRead || readToken || projectsToken || !allowedTargets.length))
   throw Error('KANBAN_SHARED_MODE_CONFLICT');
-const sharedAccess = sharedEnabled ? await loadSharedProjectCredentials(path.join(DATA,'shared-credentials')) : null;
+const autoIdentity = options.shared_reuse_vault_identity === true
+  ? await reuseKanbanIdentity(path.join(DATA,'vault-read')) : null;
+if(autoIdentity)process.stdout.write('KANBAN_VAULT_CLIENT_FINGERPRINT='+autoIdentity.fingerprint+'\n');
+const sharedAccess = sharedEnabled
+  ? autoIdentity?.access || await loadSharedProjectCredentials(path.join(DATA,'shared-credentials'))
+  : null;
 const github = createGitHubClient({
   token: readToken,
   cacheMs: 5 * 60_000,
@@ -74,12 +82,30 @@ const github = createGitHubClient({
 const currentGitHub = async()=>sharedAccess
   ? createGitHubClient({token:await sharedAccess.repository(),logImpl:()=>{}})
   : github;
-const getAuthorizedPortfolio = async projectId => (await currentGitHub()).getAuthorizedProjects(
-  sharedAccess && projectId ? [targetFor(projectId)] : allowedTargets);
+const sharedCatalog = sharedAccess && options.shared_project_catalog_enabled === true
+  ? createKanbanCatalog({fixed:allowedTargets,read:async()=>createGitHubClient({
+      token:await sharedAccess.repository(),fetchImpl:catalogReadFetch(fetch),logImpl:()=>{}
+    }).getRepositoryCatalog()})
+  : null;
+const getAuthorizedPortfolio = async projectId => {
+  let targets = allowedTargets;
+  if(sharedAccess && projectId){
+    const {projectId:id,repository}=await targetFor(projectId);
+    targets=[{projectId:id,repository}]; // display names are not authority
+  }
+  return (await currentGitHub()).getAuthorizedProjects(targets);
+};
+const resolveSharedScope = async projectId => {
+  const p=(await getAuthorizedPortfolio(projectId)).projects.find(x=>x.id===projectId);
+  if(p?.repositories?.length!==1||!p.repositories[0].nodeId)
+    throw Object.assign(Error('PROJECT_NOT_AUTHORIZED'),{code:'PROJECT_NOT_AUTHORIZED'});
+  const r=p.repositories[0];
+  return {projectId,repository:r.fullName,repositoryId:r.nodeId};
+};
 const projectKanban = createProjectKanbanClient({
   projectsToken,
   issuesToken: readToken,
-  ...(sharedAccess&&{getProjectsToken:sharedAccess.projects,getIssuesToken:sharedAccess.repository,cacheMs:0}),
+  ...(sharedAccess&&{getProjectsToken:sharedAccess.projects,getIssuesToken:sharedAccess.repository,cacheMs:0,requireCompleteDiscovery:true}),
   getPortfolio: getAuthorizedPortfolio,
   getAgentPortfolio: getAuthorizedPortfolio
 });
@@ -274,13 +300,25 @@ if (mcpTlsRequested && kanbanMcp) {
   }
 }
 
+const sharedDomain = sharedAccess ? projectKanban.agentDomain(createAgentJournal(path.join(DATA,'kanban-agent-journal')),
+  {getAgentPortfolioOverride:getAuthorizedPortfolio,repositoryScopedInventory:true}) : null;
 if (options.shared_mcp_enabled === true) {
   try {
     if (tlsMcp || mcpEnabled || g6Enabled || !sharedAccess) throw Error('SHARED_MCP_INCOMPATIBLE_MODE');
-    const domain = projectKanban.agentDomain(createAgentJournal(path.join(DATA,'kanban-agent-journal')),
-      {getAgentPortfolioOverride:getAuthorizedPortfolio,repositoryScopedInventory:true});
+    const domain = sharedDomain;
+    const transport = sharedCatalog && options.shared_catalog_gateway_cert
+      ? await prepareCatalogMcp(DATA,options.shared_catalog_gateway_cert,agentOperations)
+      : null;
+    if(transport)process.stdout.write('KANBAN_CATALOG_PUBLIC_CERT sha256='+transport.publicProof.fingerprint+
+      ' cert_der_base64='+transport.publicProof.der+'\n');
     const server = await createSharedMcpServer({directory:path.join(DATA,'mcp-shared'),targets:allowedTargets,
-      domain:{dispatch:(...args)=>sharedAccess.run(()=>domain.dispatch(...args))},sendJson:json,readJson});
+      transport,
+      domain,runWithCredentials:sharedAccess.run,sendJson:json,readJson,
+      ...(sharedCatalog&&{catalog:{
+        resolve:resolveSharedScope,
+        list:async()=>sharedCatalog.list({refresh:true})
+      }})
+    });
     server.on('error', () => process.stderr.write('[central-kanban] shared MCP listener unavailable\n'));
     server.listen(8444,HOST);
     tlsMcp=server;
@@ -412,15 +450,19 @@ const handleRequest = async (req, res) => {
   }
 
   if (pathname === '/api/v1/projects' && req.method === 'GET') {
-    const projects = vaultRead ? await vaultRead.listTargets(requestUrl.searchParams.get('refresh')==='1') : {targets:allowedTargets};
-    json(res, 200, { contractVersion: '1.0', ...projects, catalogEnabled:Boolean(vaultRead && options.vault_read_use_project_catalog), readOnly: Boolean(vaultRead) });
+    const refresh = requestUrl.searchParams.get('refresh')==='1';
+    const projects = vaultRead ? await vaultRead.listTargets(refresh)
+      : sharedCatalog ? await sharedCatalog.list({refresh}) : {targets:allowedTargets};
+    json(res, 200, { contractVersion: '1.0', ...projects,
+      catalogEnabled:Boolean(sharedCatalog || vaultRead && options.vault_read_use_project_catalog),
+      readOnly:Boolean(vaultRead) });
     return;
   }
 
   if (pathname === '/api/v1/agent-events' && req.method === 'GET') {
     try {
       const projectId = requestUrl.searchParams.get('project') || '';
-      if (projectId) targetFor(projectId);
+      if (projectId) await targetFor(projectId);
       const limit = Math.min(Math.max(Number(requestUrl.searchParams.get('limit') || 50), 1), 500);
       json(res, 200, { ...await ledger.listEvents({ projectId: projectId || undefined, limit }) });
     } catch (error) {
@@ -433,7 +475,7 @@ const handleRequest = async (req, res) => {
     if (!sameOrigin(req)) { json(res, 403, errorBody({ code: 'ORIGIN_NOT_ALLOWED', message: 'Origem não autorizada.' }, 'ORIGIN_NOT_ALLOWED')); return; }
     try {
       const input = await readJson(req, 10000);
-      targetFor(input?.projectId || '');
+      await targetFor(input?.projectId || '');
       json(res, 200, await projectKanban.diagnoseProjectLink({ projectId: input.projectId }));
     } catch (error) { json(res, error.status || 502, errorBody(error, 'KANBAN_DIAGNOSTIC_FAILED')); }
     return;
@@ -443,16 +485,38 @@ const handleRequest = async (req, res) => {
     if (!sameOrigin(req)) { json(res, 403, errorBody({ code: 'ORIGIN_NOT_ALLOWED', message: 'Origem não autorizada.' }, 'ORIGIN_NOT_ALLOWED')); return; }
     try {
       const input = await readJson(req, 10000);
-      targetFor(input?.projectId || '');
-      json(res, 200, await projectKanban.ensureBoard({ projectId: input.projectId, refresh: input.refresh === true }));
+      await targetFor(input?.projectId || '');
+      const setup=await projectKanban.ensureBoard({projectId:input.projectId,refresh:input.refresh===true});
+      json(res,200,{...setup,provisionAvailable:Boolean(sharedCatalog&&setup.action==='not_found')});
     } catch (error) { json(res, error.status || 502, errorBody(error, 'KANBAN_SETUP_FAILED')); }
+    return;
+  }
+
+  if(pathname==='/api/v1/kanban/provision'&&req.method==='POST'){
+    if(!sameOrigin(req)||!sharedCatalog||!sharedDomain){
+      json(res,403,{error:{code:'KANBAN_PROVISION_NOT_AUTHORIZED',message:'Criação automática indisponível.'}});return;
+    }
+    try{
+      const input=await readJson(req,512);
+      if(!input||Object.keys(input).join(',')!=='projectId'||typeof input.projectId!=='string')
+        throw Object.assign(Error('Projeto inválido.'),{status:400,code:'INVALID_PROJECT'});
+      const target=await resolveSharedScope(input.projectId);
+      const operationId='ensure-'+createHash('sha256').update(target.repositoryId).digest('hex');
+      const result=await sharedDomain.dispatch({...target,actor:OWNER,expiresAt:Date.now()+120000,
+        operations:['ensure_board']},'ensure_board',{operationId});
+      if(['confirmed','already_present'].includes(result.status)){
+        json(res,200,{verified:true,boardId:result.boardId});return;
+      }
+      json(res,409,{error:{code:result.reason||'KANBAN_PROVISION_UNCONFIRMED',
+        message:'A criação ou associação não foi confirmada pelo GitHub. Atualize o quadro antes de tentar novamente.'}});
+    }catch(error){json(res,error.status||502,errorBody(error,'KANBAN_PROVISION_FAILED'));}
     return;
   }
 
   if (pathname === '/api/v1/kanban' && req.method === 'GET') {
     try {
       const projectId = requestUrl.searchParams.get('project') || '';
-      if (!vaultRead) targetFor(projectId);
+      if (!vaultRead) await targetFor(projectId);
       if (!vaultRead && requestUrl.searchParams.get('refresh') === '1') projectKanban.invalidateCache();
       json(res, 200, await (vaultRead || projectKanban).getBoard({
         projectId,
@@ -469,7 +533,7 @@ const handleRequest = async (req, res) => {
     }
     try {
       const projectId = requestUrl.searchParams.get('project') || '';
-      targetFor(projectId);
+      await targetFor(projectId);
       json(res, 200, await projectKanban.getCard({
         projectId,
         boardId: requestUrl.searchParams.get('board') || '',
@@ -483,7 +547,7 @@ const handleRequest = async (req, res) => {
     if (!sameOrigin(req)) { json(res, 403, errorBody({ code: 'ORIGIN_NOT_ALLOWED', message: 'Origem não autorizada.' }, 'ORIGIN_NOT_ALLOWED')); return; }
     try {
       const input = await readJson(req, 30000);
-      targetFor(input?.projectId || '');
+      await targetFor(input?.projectId || '');
       json(res, 200, await projectKanban.moveCard(input));
     } catch (error) { json(res, error.status || 502, errorBody(error, 'KANBAN_MOVE_FAILED')); }
     return;
@@ -493,7 +557,7 @@ const handleRequest = async (req, res) => {
     if (!sameOrigin(req)) { json(res, 403, errorBody({ code: 'ORIGIN_NOT_ALLOWED', message: 'Origem não autorizada.' }, 'ORIGIN_NOT_ALLOWED')); return; }
     try {
       const input = await readJson(req, 30000);
-      targetFor(input?.projectId || '');
+      await targetFor(input?.projectId || '');
       json(res, 200, await projectKanban.updateColumns(input));
     } catch (error) { json(res, error.status || 502, errorBody(error, 'KANBAN_COLUMNS_UPDATE_FAILED')); }
     return;
@@ -503,7 +567,7 @@ const handleRequest = async (req, res) => {
     if (!sameOrigin(req)) { json(res, 403, errorBody({ code: 'ORIGIN_NOT_ALLOWED', message: 'Origem não autorizada.' }, 'ORIGIN_NOT_ALLOWED')); return; }
     try {
       const input = await readJson(req, 30000);
-      targetFor(input?.projectId || '');
+      await targetFor(input?.projectId || '');
       json(res, 200, await projectKanban.reorderCard(input));
     } catch (error) { json(res, error.status || 502, errorBody(error, 'KANBAN_REORDER_FAILED')); }
     return;
@@ -513,7 +577,7 @@ const handleRequest = async (req, res) => {
     if (!sameOrigin(req)) { json(res, 403, errorBody({ code: 'ORIGIN_NOT_ALLOWED', message: 'Origem não autorizada.' }, 'ORIGIN_NOT_ALLOWED')); return; }
     try {
       const input = await readJson(req, 30000);
-      targetFor(input?.projectId || '');
+      await targetFor(input?.projectId || '');
       json(res, 201, await projectKanban.createCard(input));
     } catch (error) { json(res, error.status || 502, errorBody(error, 'KANBAN_CARD_CREATE_FAILED')); }
     return;

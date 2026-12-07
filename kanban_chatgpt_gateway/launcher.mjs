@@ -109,9 +109,20 @@ async function run(){
   console.log("KANBAN_GATEWAY=PREPARED_NO_PUBLIC_ROUTE");return;
  }
  need(!(opts.funnel_enabled&&opts.prepare_tunnel));
- const central=opts.funnel_enabled&&opts.central_shared_backend?createCentralSharedTransport({
-  origin:privateFile("direct-origin",512).toString("utf8").trim(),ca:privateFile("direct-ca.pem"),
-  pin:privateFile("direct-server-fingerprint",128).toString("ascii").trim(),id}):null;
+ let direct;
+ if(opts.funnel_enabled&&opts.central_shared_backend){
+  if(opts.central_catalog_server_cert){
+   const raw=opts.central_catalog_server_cert;
+   need(typeof raw==="string"&&raw.length<=8192&&/^[A-Za-z0-9+/]+={0,2}$/.test(raw));
+   const server=new X509Certificate(Buffer.from(raw,"base64")),hostname="45c28620-central-kanban";
+   need(!server.ca&&server.checkHost(hostname,{subject:"never",wildcards:false})===hostname&&
+    server.keyUsage?.includes("1.3.6.1.5.5.7.3.1")&&Date.parse(server.validFrom)<=Date.now()&&Date.parse(server.validTo)>Date.now());
+   direct={origin:"https://"+hostname+":8444",ca:server.toString(),
+    pin:server.fingerprint256.replaceAll(":","").toLowerCase(),id};
+  } else direct={origin:privateFile("direct-origin",512).toString("utf8").trim(),ca:privateFile("direct-ca.pem"),
+    pin:privateFile("direct-server-fingerprint",128).toString("ascii").trim(),id};
+ }
+ const central=direct?createCentralSharedTransport(direct):null;
  const send=opts.funnel_enabled&&!central?transport(opts,id):null;
  if(!fs.existsSync(stateDir))fs.mkdirSync(stateDir,{mode:0o700});
  const st=fs.lstatSync(stateDir);

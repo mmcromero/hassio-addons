@@ -15,8 +15,16 @@ const hash=v=>createHash('sha256').update(v).digest('hex');
 const exact=(v,k)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).sort().join(',')===k;
 const invalid=()=>Error('SHARED_MCP_CONFIGURATION');
 
-export function readMcpPolicy(raw,targets){
+export function readMcpPolicy(raw,targets,{catalog=false}={}){
  const v=JSON.parse(raw);
+ if(v?.mode==='owner-catalog'){
+  if(!catalog||!exact(v,'actor,expiresAt,gatewayFingerprint,mode,operations')||
+    v.actor!=='mmcromero'||!pinRE.test(v.gatewayFingerprint??'')||
+    !Number.isSafeInteger(v.expiresAt)||!Array.isArray(v.operations)||!v.operations.length||
+    new Set(v.operations).size!==v.operations.length||!v.operations.every(op=>operations.has(op)))throw invalid();
+  return {gatewayFingerprint:v.gatewayFingerprint,grant:{actor:v.actor,expiresAt:v.expiresAt,
+    operations:v.operations,tokenHash:v.gatewayFingerprint,catalog:true}};
+ }
  if(!exact(v,'actor,boardId,expiresAt,gatewayFingerprint,operations,projectId,repository,repositoryId')||
     !pinRE.test(v.gatewayFingerprint??'')||!boardRE.test(v.boardId??'')||
     !Array.isArray(v.operations)||!v.operations.every(op=>operations.has(op))||
@@ -28,10 +36,11 @@ export function readMcpPolicy(raw,targets){
  return {grant,boardId,gatewayFingerprint};
 }
 
-export function sharedMcpHandler({targets,domain,loadPolicy,sendJson,readJson,now=Date.now}){
+export function sharedMcpHandler({targets,domain,loadPolicy,sendJson,readJson,now=Date.now,
+ catalog,runWithCredentials=action=>action()}){
  if(typeof domain?.dispatch!=='function')throw invalid();
  const verified=new WeakMap();
- const handleRpc=createKanbanMcpHandler({domain,readJson,sendJson,now,authenticatePeer:req=>verified.get(req)});
+ const handleRpc=createKanbanMcpHandler({domain,readJson,sendJson,now,catalog,authenticatePeer:req=>verified.get(req)});
  return async (req,res)=>{
   const deny=()=>sendJson(res,403,{error:{code:'MCP_ACCESS_DENIED'}},{'Cache-Control':'no-store'});
   if(req.method!=='POST'||![rpc,statusPath].includes(req.url)||!req.socket.authorized||
@@ -39,9 +48,9 @@ export function sharedMcpHandler({targets,domain,loadPolicy,sendJson,readJson,no
   try{
    const raw=req.socket.getPeerCertificate()?.raw;
    if(!raw)return deny();
-   const {grant,boardId,gatewayFingerprint}=readMcpPolicy(await loadPolicy(),targets);
+   const {grant,boardId,gatewayFingerprint}=readMcpPolicy(await loadPolicy(),targets,{catalog:!!catalog});
    if(!timingSafeEqual(Buffer.from(hash(raw),'hex'),Buffer.from(gatewayFingerprint,'hex'))||grant.expiresAt<=now())return deny();
-   const authenticated={...grant,expectedBoardId:boardId};
+   const authenticated=boardId?{...grant,expectedBoardId:boardId}:grant;
    const grantId=hash(JSON.stringify(authenticated)).slice(0,32);
    if(req.url===statusPath){
     const input=await readJson(req,64);
@@ -50,18 +59,26 @@ export function sharedMcpHandler({targets,domain,loadPolicy,sendJson,readJson,no
    }
    if(req.headers['x-kanban-direct-grant']!==grantId)return deny();
    verified.set(req,authenticated);
-   return await handleRpc(req,res);
+   return await runWithCredentials(()=>handleRpc(req,res));
   }catch{return sendJson(res,503,{error:{code:'MCP_UNAVAILABLE'}},{'Cache-Control':'no-store'});}
  };
 }
 
-export async function createSharedMcpServer({directory,targets,domain,sendJson,readJson}){
- const info=await lstat(directory);
- if(!info.isDirectory()||info.uid!==process.getuid()||(info.mode&0o077))throw invalid();
- const bytes=name=>readPrivate(path.join(directory,name),65536);
- const [cert,key,ca]=await Promise.all(['server.pem','server-key.pem','gateway-ca.pem'].map(bytes));
- const loadPolicy=()=>readPrivate(path.join(directory,'grant.json'),4096).then(v=>v.toString('utf8'));
- readMcpPolicy(await loadPolicy(),targets);
- const handler=sharedMcpHandler({targets,domain,loadPolicy,sendJson,readJson});
- return https.createServer({cert,key,ca,minVersion:'TLSv1.2',requestCert:true,rejectUnauthorized:true},handler);
+export async function createSharedMcpServer({directory,targets,domain,sendJson,readJson,catalog,runWithCredentials,transport}){
+ let settings,loadPolicy;
+ if(transport){
+  if(!catalog||transport.policy?.mode!=='owner-catalog')throw invalid();
+  settings=transport.tls;
+  loadPolicy=async()=>JSON.stringify(transport.policy);
+ }else{
+  const info=await lstat(directory);
+  if(!info.isDirectory()||info.uid!==process.getuid()||(info.mode&0o077))throw invalid();
+  const bytes=name=>readPrivate(path.join(directory,name),65536);
+  const [cert,key,ca]=await Promise.all(['server.pem','server-key.pem','gateway-ca.pem'].map(bytes));
+  settings={cert,key,ca};
+  loadPolicy=()=>readPrivate(path.join(directory,'grant.json'),4096).then(v=>v.toString('utf8'));
+ }
+ readMcpPolicy(await loadPolicy(),targets,{catalog:!!catalog});
+ const handler=sharedMcpHandler({targets,domain,loadPolicy,sendJson,readJson,catalog,runWithCredentials});
+ return https.createServer({...settings,minVersion:'TLSv1.2',requestCert:true,rejectUnauthorized:true},handler);
 }

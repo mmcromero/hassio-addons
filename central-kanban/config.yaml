@@ -1,5 +1,5 @@
 name: "Fábrica de Ideias - Central Kanban"
-version: "0.1.0-dev.9"
+version: "0.1.0-dev.10"
 slug: central_kanban
 description: "Aplicativo independente de GitHub Projects V2, MCP do Kanban e sincronização de cartões"
 url: "https://github.com/mmcromero/fabrica-de-ideias-central-kanban"
@@ -26,6 +26,9 @@ options:
   kanban_mcp_enabled: false
   shared_credentials_enabled: false
   shared_mcp_enabled: false
+  shared_project_catalog_enabled: false
+  shared_reuse_vault_identity: false
+  shared_catalog_gateway_cert: ""
   kanban_mcp_grants_json: '{"version":1,"grants":[]}'
   kanban_mcp_tls_enabled: false
   kanban_mcp_managed_grants: false
@@ -46,6 +49,9 @@ schema:
   kanban_mcp_enabled: bool
   shared_credentials_enabled: bool
   shared_mcp_enabled: bool
+  shared_project_catalog_enabled: bool
+  shared_reuse_vault_identity: bool
+  shared_catalog_gateway_cert: "str?"
   kanban_mcp_grants_json: "str?"
   kanban_mcp_tls_enabled: bool
   kanban_mcp_managed_grants: bool

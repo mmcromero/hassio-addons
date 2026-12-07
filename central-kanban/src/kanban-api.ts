@@ -3,7 +3,7 @@ export type KanbanItem = { id: string; kind: "issue" | "pull_request" | "draft";
 export type KanbanBoardSummary = { id: string; number: number; title: string; url: string; repositories: string[] };
 export type KanbanBoard = { projectId: string; board: { id: string; number: number; title: string; url: string }; columns: KanbanColumn[]; items: KanbanItem[] };
 export type ProjectKanbanResponse = { projectId: string; boards: KanbanBoardSummary[]; board: KanbanBoard | null; association?: "indeterminate"; setup?: KanbanSetupResponse };
-export type KanbanSetupResponse = { action: "already_linked" | "needs_link" | "not_found" | "multiple" | "indeterminate"; projectId: string; boardId: string | null; boardNumber?: number | null; boardTitle?: string | null; boardUrl?: string; repositoryFullName?: string | null; repositoryProjectsUrl?: string | null; warning?: string };
+export type KanbanSetupResponse = { action: "already_linked" | "needs_link" | "not_found" | "multiple" | "indeterminate"; projectId: string; boardId: string | null; boardNumber?: number | null; boardTitle?: string | null; boardUrl?: string; repositoryFullName?: string | null; repositoryProjectsUrl?: string | null; provisionAvailable?: boolean; warning?: string };
 export type KanbanCardDetail = { id: string; kind: "issue" | "pull_request" | "draft"; number: number | null; title: string; url: string | null; state: string | null; column: string; labels: string[]; assignees: string[]; body: string; bodyError: string };
 export type KanbanAssociation = "confirmed" | "absent" | "indeterminate";
 export type KanbanDiagnosticResponse = { projectId: string; checkedAt: string; viewerLogin: string | null; repository: { fullName: string; accessible: boolean; isPrivate: boolean | null; nodeIdMatches: boolean | null }; projects: { readable: boolean; count: number; complete: boolean }; association: KanbanAssociation; matchingBoards: { id: string; association: KanbanAssociation; repositoriesComplete: boolean; number: number | null; title: string; url: string; repositories: string[]; linked: boolean }[]; errors: { stage: string; boardId?: string; boardNumber?: number; code: string | null; message: string; path: string | null; requestId: string | null }[]; conclusion: string };
@@ -26,6 +26,9 @@ export function getProjectKanban(projectId: string, boardId?: string | null, ref
 
 export function ensureProjectKanban(projectId: string, refresh = false, signal?: AbortSignal): Promise<KanbanSetupResponse> {
   return request("api/v1/kanban/ensure", { method: "POST", body: JSON.stringify({ projectId, refresh }), signal });
+}
+export function provisionProjectKanban(projectId: string, signal?: AbortSignal): Promise<{ verified: boolean }> {
+  return request("api/v1/kanban/provision", { method: "POST", body: JSON.stringify({ projectId }), signal });
 }
 export async function loadProjectKanban(projectId: string, boardId: string | null, refresh: boolean, readOnly: boolean, signal?: AbortSignal) {
   if (readOnly) {

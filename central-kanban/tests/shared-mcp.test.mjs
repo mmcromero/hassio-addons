@@ -61,3 +61,46 @@ describe('MCP direto pela Central Kanban',()=>{
   expect(()=>readMcpPolicy(JSON.stringify({...policy,projectId:'outro'}),[target])).toThrow();
  });
 });
+
+describe('MCP multiprojeto sem IDs manuais de quadro',()=>{
+ it('lista, alterna A→B→A e nega projeto fora do catálogo',async()=>{
+  const other={projectId:'segundo',repository:'mmcromero/segundo'};
+  const targets=[target,other];
+  const resolve=vi.fn(async id=>{
+   const t=targets.find(x=>x.projectId===id);
+   return t?{...t,repositoryId:id==='existing'?'R_EXISTING':'R_SECOND'}:null;
+  });
+  const dispatch=vi.fn(async(scope,operation,args)=>({status:'confirmed',project:scope.projectId,operation,args}));
+  const local={mode:'owner-catalog',actor:'mmcromero',expiresAt:50000,gatewayFingerprint:pin,
+    operations:['discover','get_board','move']};
+  expect(()=>readMcpPolicy(JSON.stringify(local),targets)).toThrow();
+  expect(()=>readMcpPolicy(JSON.stringify({...local,boardId:'PVT_BAD'}),targets,{catalog:true})).toThrow();
+  const h=sharedMcpHandler({targets,domain:{dispatch},loadPolicy:async()=>JSON.stringify(local),now,
+   catalog:{list:async()=>({targets,catalogUnavailable:false}),resolve},
+   readJson:async req=>req.body,sendJson:(res,status,body,headers)=>Object.assign(res,{status,body,headers})});
+  async function call({url=rpc,headers={},body={}}={}){
+   const res={writeHead(status){this.status=status;},end(){}};
+   await h({url,method:'POST',headers,body,socket:{authorized:true,getPeerCertificate:()=>({raw:cert})}},res);
+   return res;
+  }
+  const headers=await bootstrap(call);
+  const list=await call({headers,body:{jsonrpc:'2.0',id:2,method:'tools/list'}});
+  const schemas=list.body.result.tools.map(t=>[t.name,t.inputSchema.required]);
+  expect(schemas).toEqual([['kanban_discover',[]],['kanban_get_board',['projectId']],
+   ['kanban_move',['operationId','itemId','expectedColumnId','columnId','projectId']]]);
+  const tool=(name,args)=>call({headers,body:{jsonrpc:'2.0',id:3,method:'tools/call',params:{name,arguments:args}}});
+  const value=async(name,args)=>JSON.parse((await tool(name,args)).body.result.content[0].text);
+  expect((await value('kanban_discover',{})).projects).toEqual(targets);
+  for(const id of ['existing','segundo','existing'])
+   expect((await value('kanban_get_board',{projectId:id})).project).toBe(id);
+  expect(dispatch.mock.calls.map(([s])=>[s.projectId,s.repositoryId,s.expectedBoardId])).toEqual([
+   ['existing','R_EXISTING',undefined],['segundo','R_SECOND',undefined],['existing','R_EXISTING',undefined]]);
+  expect((await tool('kanban_get_board',{projectId:'nao-cadastrado'})).body.error.code).toBe(-32602);
+  expect((await tool('kanban_get_board',{})).body.error.code).toBe(-32602);
+  expect(dispatch).toHaveBeenCalledTimes(3);
+  const args={projectId:'segundo',operationId:'op-stable',itemId:'I_2',expectedColumnId:'A',columnId:'B'};
+  await value('kanban_move',args);
+  expect(dispatch.mock.lastCall[0]).toMatchObject({projectId:'segundo',repositoryId:'R_SECOND'});
+  expect(dispatch.mock.lastCall[2]).not.toHaveProperty('projectId');
+ });
+});

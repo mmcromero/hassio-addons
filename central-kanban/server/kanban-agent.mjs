@@ -53,7 +53,7 @@ export function createKanbanAgentDomain({resolveScope,readInventory,readBoard,re
     if(state.boundBoardId!==undefined)guard(nodeId(state.boundBoardId)&&createdIds.length===1&&createdIds[0]===state.boundBoardId,'JOURNAL_BOARD_BINDING_INVALID');
     if(createdIds.length===1&&state.boundBoardId===undefined){state.boundBoardId=createdIds[0];await save();}
     const inventory=async()=>{
-     const i=await readInventory(target);
+     const i=await readInventory(target,{includeUnlinked:op==='ensure_board'});
      guard(i.complete&&Array.isArray(i.boards),'INVENTORY_INDETERMINATE');
      const linked=i.boards.filter(b=>b.repositories.some(r=>r.nodeId===target.repoId));
      guard(linked.length<=1,'MULTIPLE_BOARDS');

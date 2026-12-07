@@ -1,3 +1,8 @@
+# 0.1.0-dev.10
+
+- Usa o catálogo de projetos no modo de escrita e MCP. Resolve o quadro por vínculo real, com criação privada apenas quando solicitada.
+- Reaproveita a identidade privada instalada e permite parear o gateway com certificados públicos, sem terminal por projeto.
+
 # 0.1.0-dev.9
 
 - Acesso compartilhado de leitura e escrita no Kanban, na interface e no MCP direto.

@@ -11,7 +11,8 @@ RUN npm test -- --reporter=default
 RUN npm run build
 
 FROM node:22-alpine@sha256:286344ef340c151df65af44a8c8cf2996c1783073d49b88fabcf90a56ea82023 AS runtime
-RUN addgroup -S kanban \
+RUN apk add --no-cache openssl \
+ && addgroup -S kanban \
  && adduser -S -D -H -G kanban -s /sbin/nologin kanban
 WORKDIR /app
 COPY --from=frontend-build --chown=root:root /build/dist/ /app/dist/

@@ -27,7 +27,16 @@ export function parseKanbanGrants(text){
  if(value.version!==1||!Array.isArray(value.grants)||value.grants.length>100||!value.grants.every(g=>validGrant(g)&&Object.keys(g).every(k=>["actor","projectId","repository","repositoryId","tokenHash","expiresAt","operations"].includes(k)))||new Set(value.grants.map(g=>g.tokenHash)).size!==value.grants.length)throw Error('GRANT_FILE_INVALID');
  return value.grants;
 }
-export function createKanbanMcpHandler({domain,loadGrants,readJson,sendJson,now=()=>Date.now(),authenticatePeer}){
+const projectArgument={type:'string',minLength:1,maxLength:100,pattern:'^[a-z0-9]+(?:[-_][a-z0-9]+)*$'};
+const validProjectId=id=>typeof id==='string'&&id.length<=100&&/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/.test(id);
+function catalogSchema(op){
+ const base=schemas[op];
+ return {...base,properties:{...base.properties,projectId:projectArgument},
+  required:op==='discover'?base.required:[...base.required,'projectId']};
+}
+const validCatalogGrant=g=>g?.catalog===true&&validGrant({...g,
+ projectId:'catalog',repository:'mmcromero/catalog',repositoryId:'catalog'});
+export function createKanbanMcpHandler({domain,loadGrants,readJson,sendJson,now=()=>Date.now(),authenticatePeer,catalog}){
  const sessions=new Map();
  const fingerprint=g=>createHash('sha256').update(JSON.stringify(g)).digest('hex');
  async function handle(req,res){
@@ -40,7 +49,7 @@ export function createKanbanMcpHandler({domain,loadGrants,readJson,sendJson,now=
    if (authenticatePeer) {
     if(req.headers.authorization!==undefined)return deny(401);
     grant=await authenticatePeer(req);
-    if(grant&&!validGrant(grant))return deny(503);
+    if(grant&&!(grant.catalog===true?catalog&&validCatalogGrant(grant):validGrant(grant)))return deny(503);
    } else {
     const header=req.headers.authorization;
     if(typeof header!=='string'||!/^Bearer [a-f0-9]{64}$/.test(header))return deny(401);
@@ -68,14 +77,35 @@ export function createKanbanMcpHandler({domain,loadGrants,readJson,sendJson,now=
    if(msg.method==='notifications/initialized'&&!hasId){session.ready=true;res.writeHead(202,{'Cache-Control':'no-store'});res.end();return;}
    if(!hasId||!session.ready)return deny(400);
    if(msg.method==='ping')return reply({});
-   if(msg.method==='tools/list')return reply({tools:grant.operations.map(op=>({name:'kanban_'+op,description:'Operate only on the project and repository authorized by the current grant: '+op,inputSchema:schemas[op]}))});
+   if(msg.method==='tools/list')return reply({tools:grant.operations.map(op=>({name:'kanban_'+op,
+    description:grant.catalog===true
+     ? (op==='discover'?'List authorized projects without projectId, or discover the linked board for one project.':'Use the projectId from kanban_discover to '+op+' on its linked board.')
+     : 'Operate only on the project and repository authorized by the current grant: '+op,
+    inputSchema:grant.catalog===true?catalogSchema(op):schemas[op]}))});
    if(msg.method!=='tools/call')return err(-32601,'Method not found');
    const name=msg.params?.name,op=typeof name==='string'&&name.startsWith('kanban_')?name.slice(7):'';
    if(!grant.operations.includes(op))return err(-32602,'Operation denied');
    const args=msg.params?.arguments;
    if(!args||typeof args!=='object'||Array.isArray(args))return err(-32602,'Invalid arguments');
-   const {tokenHash,...scope}=grant;
-   const result=await domain.dispatch(scope,op,args);
+   let result;
+   if(grant.catalog===true){
+    const {projectId,...toolArgs}=args;
+    if(op==='discover'&&projectId===undefined&&Object.keys(toolArgs).length===0){
+     const data=await catalog.list();
+     result={status:data.catalogUnavailable?'indeterminate':'confirmed',
+      projects:data.targets.map(({projectId,repository,name})=>({projectId,repository,...(name?{name}:{})}))};
+    }else{
+     if(!validProjectId(projectId))return err(-32602,'Use projectId from kanban_discover');
+     let target;
+     try{target=await catalog.resolve(projectId);}catch{return err(-32602,'Project not authorized or could not be verified');}
+     if(!target||target.projectId!==projectId)return err(-32602,'Project not authorized');
+     result=await domain.dispatch({actor:grant.actor,expiresAt:grant.expiresAt,
+      operations:grant.operations,...target},op,toolArgs);
+    }
+   }else{
+    const {tokenHash,...scope}=grant;
+    result=await domain.dispatch(scope,op,args);
+   }
    return reply({content:[{type:'text',text:JSON.stringify(result)}],isError:!['confirmed','already_present'].includes(result.status)});
   }catch(e){return deny(e?.status===413?413:e?.status===400?400:503);}
  }
