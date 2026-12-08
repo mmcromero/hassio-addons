@@ -1,3 +1,9 @@
+# 0.1.71 — corrige o build da 0.1.70 (teste de navegação)
+
+- A 0.1.70 não instalava: o Dockerfile roda a suíte de testes durante o build, e o teste `test_interface_ui.py` esperava o link da sidebar como `/panel/workspace` sem conta. A 0.1.70 passou a carregar a conta no link (`/panel/workspace?account=...`), então o teste falhava e o build do Supervisor abortava.
+- Teste atualizado para esperar o link com a conta (`/panel/workspace?account=ig_...`), que é o comportamento correto da 0.1.70. Nenhuma mudança de comportamento nesta versão, só o teste.
+- Verificado localmente: py_compile OK e 142 testes passando, incluindo interface_ui (4), settings_navigation (10), workspace (11+3+2+3+4), http (50) e server (55).
+
 # 0.1.70 — seletor de conta unificado no planejamento
 
 - O planejamento (/panel/workspace) passa a usar o seletor universal de contas do painel como única fonte de verdade: entrar em "Planejamento e colaboração" mantém a conta selecionada (não volta mais para o primeiro espaço), e trocar a conta no seletor mantém o usuário na mesma página (linha do tempo ou admin) em vez de voltar para a caixa de entrada.
