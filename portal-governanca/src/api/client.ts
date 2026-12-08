@@ -1,3 +1,4 @@
+import {validIngressBase} from "../tools-view.js";
 export type RepositoryReference={fullName:string;role:string;path?:string;snapshot?:RepoSnapshot};
 export type Project={id:string;name:string;domain:string;summary:string;repositories:RepositoryReference[]};
 export type RepoSnapshot={
@@ -131,14 +132,38 @@ export function setCredentialStatus(id:string,status:CredentialStatus):Promise<{
 }
 
 export type AgentEvent={id:string;createdAt:string;type:"agent_event";title:string;summary:string;projectId:string|null;eventId:string;eventType:"inicio"|"atualizacao"|"conclusao"|"impedimento"|"bastao";agentId:string;taskId:string;deliverables:string[];nextAction:string|null;responsible:string;origin:string;hash:string;previousHash:string};
-export type AgentEventsResponse={events:AgentEvent[];total:number;lastUpdated:string|null};
-export function getAgentEvents(params?:{project?:string;agent?:string;limit?:number}):Promise<AgentEventsResponse>{
- const search=new URLSearchParams();
+export type AgentEventsResponse={events:AgentEvent[];total:number;lastUpdated:string|null;centralHistoryUnavailable?:boolean};
+export function mergeAgentEvents(legacy:AgentEventsResponse, central:AgentEventsResponse, limit:number):AgentEventsResponse{
+ const byId=new Map<string,AgentEvent>();
+ const ts=(value:string|null)=>value===null?0:Date.parse(value)||0;
+ for(const event of [...legacy.events,...central.events]){
+  const previous=byId.get(event.eventId);
+  if(!previous||ts(event.createdAt)>ts(previous.createdAt))byId.set(event.eventId,event);
+ }
+ const events=Array.from(byId.values()).sort((x,y)=>ts(y.createdAt)-ts(x.createdAt)||x.eventId.localeCompare(y.eventId));
+ const dates=[legacy.lastUpdated,central.lastUpdated].sort((x,y)=>ts(y)-ts(x));
+ return{events:events.slice(0,limit),
+  total:events.length+Math.max(0,legacy.total-legacy.events.length)+Math.max(0,central.total-central.events.length),
+  lastUpdated:dates[0]??null};
+}
+export async function getAgentEvents(params?:{project?:string;agent?:string;limit?:number}):Promise<AgentEventsResponse>{
+ const limit=Math.min(Math.max(params?.limit??50,1),500);
+ const search=new URLSearchParams({limit:"500"});
  if(params?.project)search.set("project",params.project);
- if(params?.agent)search.set("agent",params.agent);
- if(params?.limit)search.set("limit",String(params.limit));
- const qs=search.toString();
- return apiRequest<AgentEventsResponse>("api/v1/agent-events"+(qs?"?"+qs:""));
+ const central=async():Promise<AgentEventsResponse>=>{
+  const signal=AbortSignal.timeout(5000);
+  const target=await apiRequest<{id:string;ingressBase:string}>("api/v1/tools/central-kanban",{signal,redirect:"error"});
+  if(target.id!=="central-kanban"||!validIngressBase(target.ingressBase))throw new Error("Invalid event history source");
+  const result=await apiRequest<AgentEventsResponse>(target.ingressBase+"api/v1/agent-events?"+search.toString(),{signal,redirect:"error"});
+  if(!Array.isArray(result.events)||!Number.isInteger(result.total)||result.total<result.events.length)throw new Error("Invalid event history");
+  if(!params?.agent)return result;
+  const events=result.events.filter(event=>event.agentId===params.agent);
+  return {events,total:events.length,lastUpdated:events[0]?.createdAt??null};
+ };
+ const extended=new URLSearchParams(search);
+ if(params?.agent)extended.set("agent",params.agent);
+ const [older,newer]=await Promise.all([apiRequest<AgentEventsResponse>("api/v1/agent-events?"+extended.toString()), central().catch(()=>null)]);
+ return newer?mergeAgentEvents(older,newer,limit):{...older,events:older.events.slice(0,limit),centralHistoryUnavailable:true};
 }
 
 export type SystemStatus={checkedAt:string;github:{configured:boolean;registrationConfigured:boolean;status:string};homeAssistant:{bridgeConfigured:boolean;status:string};n8n:{configured:boolean;status:string};agentProtocol:{status:string;totalEvents:number;lastEventAt:string|null}};

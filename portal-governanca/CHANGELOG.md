@@ -1,3 +1,7 @@
+## 0.1.0-dev.132
+
+- Combina o histórico do Portal e os eventos da Central Kanban autenticada, sem duplicar eventos e sem esconder a indisponibilidade da Central.
+
 ## 0.1.0-dev.131 — 07/12/2026
 
 - Habilita formulários apenas na Central Kanban incorporada, mantendo o sandbox das demais ferramentas.

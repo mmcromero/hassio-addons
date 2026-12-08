@@ -35,14 +35,14 @@ const eventReceipt=(payload,source,outcome)=>{
  };
 };
 // Resolve the configured credential on each batch, including after rotation.
-export function createAgentEventGitHub(getClient){
- if(typeof getClient!=="function")throw Error("AGENT_EVENT_GITHUB_CONFIGURATION");
+export function createAgentEventGitHub(getClient, run=action=>action()){
+ if(typeof getClient!=="function"||typeof run!=="function")throw Error("AGENT_EVENT_GITHUB_CONFIGURATION");
  return{
-  async getRecentAgentComments(args){return (await getClient()).getRecentAgentComments(args);},
-  async getAuthorizedProjects(targets){return (await getClient()).getAuthorizedProjects(targets);}
+  getRecentAgentComments(args){return run(async()=> (await getClient()).getRecentAgentComments(args));},
+  getAuthorizedProjects(targets){return run(async()=> (await getClient()).getAuthorizedProjects(targets));}
  };
 }
-export function createAgentEventPoller({github,targets,processEvent,journal,intervalMs=60_000,requireExistingCursor=false,now=()=>new Date(),log=()=>{}}={}){
+export function createAgentEventPoller({github,targets,processEvent,journal,intervalMs=60_000,requireExistingCursor=false,requireCompleteBatch=false,now=()=>new Date(),log=()=>{}}={}){
  if(typeof github?.getRecentAgentComments!=="function"||typeof processEvent!=="function"||typeof journal?.lock!=="function"||
   !Array.isArray(targets)||targets.length<1||targets.length>50||!targets.every(validTarget)||
   new Set(targets.map(x=>JSON.stringify([x.projectId,x.repository]))).size!==targets.length||
@@ -61,6 +61,8 @@ export function createAgentEventPoller({github,targets,processEvent,journal,inte
    const since=new Date(previousTime===null?current.getTime()-6*60*60*1000:Math.max(0,previousTime-300_000)).toISOString();
    stage="github";
    const batch=await github.getRecentAgentComments({since,repositories:[target.repository]});
+   if(requireCompleteBatch&&(batch.warnings||[]).length)
+    return{status:"retry",errorCode:"GITHUB_PARTIAL_RESULT",errorStage:"github",warnings:batch.warnings};
    let cursor=previousTime===null?Date.parse(since):previousTime,processed=0,ignored=0,retry=false,failure=null,eventReceipts=[],ignoredEvents=[];
    for(const item of batch.events||[]){
     stage="parse_event";

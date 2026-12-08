@@ -1366,7 +1366,10 @@ async function loadAgentEvents(projectId?: string) {
   render();
   try {
     const result = await getAgentEvents({ project: projectId, limit: 100 });
-    if (requestVersion === agentRequestVersion) agentSnapshot = result;
+    if (requestVersion === agentRequestVersion) {
+      agentSnapshot = result;
+      if (result.centralHistoryUnavailable) agentError = 'Histórico da Central Kanban indisponível. Mostrando os eventos do Portal.';
+    }
   } catch (e) {
     if (requestVersion === agentRequestVersion) agentError = e instanceof Error ? e.message : 'Falha ao consultar eventos de agentes';
   } finally {

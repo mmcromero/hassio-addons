@@ -1,3 +1,4 @@
+import {AsyncLocalStorage} from "node:async_hooks";
 import {describe,it,expect,vi,beforeEach,afterEach} from "vitest";
 import {mkdtemp,rm} from "node:fs/promises";
 import os from "node:os";
@@ -245,6 +246,19 @@ describe("credencial compartilhada no poller",()=>{
   expect(github.getRecentAgentComments).not.toHaveBeenCalled();
   expect(processEvent).not.toHaveBeenCalled();
  });
+ it("usa um escopo de credenciais separado por chamada assíncrona",async()=>{
+  const scope=new AsyncLocalStorage(), scopes=[];
+  const github=createAgentEventGitHub(async()=>{
+   const active=scope.getStore();
+   if(!active)throw Error("missing scope");
+   scopes.push(active);
+   return {getRecentAgentComments:async()=>{
+    expect(scope.getStore()).toBe(active);return {events:[]};
+   }};
+  }, action=>scope.run(new Map(),action));
+  await Promise.all([github.getRecentAgentComments({}),github.getRecentAgentComments({})]);
+  expect(scopes[0]).not.toBe(scopes[1]);
+ });
  it("resolve de novo após rotação e não usa fallback quando o cofre recusa",async()=>{
   const first={getRecentAgentComments:vi.fn().mockResolvedValue({events:[]})};
   const rotated={getAuthorizedProjects:vi.fn().mockResolvedValue({projects:[]})};
@@ -259,5 +273,33 @@ describe("credencial compartilhada no poller",()=>{
   expect(first.getRecentAgentComments).toHaveBeenCalledWith(request);
   expect(rotated.getAuthorizedProjects).toHaveBeenCalledWith(targets);
   expect(current).toHaveBeenCalledTimes(3);
+ });
+});
+
+describe("recuperação limitada de eventos",()=>{
+ it("só permite recuperar quatro dias no cliente interno com alvo explícito",async()=>{
+  const now=()=>new Date("2026-12-08T00:00:00.000Z"), since="2026-12-04T17:55:20.652Z";
+  const fetchImpl=vi.fn(async()=>response([]));
+  const standard=createGitHubClient({token:"test-token",fetchImpl,now});
+  const recovery=createGitHubClient({token:"test-token",fetchImpl,now,agentEventRecovery:true});
+  await expect(standard.getRecentAgentComments({since,repositories:[repo]})).rejects.toMatchObject({code:"GITHUB_INVALID_AGENT_EVENT_WINDOW"});
+  await expect(recovery.getRecentAgentComments({since})).rejects.toMatchObject({code:"GITHUB_INVALID_AGENT_EVENT_WINDOW"});
+  expect(fetchImpl).not.toHaveBeenCalled();
+  await expect(recovery.getRecentAgentComments({since,repositories:[repo]})).resolves.toMatchObject({since,events:[]});
+  await expect(recovery.getRecentAgentComments({since:"2026-11-30T23:59:59Z",repositories:[repo]})).rejects.toMatchObject({code:"GITHUB_INVALID_AGENT_EVENT_WINDOW"});
+  expect(fetchImpl).toHaveBeenCalledTimes(1);
+ });
+ it("consulta incompleta não repassa eventos nem altera o cursor",async()=>{
+  const existing="2026-12-04T18:00:20.652Z", state={version:1,repoId:repo,operations:{},agentEventPollCursor:existing};
+  const processEvent=vi.fn(), save=vi.fn();
+  const poller=createAgentEventPoller({
+   github:{getRecentAgentComments:async()=>({events:[commentEvent()],warnings:[{code:"GITHUB_AGENT_EVENT_PAGE_LIMIT"}]})},
+   targets:[{projectId:"portal-governanca",repository:repo}],processEvent,
+   journal:{lock:async(_,task)=>task(state,save)},requireExistingCursor:true,requireCompleteBatch:true
+  });
+  expect((await poller.runOnce()).targets[0]).toMatchObject({status:"retry",errorCode:"GITHUB_PARTIAL_RESULT"});
+  expect(state.agentEventPollCursor).toBe(existing);
+  expect(processEvent).not.toHaveBeenCalled();
+  expect(save).not.toHaveBeenCalled();
  });
 });

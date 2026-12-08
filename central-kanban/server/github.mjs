@@ -6,7 +6,7 @@ const MARKER=".portal-governanca.json";
 export class GitHubApiError extends Error{
  constructor(message,status=502,code="GITHUB_API_ERROR"){super(message);this.name="GitHubApiError";this.status=status;this.code=code;}
 }
-export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=60_000,cacheFilePath="",now=()=>new Date(),clock=Date.now,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms)),logImpl=record=>process.stdout.write("[github-cache] "+JSON.stringify(record)+String.fromCharCode(10))}){
+export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=60_000,cacheFilePath="",agentEventRecovery=false,now=()=>new Date(),clock=Date.now,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms)),logImpl=record=>process.stdout.write("[github-cache] "+JSON.stringify(record)+String.fromCharCode(10))}){
  let cached=null,inFlight=0,refreshPromise=null,cacheLoadPromise=null;const waiters=[];
  const portfolioCache=createPortfolioCache({filePath:cacheFilePath});
  function logCache(event,details={}){
@@ -417,8 +417,10 @@ export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=
  async function getRecentAgentComments({since,perPage=100,maxPages=5,repositories:requestedRepositories}={}){
   if(!token)throw new GitHubApiError("Integração GitHub ainda não configurada no servidor.",503,"GITHUB_NOT_CONFIGURED");
   const current=now(),candidate=since?new Date(since):new Date(current.getTime()-6*60*60*1000);
-  if(!Number.isFinite(candidate.getTime())||candidate>new Date(current.getTime()+60_000)||candidate<new Date(current.getTime()-24*60*60*1000))
-   throw new GitHubApiError("Janela de consulta de eventos inválida; use um timestamp recente (máximo 24 horas).",400,"GITHUB_INVALID_AGENT_EVENT_WINDOW");
+  const recovery=agentEventRecovery===true&&Array.isArray(requestedRepositories)&&requestedRepositories.length>0;
+  const maxHours=recovery?168:24;
+  if(!Number.isFinite(candidate.getTime())||candidate>new Date(current.getTime()+60_000)||candidate<new Date(current.getTime()-maxHours*60*60*1000))
+   throw new GitHubApiError("Janela de consulta de eventos inválida; máximo "+maxHours+" horas.",400,"GITHUB_INVALID_AGENT_EVENT_WINDOW");
   const pageSize=Math.min(Math.max(1,Number(perPage)||100),100),pageLimit=Math.min(Math.max(1,Number(maxPages)||5),5);
   let repositories;
   if(requestedRepositories===undefined){
