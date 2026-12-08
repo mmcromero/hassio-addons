@@ -1,0 +1,8 @@
+configuration:
+  options:
+    admin_access:
+      name: Acesso administrativo temporário
+      description: Libera acesso administrativo completo à Forja 01 por tempo limitado. O acesso é revogado automaticamente ao expirar.
+    admin_access_duration:
+      name: Duração do acesso administrativo
+      description: Tempo do acesso temporário. Alterar esta opção não estende uma autorização já ativa.

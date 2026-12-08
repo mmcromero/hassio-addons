@@ -1,0 +1,8 @@
+configuration:
+  options:
+    admin_access:
+      name: Temporary administrative access
+      description: Enable full administrative access to Forja 01 for a limited period. Access is revoked automatically when the lease expires.
+    admin_access_duration:
+      name: Administrative access duration
+      description: Duration of the temporary administrative lease. Changing this value does not extend an active lease.

@@ -8,7 +8,7 @@ RUN apk add --no-cache ca-certificates openssh-client python3 su-exec && \
     addgroup -g 10001 sshmcp && adduser -D -H -u 10001 -G sshmcp sshmcp
 COPY --from=builder /out/ssh-mcp /usr/local/bin/ssh-mcp
 COPY --from=tunnel /usr/bin/tunnel-client /usr/local/bin/tunnel-client
-COPY ssh_start.py smoke.py run.py /opt/ssh-mcp/
+COPY ssh_start.py smoke.py run.py admin_access.py /opt/ssh-mcp/
 COPY LICENSE-ssh-mcp LICENSE-tunnel-client /usr/share/licenses/ssh-mcp/
 RUN python3 -m py_compile /opt/ssh-mcp/*.py && timeout 60 python3 /opt/ssh-mcp/smoke.py
 ENTRYPOINT ["/usr/bin/python3", "/opt/ssh-mcp/run.py"]

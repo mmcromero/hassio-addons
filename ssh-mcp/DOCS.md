@@ -4,79 +4,64 @@
 
 O add-on roda no Home Assistant/Raspberry Pi como cliente de túnel de saída, mas seu destino SSH é exclusivamente a **Forja 01**.
 
-- **SSH MCP Forja:** acesso operacional restrito do ChatGPT à Forja 01.
+- **SSH MCP Forja:** acesso operacional do ChatGPT à Forja 01.
 - **Advanced SSH & Web Terminal:** acesso administrativo ao Raspberry Pi/Home Assistant.
 - **Muse:** não usa o SSH MCP Forja. A conexão do Muse ao Publicador OCI é feita pelo endpoint Streamable HTTP próprio do Publicador.
-- **Agentes ChatGPT:** antes de solicitar ao proprietário um comando no terminal da Forja 01, consultar as ferramentas disponíveis e seguir a [GOV-STD-001 §5.2.1](https://github.com/mmcromero/fabricacao_e_orcamentos/blob/main/docs/operacao/GOV_STD_001.md). Se o SSH MCP Forja estiver disponível e autorizado, usá-lo dentro da allowlist; não transferir o comando por esquecimento.
+- Agentes ChatGPT devem consultar as ferramentas disponíveis e seguir a [GOV-STD-001 §5.2.1](https://github.com/mmcromero/fabricacao_e_orcamentos/blob/main/docs/operacao/GOV_STD_001.md). Não solicitar ao proprietário que execute comandos manualmente quando o MCP estiver disponível e autorizado.
 
-O slug `ssh_mcp` e o nome interno de protocolo `ssh-mcp` permanecem inalterados. Apenas a identificação visível do add-on foi renomeada para **Fábrica de Ideias - SSH MCP Forja**.
+O slug `ssh_mcp`, o nome interno `ssh-mcp`, o Tunnel ID e as credenciais atuais permanecem inalterados. Não reinstalar nem criar um segundo túnel para habilitar o perfil administrativo.
 
-## Configuração inicial
+## Configuração
 
-O modo inicial **qualification** não abre conexão externa e não requer nenhuma credencial de túnel. Consulte os logs do app para verificar QUALIFICATION PASS e a chave pública dedicada.
+O modo inicial `qualification` não abre conexão externa. Para ativar o cliente, configure host (IPv4 privado/Tailscale), usuário SSH dedicado, porta, `known_hosts` validado independentemente, Tunnel ID e credencial de runtime em `/config/tunnel-api-key`. Mude `mode` para `active` somente após a homologação do perfil restrito.
 
-Para ativar:
-1. Autorize somente a chave pública em uma conta dedicada, sem sudo administrativo, no host aprovado. A política do destino deve limitar o acesso e desabilitar forwarding; não use uma conta administrativa existente. Uma exceção NOPASSWD só pode delegar um helper root-owned, sem argumentos, a uma identidade de serviço não privilegiada; não conceda shell ou sudo geral.
-2. Verifique a chave pública do host por uma fonte confiável independente. Deposite o known_hosts validado no diretório de configuração exclusivo do app (montado somente leitura em /config).
-3. Configure um túnel dedicado no OpenAI Platform, associado à conta ChatGPT pessoal. Confirme condições de uso/custos e permissões. Use chave de runtime com escopo mínimo de túnel; não envie segredos no chat, Git ou logs. Deposite a credencial em /config/tunnel-api-key por mecanismo seguro local, proprietário root e permissões 0600 ou mais restritas. Não use a chave de um serviço existente.
-4. Preencha host (IPv4 privado/Tailscale), ssh_user (conta dedicada), ssh_port e tunnel_id. Mude mode para active somente após as condições anteriores e revisão de segurança.
-5. Descubra o túnel no ChatGPT e configure o conector privado correspondente. Homologue initialize, tools/list, `hostname`, `id`, `uname -m` e a rejeição de comando/host não autorizado. Confirme reconexão após reinício do app e acesso no Android.
-6. Para conter o serviço: parar somente este app e retornar mode para qualification; não remover volume/chave nem alterar outros apps. Revogar somente o grant dedicado se necessário.
+### Perfil restrito
 
-Configuração não contém senhas, tokens ou chaves privadas. A comunicação é de saída, sem portas do host, sem host_network, sem montagens de configuração de outros apps e sem permissões Supervisor.
+É o padrão e permanece disponível quando o seletor administrativo está desligado.
 
-## Perfil de comandos restritos
+- Ferramentas: `ssh_connect`, `ssh_execute`, `ssh_disconnect`, `ssh_list_sessions`.
+- Comandos exatos: `hostname`, `id`, `uname -m`, `publisher-inspect`, `publisher-upgrade`.
+- Sem argumentos adicionais, encadeamento, shell arbitrário, upload/download, edição/leitura de arquivos, PTY, SFTP ou túneis.
+- Destino fixado a um único IPv4 privado/Tailscale; host-key checking obrigatório.
+- Sem port forwarding, agent forwarding ou X11 forwarding.
 
-O perfil ativo restringe o destino a um único IPv4 privado/Tailscale e aceita somente os comandos exatos:
-- `hostname`
-- `id`
-- `uname -m`
-- `publisher-inspect`
-- `publisher-upgrade`
+### Perfil administrativo temporário
 
-Não há shell arbitrário, argumentos, encadeamento de comandos, PTY, SFTP, forwarding ou sudo administrativo.
+Nas configurações do add-on:
 
-**Limite de chamadas observado em 07/12/2026:** o conector recusou novas chamadas ao host após atingir **10 requests/min**. Ao receber rate limit, interromper novas tentativas até a janela renovar; não classificar como falha SSH e não pedir ao proprietário que execute o comando como atalho. O limite pode mudar e deve ser tratado conforme a resposta real da ferramenta.
+- Ative **Acesso administrativo temporário**.
+- Escolha 15, 30 ou 60 minutos.
+- O perfil administrativo só é iniciado após o host Forja 01 confirmar um lease root-owned.
+- O helper do host valida o lease em cada comando/sessão. A execução como root passa por um único helper root-owned; não há `NOPASSWD: ALL` permanente.
+- O lease não é estendido por reinício do add-on. O estado local é reconciliado com o estado remoto; divergência, falha de rede ou estado inválido desativa o perfil.
+- Ao desligar o seletor, o add-on solicita revogação imediata, encerra o cliente de túnel e volta ao perfil restrito.
+- Ao expirar, um timer no host encerra sessões e comandos, o add-on volta ao perfil restrito e solicita ao Supervisor que desligue o seletor.
+- Se o add-on parar abruptamente, o timer do host continua responsável pela expiração.
+- O acesso administrativo não habilita túneis SSH, port forwarding, agent forwarding, X11 ou conexões a outros hosts.
+- Alterar a duração durante um lease ativo não o estende; desligue e ative novamente para iniciar outro lease.
 
-### Diagnóstico do Publicador OCI
+O helper root-owned no host deve ser instalado e qualificado antes de ativar o seletor. Se o helper estiver ausente ou indisponível, o add-on falha fechado e mantém o perfil restrito.
 
-`publisher-inspect` é uma operação fixa, sem argumentos e somente leitura. No host, o forced-command chama `/usr/local/libexec/ssh-mcp-publisher-inspect`; uma regra sudoers única permite executá-lo como `fr-oci-publisher`, nunca como root. O helper consulta somente metadados e arquivos-fonte Python em `/opt/forja-oci-publisher`; não lê arquivos de credenciais, não altera o serviço e não oferece acesso interativo.
+## Segurança e auditoria
 
-### Atualização controlada do Publicador OCI
+- O estado do lease é root-owned, modo 0600, em diretório root-only sob `/run`.
+- Durações aceitas: 15, 30 ou 60 minutos.
+- Um timer systemd independente expira o lease e encerra processos associados.
+- O sudoers da conta dedicada permite somente o helper administrativo; o helper valida a operação, o usuário de origem, o lease e o tempo restante.
+- Os logs registram ações, resultado, identificador do lease e hash do comando; não registram segredos nem o conteúdo dos comandos.
+- O perfil restrito não muda quando o perfil administrativo é ativado ou revogado.
+- A comunicação do add-on com o Supervisor usa somente os endpoints de auto-operação `/addons/self/options`; não concede acesso amplo à API do Supervisor.
 
-A allowlist inclui a string exata `publisher-upgrade`, sem argumentos. A operação:
-- chama somente o helper root-owned `/usr/local/libexec/ssh-mcp-publisher-upgrade`;
-- valida o SHA fixado em `/etc/ssh-mcp-publisher-upgrade.sha`;
-- executa o qualificador existente com origem autenticada pelo SSH MCP;
-- roda os testes definidos pelo qualificador, cria backups root-only, atualiza somente os arquivos do plano aprovado e reinicia somente `forja-oci-publisher.service`;
-- faz rollback dos arquivos e tenta restaurar o serviço se a qualificação falhar.
+## Homologação
 
-**Instalação do helper confirmada em 06/12/2026:** o proprietário executou o qualificador no SHA `a372bbbbb49e2341021cdf173f1f59facce41d2b`. Recibos observados: `SSH_MCP_PUBLISHER_UPGRADE_TESTS=PASS`, `SSH_MCP_PUBLISHER_UPGRADE_INSTALL=PASS` e `FR_CONTROL_PLANE_UPDATE=PASS`. O backup do guard anterior foi preservado e `publisher-inspect` permaneceu funcional.
+Antes de publicar uma versão candidata:
 
-`publisher-upgrade` é uma operação administrativa com efeito no Publicador OCI. Não é uma leitura e não deve ser chamada como teste exploratório: ela executa a atualização qualificada e reinicia o serviço do Publicador. Não altera nem atualiza o add-on SSH MCP Forja.
+1. Build ARM64 do add-on.
+2. Qualificação offline dos perfis restrito e administrativo e da lista exata de ferramentas.
+3. Host allowlist e host-key checking em ambos os perfis.
+4. Testes do helper: ativação, idempotência, TTL, status, revogação, encerramento de processos e falhas.
+5. Testes negativos: sem lease, lease expirado, estado corrompido, helper ausente, host incorreto e tentativa de forwarding.
+6. Homologação real na Forja 01, incluindo ativar, executar operação root controlada, desligar e comprovar revogação.
+7. Confirmar que o perfil restrito continua funcional e que o Raspberry Pi/Home Assistant não recebeu permissões extras.
 
-## Separação da missão Muse
-
-A paridade do Muse com o Publicador OCI é independente deste cliente SSH. O Publicador expõe seu próprio endpoint Streamable HTTP na Forja 01; o Muse deve conectar-se a esse endpoint com identidade e autenticação próprias. O SSH MCP Forja permanece uma ferramenta operacional do ChatGPT, não um servidor MCP que será cadastrado no Muse.
-
-## Referências
-
-- SSH MCP upstream (MIT): https://github.com/n0madic/ssh-mcp/tree/abd195efc633d6b61891be00b28c1e07c2e60098
-- Secure MCP Tunnel: https://github.com/openai/tunnel-client/releases/tag/v0.0.22
-- Missão de paridade Muse: https://github.com/mmcromero/central-skills/issues/4
-
-
-## Nome do túnel hospedado na OpenAI
-
-O nome e a descrição do túnel são mantidos no objeto de túnel da OpenAI Platform, separados do nome visível do add-on.
-
-**Estado confirmado em 06/12/2026:**
-- O objeto de túnel existente foi renomeado para **SSH MCP Forja**.
-- O mesmo Tunnel ID foi preservado; não foi criado túnel duplicado.
-- A captura da OpenAI Platform confirmou o novo nome.
-- A descrição exibida ainda estava genérica: `conexão ChatGPT ↔ SSH MCP.`. Isso é uma diferença de metadado, não uma falha de conexão.
-- Os logs do tunnel-client disponíveis eram anteriores à captura da renomeação e ainda mostravam o nome antigo. Não foi feito restart apenas para atualizar esse rótulo.
-
-A credencial de runtime permanece restrita a **Tunnels Read + Use**. Ela não deve ser substituída por uma chave administrativa Tunnels Manage nem ampliada para editar metadados.
-
-**Rótulo legado em algumas sessões:** o catálogo de ferramentas do ChatGPT pode ainda exibir o namespace `SSH_MCP___Raspberry_Pi`, embora o nome oficial do recurso seja **SSH MCP Forja**. Não inferir o destino apenas pelo namespace antigo: conferir o host e o usuário configurados, além da fronteira definida neste manual.
+A publicação no catálogo não comprova build, instalação ou homologação. Não publicar nem instalar antes das evidências PASS.
