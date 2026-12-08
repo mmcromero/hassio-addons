@@ -7,6 +7,7 @@ O add-on roda no Home Assistant/Raspberry Pi como cliente de túnel de saída, m
 - **SSH MCP Forja:** acesso operacional restrito do ChatGPT à Forja 01.
 - **Advanced SSH & Web Terminal:** acesso administrativo ao Raspberry Pi/Home Assistant.
 - **Muse:** não usa o SSH MCP Forja. A conexão do Muse ao Publicador OCI é feita pelo endpoint Streamable HTTP próprio do Publicador.
+- **Agentes ChatGPT:** antes de solicitar ao proprietário um comando no terminal da Forja 01, consultar as ferramentas disponíveis e seguir a [GOV-STD-001 §5.2.1](https://github.com/mmcromero/fabricacao_e_orcamentos/blob/main/docs/operacao/GOV_STD_001.md). Se o SSH MCP Forja estiver disponível e autorizado, usá-lo dentro da allowlist; não transferir o comando por esquecimento.
 
 O slug `ssh_mcp` e o nome interno de protocolo `ssh-mcp` permanecem inalterados. Apenas a identificação visível do add-on foi renomeada para **Fábrica de Ideias - SSH MCP Forja**.
 
@@ -34,6 +35,8 @@ O perfil ativo restringe o destino a um único IPv4 privado/Tailscale e aceita s
 - `publisher-upgrade`
 
 Não há shell arbitrário, argumentos, encadeamento de comandos, PTY, SFTP, forwarding ou sudo administrativo.
+
+**Limite de chamadas observado em 07/12/2026:** o conector recusou novas chamadas ao host após atingir **10 requests/min**. Ao receber rate limit, interromper novas tentativas até a janela renovar; não classificar como falha SSH e não pedir ao proprietário que execute o comando como atalho. O limite pode mudar e deve ser tratado conforme a resposta real da ferramenta.
 
 ### Diagnóstico do Publicador OCI
 
@@ -65,16 +68,15 @@ A paridade do Muse com o Publicador OCI é independente deste cliente SSH. O Pub
 
 ## Nome do túnel hospedado na OpenAI
 
-O nome e a descrição do túnel são mantidos no objeto de túnel da OpenAI Platform, não no `config.yaml` do add-on. Portanto, a mudança do nome visível do add-on não renomeia automaticamente o túnel remoto.
+O nome e a descrição do túnel são mantidos no objeto de túnel da OpenAI Platform, separados do nome visível do add-on.
 
-**Readback observado após a atualização 0.1.0-test.6:** o tunnel-client ainda recebeu os metadados históricos:
-- nome: `SSH MCP - Raspberry Pi`;
-- descrição: `conexão ChatGPT ↔ SSH MCP.`
+**Estado confirmado em 06/12/2026:**
+- O objeto de túnel existente foi renomeado para **SSH MCP Forja**.
+- O mesmo Tunnel ID foi preservado; não foi criado túnel duplicado.
+- A captura da OpenAI Platform confirmou o novo nome.
+- A descrição exibida ainda estava genérica: `conexão ChatGPT ↔ SSH MCP.`. Isso é uma diferença de metadado, não uma falha de conexão.
+- Os logs do tunnel-client disponíveis eram anteriores à captura da renomeação e ainda mostravam o nome antigo. Não foi feito restart apenas para atualizar esse rótulo.
 
-Metadados desejados para o mesmo túnel existente:
-- nome: `SSH MCP Forja`;
-- descrição: `Acesso ChatGPT restrito à Forja 01; não é acesso SSH ao Raspberry Pi/Home Assistant.`
+A credencial de runtime permanece restrita a **Tunnels Read + Use**. Ela não deve ser substituída por uma chave administrativa Tunnels Manage nem ampliada para editar metadados.
 
-Renomear o objeto existente em [OpenAI Platform — Tunnels](https://platform.openai.com/settings/organization/tunnels), sem criar outro túnel e sem alterar o `tunnel_id`. A edição requer **Tunnels Read + Manage**. A chave de runtime do add-on foi criada para Tunnels Read + Use e não tem o escopo administrativo necessário; não a substituir por uma chave administrativa nem armazenar uma chave administrativa no add-on. Se a operação for feita por CLI, o `tunnel-client admin tunnels update` exige uma chave administrativa separada, que nunca deve ser enviada pelo chat.
-
-**Estado:** o add-on já aparece como SSH MCP Forja e está atualizado; o metadado remoto do túnel ainda precisa ser renomeado na Platform.
+**Rótulo legado em algumas sessões:** o catálogo de ferramentas do ChatGPT pode ainda exibir o namespace `SSH_MCP___Raspberry_Pi`, embora o nome oficial do recurso seja **SSH MCP Forja**. Não inferir o destino apenas pelo namespace antigo: conferir o host e o usuário configurados, além da fronteira definida neste manual.
