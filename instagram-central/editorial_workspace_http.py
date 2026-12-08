@@ -687,11 +687,12 @@ def handle(handler, method, service, cfg, resolver=None, publisher=None):
         origin = origin_configuration.public_origin(cfg)
         if not origin or not handler.transport_https() or handler.headers.get("Host","").lower() != urlsplit(origin).netloc.lower():
             handler.respond(421,_page("Endereço incorreto","<p>Abra o endereço HTTPS da Central Editorial.</p>"),"text/html")
-        elif method == "POST" and handler.headers.get_all("Origin",[]) not in ([], [origin]):
-            # A missing Origin is tolerated: some reverse proxies strip it,
-            # and every POST still requires a valid CSRF token. A present
-            # Origin that does not match the configured public origin is
-            # still rejected.
+        elif method == "POST" and handler.headers.get_all("Origin",[]) not in ([], [origin], ["null"]):
+            # A missing Origin is tolerated (some reverse proxies strip it),
+            # and an opaque Origin ("null") is sent by browsers for sandboxed
+            # or redirected contexts. Every POST still requires a valid CSRF
+            # token, which is the real protection. A present Origin that does
+            # not match the configured public origin is still rejected.
             raise PermissionError("invalid workspace origin")
         elif method == "GET":
             _show(handler,service,cfg,route,service.browser_token(handler.headers,cfg.get("panel_password")),resolver)

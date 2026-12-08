@@ -1,3 +1,9 @@
+# 0.1.74 — vínculo do agente: aceitar Origin "null" (causa real)
+
+- O diagnóstico da 0.1.73 revelou a causa exata: o navegador envia `Origin: null` (origem opaca) no POST do vínculo, e o servidor rejeitava qualquer Origin diferente do endereço público. Por isso a 0.1.72 (que só tolerava Origin ausente) não resolveu.
+- Origin `"null"` passa a ser aceito, assim como Origin ausente e Origin correto. Origin presente e diferente do endereço público continua sendo rejeitado. A proteção real continua sendo o token CSRF, exigido em todo POST.
+- Verificado localmente: py_compile OK e 142 testes passando; POST com Origin "null" (303), correto (303) e errado (403).
+
 # 0.1.73 — diagnóstico do "Acesso não permitido" ao vincular o agente
 
 - A 0.1.72 (tolerar Origin ausente) não resolveu: o vínculo continua devolvendo "Acesso não permitido" mesmo com sessão nova. A causa não era o Origin.
