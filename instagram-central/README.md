@@ -1,12 +1,12 @@
 # Central Instagram — 0.1.66 (agendamento editorial e recuperação limitada)
 
-**Agendamento editorial 0.1.66 — candidata em desenvolvimento:** o MCP pode incluir `scheduledAt` RFC 3339 com offset explícito. A Central mantém a reserva como rascunho e a aprovação no painel é a única autorização de publicação. A aprovação fica vinculada à revisão e ao horário exatos; alterar mídia, legenda, formato ou horário invalida a aprovação anterior e exige nova aprovação.
+**Agendamento editorial 0.1.66 — instalado via Plano C:** o MCP pode incluir `scheduledAt` RFC 3339 com offset explícito. A Central mantém a reserva como rascunho e a aprovação no painel é a única autorização de publicação. A aprovação fica vinculada à revisão e ao horário exatos; alterar mídia, legenda, formato ou horário invalida a aprovação anterior e exige nova aprovação.
 
 O worker/publicador já existente continua sendo o único agendador. Se o horário chegar sem aprovação, a Central registra `skipped_not_approved` e nunca publica depois. Se a publicação tiver sido aprovada antes do horário e a Central ficar indisponível, ela recupera o trabalho ao voltar somente quando o atraso for de até 168 horas. Depois disso, registra `expired_recovery_window` e não publica. Trabalhos recuperados são processados por horário; falhas definitivas não são repetidas automaticamente e resultados incertos são consultados sem repetir o POST.
 
 O MCP não publica e não recebe permissões Meta de publicação. Cancelamento e reagendamento são feitos no painel; uma nova data exige nova aprovação. Carrosséis exigem a legenda geral aprovada. Nenhum novo servidor, túnel, porta, container ou serviço foi criado.
 
-**Estado de distribuição:** código 0.1.66 em `desenvolvimento`; runtime instalado continua na 0.1.65 até fechamento da RC, homologação e autorização de distribuição.
+**Estado de distribuição:** fonte congelada em `release-candidate`; pacote exportado para `mmcromero/hassio-addons:main`; build ARM64 e testes do Dockerfile concluídos pelo Supervisor; Central 0.1.66 instalada e iniciada no Raspberry Pi. Nenhuma publicação real na Meta foi realizada; os testes usam Meta simulada.
 
 # Histórico de versão operacional — 0.1.65 (outbox durável e assinatura HMAC)
 

@@ -1,9 +1,9 @@
 # Central Editorial MCP universal
 
-> **ESTADO VIGENTE — 07/12/2026:** runtime instalado: MCP 0.1.15 e Central 0.1.65. Candidatas em desenvolvimento: MCP 0.1.16 e Central 0.1.66. O contrato de agendamento está implementado na branch de desenvolvimento, mas ainda não foi construído, instalado ou homologado no runtime. O histórico de transporte continua em [Homologação editorial](../docs/HOMOLOGACAO-EDITORIAL-2026-11-23.md). O MCP não publica: a Central só publica após aprovação no painel e conforme o horário validado.
+> **ESTADO VIGENTE — 07/12/2026:** runtime instalado: MCP 0.1.16 e Central 0.1.66; ambos iniciados pelo Supervisor via Plano C no Raspberry Pi ARM64. Os gates de testes dos Dockerfiles passaram. Nenhuma publicação real na Meta foi executada; os testes de publicação usam Meta simulada. O MCP transfere e consulta, mas não publica: a Central só publica após aprovação no painel e conforme o horário validado. O histórico de transporte continua em [Homologação editorial](../docs/HOMOLOGACAO-EDITORIAL-2026-11-23.md).
 
 
-**Versão do pacote:** 0.1.16 (candidata em desenvolvimento; runtime instalado permanece em 0.1.15)  
+**Versão do pacote:** 0.1.16 (publicada e instalada via Supervisor / Plano C)  
 **Slug Home Assistant:** `editorial_mcp_universal`  
 **Arquiteturas:** `aarch64`, `amd64`
 
@@ -18,7 +18,7 @@ Adaptador MCP independente para a Central Editorial. Recebe solicitações de cl
 - Enviar arquivo temporário validado para revisão, sem persistir a mídia no adaptador.
 - Receptor PWA Android: compartilhar imagem de ChatGPT, Claude ou outro app pela folha Compartilhar do Android; selecionar conta e formato e enviar para revisão.
 
-## Agendamento prévio (candidata 0.1.16)
+## Agendamento prévio (0.1.16 instalada)
 
 - Os três fluxos de transferência para revisão aceitam `scheduledAt` opcional em RFC 3339 com offset explícito. A Central valida novamente e grava a reserva no rascunho.
 - A ferramenta MCP não autoriza nem executa publicação. Marco aprova a revisão exata no painel; essa aprovação autoriza o publicador interno da Central.
