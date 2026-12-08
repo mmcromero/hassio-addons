@@ -1,3 +1,9 @@
+# 0.1.72 — vínculo do agente parava de funcionar (Origin ausente)
+
+- O botão "Vincular ou substituir agente" sempre devolvia "Acesso não permitido", mesmo com sessão nova e página fresca: o servidor rejeitava todo POST sem cabeçalho Origin, e o proxy reverso (NGINX) não repassa esse cabeçalho ao add-on.
+- A checagem de Origin passa a tolerar Origin ausente; Origin presente e diferente do endereço público configurado continua sendo rejeitado. A proteção real continua sendo o token CSRF, que todo POST ainda precisa ter e que um site externo não consegue ler.
+- Verificado localmente: py_compile OK e 142 testes passando; POST com Origin correto (303), sem Origin (303) e com Origin errado (403).
+
 # 0.1.71 — corrige o build da 0.1.70 (teste de navegação)
 
 - A 0.1.70 não instalava: o Dockerfile roda a suíte de testes durante o build, e o teste `test_interface_ui.py` esperava o link da sidebar como `/panel/workspace` sem conta. A 0.1.70 passou a carregar a conta no link (`/panel/workspace?account=...`), então o teste falhava e o build do Supervisor abortava.
