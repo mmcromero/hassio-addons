@@ -32,8 +32,10 @@ class PublicationHTTPTests(unittest.TestCase):
                                                    editorial_http.csrf_action(token_action or action, business))
         prefix = '' if business == 'umdoislab' else '/accounts/' + business
         path = prefix+'/editorial/api/'+('drafts' if action == 'check' else 'posts/'+post+'/approve')
-        return self.fixture.request(path, 'POST', json.dumps(data), {
-            'Content-Type': 'application/json', 'X-CSRF-Token': token, 'X-Editorial-Action': action}, cookie=cookie)
+        headers = {'Content-Type': 'application/json', 'X-CSRF-Token': token}
+        if action not in ('approve', 'schedule', 'cancel'):
+            headers['X-Editorial-Action'] = action
+        return self.fixture.request(path, 'POST', json.dumps(data), headers, cookie=cookie)
 
     def approved(self):
         post, media = self.fixture.draft()
