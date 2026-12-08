@@ -19,7 +19,7 @@ import { createLedger } from './ledger.mjs';
 import { configureCredentialAdmin, readPrivate } from './credential-admin.mjs';
 import { createCredentialProof } from './credential-proof.mjs';
 import { createAgentEventProcessor } from './agent-event-processor.mjs';
-import { createAgentEventPoller } from './agent-event-poller.mjs';
+import { createAgentEventPoller, createAgentEventGitHub } from './agent-event-poller.mjs';
 import { createAgentKanbanSync } from './agent-kanban-sync.mjs';
 import { getIngressBasePath, isIngressPeer, isLoopbackPeer, isKanbanMcpPeer, isAllowedPostPath, stripIngressPath } from './ingress.mjs';
 
@@ -160,14 +160,15 @@ let agentEventPoller = null;
 let eventSyncEnabled = false;
 if (options.event_sync_enabled === true) {
   try {
-    if (sharedEnabled || !readToken || !projectsToken || !allowedTargets.length) throw Error('EVENT_SYNC_CREDENTIALS_MISSING');
+    if ((!sharedAccess && (!readToken || !projectsToken)) || !allowedTargets.length) throw Error('EVENT_SYNC_CREDENTIALS_MISSING');
+    const eventGitHub = createAgentEventGitHub(currentGitHub);
     const eventDomain = projectKanban.agentDomain(
       createAgentJournal(path.join(DATA, 'kanban-event-sync-operations')),
       { getAgentPortfolioOverride: getAuthorizedPortfolio, repositoryScopedInventory: true }
     );
     kanbanEventSync = createAgentKanbanSync({
       allowedTargets,
-      getAuthorizedProjects: targets => github.getAuthorizedProjects(targets),
+      getAuthorizedProjects: eventGitHub.getAuthorizedProjects,
       domain: eventDomain,
       eventJournal: createAgentJournal(path.join(DATA, 'kanban-event-sync-journal')),
       owner: OWNER
@@ -176,7 +177,8 @@ if (options.event_sync_enabled === true) {
     const intervalSeconds = Number(options.poll_interval_seconds || 60);
     const intervalMs = Math.min(Math.max(Number.isFinite(intervalSeconds) ? intervalSeconds : 60, 10), 3600) * 1000;
     agentEventPoller = createAgentEventPoller({
-      github,
+      github: eventGitHub,
+      requireExistingCursor: !!sharedAccess,
       targets: allowedTargets,
       processEvent: (payload, source) => processor.process({ payload, source }),
       journal: createAgentJournal(path.join(DATA, 'agent-event-poll-journal')),

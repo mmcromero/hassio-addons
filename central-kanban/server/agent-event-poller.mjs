@@ -34,7 +34,15 @@ const eventReceipt=(payload,source,outcome)=>{
    {cursorDiagnostics:sync.cursorDiagnostics}:{})
  };
 };
-export function createAgentEventPoller({github,targets,processEvent,journal,intervalMs=60_000,now=()=>new Date(),log=()=>{}}={}){
+// Resolve the configured credential on each batch, including after rotation.
+export function createAgentEventGitHub(getClient){
+ if(typeof getClient!=="function")throw Error("AGENT_EVENT_GITHUB_CONFIGURATION");
+ return{
+  async getRecentAgentComments(args){return (await getClient()).getRecentAgentComments(args);},
+  async getAuthorizedProjects(targets){return (await getClient()).getAuthorizedProjects(targets);}
+ };
+}
+export function createAgentEventPoller({github,targets,processEvent,journal,intervalMs=60_000,requireExistingCursor=false,now=()=>new Date(),log=()=>{}}={}){
  if(typeof github?.getRecentAgentComments!=="function"||typeof processEvent!=="function"||typeof journal?.lock!=="function"||
   !Array.isArray(targets)||targets.length<1||targets.length>50||!targets.every(validTarget)||
   new Set(targets.map(x=>JSON.stringify([x.projectId,x.repository]))).size!==targets.length||
@@ -45,6 +53,8 @@ export function createAgentEventPoller({github,targets,processEvent,journal,inte
   let stage="journal";
   try{return await journal.lock(target.repository,async(state,save)=>{
    const previous=state.agentEventPollCursor;
+   if(requireExistingCursor&&previous===undefined)
+    throw Object.assign(Error("AGENT_EVENT_POLL_CURSOR_REQUIRED"),{code:"AGENT_EVENT_POLL_CURSOR_REQUIRED"});
    if(previous!==undefined&&(typeof previous!=="string"||!Number.isFinite(Date.parse(previous))))
     throw Object.assign(Error("AGENT_EVENT_POLL_CURSOR_INVALID"),{code:"AGENT_EVENT_POLL_CURSOR_INVALID"});
    const current=now(),previousTime=previous===undefined?null:Date.parse(previous);

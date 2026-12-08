@@ -3,7 +3,7 @@ import {mkdtemp,rm} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {createAgentJournal} from "../server/kanban-agent.mjs";
-import {createAgentEventPoller} from "../server/agent-event-poller.mjs";
+import {createAgentEventPoller,createAgentEventGitHub} from "../server/agent-event-poller.mjs";
 import {createAgentEventProcessor} from "../server/agent-event-processor.mjs";
 import {createGitHubClient} from "../server/github.mjs";
 import {createAgentKanbanSync,validateAgentEventSource} from "../server/agent-kanban-sync.mjs";
@@ -230,4 +230,34 @@ describe("movimentação automática de eventos de agentes",()=>{
   expect(saved).toBe(2);
  });
 
+});
+
+
+describe("credencial compartilhada no poller",()=>{
+ it("não inicia do zero nem busca comentários sem cursor migrado",async()=>{
+  const github={getRecentAgentComments:vi.fn()};
+  const processEvent=vi.fn();
+  const state={version:1,repoId:repo,operations:{}};
+  const poller=createAgentEventPoller({github,targets:[{projectId:"portal-governanca",repository:repo}],
+   processEvent,journal:{lock:async(_,task)=>task(state,vi.fn())},requireExistingCursor:true});
+  const result=await poller.runOnce();
+  expect(result.targets[0]).toMatchObject({status:"retry",errorCode:"AGENT_EVENT_POLL_CURSOR_REQUIRED"});
+  expect(github.getRecentAgentComments).not.toHaveBeenCalled();
+  expect(processEvent).not.toHaveBeenCalled();
+ });
+ it("resolve de novo após rotação e não usa fallback quando o cofre recusa",async()=>{
+  const first={getRecentAgentComments:vi.fn().mockResolvedValue({events:[]})};
+  const rotated={getAuthorizedProjects:vi.fn().mockResolvedValue({projects:[]})};
+  const current=vi.fn().mockResolvedValueOnce(first).mockResolvedValueOnce(rotated)
+   .mockRejectedValueOnce(Object.assign(Error("unavailable"),{code:"SHARED_CREDENTIAL_UNAVAILABLE"}));
+  const github=createAgentEventGitHub(current);
+  const request={repositories:[repo],since:"2026-12-04T08:01:00.000Z"};
+  const targets=[{projectId:"portal-governanca",repository:repo}];
+  await expect(github.getRecentAgentComments(request)).resolves.toEqual({events:[]});
+  await expect(github.getAuthorizedProjects(targets)).resolves.toEqual({projects:[]});
+  await expect(github.getRecentAgentComments(request)).rejects.toMatchObject({code:"SHARED_CREDENTIAL_UNAVAILABLE"});
+  expect(first.getRecentAgentComments).toHaveBeenCalledWith(request);
+  expect(rotated.getAuthorizedProjects).toHaveBeenCalledWith(targets);
+  expect(current).toHaveBeenCalledTimes(3);
+ });
 });

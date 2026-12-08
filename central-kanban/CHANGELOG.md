@@ -1,3 +1,7 @@
+# 0.1.0-dev.13
+
+- O sincronizador de eventos passa a usar credenciais compartilhadas, com renovação a cada consulta e proteção contra iniciar sem cursor migrado. A opção de ativação permanece desligada por padrão.
+
 ## 0.1.0-dev.12
 
 - MCP usa a mesma janela breve de catálogo do aplicativo, sem forçar varredura completa a cada chamada.
