@@ -1,3 +1,6 @@
+## 0.1.0-dev.138 — 08/12/2026
+- Dá aos logos uma faixa de destaque acima do título, sem fundo ou moldura adicionados pelo Portal.
+
 ## 0.1.0-dev.137 — 08/12/2026
 - Exibe o PNG opcional dos projetos nos cards da Visão Geral e do Portfólio, com iniciais de reserva e cache independente do catálogo.
 

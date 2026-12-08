@@ -361,9 +361,16 @@ body.portal-initial-loading{overflow:hidden}
 .kanban-credential-form output{grid-column:1/-1;min-height:1.2rem;color:#40516a;font-size:.78rem}
 @media(max-width:760px){.kanban-credential-heading{align-items:flex-start;flex-direction:column}.kanban-credential-form{grid-template-columns:minmax(0,1fr)}.kanban-credential-form output{grid-column:auto}}
 
-/* The initials occupy the same square while the optional image loads. */
-.project-logo > img[data-project-logo]{grid-area:1/1;display:block;visibility:hidden;width:100%;height:100%;min-width:0;min-height:0;padding:.26rem;object-fit:contain}
+/* Keep the initials compact until the optional logo actually loads. */
+.project-logo > img[data-project-logo]{grid-area:1/1;display:block;visibility:hidden;width:100%;height:100%;min-width:0;min-height:0;object-fit:contain}
 .project-logo > span{grid-area:1/1}
-.project-logo.has-project-image{background:#767676;border-color:#767676}
+
+/* A loaded logo gets its own full-width row above the title and status. */
+.project-card .project-head:has(.has-project-image){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.7rem .55rem}
+.project-card .project-head:has(.has-project-image) .project-identity{display:contents}
+.project-card .project-logo.has-project-image{grid-column:1/-1;grid-row:1;width:100%;height:7.5rem;padding:.25rem .15rem;background:transparent;border:0}
+.project-card .project-title{overflow-wrap:anywhere}
+.project-card .project-head:has(.has-project-image) .project-title{grid-column:1;grid-row:2}
+.project-card .project-head:has(.has-project-image) > ds-badge{grid-column:2;grid-row:2}
 .project-logo.has-project-image > span{visibility:hidden}
-.project-logo.has-project-image > img[data-project-logo]{visibility:visible}
+.project-logo.has-project-image > img[data-project-logo]{visibility:visible;width:min(100%,18rem);height:100%}
