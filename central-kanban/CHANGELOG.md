@@ -1,3 +1,9 @@
+# 0.1.0-dev.18
+
+- Atualiza a regressão de movimentação ambígua para exigir confirmação quando a releitura do GitHub prova que a gravação foi aplicada.
+- Mantém a negação de movimentos com origem desatualizada e o bloqueio de operações ainda não comprovadas.
+- Inclui os testes de reconciliação automática, verificação posterior e idempotência da inclusão de Issues.
+
 # 0.1.0-dev.17
 
 - Reconcilia operações pendentes pela releitura real do GitHub antes de bloquear novas gravações.

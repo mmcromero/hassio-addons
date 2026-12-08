@@ -61,7 +61,8 @@ async function runAgentContract(createKanbanAgentDomain){
  check('edit draft',(await run('edit_draft',{operationId:'edit-draft-1',itemId:rec.itemId,expectedRevision:'1',title:'updated',body:'new'})).status==='confirmed');
  check('stale move denied',(await run('move',{operationId:'stale-move-1',itemId:rec.itemId,expectedColumnId:'A',columnId:'C'})).reason==='ITEM_CONFLICT');
  x.setFail('after:move');const move={operationId:'move-draft-1',itemId:rec.itemId,expectedColumnId:'B',columnId:'C'};
- check('ambiguous move',(await run('move',move)).status==='indeterminate');
+ const ambiguousMove=await run('move',move);
+  check('ambiguous move reconciled from GitHub',ambiguousMove.status==='confirmed'&&ambiguousMove.reconciled===true);
  const before=x.calls.length;check('reconcile move without repeat',(await run('move',move)).reconciled===true&&x.calls.length===before);
  let snap=(await run('get_board')).board;
  check('column removal denied',(await run('configure_columns',{operationId:'remove-col-1',expectedRevision:snap.revision,columns:snap.columns.filter(c=>c.id!=='C')})).reason==='COLUMN_REMOVAL_FORBIDDEN');
