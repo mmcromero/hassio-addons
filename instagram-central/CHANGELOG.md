@@ -1,3 +1,9 @@
+# 0.1.73 — diagnóstico do "Acesso não permitido" ao vincular o agente
+
+- A 0.1.72 (tolerar Origin ausente) não resolveu: o vínculo continua devolvendo "Acesso não permitido" mesmo com sessão nova. A causa não era o Origin.
+- Esta versão só acrescenta diagnóstico: quando um POST é negado, o servidor registra no log qual checagem falhou (origin / csrf / owner / sessão) e o cabeçalho Origin recebido, sem registrar nenhum token ou credencial. Isso identifica a causa exata na próxima tentativa, em vez de adivinhar.
+- Verificado localmente: py_compile OK e 142 testes passando.
+
 # 0.1.72 — vínculo do agente parava de funcionar (Origin ausente)
 
 - O botão "Vincular ou substituir agente" sempre devolvia "Acesso não permitido", mesmo com sessão nova e página fresca: o servidor rejeitava todo POST sem cabeçalho Origin, e o proxy reverso (NGINX) não repassa esse cabeçalho ao add-on.

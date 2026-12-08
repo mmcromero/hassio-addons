@@ -1,9 +1,12 @@
 """HTTP entry point for the collaborative workspace; never exposes legacy routes."""
 import html
+import logging
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 from zoneinfo import ZoneInfo
+
+_LOGGER = logging.getLogger("instagram-central.workspace")
 
 import account_registry
 import editorial_identity as ids
@@ -696,7 +699,12 @@ def handle(handler, method, service, cfg, resolver=None, publisher=None):
             _write(handler,service,cfg,service.browser_token(handler.headers,cfg.get("panel_password")),resolver,publisher)
         else:
             raise ValueError("unsupported workspace request")
-    except PermissionError:
+    except PermissionError as exc:
+        # Log the exact check that denied the request (origin / csrf /
+        # owner / session) plus the Origin header, so a denied POST can be
+        # diagnosed without guessing. No token or credential is logged.
+        _LOGGER.warning("workspace denied: method=%s reason=%s origin=%s",
+                        method, exc, handler.headers.get_all("Origin", []))
         handler.respond(403,_page("Acesso não permitido","<p>Confira sua sessão e o espaço selecionado.</p>"),"text/html")
     except (ValueError, LookupError, UnicodeError, EditorialError):
         handler.respond(400,_page("Dados inválidos","<p>Revise os campos e tente novamente.</p>"),"text/html")
