@@ -8,6 +8,7 @@ Candidata ARM64: **0.1.0-test.6**. Cliente MCP SSH dedicado à Forja 01.
 - Não é o acesso SSH ao Raspberry Pi ou ao Home Assistant. Para administrar esses ambientes, use o **Advanced SSH & Web Terminal**.
 - Não é um MCP para conectar ao Muse. O Muse recebe o Publicador OCI por seu endpoint Streamable HTTP independente.
 - O SSH MCP Forja é a ferramenta operacional do ChatGPT para operações restritas na Forja 01.
+- Antes de pedir ao proprietário um comando no terminal da Forja, agentes ChatGPT devem verificar a conexão disponível e seguir a [GOV-STD-001 §5.2.1](https://github.com/mmcromero/fabricacao_e_orcamentos/blob/main/docs/operacao/GOV_STD_001.md). Não solicitar execução manual por esquecimento do MCP.
 
 ## Implementação e limites
 
@@ -34,4 +35,8 @@ A publicação no catálogo não comprova build, instalação ou homologação. 
 
 ## Metadados do túnel OpenAI
 
-O nome visível do add-on e o nome do túnel hospedado na OpenAI são metadados distintos. Renomear este add-on não altera o objeto de túnel nem o nome que o tunnel-client recebe do control plane. O túnel existente deve ser renomeado separadamente para **SSH MCP Forja**, mantendo o mesmo ID e sem criar outro túnel. Essa operação exige permissão **Tunnels Read + Manage** na OpenAI Platform; a credencial de runtime do add-on é destinada a Read + Use e não deve ser substituída por uma chave administrativa.
+O nome visível do add-on e o nome do túnel hospedado na OpenAI são metadados distintos.
+
+**Estado confirmado em 06/12/2026:** o objeto de túnel existente já aparece como **SSH MCP Forja** na OpenAI Platform. O mesmo Tunnel ID foi preservado e nenhum túnel duplicado foi criado. A descrição ainda estava genérica (`conexão ChatGPT ↔ SSH MCP.`); isso não altera o destino nem o funcionamento do acesso.
+
+A credencial de runtime continua limitada a **Tunnels Read + Use**. Não a substituir por uma chave Tunnels Manage. Algumas sessões ChatGPT podem ainda mostrar o namespace legado `SSH_MCP___Raspberry_Pi`; conferir host e usuário configurados, sem inferir o destino pelo rótulo antigo.
