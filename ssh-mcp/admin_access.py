@@ -77,25 +77,28 @@ def parse_remote_status(output):
 def lease_matches(local, remote, now):
     if not isinstance(local, dict) or not isinstance(remote, dict):
         return False
-    if remote.get("state") != "active" or int(remote.get("expires_at", 0)) <= int(now):
+    try:
+        if remote.get("state") != "active" or int(remote.get("expires_at", 0)) <= int(now):
+            return False
+        if local.get("state") == "active":
+            return (
+                local.get("lease_id") == remote.get("lease_id")
+                and int(local.get("started_at", 0)) == int(remote.get("started_at", -1))
+                and int(local.get("expires_at", 0)) == int(remote.get("expires_at", -1))
+                and int(local.get("duration_minutes", 0)) == int(remote.get("duration_minutes", -1))
+            )
+        if local.get("state") == "pending":
+            minutes = duration_minutes(local.get("duration_minutes"))
+            requested = int(local.get("requested_at", 0))
+            started = int(remote.get("started_at", 0))
+            return (
+                int(remote.get("duration_minutes", 0)) == minutes
+                and requested - 5 <= started <= requested + 30
+                and int(remote.get("expires_at", 0)) == started + minutes * 60
+            )
         return False
-    if local.get("state") == "active":
-        return (
-            local.get("lease_id") == remote.get("lease_id")
-            and int(local.get("started_at", 0)) == int(remote.get("started_at", -1))
-            and int(local.get("expires_at", 0)) == int(remote.get("expires_at", -1))
-            and int(local.get("duration_minutes", 0)) == int(remote.get("duration_minutes", -1))
-        )
-    if local.get("state") == "pending":
-        minutes = duration_minutes(local.get("duration_minutes"))
-        requested = int(local.get("requested_at", 0))
-        started = int(remote.get("started_at", 0))
-        return (
-            int(remote.get("duration_minutes", 0)) == minutes
-            and requested - 5 <= started <= requested + 30
-            and int(remote.get("expires_at", 0)) == started + minutes * 60
-        )
-    return False
+    except (TypeError, ValueError, AdminAccessError):
+        return False
 
 
 def _ensure_state_directory(parent):

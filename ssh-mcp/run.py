@@ -14,7 +14,7 @@ from pathlib import Path
 
 from admin_access import (
     AdminAccessError, duration_minutes, enable_command, lease_matches,
-    new_pending, parse_remote_status, read_state, remove_state,
+    pending_state, parse_remote_status, read_state, remove_state,
     supervisor_post, write_state,
 )
 from ssh_start import HOME
@@ -197,7 +197,7 @@ def prepare_admin_access(host, enabled, duration):
             write_profile("restricted")
             log("ADMIN_ACCESS=DENIED_UNKNOWN_LEASE")
             return None
-        local = new_pending(duration, now)
+        local = pending_state(duration, now)
         write_state(LEASE_FILE, local)
         try:
             remote = remote_admin_command(host, enable_command(duration))
@@ -448,6 +448,18 @@ def main():
                 log("ADMIN_ACCESS_REVOKE=PENDING")
         return 0
     finally:
+        if ACTIVE_LEASE:
+            if remote_disable(str(host)):
+                remove_state(LEASE_FILE)
+                log("ADMIN_ACCESS_REVOKE=PASS")
+            else:
+                write_state(LEASE_FILE, {
+                    "schema": 1, "state": "revocation_pending",
+                    "recorded_at": int(time.time()),
+                    "duration_minutes": ACTIVE_LEASE.get("duration_minutes", duration),
+                })
+                log("ADMIN_ACCESS_REVOKE=PENDING")
+            ACTIVE_LEASE = None
         stop_tunnel(process)
 
 
