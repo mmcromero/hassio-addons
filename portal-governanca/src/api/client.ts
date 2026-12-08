@@ -37,8 +37,8 @@ export function getProjectOpenIssues(projectId:string):Promise<ProjectOpenIssues
  return apiRequest<ProjectOpenIssues>("api/v1/projects/open-issues?project="+encodeURIComponent(projectId));
 }
 
-export type RepositoryCatalogItem={fullName:string;defaultBranch:string;description:string;htmlUrl:string;archived:boolean;markerStatus:"available"|"registered"|"disabled"|"invalid"|"unavailable";projectId:string|null;projectName:string|null;error?:{code:string;message:string}};
-export type RepositoryCatalog={owner:string;canRegister:boolean;marker:string;repositories:RepositoryCatalogItem[]};
+export type RepositoryCatalogItem={fullName:string;nodeId?:string|null;defaultBranch:string;description:string;htmlUrl:string;archived:boolean;markerStatus:"available"|"registered"|"disabled"|"invalid"|"unavailable";projectId:string|null;projectName:string|null;projectDomain?:string|null;projectSummary?:string|null;role?:string|null;error?:{code:string;message:string}};
+export type RepositoryCatalog={owner:string;canRegister:boolean;marker:string;checkedAt?:string;updatedAt?:string;cache?:"HIT"|"MISS";warnings?:{repository:string;code:string;message:string}[];repositories:RepositoryCatalogItem[]};
 async function apiRequest<T>(url:string,init?:RequestInit):Promise<T>{
  const headers:Record<string,string>={Accept:"application/json"};
  if(init?.body)headers["Content-Type"]="application/json";
@@ -47,11 +47,11 @@ async function apiRequest<T>(url:string,init?:RequestInit):Promise<T>{
  if(!response.ok)throw Object.assign(new Error(data.error?.message||"HTTP "+response.status),{code:data.error?.code,status:response.status});
  return data as T;
 }
-export function getRepositoryCatalog():Promise<RepositoryCatalog>{return apiRequest<RepositoryCatalog>("api/v1/repositories");}
-export function registerProject(input:{repositoryFullName:string;project:{id:string;name:string;domain:string;description:string}}):Promise<{success:boolean;repository:string;branch:string;marker:string;projectId:string}>{
- return apiRequest<{success:boolean;repository:string;branch:string;marker:string;projectId:string}>("api/v1/projects/register",{method:"POST",body:JSON.stringify(input)});
+export function getRepositoryCatalog(refresh=false):Promise<RepositoryCatalog>{return apiRequest<RepositoryCatalog>("api/v1/repositories"+(refresh?"?refresh=1":""));}
+export function registerProject(input:{repositoryFullName:string;project:{id:string;name:string;domain:string;description:string}}):Promise<RepositoryActionResult>{
+ return apiRequest<RepositoryActionResult>("api/v1/projects/register",{method:"POST",body:JSON.stringify(input)});
 }
-export type RepositoryActionResult={success:boolean;action:"created"|"reactivated"|"disabled"|"already_disabled";repository:string;branch:string;marker:string;projectId:string;projectName?:string};
+export type RepositoryActionResult={success:boolean;action:"created"|"reactivated"|"disabled"|"already_disabled";repository:string;branch:string;marker:string;projectId:string;projectName?:string;projectDomain?:string;projectSummary?:string;role?:string};
 export function quickRegisterProject(repositoryFullName:string):Promise<RepositoryActionResult>{
  return apiRequest<RepositoryActionResult>("api/v1/projects/quick-register",{method:"POST",body:JSON.stringify({repositoryFullName})});
 }

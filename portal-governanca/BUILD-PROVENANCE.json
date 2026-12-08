@@ -1,21 +1,12 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.130",
+  "addon_version": "0.1.0-dev.134",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "3c538505c0c3244e36d4261a2a0373c7be8da45c",
-  "source_branch": "desenvolvimento",
+  "source_commit": "46fb624bdd06158943a65100af3fb5d885386ae4",
   "source_worktree": {
-    "state": "modified",
-    "status_entries": [
-      "overlay server/tool-registry.mjs",
-      "overlay src/main.ts",
-      "overlay src/tools-view.ts",
-      "overlay tests/kanban-portal-context.test.mjs",
-      "overlay tests/project-context-ui.test.mjs",
-      "overlay config.yaml",
-      "overlay CHANGELOG.md"
-    ],
-    "fingerprint_sha256": "d91597c0159da9efb331f103f16a1559c117a9f81aaf9ea7005f421e577fda85"
+    "state": "clean",
+    "status_entries": [],
+    "fingerprint_sha256": "4fe4a2a8e7d75dc182fe1db12da37bb9ea2d0fcf30ebe0e839a718a29bec7c19"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -26,16 +17,16 @@
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
   "npm_lockfile_sha256": "f6308c4e3e68b536fba3faa64fde27f3a0aa6cf41c86c28dfcc5f7591b9cd843",
-  "package_manifest_sha256": "556e2e4ef878078ca64562f1ab218800b7c0a27c1aaa52f819d838a986abdf5b",
+  "package_manifest_sha256": "3be00804c8d1bbda3c4dffa45999517ea3f1aafc26879f2c35aa20e8b4913200",
   "build_strategy": "Supervisor Docker multi-stage build; npm ci + npm test + npm run build on target architecture",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "ea49b0347e5bfd572cedc676b3568f8c01525541eff1563bcdeeb58b74947175"
+      "sha256": "2a55231ca6d0c0285c16b578bba4cdfb0d03b361d68b41abe7e5b7a5a95f70db"
     },
     {
       "path": "config.yaml",
-      "sha256": "d8a535e48cee2fb6ba485242bd95f9e012db599cfbcde4120c9b924d944dd444"
+      "sha256": "d79010bae4af2faefdc8191a9a9a0dd6ae048a53bab91bc9d0355a49db5452da"
     },
     {
       "path": "config/design-system.lock.json",
@@ -79,7 +70,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "62034862f097025540ca3854173640adc6f1fde33d8b6d70fb393f85efe2ad7d"
+      "sha256": "e812c6223013a3a50e8ab7ad9de4eeedc64ae8304825ceb9e488b754c9c3afb0"
     },
     {
       "path": "run.sh",
@@ -211,11 +202,11 @@
     },
     {
       "path": "server/github.mjs",
-      "sha256": "8cc6a9736207fc667f6cf0f8649d7d26dca1dfb15ad56cbbba569196513bd9ad"
+      "sha256": "0d518551420ee66ca89161e7beb883b934b698a8e2cc4dca6df7d46786eef04d"
     },
     {
       "path": "server/index.mjs",
-      "sha256": "e85f79a84c075e1052dc6ea2f22a05c1a6a513d16099bffcbbe3e49f8afacfaf"
+      "sha256": "a259bbfa3aa7a86c0e32a2d3951d27d414075471cd0b91fbb2ed1b0eebbd060d"
     },
     {
       "path": "server/ingress.mjs",
@@ -282,6 +273,10 @@
       "sha256": "521052a8a2fda8cb1b8a471fdc3aaaf2a9e7430860fb374bef7deba8ca178c11"
     },
     {
+      "path": "server/repository-catalog-cache.mjs",
+      "sha256": "89ab6aeda5885d3a13a4b5baf31d43970d8eca6dbc6eb4415c36b71bebf220d8"
+    },
+    {
       "path": "server/runner-bridge.mjs",
       "sha256": "59ad8407cf3afe5c42cc92d1f05f166eddd704ad50931c53d36dff063a285078"
     },
@@ -299,7 +294,7 @@
     },
     {
       "path": "src/api/client.ts",
-      "sha256": "0ecebb3553eaf54397b987e22ac8ee75e0538f40325098adfc2e33dae21f8367"
+      "sha256": "75b6f0a7b3c7c691d1f4a04d31234f28ae387643f3c74b0214ace7cb546d7fb6"
     },
     {
       "path": "src/credential-catalog.ts",
@@ -343,7 +338,7 @@
     },
     {
       "path": "src/main.ts",
-      "sha256": "943f0eb5f6382aa2b4453af443df8a2a46a22c7047e4d04125e212774c69d054"
+      "sha256": "c6287cb48c190dac99ffb96d1aeccafe7ad085ff1e645465e961b6b31d3e86e0"
     },
     {
       "path": "src/project-age.ts",
@@ -376,6 +371,10 @@
     {
       "path": "src/repository-catalog-order.ts",
       "sha256": "9f370fd6c511fae7369b76114df335f0b8b8dc928968bedd4e4bc74d99874f7e"
+    },
+    {
+      "path": "src/repository-catalog-state.ts",
+      "sha256": "f06b8df50bfc69178cb2430d527e8df37c6d3c49163140754db3f77556fbf2d9"
     },
     {
       "path": "src/styles.css",
@@ -502,6 +501,10 @@
       "sha256": "b1500c2c0f7fd5252c951cee8810a3490c2a2ff410c514fc5c6d581869ac3b97"
     },
     {
+      "path": "tests/kanban-event-history.test.ts",
+      "sha256": "74a3b4efe60011b22918cb6da4b4d91397e6d3149b5b92051d8d5f2b997af53a"
+    },
+    {
       "path": "tests/kanban-g6-runtime.test.mjs",
       "sha256": "bdf45241adcc8faba3d389a74f0da82e9ce845eacac7488335c370992ce95f4a"
     },
@@ -578,8 +581,28 @@
       "sha256": "cc7b56cd733a9d9ec09a42be36e3bd7cc41ca0823e6554569750b79e2657f842"
     },
     {
+      "path": "tests/repository-catalog-cache.test.mjs",
+      "sha256": "e9668b86dc9d95c371a090315fa761b8334fa7943448b0e3a2146c4ba2ad4050"
+    },
+    {
       "path": "tests/repository-catalog-order.test.mjs",
       "sha256": "d4688dd5f1013260b6ea659b1c36e4aa404984191c6397b4ecf622840d70ff74"
+    },
+    {
+      "path": "tests/repository-catalog-state.test.ts",
+      "sha256": "593fee18b37d76dc9f96941e2d6ecc7bc116bb2bfb1b05237c512a6b2eab8358"
+    },
+    {
+      "path": "tests/repository-catalog-ui-contract.test.mjs",
+      "sha256": "53bcc5d6599787d16af8e929f6a38e68ea65d1321c854706290f4bc44056dba9"
+    },
+    {
+      "path": "tests/repository-catalog-ui.test.mjs",
+      "sha256": "94d4716ef0011f448d5d000b950365426fb73a13397b8b672d5202f6c7e1e6a2"
+    },
+    {
+      "path": "tests/repository-catalog-workflow.test.mjs",
+      "sha256": "c9e1e2e5dc137b7e2fd07edf71c837753dbe4d7855bf8d5b8b0a7006eb241e59"
     },
     {
       "path": "tests/run-sh-env.test.mjs",
@@ -714,14 +737,5 @@
       "sha256": "5004a1cfd3bad6346e04979f8ffc58cb8e769283dba4705edf32e3438a9e3ae3"
     }
   ],
-  "generated_by": "overlay restrito sobre a distribuição .127",
-  "packaging_method": "github_git_data_api",
-  "packaging_script_executed": false,
-  "validation": "PENDING: package published; Supervisor ARM64 build, full test suite and runtime validation not yet executed.",
-  "fileCount": 170,
-  "package_overlay": {
-    "base_catalog": "dc270d8a7c1012357bcefc3677d0ea45b227b710",
-    "integration_commit": "9137117d5de44183ae7abbf2f0eac0d219df355b",
-    "regression_commit": "b3fe9e4df5b1f4d1c13139999e695b709ca3e3b4"
-  }
+  "generated_by": "GitHub Git Data API — exportação controlada; npm run package:addon não foi executado"
 }

@@ -1,4 +1,5 @@
 import {assessPortfolioSnapshot,createPortfolioCache} from "./portfolio-cache.mjs";
+import {createRepositoryCatalogCache} from "./repository-catalog-cache.mjs";
 const API_ROOT="https://api.github.com";
 const API_VERSION="2022-11-28";
 const OWNER="mmcromero";
@@ -6,9 +7,12 @@ const MARKER=".portal-governanca.json";
 export class GitHubApiError extends Error{
  constructor(message,status=502,code="GITHUB_API_ERROR"){super(message);this.name="GitHubApiError";this.status=status;this.code=code;}
 }
-export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=60_000,cacheFilePath="",now=()=>new Date(),clock=Date.now,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms)),logImpl=record=>process.stdout.write("[github-cache] "+JSON.stringify(record)+String.fromCharCode(10))}){
+export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=60_000,cacheFilePath="",repositoryCatalogCacheFilePath="",now=()=>new Date(),clock=Date.now,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms)),logImpl=record=>process.stdout.write("[github-cache] "+JSON.stringify(record)+String.fromCharCode(10))}){
  let cached=null,inFlight=0,refreshPromise=null,cacheLoadPromise=null;const waiters=[];
  const portfolioCache=createPortfolioCache({filePath:cacheFilePath});
+  const repositoryCatalogCache=createRepositoryCatalogCache({filePath:repositoryCatalogCacheFilePath});
+  let repositoryCatalogState=null,repositoryCatalogLoadPromise=null,repositoryCatalogRefreshPromise=null,repositoryCatalogMutationRevision=0,repositoryCatalogPersistPromise=Promise.resolve();
+  const repositoryCatalogMutations=new Map();
  function logCache(event,details={}){
   try{logImpl({component:"github-cache",event,at:now().toISOString(),...details});}catch{}
  }
@@ -242,44 +246,123 @@ export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=
   }
   return{projects:[...projectsById.values()],scannedRepositories:targets.length,warnings:[]};
  }
- async function getRepositoryCatalog(){
-  if(!token)throw new GitHubApiError("Integração GitHub ainda não configurada no servidor.",503,"GITHUB_NOT_CONFIGURED");
+  async function loadRepositoryCatalogCache(){
+  if(!repositoryCatalogLoadPromise)repositoryCatalogLoadPromise=(async()=>{
+   try{repositoryCatalogState=await repositoryCatalogCache.read();}
+   catch(error){logCache("catalog_cache_read",{outcome:"ERROR",errorCode:error.code||"CATALOG_CACHE_READ_FAILED"});}
+  })();
+  await repositoryCatalogLoadPromise;
+ }
+ async function persistRepositoryCatalog(payload,source){
+  const operation=repositoryCatalogPersistPromise.catch(()=>{}).then(()=>repositoryCatalogCache.write(payload));
+  repositoryCatalogPersistPromise=operation;
+  try{const result=await operation;logCache("catalog_persist",{source,persisted:result.written===true,reason:result.reason});return result;}
+  catch(error){logCache("catalog_persist",{source,persisted:false,reason:"write_error",errorCode:error.code||"CATALOG_CACHE_WRITE_FAILED"});return{written:false,reason:"write_error"};}
+ }
+ async function buildRepositoryCatalog(){
   const repos=await listOwnedRepositories();
-  const items=await Promise.all(repos.filter(r=>r.default_branch).map(async repo=>{
-   const base={fullName:repo.full_name,defaultBranch:repo.default_branch,description:repo.description||"",htmlUrl:repo.html_url,archived:Boolean(repo.archived),markerStatus:"available",projectId:null,projectName:null};
+  const repositories=await Promise.all(repos.filter(repo=>repo.default_branch).map(async repo=>{
+   const base={fullName:repo.full_name,nodeId:repo.node_id||null,defaultBranch:repo.default_branch,description:repo.description||"",htmlUrl:repo.html_url||"https://github.com/"+repo.full_name,archived:Boolean(repo.archived),markerStatus:"available",projectId:null,projectName:null,projectDomain:null,projectSummary:null,role:null};
    try{
     const result=await request("/repos/"+repo.full_name+"/contents/"+MARKER+"?ref="+encodeURIComponent(repo.default_branch));
     if(result.data?.type!=="file"||typeof result.data.content!=="string")return base;
-    let raw;try{raw=JSON.parse(Buffer.from(result.data.content,"base64").toString("utf8"));}catch{return{...base,markerStatus:"invalid"};}
-    const item=parseManifest(result.data.content,repo);
-    if(raw?.project?.enabled===false)return{...base,markerStatus:"disabled",projectId:raw.project.id||null,projectName:raw.project.name||null};
-    return{...base,markerStatus:"registered",projectId:item?.id||null,projectName:item?.name||null};
+    let raw;try{raw=JSON.parse(Buffer.from(result.data.content,"base64").toString("utf8"));}catch{return{...base,markerStatus:"invalid",error:{code:"GITHUB_INVALID_PROJECT_MANIFEST",message:"JSON inválido em "+repo.full_name+"/"+MARKER}};}
+    const parsed=parseManifest(result.data.content,repo),project=raw?.project;
+    if(project?.enabled===false){const own=Array.isArray(project.repositories)?project.repositories.find(item=>item?.full_name===repo.full_name):null;return{...base,markerStatus:"disabled",projectId:project.id||null,projectName:project.name||null,projectDomain:project.domain||null,projectSummary:project.description||null,role:typeof own?.role==="string"?own.role:"Repositório do projeto"};}
+    if(!parsed)return base;
+    return{...base,markerStatus:"registered",projectId:parsed.id,projectName:parsed.name,projectDomain:parsed.domain,projectSummary:parsed.summary,role:parsed.role};
    }catch(error){if(error.status===404)return base;if(error.code==="GITHUB_INVALID_PROJECT_MANIFEST")return{...base,markerStatus:"invalid",error:{code:error.code,message:error.message}};return{...base,markerStatus:"unavailable",error:{code:error.code||"REPOSITORY_LOOKUP_FAILED",message:error.message}};}
   }));
-  return{owner:OWNER,canRegister:Boolean(writeToken),marker:MARKER,repositories:items};
+  const warnings=repositories.filter(item=>["invalid","unavailable"].includes(item.markerStatus)&&item.error).map(item=>({repository:item.fullName,code:item.error.code,message:item.error.message}));
+  return{owner:OWNER,canRegister:Boolean(writeToken),marker:MARKER,checkedAt:now().toISOString(),repositories,warnings};
  }
- async function registerProject(input){
+ function discoveryFromRepositoryCatalog(payload){
+  const projects=new Map(),warnings=[];
+  for(const item of payload?.repositories||[]){
+   if(item.markerStatus!=="registered")continue;
+   if(!item.projectId||!item.projectName||!item.projectDomain||!item.projectSummary){warnings.push({repository:item.fullName,code:"GITHUB_PROJECT_METADATA_MISSING",message:"Metadados do marcador não estão completos."});continue;}
+   let project=projects.get(item.projectId);
+   if(!project){project={id:item.projectId,name:item.projectName,domain:item.projectDomain,summary:item.projectSummary,repositories:[]};projects.set(item.projectId,project);}
+   else if(project.name!==item.projectName||project.domain!==item.projectDomain||project.summary!==item.projectSummary){warnings.push({repository:item.fullName,code:"GITHUB_PROJECT_METADATA_CONFLICT",message:"Metadados divergentes para project.id "+item.projectId+" em "+item.fullName});continue;}
+   project.repositories.push({fullName:item.fullName,nodeId:item.nodeId||null,role:item.role||"Repositório do projeto"});
+  }
+  for(const item of payload?.repositories||[])if(["invalid","unavailable"].includes(item.markerStatus)&&item.error)warnings.push({repository:item.fullName,code:item.error.code,message:item.error.message});
+  return{projects:[...projects.values()].sort((a,b)=>a.name.localeCompare(b.name,"pt-BR")),scannedRepositories:payload?.repositories?.length||0,warnings};
+ }
+ function reconcilePortfolioSnapshot(snapshot,catalog){
+  if(!catalog)return snapshot;
+  const previous=new Map();for(const project of snapshot.projects||[])for(const repository of project.repositories||[])previous.set(repository.fullName,repository);
+  const discovery=discoveryFromRepositoryCatalog(catalog);
+  const projects=discovery.projects.map(project=>({...project,repositories:project.repositories.map(repository=>{const old=previous.get(repository.fullName);return{...repository,snapshot:old?.snapshot||{fullName:repository.fullName,status:"not_queried",errors:[]}};})}));
+  return{...snapshot,discovery:{...snapshot.discovery,scannedRepositories:discovery.scannedRepositories,projectsFound:projects.length,warnings:discovery.warnings},projects};
+ }
+ async function getRepositoryCatalog({force=false}={}){
+  if(!token)throw new GitHubApiError("Integração GitHub ainda não configurada no servidor.",503,"GITHUB_NOT_CONFIGURED");
+  await loadRepositoryCatalogCache();
+  if(!force&&repositoryCatalogState)return{...repositoryCatalogState.payload,canRegister:Boolean(writeToken),cache:"HIT"};
+  if(!repositoryCatalogRefreshPromise){
+   const revisionAtStart=repositoryCatalogMutationRevision;
+   repositoryCatalogRefreshPromise=(async()=>{
+    const payload=await buildRepositoryCatalog();
+    for(const [fullName,mutation] of repositoryCatalogMutations){if(mutation.revision<=revisionAtStart)continue;const rowIndex=payload.repositories.findIndex(item=>item.fullName===fullName);if(rowIndex>=0)payload.repositories[rowIndex]=mutation.item;else payload.repositories.push(mutation.item);}
+    payload.repositories.sort((a,b)=>a.fullName.localeCompare(b.fullName,"en"));
+    repositoryCatalogState={cachedAt:Date.now(),payload};
+    await persistRepositoryCatalog(payload,"refresh");
+    for(const [fullName,mutation] of repositoryCatalogMutations)if(mutation.revision<=revisionAtStart)repositoryCatalogMutations.delete(fullName);
+    return{...payload,cache:"MISS"};
+   })().finally(()=>{repositoryCatalogRefreshPromise=null;});
+  }
+  return repositoryCatalogRefreshPromise;
+ }
+ async function getRepositoryForMutation(fullName){
+  await loadRepositoryCatalogCache();
+  if(repositoryCatalogState){
+   const known=repositoryCatalogState.payload.repositories.find(item=>item.fullName===fullName);
+   if(!known)throw new GitHubApiError("Este repositório ainda não consta na lista carregada. Clique em Atualizar lista antes de cadastrá-lo.",404,"GITHUB_REPOSITORY_NOT_IN_CATALOG");
+   const repo=(await request("/repos/"+fullName)).data;
+   if(repo?.full_name!==fullName||repo?.owner?.login?.toLowerCase()!==OWNER)throw new GitHubApiError("O repositório selecionado não pertence ao owner autorizado ou não está acessível.",404,"GITHUB_REPOSITORY_NOT_ALLOWED");
+   return repo;
+  }
+  const repos=await listOwnedRepositories(),repo=repos.find(item=>item.full_name===fullName);
+  if(!repo)throw new GitHubApiError("O repositório selecionado não pertence ao owner autorizado ou não está acessível.",404,"GITHUB_REPOSITORY_NOT_ALLOWED");
+  return repo;
+ }
+ async function getExistingProjectsForRegistration(){await loadRepositoryCatalogCache();return repositoryCatalogState?discoveryFromRepositoryCatalog(repositoryCatalogState.payload):discoverProjects();}
+ async function updateRepositoryCatalogAfterMutation(repo,project,markerStatus){
+  await loadRepositoryCatalogCache();
+  if(!repositoryCatalogState)return;
+  const fullName=repo.full_name,item={fullName,nodeId:repo.node_id||null,defaultBranch:repo.default_branch||"",description:repo.description||"",htmlUrl:repo.html_url||"https://github.com/"+fullName,archived:Boolean(repo.archived),markerStatus,projectId:project.id,projectName:project.name,projectDomain:project.domain,projectSummary:project.summary,role:project.role||"Repositório do projeto"};
+  const repositories=[...repositoryCatalogState.payload.repositories],rowIndex=repositories.findIndex(row=>row.fullName===fullName);
+  if(rowIndex>=0)repositories[rowIndex]=item;else repositories.push(item);
+  repositories.sort((a,b)=>a.fullName.localeCompare(b.fullName,"en"));
+  const payload={...repositoryCatalogState.payload,updatedAt:now().toISOString(),repositories};
+  const revision=++repositoryCatalogMutationRevision;repositoryCatalogMutations.set(fullName,{item,revision});
+  repositoryCatalogState={cachedAt:Date.now(),payload};if(cached)cached.cachedAt=Date.now();
+  await persistRepositoryCatalog(payload,"mutation");
+ }
+async function registerProject(input){
   if(!token)throw new GitHubApiError("Integração GitHub ainda não configurada no servidor.",503,"GITHUB_NOT_CONFIGURED");
   if(!writeToken)throw new GitHubApiError("Cadastro indisponível: credencial GitHub de escrita não configurada.",503,"GITHUB_WRITE_NOT_CONFIGURED");
   const fullName=input?.repositoryFullName,id=input?.project?.id,name=input?.project?.name,domain=input?.project?.domain,description=input?.project?.description;
   const validText=(value,max=120)=>typeof value==="string"&&value.trim().length>0&&value.trim().length<=max;
   if(typeof fullName!=="string"||!/^mmcromero\/[A-Za-z0-9_.-]+$/.test(fullName)||!validText(id,64)||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)||!validText(name)||!validText(domain)||!validText(description))
    throw new GitHubApiError("Dados inválidos. Informe repositório próprio e metadados válidos; o ID deve usar letras minúsculas, números e hífens.",400,"GITHUB_INVALID_REGISTRATION");
-  const repos=await listOwnedRepositories(),repo=repos.find(r=>r.full_name===fullName);
-  if(!repo)throw new GitHubApiError("O repositório selecionado não pertence ao owner autorizado ou não está acessível.",404,"GITHUB_REPOSITORY_NOT_ALLOWED");
+  const repo=await getRepositoryForMutation(fullName);
+  
   if(repo.archived)throw new GitHubApiError("Não é possível cadastrar repositório arquivado.",409,"GITHUB_REPOSITORY_ARCHIVED");
   if(!repo.default_branch)throw new GitHubApiError("O repositório não possui branch padrão consultável.",409,"GITHUB_DEFAULT_BRANCH_MISSING");
   try{
    const current=await request("/repos/"+fullName+"/contents/"+MARKER+"?ref="+encodeURIComponent(repo.default_branch));
    if(current.data?.type==="file")throw new GitHubApiError("Este repositório já possui um marcador. O Portal não sobrescreve arquivos existentes.",409,"GITHUB_MARKER_EXISTS");
   }catch(error){if(error.code==="GITHUB_MARKER_EXISTS")throw error;if(error.status!==404)throw error;}
-  const existing=await discoverProjects(),group=existing.projects.find(p=>p.id===id);
+  const existing=await getExistingProjectsForRegistration(),group=existing.projects.find(p=>p.id===id);
   if(group&&(group.name!==name.trim()||group.domain!==domain.trim()||group.summary!==description.trim()))
    throw new GitHubApiError("Este ID já pertence a outro projeto com metadados diferentes. Reutilize exatamente os metadados existentes ou escolha outro ID.",409,"GITHUB_PROJECT_METADATA_CONFLICT");
   const manifest={schema_version:1,project:{id:id.trim(),name:name.trim(),domain:domain.trim(),description:description.trim(),enabled:true,repositories:[{full_name:fullName,role:"Repositório do projeto"}]}};
   await writeFile("/repos/"+fullName+"/contents/"+MARKER,{message:"chore(portfolio): cadastrar "+name.trim(),content:Buffer.from(JSON.stringify(manifest,null,2)+"\n","utf8").toString("base64"),branch:repo.default_branch});
-  cached=null;
-  return{success:true,repository:fullName,branch:repo.default_branch,marker:MARKER,projectId:id.trim()};
+  const projectRecord={id:id.trim(),name:name.trim(),domain:domain.trim(),summary:description.trim(),role:"Repositório do projeto"};
+  await updateRepositoryCatalogAfterMutation(repo,projectRecord,"registered");
+  return{success:true,action:"created",repository:fullName,branch:repo.default_branch,marker:MARKER,projectId:projectRecord.id,projectName:projectRecord.name,projectDomain:projectRecord.domain,projectSummary:projectRecord.summary,role:projectRecord.role};
  }
 
  async function quickRegisterProject(input){
@@ -287,8 +370,8 @@ export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=
   if(!writeToken)throw new GitHubApiError("Cadastro indisponível: credencial GitHub de escrita não configurada.",503,"GITHUB_WRITE_NOT_CONFIGURED");
   const fullName=input?.repositoryFullName;
   if(typeof fullName!=="string"||!/^mmcromero\/[A-Za-z0-9_.-]+$/.test(fullName))throw new GitHubApiError("Selecione um repositório do owner mmcromero.",400,"GITHUB_INVALID_REGISTRATION");
-  const repos=await listOwnedRepositories(),repo=repos.find(r=>r.full_name===fullName);
-  if(!repo)throw new GitHubApiError("O repositório selecionado não pertence ao owner autorizado ou não está acessível.",404,"GITHUB_REPOSITORY_NOT_ALLOWED");
+  const repo=await getRepositoryForMutation(fullName);
+  
   if(repo.archived)throw new GitHubApiError("Não é possível cadastrar repositório arquivado.",409,"GITHUB_REPOSITORY_ARCHIVED");
   if(!repo.default_branch)throw new GitHubApiError("O repositório não possui branch padrão consultável.",409,"GITHUB_DEFAULT_BRANCH_MISSING");
   const markerUrl="/repos/"+fullName+"/contents/"+MARKER+"?ref="+encodeURIComponent(repo.default_branch);
@@ -300,9 +383,11 @@ export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=
    if(manifest?.project?.enabled!==false)throw new GitHubApiError("Este repositório já está cadastrado no portfólio.",409,"GITHUB_MARKER_EXISTS");
    manifest.project.enabled=true;
    await writeFile("/repos/"+fullName+"/contents/"+MARKER,{message:"chore(portfolio): reativar "+manifest.project.name,content:Buffer.from(JSON.stringify(manifest,null,2)+"\n","utf8").toString("base64"),branch:repo.default_branch,sha:current.sha});
-   cached=null;return{success:true,action:"reactivated",repository:fullName,branch:repo.default_branch,marker:MARKER,projectId:manifest.project.id,projectName:manifest.project.name};
+   const projectRecord={id:manifest.project.id,name:manifest.project.name,domain:manifest.project.domain,summary:manifest.project.description,role:manifest.project.repositories?.find(item=>item?.full_name===fullName)?.role||"Repositório do projeto"};
+   await updateRepositoryCatalogAfterMutation(repo,projectRecord,"registered");
+   return{success:true,action:"reactivated",repository:fullName,branch:repo.default_branch,marker:MARKER,projectId:projectRecord.id,projectName:projectRecord.name,projectDomain:projectRecord.domain,projectSummary:projectRecord.summary,role:projectRecord.role};
   }
-  const existing=await discoverProjects();
+  const existing=await getExistingProjectsForRegistration();
   const repoName=String(repo.name||fullName.split("/")[1]).trim().slice(0,120);
   const slug=value=>value.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,64).replace(/-+$/g,"")||"projeto";
   let id=slug(repoName);
@@ -317,14 +402,16 @@ export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=
   }
   const manifest={schema_version:1,project:{id:project.id,name:project.name,domain:project.domain,description:project.description,enabled:true,repositories:[{full_name:fullName,role:"Repositório do projeto"}]}};
   await writeFile("/repos/"+fullName+"/contents/"+MARKER,{message:"chore(portfolio): cadastrar "+project.name,content:Buffer.from(JSON.stringify(manifest,null,2)+"\n","utf8").toString("base64"),branch:repo.default_branch});
-  cached=null;return{success:true,action:"created",repository:fullName,branch:repo.default_branch,marker:MARKER,projectId:project.id,projectName:project.name};
+  const projectRecord={id:project.id,name:project.name,domain:project.domain,summary:project.description,role:"Repositório do projeto"};
+  await updateRepositoryCatalogAfterMutation(repo,projectRecord,"registered");
+  return{success:true,action:"created",repository:fullName,branch:repo.default_branch,marker:MARKER,projectId:projectRecord.id,projectName:projectRecord.name,projectDomain:projectRecord.domain,projectSummary:projectRecord.summary,role:projectRecord.role};
  }
  async function unregisterProject(input){
   if(!token)throw new GitHubApiError("Integração GitHub ainda não configurada no servidor.",503,"GITHUB_NOT_CONFIGURED");
   if(!writeToken)throw new GitHubApiError("Descadastro indisponível: credencial GitHub de escrita não configurada.",503,"GITHUB_WRITE_NOT_CONFIGURED");
   const fullName=input?.repositoryFullName;
   if(typeof fullName!=="string"||!/^mmcromero\/[A-Za-z0-9_.-]+$/.test(fullName))throw new GitHubApiError("Selecione um repositório do owner mmcromero.",400,"GITHUB_INVALID_REGISTRATION");
-  const repos=await listOwnedRepositories(),repo=repos.find(r=>r.full_name===fullName);
+  const repo=await getRepositoryForMutation(fullName);
   if(!repo)throw new GitHubApiError("O repositório selecionado não pertence ao owner autorizado ou não está acessível.",404,"GITHUB_REPOSITORY_NOT_ALLOWED");
   if(repo.archived)throw new GitHubApiError("Não é possível descadastrar marcador em repositório arquivado.",409,"GITHUB_REPOSITORY_ARCHIVED");
   if(!repo.default_branch)throw new GitHubApiError("O repositório não possui branch padrão consultável.",409,"GITHUB_DEFAULT_BRANCH_MISSING");
@@ -333,10 +420,12 @@ export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=
   if(current?.type!=="file"||typeof current.content!=="string"||!current.sha)throw new GitHubApiError("O marcador existente não pôde ser validado; nenhuma alteração foi feita.",409,"GITHUB_MARKER_UNREADABLE");
   let manifest;try{manifest=JSON.parse(Buffer.from(current.content,"base64").toString("utf8"));}catch{throw new GitHubApiError("O marcador existente contém JSON inválido; nenhuma alteração foi feita.",422,"GITHUB_INVALID_PROJECT_MANIFEST");}
   parseManifest(current.content,repo);
-  if(manifest?.project?.enabled===false)return{success:true,action:"already_disabled",repository:fullName,branch:repo.default_branch,marker:MARKER,projectId:manifest.project.id};
+  const projectRecord={id:manifest.project.id,name:manifest.project.name,domain:manifest.project.domain,summary:manifest.project.description,role:manifest.project.repositories?.find(item=>item?.full_name===fullName)?.role||"Repositório do projeto"};
+  if(manifest?.project?.enabled===false){await updateRepositoryCatalogAfterMutation(repo,projectRecord,"disabled");return{success:true,action:"already_disabled",repository:fullName,branch:repo.default_branch,marker:MARKER,projectId:projectRecord.id,projectName:projectRecord.name,projectDomain:projectRecord.domain,projectSummary:projectRecord.summary,role:projectRecord.role};}
   manifest.project.enabled=false;
   await writeFile("/repos/"+fullName+"/contents/"+MARKER,{message:"chore(portfolio): descadastrar "+manifest.project.name,content:Buffer.from(JSON.stringify(manifest,null,2)+"\n","utf8").toString("base64"),branch:repo.default_branch,sha:current.sha});
-  cached=null;return{success:true,action:"disabled",repository:fullName,branch:repo.default_branch,marker:MARKER,projectId:manifest.project.id,projectName:manifest.project.name};
+  await updateRepositoryCatalogAfterMutation(repo,projectRecord,"disabled");
+  return{success:true,action:"disabled",repository:fullName,branch:repo.default_branch,marker:MARKER,projectId:projectRecord.id,projectName:projectRecord.name,projectDomain:projectRecord.domain,projectSummary:projectRecord.summary,role:projectRecord.role};
  }
  async function fetchRepository(fullName){
   let metadata;try{metadata=(await request("/repos/"+fullName)).data;}catch(error){return{fullName,status:error.status===404?"not_found_or_no_access":"unavailable",htmlUrl:"https://github.com/"+fullName,errors:[{code:error.code||"GITHUB_REQUEST_FAILED",message:error.message}]};}
@@ -555,14 +644,17 @@ export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=
   const started=Date.now();
   if(!token)throw new GitHubApiError("Integração GitHub ainda não configurada no servidor.",503,"GITHUB_NOT_CONFIGURED");
   await loadPortfolioCache();
+  await loadRepositoryCatalogCache();
   if(!force&&cached){
-   const ageMs=Math.max(0,Date.now()-cached.cachedAt),outcome=ageMs<cacheMs?"HIT":"STALE";
-   const quality=assessPortfolioSnapshot(cached.payload);
+   const effectiveCachedAt=Math.max(cached.cachedAt,repositoryCatalogState?.cachedAt||0);
+   const ageMs=Math.max(0,Date.now()-effectiveCachedAt),outcome=ageMs<cacheMs?"HIT":"STALE";
+   const payload=repositoryCatalogState?reconcilePortfolioSnapshot(cached.payload,repositoryCatalogState.payload):cached.payload;
+   const quality=assessPortfolioSnapshot(payload);
    logCache("serve",{
     outcome,durationMs:Date.now()-started,ageMs,projects:quality.projects,
     repositories:quality.repositories,quality:quality.quality
    });
-   return{...cached.payload,cache:outcome,refreshRecommended:outcome==="STALE"};
+   return{...payload,cache:outcome,refreshRecommended:outcome==="STALE"};
   }
   logCache("serve",{outcome:force?"FORCE":"MISS",durationMs:Date.now()-started});
   return refreshPortfolio();

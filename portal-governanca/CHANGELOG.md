@@ -1,24 +1,14 @@
-## 0.1.0-dev.133
+## 0.1.0-dev.134 — 08/12/2026
+- Corrige o cadastro/descadastro do Portfólio: mantém a lista visível, atualiza apenas o repositório afetado e evita nova descoberta completa após cada operação.
+- Persiste o catálogo de repositórios no backend e recupera o estado após reinicialização.
+- Mantém a descoberta completa exclusivamente na ação manual “Atualizar lista”.
 
-- Mantém o isolamento das respostas por projeto ao avisar sobre o histórico indisponível.
+## 0.1.0-dev.128 — 04/12/2026
 
-## 0.1.0-dev.132
-
-- Combina o histórico do Portal e os eventos da Central Kanban autenticada, sem duplicar eventos e sem esconder a indisponibilidade da Central.
-
-## 0.1.0-dev.131 — 07/12/2026
-
-- Habilita formulários apenas na Central Kanban incorporada, mantendo o sandbox das demais ferramentas.
-
-## 0.1.0-dev.130 — 07/12/2026
-
-- Atualiza a regressão da aba Kanban para verificar o iframe da Central, preservando as rotas do backend legado.
-- Mesmo recorte funcional da .129, cujo build foi bloqueado pelo teste antigo.
-
-## 0.1.0-dev.129 — 07/12/2026
-
-- Homologação do Kanban incorporado: mesma Central independente, contexto no seletor do Portal e leitura sem alteração de cartões.
-- Pacote derivado da .127 instalada; sem importar alterações paralelas da .128 ou modificar serviços de credenciais.
+- Distingue eventos inválidos de falhas operacionais no processamento do poller.
+- Ignora e avança o cursor somente para códigos conhecidos de validação do protocolo; erros HTTP 4xx não classificados entram em retry e preservam o cursor.
+- Registra motivo, estágio, eventId, commentId e issueNumber para eventos ignorados ou retidos para retry.
+- Adiciona testes para preservar o cursor em falhas 4xx operacionais e registrar erros conhecidos de validação.
 
 ## 0.1.0-dev.127 — 04/12/2026
 

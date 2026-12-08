@@ -38,7 +38,7 @@ const HOST=process.env.PORTAL_HOST||(ingressMode?"0.0.0.0":"127.0.0.1");
 const registry=JSON.parse(await readFile(path.join(ROOT,"config/portfolio.json"),"utf8"));
 const haConfig=JSON.parse(await readFile(path.join(ROOT,"config/home-assistant-addons.json"),"utf8"));
 const haMappings=new Map((haConfig.mappings||[]).map(item=>[item.slug,item]));
-const github=createGitHubClient({token:process.env.GITHUB_TOKEN||"",writeToken:process.env.GITHUB_WRITE_TOKEN||"",cacheMs:5*60_000,cacheFilePath:process.env.PORTAL_GITHUB_CACHE_PATH||"/data/portfolio-snapshot.json"});
+const github=createGitHubClient({token:process.env.GITHUB_TOKEN||"",writeToken:process.env.GITHUB_WRITE_TOKEN||"",cacheMs:5*60_000,cacheFilePath:process.env.PORTAL_GITHUB_CACHE_PATH||"/data/portfolio-snapshot.json",repositoryCatalogCacheFilePath:process.env.PORTAL_GITHUB_CATALOG_CACHE_PATH||"/data/repository-catalog.json"});
 const projectKanban=createProjectKanbanClient({projectsToken:process.env.GITHUB_PROJECTS_TOKEN||"",issuesToken:process.env.GITHUB_TOKEN||"",getPortfolio:()=>github.getPortfolio(registry.projects||[],{force:false}),getAgentPortfolio:()=>github.discoverProjects()});
 const kanbanEventSyncEnabled=process.env.PORTAL_KANBAN_EVENT_SYNC_ENABLED==="true";
 let kanbanEventSync=null;
@@ -767,7 +767,7 @@ const server=http.createServer(async(req,res)=>{
   return;
  }
  if(pathname==="/api/v1/repositories"&&req.method==="GET"){
-  try{json(res,200,await github.getRepositoryCatalog());}
+  try{json(res,200,await github.getRepositoryCatalog({force:requestUrl.searchParams.get("refresh")==="1"}));}
   catch(error){json(res,error.status||502,{error:{code:error.code||"REPOSITORY_CATALOG_UNAVAILABLE",message:error.message}});}
   return;
  }

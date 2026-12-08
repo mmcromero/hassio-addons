@@ -58,6 +58,7 @@ import { getProjectAge } from './project-age';
 import { getProjectStatus } from './project-status';
 import { buildProjectChatUrl } from './project-chat-link';
 import { orderRegisteredRepositories } from './repository-catalog-order';
+import { applyRepositoryActionToCatalog, applyRepositoryCatalogToPortfolioSnapshot } from './repository-catalog-state';
 import { recordsForArea, recordSourceLabel } from './record-views';
 import { projectResourcesFor } from './data/project-resources';
 import { parsePortalHash, buildPortalHash, projectIdsMatch, runnerProjectId, type PortalView, type ProjectSection } from './project-navigation';
@@ -104,7 +105,7 @@ let catalogError: string | null = null;
 let registering = false;
 let registerMessage: string | null = null;
 let registerError: string | null = null;
-let repositoryActionBusy: string | null = null;
+const repositoryActionsInFlight = new Set<string>();
 let repositoryActionMessage: string | null = null;
 let repositoryActionError: string | null = null;
 
@@ -790,19 +791,31 @@ function agentsPage(projectId: string | null = contextProjectId) {
   );
 }
 
-async function loadCatalog() {
-  if (catalogLoading) return;
+function syncPortfolioProjectionFromCatalog() {
+  if (!snapshot || !catalog) return;
+  snapshot = applyRepositoryCatalogToPortfolioSnapshot(snapshot, catalog);
+  selected = contextProjectId ? snapshot.projects.find(project => project.id === contextProjectId) || null : null;
+}
+
+function renderCatalogView() {
+  if (view === 'projects' && !selected && renderPortfolioRepositoryCatalogOnly()) return;
+  render();
+}
+
+async function loadCatalog(force = false) {
+  if (catalogLoading || repositoryActionsInFlight.size > 0) return;
   catalogLoading = true;
   catalogError = null;
-  render();
+  renderCatalogView();
   try {
-    catalog = await getRepositoryCatalog();
+    catalog = await getRepositoryCatalog(force);
+    syncPortfolioProjectionFromCatalog();
   } catch (error) {
     catalogError = error instanceof Error ? error.message : 'Falha ao consultar repositórios.';
-    catalog = null;
+    // A última lista válida permanece visível durante e após falhas.
   } finally {
     catalogLoading = false;
-    render();
+    renderCatalogView();
   }
 }
 
@@ -813,11 +826,12 @@ function portfolioRepositoryCatalog() {
   const availableRepos = orderedRepos.filter(r => (r.markerStatus === 'available' || r.markerStatus === 'disabled') && !r.archived);
   const otherRepos = orderedRepos.filter(r => r.markerStatus !== 'registered' && !((r.markerStatus === 'available' || r.markerStatus === 'disabled') && !r.archived));
   const rowMarkup = (r: RepositoryCatalogItem) => {
-    const canAct = Boolean(catalog?.canRegister) && !repositoryActionBusy;
+    const busy = repositoryActionsInFlight.has(r.fullName);
+    const canAct = Boolean(catalog?.canRegister) && !busy && !catalogLoading;
     const action = r.markerStatus === 'registered' && !r.archived
-      ? '<button type="button" class="repo-action" data-repository-action="unregister" data-repository="' + esc(r.fullName) + '" ' + (!canAct ? 'disabled' : '') + '>' + (repositoryActionBusy === r.fullName ? 'Descadastrando…' : 'Descadastrar') + '</button>'
+      ? '<button type="button" class="repo-action" data-repository-action="unregister" data-repository="' + esc(r.fullName) + '" ' + (!canAct ? 'disabled' : '') + '>' + (busy ? 'Descadastrando…' : 'Descadastrar') + '</button>'
       : (r.markerStatus === 'available' || r.markerStatus === 'disabled') && !r.archived
-      ? '<button type="button" class="repo-action primary" data-repository-action="register" data-repository="' + esc(r.fullName) + '" ' + (!canAct ? 'disabled' : '') + '>' + (repositoryActionBusy === r.fullName ? 'Cadastrando…' : r.markerStatus === 'disabled' ? 'Cadastrar novamente' : 'Cadastrar') + '</button>'
+      ? '<button type="button" class="repo-action primary" data-repository-action="register" data-repository="' + esc(r.fullName) + '" ' + (!canAct ? 'disabled' : '') + '>' + (busy ? 'Cadastrando…' : r.markerStatus === 'disabled' ? 'Cadastrar novamente' : 'Cadastrar') + '</button>'
       : '';
     return '<div class="repo-row"><div><strong>' + esc(r.fullName) + '</strong><small>Branch padrão: ' + esc(r.defaultBranch) + '</small></div><ds-badge variant="' +
       (r.markerStatus === 'registered' ? 'success' : r.markerStatus === 'available' && !r.archived ? 'info' : 'warning') + '">' +
@@ -831,13 +845,13 @@ function portfolioRepositoryCatalog() {
   ].join('');
   return '<section class="portfolio-repositories"><div class="section-head"><div><h2>Repositórios do GitHub</h2><p>' +
     (catalog ? repos.length + ' repositórios encontrados no owner mmcromero.' : 'Consulte todos os repositórios e veja quais já pertencem ao portfólio.') +
-    '</p></div><ds-button variant="secondary" size="sm" data-catalog-refresh ' + (catalogLoading ? 'disabled' : '') + '>' +
-    (catalogLoading ? 'Consultando…' : 'Atualizar lista') + '</ds-button></div>' +
+    '</p></div><ds-button variant="secondary" size="sm" data-catalog-refresh ' + (catalogLoading || repositoryActionsInFlight.size > 0 ? 'disabled' : '') + '>' +
+    (catalogLoading ? 'Atualizando…' : 'Atualizar lista') + '</ds-button></div>' +
     (catalogError ? '<ds-alert variant="warning" title="Consulta ao GitHub">' + esc(catalogError) + '</ds-alert>' : '') +
     (repositoryActionMessage ? '<ds-alert variant="success" title="Portfólio atualizado">' + esc(repositoryActionMessage) + '</ds-alert>' : '') +
     (repositoryActionError ? '<ds-alert variant="warning" title="Não foi possível alterar o cadastro">' + esc(repositoryActionError) + '</ds-alert>' : '') +
     (!catalog?.canRegister ? '<p class="repo-detail">Ações de cadastro indisponíveis: configure a credencial GitHub de escrita separada.</p>' : '') +
-    (catalogLoading ? '<p>Consultando repositórios do GitHub…</p>' : groups || '<ds-card><p>Nenhum repositório disponível para exibição.</p></ds-card>') +
+    (catalogLoading && !catalog ? '<p>Consultando repositórios do GitHub…</p>' : groups || '<ds-card><p>Nenhum repositório disponível para exibição.</p></ds-card>') +
     '</section>';
 }
 
@@ -921,19 +935,59 @@ function registrationPage() {
     '<div class="section-head"><div><h2>Repositórios encontrados</h2><p>' +
     repos.length +
     ' repositórios acessíveis no owner mmcromero.</p></div><ds-button variant="secondary" size="sm" data-catalog-refresh ' +
-    (catalogLoading ? 'disabled' : '') +
-    '>Atualizar lista</ds-button></div>' +
-    (catalogLoading ? '<p>Consultando GitHub…</p>' : list ? list : '<ds-card><p>Nenhum repositório disponível para exibição.</p></ds-card>') +
+    (catalogLoading || repositoryActionsInFlight.size > 0 ? 'disabled' : '') +
+    '>' + (catalogLoading ? 'Atualizando…' : 'Atualizar lista') + '</ds-button></div>' +
+    (catalogLoading && !catalog ? '<p>Consultando GitHub…</p>' : list ? list : '<ds-card><p>Nenhum repositório disponível para exibição.</p></ds-card>') +
     '</section>'
   );
 }
 
+function bindRepositoryCatalogEvents(root: ParentNode) {
+  root.querySelectorAll<HTMLButtonElement>('[data-repository-action]').forEach(button => {
+    button.addEventListener('click', () => {
+      const action = button.dataset.repositoryAction;
+      const repository = button.dataset.repository;
+      if ((action === 'register' || action === 'unregister') && repository) void runRepositoryAction(action, repository);
+    });
+  });
+  root.querySelector<HTMLElement>('[data-catalog-refresh]')?.addEventListener('click', () => {
+    void loadCatalog(true);
+  });
+  const form = root.querySelector<HTMLFormElement>('[data-register-form]');
+  form?.addEventListener('submit', event => {
+    event.preventDefault();
+    const data = new FormData(form);
+    void submitRegistration({
+      repositoryFullName: String(data.get('repositoryFullName') || ''),
+      project: {
+        id: String(data.get('id') || ''),
+        name: String(data.get('name') || ''),
+        domain: String(data.get('domain') || ''),
+        description: String(data.get('description') || '')
+      }
+    });
+  });
+}
+
+function renderPortfolioRepositoryCatalogOnly(): boolean {
+  const main = app?.querySelector<HTMLElement>('main[data-ds-region="main"]');
+  const current = main?.querySelector<HTMLElement>('.portfolio-repositories');
+  if (!main || !current) return false;
+  const holder = document.createElement('div');
+  holder.innerHTML = portfolioRepositoryCatalog();
+  const next = holder.firstElementChild;
+  if (!(next instanceof HTMLElement)) return false;
+  current.replaceWith(next);
+  bindRepositoryCatalogEvents(next);
+  return true;
+}
+
 async function runRepositoryAction(action: "register" | "unregister", repositoryFullName: string) {
-  if (repositoryActionBusy) return;
-  repositoryActionBusy = repositoryFullName;
+  if (repositoryActionsInFlight.has(repositoryFullName)) return;
+  repositoryActionsInFlight.add(repositoryFullName);
   repositoryActionMessage = null;
   repositoryActionError = null;
-  render();
+  renderPortfolioRepositoryCatalogOnly();
   try {
     const result = action === "register"
       ? await quickRegisterProject(repositoryFullName)
@@ -941,13 +995,13 @@ async function runRepositoryAction(action: "register" | "unregister", repository
     repositoryActionMessage = action === "unregister"
       ? repositoryFullName + ' foi descadastrado. O marcador foi preservado com enabled=false.'
       : repositoryFullName + (result.action === "reactivated" ? ' foi reativado no portfólio.' : ' foi cadastrado no portfólio com os dados do GitHub.');
-    catalog = null;
-    await refresh(true);
+    catalog = applyRepositoryActionToCatalog(catalog, result);
+    syncPortfolioProjectionFromCatalog();
   } catch (error) {
     repositoryActionError = error instanceof Error ? error.message : 'Falha desconhecida ao alterar o cadastro.';
   } finally {
-    repositoryActionBusy = null;
-    render();
+    repositoryActionsInFlight.delete(repositoryFullName);
+    renderPortfolioRepositoryCatalogOnly();
   }
 }
 
@@ -960,9 +1014,8 @@ async function submitRegistration(input: { repositoryFullName: string; project: 
   try {
     const result = await registerProject(input);
     registerMessage = result.repository + ' cadastrado na branch ' + result.branch + '. O marcador ' + result.marker + ' foi criado.';
-    catalog = null;
-    await refresh(true);
-    await loadCatalog();
+    catalog = applyRepositoryActionToCatalog(catalog, result);
+    syncPortfolioProjectionFromCatalog();
   } catch (error) {
     registerError = error instanceof Error ? error.message : 'Falha desconhecida ao cadastrar.';
   } finally {
@@ -1917,33 +1970,7 @@ function render() {
     if (!credentialsFormOpen) render();
   });
 
-  main.querySelectorAll<HTMLButtonElement>('[data-repository-action]').forEach(button => {
-    button.addEventListener('click', () => {
-      const action = button.dataset.repositoryAction;
-      const repository = button.dataset.repository;
-      if ((action === 'register' || action === 'unregister') && repository) void runRepositoryAction(action, repository);
-    });
-  });
-
-  main.querySelector<HTMLElement>('[data-catalog-refresh]')?.addEventListener('click', () => {
-    catalog = null;
-    void loadCatalog();
-  });
-
-  const form = main.querySelector<HTMLFormElement>('[data-register-form]');
-  form?.addEventListener('submit', event => {
-    event.preventDefault();
-    const data = new FormData(form!);
-    void submitRegistration({
-      repositoryFullName: String(data.get('repositoryFullName') || ''),
-      project: {
-        id: String(data.get('id') || ''),
-        name: String(data.get('name') || ''),
-        domain: String(data.get('domain') || ''),
-        description: String(data.get('description') || '')
-      }
-    });
-  });
+  bindRepositoryCatalogEvents(main);
 }
 
 async function refresh(force = false) {
