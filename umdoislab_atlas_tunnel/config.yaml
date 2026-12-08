@@ -1,0 +1,19 @@
+name: Fábrica de Ideias - Túnel UmDoisLab
+version: "0.1.0"
+slug: umdoislab_atlas_tunnel
+description: Cliente isolado para o túnel OpenAI da UmDoisLab
+url: https://github.com/mmcromero/hassio-addons/tree/main/umdoislab_atlas_tunnel
+arch:
+  - aarch64
+  - amd64
+startup: application
+boot: manual
+init: false
+options:
+  tunnel_id: ""
+  runtime_api_key: ""
+  atlas_token: ""
+schema:
+  tunnel_id: str
+  runtime_api_key: password
+  atlas_token: password
