@@ -1,11 +1,11 @@
 {
   "source_repository": "mmcromero/fabrica-de-ideias-central-kanban",
-  "source_commit": "b62ab634725d6b130a0d269467a4410d1793d79f",
-  "candidate": "0.1.0-dev.9",
+  "source_commit": "fb7bc32f8ca950524550c9488c74fb2553fdabd2",
+  "candidate": "0.1.0-dev.17",
   "validation": {
-    "status": "PENDING_SUPERVISOR_BUILD_AND_PROVISIONING",
-    "previous_installed_version": "0.1.0-dev.7",
-    "local_checks": "source syntax, build or focused integration as applicable"
+    "status": "PENDING_SUPERVISOR_BUILD_AND_RUNTIME_HOMOLOGATION",
+    "previous_installed_version": "0.1.0-dev.16",
+    "local_checks": "Not executed. The repository is not admitted in the Factory Runner catalog; the installed HA Factory Runner is read-only. Supervisor Plan C will run npm ci, npm test and npm run build."
   },
-  "scope": "Final shared credential integration, read and write. No credential data is included."
+  "scope": "Generic MCP reconciliation repair. No project IDs, board IDs, tokens, certificates or credential values are embedded."
 }

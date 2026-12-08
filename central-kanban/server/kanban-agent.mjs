@@ -72,6 +72,40 @@ export function createKanbanAgentDomain({resolveScope,readInventory,readBoard,re
      guard(b.items.every(x=>x.kind==='draft'||x.repositoryId===target.repoId),'FOREIGN_ITEM');
      return b;
     };
+    // Reconcile against a fresh, complete GitHub read. A successful mutation
+    // response is not the source of truth; the persisted ProjectV2 state is.
+    const verifyPlan=async entry=>{
+     const plan=entry?.plan;if(!plan)return null;
+     if(plan.kind==='existing'){const i=await inventory();return i.linked?.id===entry.boardId?{boardId:entry.boardId}:null;}
+     if(plan.kind==='ensure'){
+      const i=await inventory();if(!i.linked||!entry.boardId||i.linked.id!==entry.boardId)return null;
+      const bb=await fresh(entry.boardId);
+      return bb.columns.map(c=>c.name+':'+c.color).join('|')==='A fazer:BLUE|Em execução:YELLOW|Concluído:GREEN'?{boardId:bb.id}:null;
+     }
+     if(!entry.boardId)return null;
+     const bb=await fresh(entry.boardId),item=bb.items.find(i=>i.id===plan.itemId);
+     if(plan.kind==='issue'){
+      const matches=bb.items.filter(i=>i.kind==='issue'&&i.contentId===plan.contentId);
+      return matches.length===1?{itemId:matches[0].id}:null;
+     }
+     if(plan.kind==='draft'){
+      const matches=bb.items.filter(i=>i.kind==='draft'&&i.body?.endsWith('\n\n<!-- portal-kanban-operation:'+plan.marker+' -->')&&hash({title:i.title,body:i.body})===plan.contentHash);
+      if(matches.length!==1)return null;
+      if(matches[0].columnId!==plan.columnId)return {partial:true,itemId:matches[0].id};
+      return {itemId:matches[0].id};
+     }
+     if(plan.kind==='edit')return item?.kind==='draft'&&hash({title:item.title,body:item.body})===plan.contentHash?{itemId:item.id}:null;
+     if(plan.kind==='move')return item?.columnId===plan.columnId?{itemId:item.id}:null;
+     if(plan.kind==='reorder'){
+      const ids=bb.items.filter(i=>i.columnId===plan.columnId).map(i=>i.id);
+      return ids.includes(plan.itemId)&&(plan.afterItemId?ids.indexOf(plan.afterItemId)>=0&&ids.indexOf(plan.itemId)===ids.indexOf(plan.afterItemId)+1:ids[0]===plan.itemId)?{itemId:plan.itemId}:null;
+     }
+     if(plan.kind==='columns'){
+      const current=options(bb);
+      return current.length===plan.columnProof.length&&plan.columnProof.every((c,i)=>hash({...current[i],id:c.existingId?current[i].id:null})===c.hash)?{}:null;
+     }
+     return null;
+    };
     const inv=await inventory(),boardId=inv.linked?.id;
     if(requireInitialAbsence&&state.boundBoardId===undefined){
      guard(!boardId,'INITIAL_BOARD_ALREADY_EXISTS');
@@ -92,40 +126,45 @@ export function createKanbanAgentDomain({resolveScope,readInventory,readBoard,re
      const {id,kind,title,columnId,revision,number,body}=item;return result('confirmed',{item:{id,kind,title,columnId,revision,number,...(kind==='draft'?{body:body.replace(/\n\n<!-- portal-kanban-operation:[a-f0-9]{64} -->$/,'')}: {})}});
     }
     const opKey=hash(scope.actor+'\0'+scope.projectId+'\0'+scope.repository+'\0'+args.operationId),old=state.operations[opKey];
-    if(op==='verify')return old?{status:old.receipt?.status||'indeterminate',historical:true,receipt:old.receipt||null}:result('not_found');
+    if(op==='verify'){
+     if(!old)return result('not_found');
+     if(old.receipt)return {...old.receipt,historical:true};
+     let proof=null;
+     try{proof=await verifyPlan(old);}catch{
+      return result('indeterminate',{operationId:args.operationId,historical:true,reason:'RECONCILIATION_READ_FAILED'});
+     }
+     if(proof&&!proof.partial){
+      old.operationId=old.operationId||args.operationId;
+      old.receipt=result('confirmed',{operationId:args.operationId,boardId:old.boardId||null,...proof,reconciled:true});
+      await save();
+      return {...old.receipt,historical:true};
+     }
+     return result('indeterminate',{operationId:args.operationId,historical:true,reason:'RECONCILIATION_REQUIRED'});
+    }
     const fingerprint=hash({op,actor:scope.actor,projectId:scope.projectId,repository:scope.repository,args});
     if(old)guard(old.fingerprint===fingerprint,'OPERATION_ID_REUSED');
     if(old?.receipt)return {...old.receipt,replayed:true};
-    guard(!Object.entries(state.operations).some(([k,v])=>k!==opKey&&!v.receipt),'RECONCILIATION_REQUIRED');
+    // Resolve earlier ambiguous writes before blocking a new operation. This
+    // prevents a completed add_issue with a lost response from poisoning the
+    // repository journal forever, while unresolved or partial writes still block.
+    for(const [pendingKey,pending] of Object.entries(state.operations)){
+     if(pendingKey===opKey||pending.receipt)continue;
+     let proof=null;
+     try{proof=await verifyPlan(pending);}catch{
+      return result('indeterminate',{operationId:args.operationId,reason:'RECONCILIATION_READ_FAILED'});
+     }
+     if(!proof||proof.partial)guard(false,'RECONCILIATION_REQUIRED');
+     pending.receipt=result('confirmed',{
+      ...(pending.operationId?{operationId:pending.operationId}:{}),
+      boardId:pending.boardId||null,...proof,reconciled:true
+     });
+     await save();
+    }
     // Existing UI uses the same board lock. All agent writes are performed after a fresh scope check.
     const run=async()=>{
      let b=boardId?await fresh(boardId):null;
      let entry=old;
      const finish=async(status,extra={})=>{entry.receipt=result(status,{operationId:args.operationId,boardId:b?.id||entry.boardId||null,...extra});await save();return entry.receipt;};
-     const verify=async plan=>{
-      if(plan.kind==='existing'){const i=await inventory();return i.linked?.id===entry.boardId?{boardId:entry.boardId}:null;}
-      if(plan.kind==='ensure'){
-       const i=await inventory();if(!i.linked||!entry.boardId||i.linked.id!==entry.boardId)return null;
-       const bb=await fresh(entry.boardId);return bb.columns.map(c=>c.name+':'+c.color).join('|')==='A fazer:BLUE|Em execução:YELLOW|Concluído:GREEN'?{boardId:bb.id}:null;
-      }
-      if(!entry.boardId)return null;
-      const bb=await fresh(entry.boardId),item=bb.items.find(i=>i.id===plan.itemId);
-      if(plan.kind==='issue'){const m=bb.items.filter(i=>i.contentId===plan.contentId);return m.length===1?{itemId:m[0].id}:null;}
-      if(plan.kind==='draft'){
-       const m=bb.items.filter(i=>i.kind==='draft'&&i.body?.endsWith('\n\n<!-- portal-kanban-operation:'+plan.marker+' -->')&&hash({title:i.title,body:i.body})===plan.contentHash);
-       if(m.length!==1)return null;
-       if(m[0].columnId!==plan.columnId)return {partial:true,itemId:m[0].id};
-       return {itemId:m[0].id};
-      }
-      if(plan.kind==='edit')return item?.kind==='draft'&&hash({title:item.title,body:item.body})===plan.contentHash?{itemId:item.id}:null;
-      if(plan.kind==='move')return item?.columnId===plan.columnId?{itemId:item.id}:null;
-      if(plan.kind==='reorder'){
-       const ids=bb.items.filter(i=>i.columnId===plan.columnId).map(i=>i.id);
-       return ids.includes(plan.itemId)&&(plan.afterItemId?ids.indexOf(plan.afterItemId)>=0&&ids.indexOf(plan.itemId)===ids.indexOf(plan.afterItemId)+1:ids[0]===plan.itemId)?{itemId:plan.itemId}:null;
-      }
-      if(plan.kind==='columns'){const a=options(bb);return a.length===plan.columnProof.length&&plan.columnProof.every((c,i)=>hash({...a[i],id:c.existingId?a[i].id:null})===c.hash)?{}:null;}
-      return null;
-     };
      if(entry){
       // Never repeat creation when the result is ambiguous and no board ID was returned.
       // If the ID was durably captured, only incomplete configuration/link steps may resume.
@@ -139,14 +178,14 @@ export function createKanbanAgentDomain({resolveScope,readInventory,readBoard,re
        const again=await inventory();guard(!again.linked&&again.all.some(x=>x.id===entry.boardId&&x.repositories.length===0&&x.title===entry.plan.title),'RECONCILIATION_REQUIRED');
        await write('link',{project:entry.boardId,repository:target.repoId});
       }
-      const proof=await verify(entry.plan);
+      const proof=await verifyPlan(entry);
       if(proof&&!proof.partial)return finish('confirmed',{...proof,reconciled:true});
       // A draft's unique marker is proof of identity; only the missing status step may resume.
       if(proof?.partial&&entry.plan.kind==='draft'){
        const bb=await fresh(entry.boardId),item=bb.items.find(i=>i.id===proof.itemId);
        guard(item&&item.columnId===null&&bb.columns.some(c=>c.id===entry.plan.columnId),'RECONCILIATION_REQUIRED');
        await write('move',{project:bb.id,item:item.id,field:bb.fieldId,option:entry.plan.columnId});
-       const p=await verify(entry.plan);if(p&&!p.partial)return finish('confirmed',{...p,reconciled:true});
+       const p=await verifyPlan(entry);if(p&&!p.partial)return finish('confirmed',{...p,reconciled:true});
       }
       return result('indeterminate',{operationId:args.operationId,reason:'RECONCILIATION_REQUIRED'});
      }
@@ -201,8 +240,21 @@ export function createKanbanAgentDomain({resolveScope,readInventory,readBoard,re
        plan={kind:'columns',columnProof:wanted.map(c=>({existingId:!!c.id,hash:hash({...c,id:c.id||null})}))};apply=()=>write('columns',{field:b.fieldId,options:wanted});
       }else throw Object.assign(Error('OPERATION_FORBIDDEN'),{guard:true,code:'OPERATION_FORBIDDEN'});
      }
-     entry={fingerprint,boardId:b?.id||null,plan,receipt:null};state.operations[opKey]=entry;await save();
-     try{await apply();const proof=await verify(plan);if(proof&&!proof.partial)return finish('confirmed',proof);return result('indeterminate',{operationId:args.operationId,reason:'RECONCILIATION_REQUIRED'});}catch{return result('indeterminate',{operationId:args.operationId,reason:'RECONCILIATION_REQUIRED'});}
+     entry={operationId:args.operationId,fingerprint,boardId:b?.id||null,plan,receipt:null};state.operations[opKey]=entry;await save();
+     try{
+      await apply();
+      const proof=await verifyPlan(entry);
+      if(proof&&!proof.partial)return finish('confirmed',proof);
+      return result('indeterminate',{operationId:args.operationId,reason:'RECONCILIATION_REQUIRED'});
+     }catch{
+      // The upstream may have committed before its response was lost. Read
+      // the exact operation plan again before returning an indeterminate result.
+      try{
+       const proof=await verifyPlan(entry);
+       if(proof&&!proof.partial)return finish('confirmed',{...proof,reconciled:true});
+      }catch{}
+      return result('indeterminate',{operationId:args.operationId,reason:'RECONCILIATION_REQUIRED'});
+     }
     };
     return boardId?withLock(boardId,run):run();
    }));

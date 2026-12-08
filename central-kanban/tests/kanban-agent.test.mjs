@@ -7,9 +7,9 @@ async function runAgentContract(createKanbanAgentDomain){
  function fixture({linked=true}={}){
   let boards=linked?[{id:'BOARD',title:'Kanban test',public:false,closed:false,repositories:[{nodeId:'R_TEST'}]}]:[];
   let board={id:'BOARD',complete:true,fieldId:'FIELD',columns:[{id:'A',name:'A fazer',color:'BLUE',description:''},{id:'B',name:'Em execução',color:'YELLOW',description:''},{id:'C',name:'Concluído',color:'GREEN',description:''}],items:[]};
-  let state={version:1,repoId:'R_TEST',operations:{}},calls=[],fail='',badInventory=false,seq=0;
+  let state={version:1,repoId:'R_TEST',operations:{}},calls=[],fail='',badInventory=false,seq=0,readFailures=0,readFailuresAfterAdd=0;
   const journal={lock:async(repo,cb)=>cb(state,async()=>{})};
-  const domain=createKanbanAgentDomain({resolveScope:async s=>s.repository===target.repository&&s.repositoryId===target.repoId&&s.projectId===target.projectId?target:null,readInventory:async()=>({complete:!badInventory,boards:clone(boards)}),readBoard:async(id,t,o={})=>{if(id!==board.id)throw Error('bad id');return clone(board);},readIssue:async(t,n)=>({id:'ISSUE_'+n,repositoryId:'R_TEST'}),withLock:async(k,cb)=>cb(),journal,now,mutate:async(op,v)=>{
+  const domain=createKanbanAgentDomain({resolveScope:async s=>s.repository===target.repository&&s.repositoryId===target.repoId&&s.projectId===target.projectId?target:null,readInventory:async()=>({complete:!badInventory,boards:clone(boards)}),readBoard:async(id,t,o={})=>{if(readFailures>0){readFailures--;throw Error('read response unavailable');}if(id!==board.id)throw Error('bad id');return clone(board);},readIssue:async(t,n)=>({id:'ISSUE_'+n,repositoryId:'R_TEST'}),withLock:async(k,cb)=>cb(),journal,now,mutate:async(op,v)=>{
    calls.push(op);
    if(fail==='before:'+op){fail='';throw Error('response lost before write');}
    let value={id:'OK'};
@@ -21,10 +21,10 @@ async function runAgentContract(createKanbanAgentDomain){
    if(op==='edit_draft'){const x=board.items.find(i=>i.contentId===v.draftIssueId);Object.assign(x,{title:v.title,body:v.body,revision:'2'});}
    if(op==='move'){board.items.find(i=>i.id===v.item).columnId=v.option;}
    if(op==='reorder'){const ix=board.items.findIndex(i=>i.id===v.item),[x]=board.items.splice(ix,1);const at=v.after?board.items.findIndex(i=>i.id===v.after)+1:0;board.items.splice(at,0,x);}
-   if(fail==='after:'+op){fail='';throw Error('response lost after write');}
+   if(fail==='after:'+op){fail='';if(op==='add_issue')readFailures=readFailuresAfterAdd;throw Error('response lost after write');}
    return value;
   }});
-  return {domain,board,boards,calls,state,setFail:v=>fail=v,setIncomplete:v=>badInventory=v};
+  return {domain,board,boards,calls,state,setFail:v=>fail=v,setIncomplete:v=>badInventory=v,setReadFailuresAfterAdd:v=>readFailuresAfterAdd=v};
  }
  const passed=[],check=(name,value)=>{if(!value)throw Error('FAIL '+name);passed.push(name);};
  let x=fixture();
@@ -37,6 +37,18 @@ async function runAgentContract(createKanbanAgentDomain){
  check('reuse existing',(await run('ensure_board',{operationId:'ensure-001'})).status==='already_present'&&x.calls.length===0);
  check('add issue',(await run('add_issue',{operationId:'add-issue-1',issueNumber:1})).status==='confirmed');
  check('same issue dedup',(await run('add_issue',{operationId:'add-issue-2',issueNumber:1})).status==='confirmed'&&x.calls.filter(c=>c==='add_issue').length===1);
+ x=fixture();x.setReadFailuresAfterAdd(1);x.setFail('after:add_issue');
+ const ambiguousIssue=await run('add_issue',{operationId:'add-issue-ambiguous-1',issueNumber:23});
+ check('lost add_issue response remains pending when verification read fails',ambiguousIssue.status==='indeterminate'&&x.board.items.length===1);
+ const afterAmbiguousMove=await run('move',{operationId:'move-after-add-issue-1',itemId:'ITEM_ISSUE',expectedColumnId:'A',columnId:'B'});
+ check('new move reconciles completed add_issue before writing',afterAmbiguousMove.status==='confirmed'&&x.board.items[0].columnId==='B');
+ check('reconciliation never repeats add_issue',x.calls.filter(c=>c==='add_issue').length===1&&x.board.items.length===1);
+ x=fixture();x.setReadFailuresAfterAdd(2);x.setFail('after:add_issue');
+ const pendingIssue=await run('add_issue',{operationId:'add-issue-verify-1',issueNumber:23});
+ check('ambiguous add_issue is recorded for later verification',pendingIssue.status==='indeterminate'&&x.board.items.length===1);
+ check('verify stays indeterminate while GitHub reread is unavailable',(await run('verify',{operationId:'add-issue-verify-1'})).status==='indeterminate');
+ const verifiedIssue=await run('verify',{operationId:'add-issue-verify-1'});
+ check('verify reconciles persisted add_issue without repeating it',verifiedIssue.status==='confirmed'&&verifiedIssue.reconciled===true&&x.calls.filter(c=>c==='add_issue').length===1&&x.board.items.length===1);
  check('URL title rejected',(await run('create_draft',{operationId:'draft-url-1',title:'https://github.com/mmcromero/other/issues/1',body:'',columnId:'A'})).reason==='INVALID_DRAFT');
  const draftArgs={operationId:'draft-001',title:'Rascunho',body:'conteúdo sintético',columnId:'B'};
  x.setFail('after:create_draft');check('lost draft response',(await run('create_draft',draftArgs)).status==='indeterminate'&&x.board.items.length===2);
@@ -67,4 +79,4 @@ async function runAgentContract(createKanbanAgentDomain){
  const c=x.calls.length;check('unknown create never retried',(await run('ensure_board',en)).status==='indeterminate'&&x.calls.length===c);
  return passed;
 }
-it('validates scoped agent operations, idempotency and partial failures',async()=>{const checks=await runAgentContract(createKanbanAgentDomain);expect(checks).toHaveLength(30);});
+it('validates scoped agent operations, idempotency and partial failures',async()=>{const checks=await runAgentContract(createKanbanAgentDomain);expect(checks).toHaveLength(36);});

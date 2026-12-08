@@ -1,3 +1,10 @@
+# 0.1.0-dev.17
+
+- Reconcilia operações pendentes pela releitura real do GitHub antes de bloquear novas gravações.
+- `kanban_verify` agora confirma e persiste operações cuja gravação foi aplicada apesar de resposta perdida.
+- Após erro ou resposta ambígua de mutação, tenta confirmar o resultado por releitura antes de retornar indeterminado.
+- Mantém bloqueio para operações não comprovadas, conflitos de origem e estados parciais; inclui regressões de idempotência e recuperação.
+
 # 0.1.0-dev.16
 
 - A automação aceita os nomes equivalentes em português e inglês das colunas de status, sem adivinhar quando há duas candidatas.
