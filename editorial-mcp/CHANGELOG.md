@@ -1,3 +1,11 @@
+# 0.1.16 — agendamento prévio para revisão (candidata)
+
+- Acrescenta `scheduledAt` opcional RFC 3339 com offset explícito aos fluxos Base64, arquivo temporário ChatGPT e arquivo Drive.
+- Valida o formato e o futuro no adaptador, revalida no commit da Central e inclui o instante no fingerprint de idempotência.
+- Recibos e `consultar_envio` expõem horário, aprovação, autorização, publicação e motivo.
+- Preserva a fronteira: o MCP transfere e consulta; não publica nem recebe permissão Meta de publicação. O publicador permanece na Central.
+- Compatibilidade mantida para chamadas sem agendamento. Sem alteração de túnel, credenciais ou permissões.
+
 # 0.1.15 — OAuth ChatGPT (candidata)
 
 - Endpoint separado /mcp-oauth com descoberta OAuth, CIMD do ChatGPT, PKCE S256, recurso e escopo fixos, autorização por chave Central cei2, tokens opacos em memória, expiração e rotação. Requer nova autorização após reinício; nenhum segredo persistido. Endpoint legado e fila Drive preservados. Homologação real pendente.

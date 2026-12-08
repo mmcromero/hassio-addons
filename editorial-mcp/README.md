@@ -1,6 +1,9 @@
 # Central Editorial MCP universal
 
-**Versão do pacote:** 0.1.10 (instalada e em execução no Home Assistant ARM64)  
+> **ESTADO VIGENTE — 07/12/2026:** runtime instalado: MCP 0.1.15 e Central 0.1.65. Candidatas em desenvolvimento: MCP 0.1.16 e Central 0.1.66. O contrato de agendamento está implementado na branch de desenvolvimento, mas ainda não foi construído, instalado ou homologado no runtime. O histórico de transporte continua em [Homologação editorial](../docs/HOMOLOGACAO-EDITORIAL-2026-11-23.md). O MCP não publica: a Central só publica após aprovação no painel e conforme o horário validado.
+
+
+**Versão do pacote:** 0.1.16 (candidata em desenvolvimento; runtime instalado permanece em 0.1.15)  
 **Slug Home Assistant:** `editorial_mcp_universal`  
 **Arquiteturas:** `aarch64`, `amd64`
 
@@ -14,6 +17,14 @@ Adaptador MCP independente para a Central Editorial. Recebe solicitações de cl
 - Validar um arquivo temporário do host ChatGPT por MIME, tamanho e SHA-256.
 - Enviar arquivo temporário validado para revisão, sem persistir a mídia no adaptador.
 - Receptor PWA Android: compartilhar imagem de ChatGPT, Claude ou outro app pela folha Compartilhar do Android; selecionar conta e formato e enviar para revisão.
+
+## Agendamento prévio (candidata 0.1.16)
+
+- Os três fluxos de transferência para revisão aceitam `scheduledAt` opcional em RFC 3339 com offset explícito. A Central valida novamente e grava a reserva no rascunho.
+- A ferramenta MCP não autoriza nem executa publicação. Marco aprova a revisão exata no painel; essa aprovação autoriza o publicador interno da Central.
+- Se não houver aprovação até o horário, o agendamento é perdido. Aprovação tardia não publica.
+- Se a Central ficar indisponível após aprovação, recupera ao voltar somente até 168 horas após o horário original. Atraso maior expira.
+- Consulta do recibo devolve horário, estado, autorização, aprovação, publicação e motivo. Cancelamento/reagendamento são feitos no painel e exigem nova aprovação.
 
 ## Transporte e autenticação
 
@@ -61,10 +72,10 @@ O Dockerfile executa `py_compile` e as suítes `test_server`, `test_multi_server
 
 Requer Central Instagram 0.1.39. Crie uma conexão na aba Ferramentas e guarde a chave cei2 somente no cliente (X-API-Key ou X-Editorial-Key). O escopo de proprietário inclui novas contas operacionais autorizadas; o delegado recebe somente a seleção explícita. O painel ainda tem sessão administrativa compartilhada, não identidade individual. Chaves cei1 continuam restritas. `listar_contas` retorna destinos autorizados; informe `conta` por nome, @ ou ID e confirme o destino quando houver várias opções.
 
-Para Drive, configure identidade técnica exclusiva de leitura, sem delegação de domínio, com acesso apenas à pasta privada autorizada. Vincule uma raiz exclusiva à conexão; os arquivos ficam em subpastas filhas diretas cujo nome é o ID canônico da conta. `validar_arquivo_drive` confirma o tamanho e SHA-256 sem armazenar; `enviar_arquivo_drive_para_revisao` exige autorização explícita, limite agregado de 4 MiB e requestId estável. Somente revisão. Não use links públicos, caminhos locais ou tokens em argumentos. Nenhuma exclusão automática. O acesso real ainda precisa ser homologado.
+Para Drive, configure identidade técnica exclusiva de leitura, sem delegação de domínio, com acesso apenas à pasta privada autorizada. Vincule uma raiz exclusiva à conexão; os arquivos ficam em subpastas filhas diretas cujo nome é o ID canônico da conta. `validar_arquivo_drive` confirma o tamanho e SHA-256 sem armazenar; `enviar_arquivo_drive_para_revisao` exige autorização explícita, limite agregado de 4 MiB e requestId estável. Somente revisão. Não use links públicos, caminhos locais ou tokens em argumentos. Nenhuma exclusão automática. O acesso real e o envio para revisão foram homologados no Claude Free; consulte o registro vigente.
 
 
-## Receptor de compartilhamento Android — 0.1.10
+## Receptor de compartilhamento Android — 0.1.10 (HISTÓRICO — não é o fluxo aprovado)
 
 - Abra `https://<hostname-publico-do-Funnel>/share` no Chrome Android e instale o app ou adicione-o à tela inicial.
 - Depois, em ChatGPT ou Claude, use o recurso de compartilhar/salvar a imagem e escolha **Central Editorial** na folha de compartilhamento do Android. O suporte depende de o aplicativo de origem expor o arquivo ao compartilhamento do sistema.
@@ -76,9 +87,9 @@ Para Drive, configure identidade técnica exclusiva de leitura, sem delegação 
 
 **Estado:** versão 0.1.10 publicada, instalada e em execução no Home Assistant ARM64. O build executou `py_compile` e 45 testes automatizados com sucesso. A homologação do compartilhamento real a partir dos apps ChatGPT/Claude em Android ainda depende de ensaio em aparelho físico.
 
-## Fila privada Drive (candidata 0.1.11)
+## Fila privada Drive (em operação 0.1.15)
 
 Leia [DRIVE-QUEUE-001.md](DRIVE-QUEUE-001.md). Desativada por padrão; nenhuma configuração ou permissão é alterada automaticamente. O fluxo somente cria rascunhos para revisão.
 
-## OAuth ChatGPT 0.1.15 — candidata
+## OAuth ChatGPT 0.1.15 — disponível, uso nativo não comprovado
 URL /mcp-oauth, autenticação OAuth, cliente CIMD oficial https://chatgpt.com/oauth/client.json e retorno fixo https://chatgpt.com/connector_platform_oauth_redirect. Autorize com chave cei2 exclusiva, preferencialmente delegada às contas necessárias, apenas na página HTTPS do MCP. A Central valida a chave em cada chamada; revogação mantém efeito. Sem publicação. Tokens e chave ficam somente em memória; expiram (sessão máxima 7 dias), reinício exige nova autorização. Não use /mcp antigo para OAuth. Documentação oficial: https://developers.openai.com/plugins/build/auth . Não há garantia de transferência de arquivo no Free até ensaio real. Não altere chaves existentes.

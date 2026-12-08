@@ -273,11 +273,19 @@ def handle(handler, method, route, cfg, authorized, store_factory, *, business_i
             if set(data) != required or type(data.get("version")) is not int:
                 raise editorial_core.EditorialError("Campos ou versão inválidos")
             if action == "approve":
-                store.approve(post_id, expected_version=data["version"])
+                pending = store.get_post(post_id)
+                if pending and pending.get('pending_schedule_at') is not None and pending['pending_schedule_at'] >= editorial_core._timestamp():
+                    if publisher is None:
+                        raise editorial_core.EditorialError('Publicação não configurada para esta conta.')
+                    # Validate the exact local content before binding the approval to its schedule.
+                    publisher._validate(store, publisher._post(store, post_id), {'stories': None})
+                    store.approve(post_id, expected_version=data["version"],
+                                  publication_account_id=cfg.get('instagram_account_id'))
+                    publisher.wake.set()
+                else:
+                    store.approve(post_id, expected_version=data["version"])
             elif action == "schedule":
-                if publisher is None:
-                    raise editorial_core.EditorialError('Publicação não configurada.')
-                publisher.queue(business_id, post_id, data['version'], when=_schedule_time(data['localTime']))
+                store.schedule(post_id, _schedule_time(data['localTime']), expected_version=data["version"])
             elif action == 'cancel':
                 store.cancel_schedule(post_id, expected_version=data["version"])
             elif action in ('publish', 'activate'):

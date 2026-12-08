@@ -1,4 +1,5 @@
 """Multi-account contract over local HTTP, fake Central, no real service."""
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import threading
@@ -30,7 +31,7 @@ class MultiCentral:
         if action=='upload':return {'id':format(kw['index']+1,'032x')}
         if action=='commit':
             result={'found':True,'id':hashlib.sha256((account+data['requestId']).encode()).hexdigest()[:32],
-                    'contentDigest':data['contentDigest'],'status':'draft','published':False,'publicationAuthorized':False}
+                    'contentDigest':data['contentDigest'],'status':'draft','published':False,'publicationAuthorized':False,'scheduledAt':data.get('scheduledAt')}
             self.receipts[(account,data['requestId'])]=result
             return result
         raise AssertionError(action)
@@ -75,6 +76,18 @@ class MultiContract(unittest.TestCase):
         self.assertNotEqual(other['id'],first['id'])
         for action,_,kw in self.fake.calls:
             if action in ('drive_stage','receipt','commit'):self.assertIn(kw.get('account'),('secondary','umdoislab'))
+    def test_drive_transfer_preserves_scheduled_at_and_account_binding(self):
+        payload=self.payload()
+        payload['requestId']='multi_scheduled_request_001'
+        payload['scheduledAt']=(datetime.now(timezone.utc)+timedelta(hours=2)).isoformat(timespec='seconds')
+        first=json.loads(self.tool('enviar_arquivo_drive_para_revisao',payload)['content'][0]['text'])
+        self.assertEqual(first['scheduledAt'],payload['scheduledAt'])
+        commit=next(call for call in self.fake.calls if call[0]=='commit')
+        self.assertEqual(commit[1]['scheduledAt'],payload['scheduledAt'])
+        second=json.loads(self.tool('enviar_arquivo_drive_para_revisao',payload)['content'][0]['text'])
+        self.assertEqual(first,second)
+        self.assertEqual(sum(a=='drive_stage' for a,_,_ in self.fake.calls),1)
+
     def test_read_only(self):
         data=json.loads(self.tool('validar_arquivo_drive',{**ITEM,'conta':'umdoislab'})['content'][0]['text'])
         self.assertTrue(data['verified'])

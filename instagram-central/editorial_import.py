@@ -156,16 +156,30 @@ def receipt(store, key, request):
     with store._db() as db:
         row = db.execute('SELECT * FROM import_receipts WHERE request_id=? AND key_id=?', (request,key['id'])).fetchone()
         if row is None: return {'found': False}
-        post = db.execute('SELECT version,state,remote_id,publish_authorized FROM posts WHERE id=?', (row['post_id'],)).fetchone()
+        post = db.execute('SELECT * FROM posts WHERE id=?', (row['post_id'],)).fetchone()
+        published = db.execute("SELECT MIN(at) FROM audit WHERE post_id=? AND event='publication_published'",
+                               (row['post_id'],)).fetchone()[0]
+    remote = json.loads(post['remote_details'] or '{}') if post else {}
+    published_at = remote.get('timestamp', published) if post else None
+    scheduled_at = (post['scheduled_at'] or post['pending_schedule_at']) if post else None
     return {'found': True, 'id': row['post_id'], 'version': post['version'] if post else None,
-            'importedVersion': row['imported_version'], 'contentDigest': row['content_digest'], 'status': post['state'] if post else 'deleted',
-            'publicationAuthorized': row['publish_version'] is not None,
-            'published': bool(post and post['state']=='published'), 'remoteId': post['remote_id'] if post else None}
+            'importedVersion': row['imported_version'], 'contentDigest': row['content_digest'],
+            'status': post['state'] if post else 'deleted',
+            'publicationAuthorized': bool(post and (post['publish_authorized'] or post['approved_schedule_at'] is not None)) or row['publish_version'] is not None,
+            'published': bool(post and post['state']=='published'),
+            'remoteId': post['remote_id'] if post else None,
+            'scheduledAt': core.schedule_iso(scheduled_at) if scheduled_at else None,
+            'approvedAt': core.schedule_iso(post['approved_at']) if post and post['approved_at'] else None,
+            'publishedAt': core.schedule_iso(published_at) if isinstance(published_at, (int, float)) else None,
+            'scheduleStatus': post['schedule_result'] or None if post else None,
+            'reason': (post['schedule_reason'] or post['publication_error'] or None) if post else None}
 
 
 def commit(store, key, data, *, check_active=None, verify_sources=False):
     required = {'schemaVersion','requestId','transferApproved','format','caption','mediaIds','contentDigest'}
-    if (set(data) != required or type(data['schemaVersion']) is not int or data['schemaVersion'] != 1
+    optional = set(data) - required if isinstance(data, dict) else set()
+    if (not required.issubset(data) or optional not in (set(), {'scheduledAt'})
+        or type(data['schemaVersion']) is not int or data['schemaVersion'] != 1
         or not isinstance(data['contentDigest'],str) or not re.fullmatch(r'[0-9a-f]{64}',data['contentDigest'])
         or data['transferApproved'] is not True or not isinstance(data['requestId'],str) or not REQUEST.fullmatch(data['requestId'])
         or not isinstance(data['format'],str) or data['format'] not in ('feed','carousel','story','reel')
@@ -176,7 +190,12 @@ def commit(store, key, data, *, check_active=None, verify_sources=False):
         raise core.EditorialError('Manifesto inválido ou transferência não autorizada.')
     if not (2 <= len(data['mediaIds']) <= 20 if data['format']=='carousel' else len(data['mediaIds'])==1):
         raise core.EditorialError('Quantidade de arquivos incompatível com o formato.')
-    fingerprint = hashlib.sha256(json.dumps(data,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()).hexdigest()
+    scheduled_at = core.parse_schedule_at(data['scheduledAt'], require_future=False) if 'scheduledAt' in data else None
+    fingerprint_data = {k: v for k, v in data.items() if k != 'scheduledAt'}
+    if scheduled_at is not None:
+        fingerprint_data['scheduledAtEpoch'] = scheduled_at
+    fingerprint = hashlib.sha256(json.dumps(fingerprint_data,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()).hexdigest()
+    clock = int(time.time())
     cleanup(store)
     with store._tx() as db:
         require_active(db,key) if check_active is None else check_active()
@@ -185,6 +204,8 @@ def commit(store, key, data, *, check_active=None, verify_sources=False):
             if existing['key_id'] != key['id'] or existing['fingerprint'] != fingerprint:
                 raise core.EditorialConflict('Identificador já utilizado com outro conteúdo ou conexão.')
         else:
+            if scheduled_at is not None and scheduled_at <= clock:
+                raise core.EditorialError('scheduledAt deve ser uma data futura.')
             if db.execute('SELECT COUNT(*) FROM posts').fetchone()[0] >= 1000 or db.execute('SELECT COUNT(*) FROM import_receipts').fetchone()[0] >= 10000:
                 raise core.EditorialError('Limite de publicações ou recibos atingido.')
             rows, sources = [], []
@@ -205,7 +226,8 @@ def commit(store, key, data, *, check_active=None, verify_sources=False):
                 if sum(src['size'] for src in sources) > MULTI_LIMIT or expected != data['contentDigest']:
                     raise core.EditorialError('Manifesto não confere com os bytes recebidos.')
             post_id = secrets.token_hex(16)
-            db.execute('INSERT INTO posts(id,format,caption,created_at) VALUES(?,?,?,?)', (post_id,data['format'],data['caption'],int(time.time())))
+            db.execute('INSERT INTO posts(id,format,caption,created_at,pending_schedule_at) VALUES(?,?,?,?,?)',
+                       (post_id,data['format'],data['caption'],clock,scheduled_at))
             for position,row in enumerate(rows):
                 db.execute('INSERT INTO media VALUES(?,?,?,?)', (row['id'],row['extension'],row['digest'],row['size']))
                 db.execute('INSERT INTO attachments(post_id,media_id,position) VALUES(?,?,?)', (post_id,row['id'],position))

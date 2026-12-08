@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from editorial_core import EditorialError, EditorialStore
+from editorial_core import EditorialError, EditorialStore, parse_schedule_at
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"fake-png-for-storage-test"
 JPEG = b"\xff\xd8\xff" + b"fake-jpeg-for-storage-test"
@@ -29,6 +29,44 @@ class EditorialStoreTests(unittest.TestCase):
             self.store.attach_media(post, media, position=index)
         self.store.approve(post)
         return post
+
+    def test_rfc3339_schedule_requires_explicit_offset_and_future_instant(self):
+        value = "2026-11-20T09:01:00-03:00"
+        self.assertEqual(parse_schedule_at(value, now=NOW), int(datetime(2026, 11, 20, 12, 1, tzinfo=timezone.utc).timestamp()))
+        self.assertEqual(parse_schedule_at("2026-11-20T12:01:00Z", now=NOW),
+                         int(datetime(2026, 11, 20, 12, 1, tzinfo=timezone.utc).timestamp()))
+        for invalid in ("2026-11-20T12:01:00", "2026-11-20 12:01:00Z", "2026-02-30T12:01:00Z"):
+            with self.assertRaises(EditorialError):
+                parse_schedule_at(invalid, now=NOW)
+        with self.assertRaises(EditorialError):
+            parse_schedule_at("2026-11-20T11:59:00Z", now=NOW)
+
+    def test_approval_is_the_single_authorization_for_a_future_schedule(self):
+        post = self._ready()
+        scheduled = NOW + timedelta(hours=2)
+        self.store.schedule(post, scheduled, now=NOW)
+        pending = self.store.get_post(post)
+        self.assertEqual(pending["state"], "draft")
+        self.assertFalse(pending["publish_authorized"])
+        self.store.approve(post, now=NOW, publication_account_id="synthetic-account")
+        approved = self.store.get_post(post)
+        self.assertEqual(approved["state"], "scheduled")
+        self.assertTrue(approved["publish_authorized"])
+        self.assertEqual(approved["approved_at"], int(NOW.timestamp()))
+        self.assertEqual(approved["approved_schedule_at"], int(scheduled.timestamp()))
+
+    def test_late_approval_never_authorizes_or_restores_a_missed_schedule(self):
+        post = self._ready()
+        scheduled = NOW + timedelta(minutes=1)
+        self.store.schedule(post, scheduled, now=NOW)
+        self.store.approve(post, now=scheduled + timedelta(seconds=1),
+                           publication_account_id="synthetic-account")
+        missed = self.store.get_post(post)
+        self.assertEqual(missed["state"], "approved")
+        self.assertFalse(missed["publish_authorized"])
+        self.assertEqual(missed["schedule_result"], "skipped_not_approved")
+        self.assertEqual(missed["scheduled_at"], int(scheduled.timestamp()))
+        self.assertIsNone(missed["pending_schedule_at"])
 
     def test_storage_and_different_database(self):
         m = self.store.add_media(PNG, "png")
@@ -68,7 +106,10 @@ class EditorialStoreTests(unittest.TestCase):
             self.store.schedule(post, NOW, now=NOW)
         local_time = datetime(2026, 11, 21, 9, 0, tzinfo=timezone(timedelta(hours=-3)))
         self.store.schedule(post, local_time, now=NOW)
-        self.assertEqual(self.store.get_post(post)["scheduled_at"], int(local_time.timestamp()))
+        saved = self.store.get_post(post)
+        self.assertEqual(saved["state"], "draft")
+        self.assertIsNone(saved["scheduled_at"])
+        self.assertEqual(saved["pending_schedule_at"], int(local_time.timestamp()))
 
     def test_edit_after_approval_invalidates_schedule_and_approval(self):
         post = self._ready()
@@ -83,9 +124,11 @@ class EditorialStoreTests(unittest.TestCase):
         with self.assertRaises(EditorialError):
             self.store.schedule(post, NOW + timedelta(hours=2), now=NOW)
         # Direct reapproval restores the same reserved time, without a new schedule form.
-        self.store.approve(post, now=NOW)
+        self.store.approve(post, now=NOW, publication_account_id="synthetic-account")
         restored=self.store.get_post(post)
         self.assertEqual(restored["state"], "scheduled")
+        self.assertTrue(restored["publish_authorized"])
+        self.assertEqual(restored["approved_schedule_at"], int((NOW + timedelta(hours=1)).timestamp()))
         self.assertEqual(restored["scheduled_at"], int((NOW + timedelta(hours=1)).timestamp()))
         self.assertIsNone(restored["pending_schedule_at"])
 
@@ -101,25 +144,34 @@ class EditorialStoreTests(unittest.TestCase):
         self.assertIsNone(self.store.claim_due(now=original + timedelta(days=1)))
         reopened = EditorialStore(self.store.root)
         self.assertEqual(reopened.snapshot()["posts"][0]["pendingScheduledAt"], int(original.timestamp()) * 1000)
-        reopened.approve(post, now=NOW)
+        reopened.approve(post, now=NOW, publication_account_id="synthetic-account")
         self.assertEqual(reopened.get_post(post)["state"], "scheduled")
         self.assertEqual(reopened.get_post(post)["scheduled_at"], int(original.timestamp()))
         reopened.cancel_schedule(post)
+        self.assertEqual(reopened.get_post(post)["state"], "draft")
         self.assertIsNone(reopened.get_post(post)["pending_schedule_at"])
+        self.assertEqual(reopened.get_post(post)["schedule_result"], "cancelled")
 
     def test_elapsed_reservation_is_visible_but_not_automatically_restored(self):
         post = self._ready()
         original = NOW + timedelta(hours=1)
         self.store.schedule(post, original, now=NOW)
         self.store.edit_caption(post, "Nova revisão")
-        self.store.approve(post, now=NOW + timedelta(days=1))
+        self.store.approve(post, now=NOW + timedelta(days=1), publication_account_id="synthetic-account")
         state = self.store.snapshot()["posts"][0]
         self.assertEqual(state["status"], "approved")
-        self.assertIsNone(state["scheduledAt"])
-        self.assertEqual(state["pendingScheduledAt"], int(original.timestamp()) * 1000)
+        self.assertEqual(state["scheduleStatus"], "skipped_not_approved")
+        self.assertEqual(state["scheduledAt"], int(original.timestamp()) * 1000)
+        self.assertIsNone(state["pendingScheduledAt"])
+        self.assertFalse(state["publishAuthorized"])
         self.assertIsNone(self.store.claim_due(now=NOW + timedelta(days=2)))
         future = NOW + timedelta(days=3)
         self.store.schedule(post, future, now=NOW + timedelta(days=2))
+        state = self.store.snapshot()["posts"][0]
+        self.assertEqual(state["status"], "draft")
+        self.assertIsNone(state["scheduledAt"])
+        self.assertEqual(state["pendingScheduledAt"], int(future.timestamp()) * 1000)
+        self.store.approve(post, now=NOW + timedelta(days=2), publication_account_id="synthetic-account")
         state = self.store.snapshot()["posts"][0]
         self.assertEqual(state["status"], "scheduled")
         self.assertEqual(state["scheduledAt"], int(future.timestamp()) * 1000)
@@ -128,6 +180,7 @@ class EditorialStoreTests(unittest.TestCase):
     def test_claim_is_atomic_and_not_duplicated(self):
         post = self._ready()
         self.store.schedule(post, NOW + timedelta(seconds=1), now=NOW)
+        self.store.approve(post, now=NOW, publication_account_id="synthetic-account")
         self.assertIsNone(self.store.claim_due(now=NOW))
         lease = self.store.claim_due(now=NOW + timedelta(seconds=1))
         self.assertEqual(lease["id"], post)
@@ -137,6 +190,7 @@ class EditorialStoreTests(unittest.TestCase):
     def test_expired_lease_requires_review_without_republication(self):
         post = self._ready()
         self.store.schedule(post, NOW + timedelta(seconds=1), now=NOW)
+        self.store.approve(post, now=NOW, publication_account_id="synthetic-account")
         lease = self.store.claim_due(now=NOW + timedelta(seconds=1), lease_seconds=30)
         self.assertEqual(self.store.expire_leases(now=NOW + timedelta(seconds=30)), 0)
         self.assertEqual(self.store.expire_leases(now=NOW + timedelta(seconds=31)), 1)
@@ -148,14 +202,16 @@ class EditorialStoreTests(unittest.TestCase):
     def test_cancel_only_scheduled(self):
         post = self._ready()
         self.store.schedule(post, NOW + timedelta(days=1), now=NOW)
+        self.store.approve(post, now=NOW, publication_account_id="synthetic-account")
         self.store.cancel_schedule(post)
-        self.assertEqual(self.store.get_post(post)["state"], "approved")
+        self.assertEqual(self.store.get_post(post)["state"], "draft")
         with self.assertRaises(EditorialError):
             self.store.cancel_schedule(post)
 
     def test_wrong_lease_token_cannot_change_state(self):
         post = self._ready()
         self.store.schedule(post, NOW + timedelta(seconds=1), now=NOW)
+        self.store.approve(post, now=NOW, publication_account_id="synthetic-account")
         lease = self.store.claim_due(now=NOW + timedelta(seconds=1))
         with self.assertRaises(EditorialError):
             self.store.mark_review_required(post, "invalid")

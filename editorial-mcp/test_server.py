@@ -1,4 +1,5 @@
 import base64
+from datetime import datetime, timedelta, timezone
 import json
 import threading
 import unittest
@@ -23,7 +24,9 @@ class FakeCentral:
             return self.records.get((token, data['requestId']), {'found':False})
         if action == 'upload': return {'id':format(kw['index']+1, '032x')}
         if action == 'commit':
-            result = {'found':True,'id':'a'*32,'contentDigest':data['contentDigest'],'status':'draft','published':False}
+            result = {'found':True,'id':'a'*32,'contentDigest':data['contentDigest'],'status':'draft','published':False,
+                      'publicationAuthorized':False,'scheduledAt':data.get('scheduledAt'),
+                      'approvedAt':None,'publishedAt':None}
             self.records[(token,data['requestId'])] = result
             return result
         raise AssertionError(action)
@@ -89,10 +92,13 @@ class Contract(unittest.TestCase):
     def test_lifecycle_and_tools(self):
         code,body=self.request('initialize',{'protocolVersion':'2025-11-25'}); self.assertEqual(code,200)
         self.assertEqual(body['result']['protocolVersion'],'2025-11-25')
-        self.assertEqual(body['result']['serverInfo']['version'],'0.1.15')
+        self.assertEqual(body['result']['serverInfo']['version'],'0.1.16')
         self.assertEqual(self.request('notifications/initialized',notification=True),(202,None))
         code,body=self.request(); self.assertEqual(code,200)
         self.assertEqual([t['name'] for t in body['result']['tools']],['consultar_conexao','consultar_envio','enviar_para_revisao','validar_arquivo_temporario','enviar_arquivo_temporario_para_revisao'])
+        transfer_tool=next(t for t in body['result']['tools'] if t['name']=='enviar_para_revisao')
+        self.assertIn('scheduledAt',transfer_tool['inputSchema']['properties'])
+        self.assertNotIn('scheduledAt',transfer_tool['inputSchema']['required'])
         self.assertEqual(self.request(verb='GET')[0],405)
         self.assertEqual(self.request(headers={'MCP-Protocol-Version':'2026-07-28'})[0],400)
     def test_no_key_denied(self):
@@ -103,7 +109,7 @@ class Contract(unittest.TestCase):
         code,body=self.request('initialize',{'protocolVersion':'2025-11-25'},
                                token=None,headers={'x-api-key':TOKEN})
         self.assertEqual(code,200)
-        self.assertEqual(body['result']['serverInfo']['version'],'0.1.15')
+        self.assertEqual(body['result']['serverInfo']['version'],'0.1.16')
         self.assertEqual(self.fake.calls[0][0],TOKEN)
         # Supplying both supported headers is ambiguous and must be rejected.
         self.assertEqual(self.request(token=TOKEN,headers={'x-api-key':TOKEN})[0],403)
@@ -122,6 +128,32 @@ class Contract(unittest.TestCase):
         self.assertEqual(sum(a=='upload' for _,a,_,_ in self.fake.calls),1)
         self.assertEqual(sum(a=='commit' for _,a,_,_ in self.fake.calls),1)
         data['caption']='changed'; _,body=self.tool('enviar_para_revisao',data); self.assertTrue(body['result']['isError'])
+    def test_scheduled_at_is_forwarded_and_idempotent_by_instant(self):
+        data=self.manifest()
+        data['requestId']='scheduled_transfer_0001'
+        when=datetime.now(timezone.utc)+timedelta(hours=2)
+        data['scheduledAt']=when.isoformat(timespec='seconds')
+        code,body=self.tool('enviar_para_revisao',data)
+        self.assertEqual(code,200)
+        receipt=json.loads(body['result']['content'][0]['text'])
+        self.assertEqual(receipt['scheduledAt'],data['scheduledAt'])
+        commit=next(call for call in self.fake.calls if call[1]=='commit')
+        self.assertEqual(commit[2]['scheduledAt'],data['scheduledAt'])
+        self.tool('enviar_para_revisao',data)
+        self.assertEqual(sum(action=='upload' for _,action,_,_ in self.fake.calls),1)
+        changed=dict(data)
+        changed['scheduledAt']=(when+timedelta(hours=1)).isoformat(timespec='seconds')
+        self.assertTrue(self.tool('enviar_para_revisao',changed)[1]['result']['isError'])
+
+    def test_scheduled_at_rejects_past_and_missing_offset(self):
+        data=self.manifest()
+        data['requestId']='past_schedule_0001'
+        data['scheduledAt']=(datetime.now(timezone.utc)-timedelta(minutes=1)).isoformat(timespec='seconds')
+        self.assertTrue(self.tool('enviar_para_revisao',data)[1]['result']['isError'])
+        data['requestId']='no_offset_schedule_0001'
+        data['scheduledAt']='2026-12-08T18:30:00'
+        self.assertTrue(self.tool('enviar_para_revisao',data)[1]['result']['isError'])
+
     def test_no_approval_or_invented_url(self):
         data=self.manifest(); data['transferApproved']=False
         self.assertTrue(self.tool('enviar_para_revisao',data)[1]['result']['isError'])

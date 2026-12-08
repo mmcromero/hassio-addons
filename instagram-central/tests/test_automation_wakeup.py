@@ -5,8 +5,8 @@ import tempfile
 import threading
 import time
 import unittest
-from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
+from contextlib import contextmanager
 from pathlib import Path
 from urllib.error import URLError
 

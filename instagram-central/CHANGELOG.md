@@ -1,3 +1,14 @@
+# 0.1.66 — agendamento editorial, aprovação única e recuperação de 168 horas
+
+- Aceita agendamento prévio pelo contrato de importação, com RFC 3339 e offset explícito; mantém envios sem horário compatíveis.
+- A aprovação do painel autoriza atomicamente a revisão e o horário exatos. A segunda confirmação de envio agendado deixa de ser necessária.
+- Horário vencido sem aprovação é registrado como `skipped_not_approved`; aprovação tardia não recupera a publicação.
+- Recupera publicações aprovadas antes do horário após reinício/queda de energia, somente até 168 horas depois do horário original. Acima da janela, registra expiração e mantém o conteúdo sem publicar.
+- Recuperações elegíveis seguem ordem cronológica. A janela limita o início da recuperação, não interrompe uma publicação já iniciada dentro dela.
+- Falha definitiva não é repetida. Resultado incerto continua sendo reconciliado por consulta à Meta, sem repetir o POST.
+- Cancelamento/reagendamento pelo painel revoga a aprovação anterior e exige nova aprovação.
+- Recibos expõem horário, aprovação, autorização, publicação e motivo. Nenhuma credencial, permissão Meta, túnel ou serviço novo.
+
 # 0.1.65 — outbox SQLite durável e assinatura HMAC temporária
 
 - Cria um registro de outbox na mesma transação que persiste cada inbound elegível.

@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timedelta, timezone
 import unittest
 from unittest.mock import patch
 from urllib.parse import urlsplit
@@ -38,6 +39,23 @@ class PublicationHTTPTests(unittest.TestCase):
         post, media = self.fixture.draft()
         self.assertEqual(self.fixture.post('posts/'+post+'/approve', {'version': self.fixture.state()['posts'][0]['version']}, 'approve')[0], 200)
         return post, media, self.fixture.state()['posts'][0]['version']
+
+    def test_panel_approval_authorizes_a_pre_scheduled_draft_in_one_action(self):
+        post, _, _ = self.approved()
+        store = server.editorial_store_for_business()
+        before = store.get_post(post)
+        scheduled = datetime.now(timezone.utc) + timedelta(hours=2)
+        store.schedule(post, scheduled, now=datetime.now(timezone.utc), expected_version=before['version'])
+        pending = store.get_post(post)
+        self.assertEqual(pending['state'], 'draft')
+        self.assertFalse(pending['publish_authorized'])
+        status, _, raw = self.operation(post, 'approve', {'version': pending['version']})
+        self.assertEqual(status, 200, raw)
+        approved = store.get_post(post)
+        self.assertEqual(approved['state'], 'scheduled')
+        self.assertTrue(approved['publish_authorized'])
+        self.assertEqual(approved['approved_schedule_at'], int(scheduled.timestamp()))
+        self.assertEqual(self.meta.published, [])
 
     def test_existing_proxy_path_supports_publish_but_requires_own_csrf_and_session(self):
         post, _, version = self.approved()
