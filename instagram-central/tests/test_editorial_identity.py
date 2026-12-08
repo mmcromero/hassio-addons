@@ -35,14 +35,20 @@ class EditorialIdentityTests(unittest.TestCase):
             self.assertNotIn(self.password, record[1])
             self.assertIsNone(ids.session_user(conn, self.partner_session, now=2**40))
 
-    def test_scope_replacement_does_not_leave_previous_or_global_access(self):
+    def test_scope_updates_are_independent_and_global_is_explicit(self):
         with ids.transaction(self.db, write=True) as conn:
-            ids.replace_grants(conn, self.owner_session, self.partner, None, [Action.VIEW])
-            self.assertIsNotNone(ids.authorized_actor(conn, Action.VIEW, "umdoislab", session=self.partner_session))
-            ids.replace_grants(conn, self.owner_session, self.partner, "tudoe3d", [Action.VIEW])
-            self.assertIsNotNone(ids.authorized_actor(conn, Action.VIEW, "tudoe3d", session=self.partner_session))
-            self.assertIsNone(ids.authorized_actor(conn, Action.VIEW, "umdoislab", session=self.partner_session))
-            self.assertIsNone(ids.authorized_actor(conn, Action.VIEW, "nonexistent", session=self.owner_session))
+            ids.replace_grants(conn,self.owner_session,self.partner,"umdoislab",[Action.VIEW])
+            ids.replace_grants(conn,self.owner_session,self.partner,"tudoe3d",[Action.VIEW,Action.PUBLISH])
+            self.assertIsNotNone(ids.authorized_actor(conn,Action.VIEW,"umdoislab",session=self.partner_session))
+            self.assertIsNone(ids.authorized_actor(conn,Action.PUBLISH,"umdoislab",session=self.partner_session))
+            self.assertIsNotNone(ids.authorized_actor(conn,Action.PUBLISH,"tudoe3d",session=self.partner_session))
+            ids.replace_grants(conn,self.owner_session,self.partner,"tudoe3d",[])
+            self.assertIsNone(ids.authorized_actor(conn,Action.VIEW,"tudoe3d",session=self.partner_session))
+            self.assertIsNotNone(ids.authorized_actor(conn,Action.VIEW,"umdoislab",session=self.partner_session))
+            ids.replace_grants(conn,self.owner_session,self.partner,None,[Action.VIEW])
+            self.assertIsNotNone(ids.authorized_actor(conn,Action.VIEW,"tudoe3d",session=self.partner_session))
+            ids.replace_grants(conn,self.owner_session,self.partner,None,[])
+            self.assertIsNone(ids.authorized_actor(conn,Action.VIEW,"tudoe3d",session=self.partner_session))
 
     def test_only_active_owner_session_controls_access(self):
         with ids.transaction(self.db, write=True) as conn:

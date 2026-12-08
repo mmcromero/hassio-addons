@@ -41,9 +41,9 @@ def get(path, token):
         user_rows = conn.execute("SELECT id,login,active FROM editorial_person WHERE owner=0 ORDER BY login").fetchall()
         grants = {}
         for user_id, scope, action in conn.execute("SELECT user_id,space_id,action FROM editorial_grant ORDER BY action"):
-            grants.setdefault(user_id,{"scope":scope,"actions":[]})["actions"].append(action)
+            grants.setdefault(user_id,{}).setdefault(scope or "",[]).append(action)
         return {"accounts":accounts,"spaces":spaces,"agents":agents,"owner":owner.id,
-                "users":[{"id":uid,"login":login,"active":active,**grants.get(uid,{"scope":None,"actions":[]})}
+                "users":[{"id":uid,"login":login,"active":active,"grants":grants.get(uid,{})}
                          for uid,login,active in user_rows]}
 
 

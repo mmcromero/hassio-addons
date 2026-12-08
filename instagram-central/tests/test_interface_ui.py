@@ -60,7 +60,9 @@ class SharedInterfaceTests(unittest.TestCase):
         for route in ('/panel', '/panel?view=settings', '/editorial/#editor'):
             self.assertIn('href="/accounts/ig_0000000000000001'+route+'"', html)
         self.assertIn('href="/accounts?account=ig_0000000000000001"', html)
-        self.assertNotIn('href="/panel', html)
+        self.assertIn('href="/panel/workspace"', html)
+        self.assertNotIn('href="/panel"', html)
+        self.assertNotIn('href="/panel?', html)
         self.assertNotIn('ui-account-context', html)
         self.assertIn('<h2>Editorial</h2>', html)
         self.assertIn('<h2>Atendimento</h2>', html)

@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const UI=window.CentralUI;
+  const member=()=>document.body.dataset.editorialMember==='true';
   const MAX_UPLOAD = 25 * 1024 * 1024;
   const FORMATS = {feed:'Publicação',carousel:'Carrossel',story:'Story',reel:'Reel'};
   const STATUS = {draft:'Aguardando aprovação',approved:'Aprovada',scheduled:'Agendada',leased:'Em processamento',publishing:'Publicando',published:'Publicada',failed:'Envio interrompido',needs_review:'Verificar resultado'};
@@ -161,6 +162,7 @@
   }
   function show(view, {fromHistory=false}={}) {
     if (!['overview','library','editor','approval','calendar','history'].includes(view)) return;
+    if(member() && (view==='editor'||view==='approval')) view='overview';
     if(state.view!==view)viewScroll.set(state.view,window.scrollY);
     state.view = view;
     document.body.dataset.editorView=view;
@@ -323,27 +325,29 @@
     preview.append(thumb,content);
     row.append(preview);
     const actions=el('div','item-actions');
-    const edit=el('button','btn quiet','Editar');edit.type='button';edit.disabled=!['draft','approved','scheduled'].includes(post.status);edit.addEventListener('click',()=>loadDraft(post.id));actions.append(edit);
-    if(options.approval && post.status==='draft'){
+    if(!member()){
+      const edit=el('button','btn quiet','Editar');edit.type='button';edit.disabled=!['draft','approved','scheduled'].includes(post.status);edit.addEventListener('click',()=>loadDraft(post.id));actions.append(edit);
+    }
+    if(!member() && options.approval && post.status==='draft'){
       const approve=el('button','btn primary','Aprovar');approve.type='button';
       approve.addEventListener('click',()=>guard(()=>approvePost(post.id)));actions.append(approve);
     }
-    if(options.approval && post.status==='approved'){
+    if(!member() && options.approval && post.status==='approved'){
       const schedule=el('button','btn primary','Agendar');schedule.type='button';
       schedule.addEventListener('click',()=>schedulePost(post.id));actions.append(schedule);
       const publish=el('button','btn primary','Publicar agora');publish.type='button';
       publish.addEventListener('click',()=>confirmPublication(post,'publish'));actions.append(publish);
     }
-    if(options.approval && post.status==='scheduled'){
+    if(!member() && options.approval && post.status==='scheduled'){
       const reschedule=el('button','btn quiet','Reagendar');reschedule.type='button';
       reschedule.addEventListener('click',()=>schedulePost(post.id));actions.append(reschedule);
       const cancel=el('button','btn quiet','Cancelar agenda');cancel.type='button';
       cancel.addEventListener('click',()=>guard(()=>cancelSchedule(post.id)));actions.append(cancel);
-    }else if(options.approval && pendingApproval(post)){
+    }else if(!member() && options.approval && pendingApproval(post)){
       const cancel=el('button','btn quiet','Cancelar horário');cancel.type='button';
       cancel.addEventListener('click',()=>guard(()=>cancelSchedule(post.id)));actions.append(cancel);
     }
-    if(['failed','needs_review'].includes(post.status)){
+    if(!member() && ['failed','needs_review'].includes(post.status)){
       const recover=el('button','btn quiet',post.publicationAttempted?'Verificar resultado':'Voltar ao rascunho');recover.type='button';
       recover.addEventListener('click',()=>guard(()=>recoverPost(post,post.publicationAttempted?'reconcile':'reset')));actions.append(recover);
       if(post.publicationAttempted){
@@ -371,7 +375,7 @@
       row.append(brief);full.append(numbers);
       const update=el('button','btn quiet','Atualizar métricas');update.type='button';update.disabled=!post.remoteId;
       if(update.disabled)update.title='O ID remoto desta publicação ainda não está disponível.';
-      update.addEventListener('click',()=>guard(()=>refreshMetrics(post)));actions.append(update);
+      update.addEventListener('click',()=>guard(()=>refreshMetrics(post)));if(!member())actions.append(update);
       const inCalendar=el('button','btn quiet','No calendário');inCalendar.type='button';inCalendar.disabled=!post.publishedAt;
       inCalendar.addEventListener('click',()=>openCalendarAt(post.publishedAt));actions.append(inCalendar);
       const remote=post.remoteDetails?.permalink || post.permalink;
@@ -388,7 +392,7 @@
         link.target='_blank';link.rel='noopener noreferrer';actions.append(link);
       }
     }
-    if(options.approval){
+    if(!member() && options.approval){
       const remove=el('button','btn quiet danger','Excluir');remove.type='button';
       remove.disabled=!['draft','approved','scheduled','failed','published'].includes(post.status) ||
         (post.publicationAttempted && post.status!=='published') || (post.source==='instagram' && historyActive());
@@ -486,6 +490,7 @@
     if(!state.media.length)return empty(grid,'Sua biblioteca está vazia. Adicione imagens ou vídeos.');
     state.media.forEach(m=>{
       const card=mediaCard(m);card.dataset.mediaId=m.id;
+      if(member()){grid.append(card);return;}
       const remove=el('button','btn quiet danger','Excluir mídia');remove.type='button';
       remove.disabled=m.usageCount>0;
       if(remove.disabled){

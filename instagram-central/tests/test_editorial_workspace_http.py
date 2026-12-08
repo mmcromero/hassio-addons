@@ -5,6 +5,9 @@ import tempfile
 import threading
 import unittest
 from urllib.parse import urlencode
+from unittest.mock import patch
+import json
+import server
 
 import account_registry
 from editorial_access import Action
@@ -42,26 +45,16 @@ class WorkspaceHttpTests(unittest.TestCase):
                 raise LookupError("unexpected account")
             return library;
 
-        class Handler(BaseHTTPRequestHandler):
-            def transport_https(self):
-                return self.headers.get("X-Forwarded-Proto") == "https"
+        cfg = {"public_base_url":ORIGIN,"panel_password":LEGACY,"instagram_account_id":"123456789012345"}
+        for name,value in {
+            "settings":lambda: cfg, "DATA_DIR":Path(tmp.name), "DB_PATH":self.path,
+            "multi_store":resolver,"editorial_store_for_business":resolver,
+        }.items():
+            override = patch.object(server,name,value)
+            override.start()
+            self.addCleanup(override.stop)
 
-            def respond(self,status,body,content_type,**kwargs):
-                raw = body if isinstance(body,bytes) else body.encode()
-                self.send_response(status)
-                self.send_header("Content-Type",content_type)
-                self.send_header("Content-Length",str(len(raw)))
-                self.end_headers()
-                self.wfile.write(raw)
-
-            def do_GET(self):
-                if not entry.handle(self,"GET",workspace,{"public_base_url":ORIGIN,"panel_password":LEGACY},resolver):
-                    self.respond(404,"legacy unaffected","text/plain")
-
-            def do_POST(self):
-                if not entry.handle(self,"POST",workspace,{"public_base_url":ORIGIN,"panel_password":LEGACY},resolver):
-                    self.respond(404,"legacy unaffected","text/plain")
-
+        class Handler(server.Handler):
             def log_message(self,*args):
                 pass
 
@@ -82,34 +75,93 @@ class WorkspaceHttpTests(unittest.TestCase):
         try:
             c.request(method,path,body,h)
             r = c.getresponse()
-            return r.status,dict(r.getheaders()),r.read().decode(errors='replace')
+            headers=dict(r.getheaders())
+            headers["auth_cookie"]=next((val.split(";",1)[0] for key,val in r.getheaders()
+                if key.lower()=="set-cookie" and val.split(";",1)[0].split("=",1)[-1]),"")
+            return r.status,headers,r.read().decode(errors='replace')
         finally:
             c.close()
 
     def new_owner(self):
-        csrf = panel_login.admin_csrf_token(self.old_cookie,LEGACY,"workspace:owner_setup")
-        form = {"action":"setup","username":"marco","password":INDIVIDUAL,"csrf":csrf}
-        self.assertEqual(self.call("POST",fields=form,cookie=self.old_cookie)[0],303)
+        self.assertEqual(self.call(cookie=self.old_cookie)[0],200)
 
-    def login(self,user="marco"):
-        status,headers,_ = self.call("POST",fields={"action":"login","username":user,"password":INDIVIDUAL})
+    def login(self,user="admin"):
+        status,headers,_ = self.call("POST",path="/auth/login",
+            fields={"username":user,"password":LEGACY if user=="admin" else INDIVIDUAL})
         self.assertEqual(status,303)
-        self.assertIn("Secure; SameSite=Strict",headers["Set-Cookie"])
-        return headers["Set-Cookie"].split(";",1)[0]
+        if user=="admin":
+            self.assertEqual(self.call(cookie=headers["auth_cookie"])[0],200)
+        # Select the nonempty cookie from the response (the alternate is cleared).
+        return headers["auth_cookie"]
 
     def test_requires_configured_https_origin_without_touching_legacy(self):
         self.assertEqual(self.call(override={"X-Forwarded-Proto":"http"})[0],421)
         self.assertEqual(self.call(override={"Host":"different.example.test"})[0],421)
         self.assertEqual(self.call("POST",fields={"action":"login"},override={"Origin":"https://other.example.test"})[0],403)
-        self.assertIn("legacy unaffected",self.call(path="/panel")[2])
+        self.assertIn("Um só acesso",self.call(path="/panel")[2])
 
-    def test_owner_setup_login_is_one_time_and_legacy_cookie_does_not_grant_workspace(self):
-        self.assertIn("Primeiro acesso",self.call(cookie=self.old_cookie)[2])
+    def test_first_owner_visit_reuses_verified_existing_accounts_without_setup(self):
+        with ids.transaction(self.path,write=True) as conn:
+            conn.execute("DELETE FROM editorial_space")
+            second=account_registry.provision(conn,"tudoe3d","Tudo é 3D")
+            account_registry.bind_verified(conn,second,"98765432109876","tudoe3d")
+            pending=account_registry.provision(conn,"pendente","Sem verificação")
         self.new_owner()
+        self.new_owner()
+        with ids.transaction(self.path) as conn:
+            bindings=dict(conn.execute("SELECT business_id,space_id FROM editorial_space_account"))
+            self.assertEqual(bindings,{"umdoislab":"umdoislab",second:second})
+            self.assertNotIn(pending,bindings)
+
+    def test_same_owner_login_and_same_session_in_both_areas(self):
+        status,headers,_ = self.call()
+        self.assertEqual(status,303)
+        self.assertTrue(headers["Location"].startswith("/panel?return_to="))
         old = self.call(cookie=self.old_cookie)[2]
         self.assertNotIn("Primeiro acesso",old)
-        self.assertNotIn("Campanhas",old)
-        self.assertIn("Campanhas",self.call(cookie=self.login())[2])
+        self.assertIn("Campanhas",old)
+        fresh=self.login()
+        self.assertIn("Campanhas",self.call(cookie=fresh)[2])
+        self.assertEqual(self.call(path="/editorial/",cookie=fresh)[0],200)
+        self.assertIn("Planejamento e colaboração",self.call(path="/editorial/",cookie=fresh)[2])
+        self.assertEqual(self.call("POST",path="/auth/logout",cookie=fresh)[0],303)
+        self.assertEqual(self.call(cookie=fresh)[0],303)
+        self.assertEqual(self.call(path="/editorial/api/state",cookie=fresh)[0],403)
+
+    def test_collaborator_same_session_for_planning_and_scoped_editorial(self):
+        self.new_owner()
+        owner=self.old_cookie.split("=")[1]
+        with ids.transaction(self.path,write=True) as conn:
+            user=ids.create_user(conn,owner,"partner",ids.prepare_password(INDIVIDUAL))
+            ids.replace_grants(conn,owner,user,"beta",[Action.VIEW,Action.CREATE])
+            ids.replace_grants(conn,owner,user,"alpha",[Action.VIEW,Action.PUBLISH])
+            conn.execute("INSERT INTO editorial_space_account VALUES(?,?)",(account_registry.PRIMARY_BUSINESS,"beta"))
+        cookie=self.login("partner")
+        self.assertEqual(self.call(cookie=cookie)[0],200)
+        status,_,body=self.call(path="/editorial/",cookie=cookie)
+        self.assertEqual(status,200)
+        self.assertIn('data-editorial-member="true"',body)
+        self.assertEqual(self.call(path="/editorial/api/state",cookie=cookie)[0],200)
+        self.assertEqual(self.call(path="/accounts/outro/editorial/api/state",cookie=cookie)[0],403)
+        self.assertEqual(self.call(path="/accounts",cookie=cookie)[0],403)
+        self.assertEqual(self.call(path="/panel/workspace?view=admin",cookie=cookie)[0],403)
+        self.assertEqual(self.call("POST",path="/editorial/api/drafts",cookie=cookie,fields={})[0],403)
+        token=cookie.split("=")[1]
+        with ids.transaction(self.path) as conn:
+            self.assertIsNotNone(ids.authorized_actor(conn,Action.PUBLISH,"alpha",session=token))
+            self.assertIsNone(ids.authorized_actor(conn,Action.PUBLISH,"beta",session=token))
+        self.assertEqual(self.call("POST",path="/auth/logout",cookie=cookie)[0],303)
+        self.assertEqual(self.call(cookie=cookie)[0],303)
+        self.assertEqual(self.call(path="/editorial/api/state",cookie=cookie)[0],403)
+
+    def test_workspace_logout_closes_both_areas(self):
+        self.new_owner()
+        token=self.old_cookie.split("=")[1]
+        status,_,_=self.call("POST",cookie=self.old_cookie,
+              fields={"action":"logout","csrf":ws.csrf_token(token,"logout")})
+        self.assertEqual(status,303)
+        self.assertEqual(self.call(cookie=self.old_cookie)[0],303)
+        self.assertEqual(self.call(path="/editorial/api/state",cookie=self.old_cookie)[0],403)
 
     def test_partner_scopes_and_plan_submission(self):
         self.new_owner()

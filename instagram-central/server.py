@@ -27,6 +27,7 @@ import account_avatar
 import sender_profiles
 import account_registry
 import account_management
+from editorial_access import Action as EditorialAction
 import editorial_identity
 import editorial_collaboration
 import editorial_workspace
@@ -54,7 +55,7 @@ DB_PATH = DATA_DIR / "instagram.sqlite3"
 OPTIONS_PATH = Path(os.environ.get("INSTAGRAM_OPTIONS", "/data/options.json"))
 MAX_BODY = 256 * 1024
 LOGGER = logging.getLogger("instagram-central")
-APP_VERSION = "0.1.67"
+APP_VERSION = "0.1.68"
 HANDOFF_NOTICE = "Não consegui resolver sua solicitação agora. Vou encaminhar seu atendimento para uma pessoa da Umdoislab. Assim que possível, alguém entra em contato. 😊"
 HUMAN_OFFER_PROMPT = "Quer que eu encaminhe sua dúvida para um atendente? Responda SIM ou NÃO."
 _INBOX_LOCK = threading.Lock()
@@ -943,7 +944,16 @@ def safe_login_return(value):
         return ''
     path, query, fragment = route.path, route.query, route.fragment
     account = r'/accounts/[a-z][a-z0-9_-]{1,39}'
-    if path == '/accounts':
+    if path == '/panel/workspace':
+        # Preserve valid planning deep links without permitting external URLs.
+        try:
+            params = parse_qs(query, keep_blank_values=True, strict_parsing=True, max_num_fields=5)
+        except ValueError:
+            return ''
+        if fragment or any(len(v) != 1 for v in params.values()) or set(params)-{
+                'space','kind','record','view','business','piece','road'}:
+            return ''
+    elif path == '/accounts':
         if query and not re.fullmatch(r'account=[a-z][a-z0-9_-]{1,39}', query):
             return ''
         if fragment not in ('', 'add-account'):
@@ -1032,13 +1042,12 @@ button:hover{background:#244978}
 small{display:block;color:#33445b;margin-top:1.1rem}
 @media(max-width:420px){body{padding:12px}main{padding:24px 20px}.instagram-mark{margin:.8rem auto 1rem}}
 </style></head><body><main>
-<div class="kicker">Umdoislab · acesso administrativo</div>
+<div class="kicker">Central Editorial</div>
 <h1>Central Instagram</h1>
-<p>Entre para acessar as mensagens e a fila local.</p>
+<p>Um só acesso para planejamento e publicação.</p>
 """
         + notice + standalone_link + instagram_mark + fields +
-        "<small>Use a senha cadastrada nas configurações da Central. "
-        "O Chrome pode oferecer para salvá-la.</small></main></body></html>")
+        "<small>Use seu usuário e sua senha da Central.</small></main></body></html>")
 
 
 def _login_form_fields(raw):
@@ -1872,6 +1881,70 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
+    def collaboration_service(self):
+        return editorial_workspace.Workspace(DB_PATH)
+
+    def central_origin(self, cfg, *, write=False):
+        try:
+            origin = origin_configuration.public_origin(cfg)
+        except ValueError:
+            return False
+        return bool(origin and self.transport_https()
+                    and self.headers.get("Host","").lower() == urlsplit(origin).netloc.lower()
+                    and (not write or self.headers.get_all("Origin",[]) == [origin]))
+
+    def collaboration_member(self):
+        if not hasattr(self, "_collaboration_member"):
+            self._collaboration_member = (self.collaboration_service().collaborator(self.headers)
+                if self.central_origin(settings()) else None)
+        return self._collaboration_member
+
+    def scoped_editorial_route(self, method, path):
+        match = re.fullmatch(r'(?:/accounts/([a-z][a-z0-9_-]{1,39}))?(/editorial(?:/.*)?)',path)
+        if not match or not self.collaboration_member():
+            return False
+        business = match[1] or account_registry.PRIMARY_BUSINESS
+        return self.collaboration_service().permits_business(self.collaboration_member(),business,EditorialAction.VIEW)
+
+    def legacy_editorial_config(self, route):
+        cfg = self.request_configuration()
+        if route.path not in ("/editorial", "/editorial/"):
+            return cfg
+        cfg = navigation_configuration(cfg)
+        if self.collaboration_member() and not panel_session_authorized(self.headers, settings()):
+            allowed = dict(self.collaboration_service().businesses(self.collaboration_member()))
+            cfg = {**cfg, 'navigation_accounts':[a for a in cfg['navigation_accounts'] if a['business_id'] in allowed],
+                   'editorial_member': True,
+                   'editorial_upload': self.collaboration_service().permits_business(
+                        self.collaboration_member(), self.request_business(), EditorialAction.CREATE)}
+        return cfg
+
+    def member_routes(self):
+        if panel_session_authorized(self.headers, settings()) or not self.collaboration_member():
+            return None
+        return self.collaboration_service()
+
+    def finish_panel_logout(self):
+        cfg = settings()
+        try:
+            with database() as conn:
+                cookie = self.headers.get("Cookie", "")
+                panel_login.revoke_session(conn, cookie, cfg.get("panel_password"))
+                if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='editorial_session'").fetchone():
+                    for token in (panel_login.cookie_token(cookie), editorial_workspace.session_token(self.headers)):
+                        if token:
+                            editorial_identity.end_session(conn, token)
+        except (OSError, sqlite3.Error, ValueError):
+            return self.respond(503, {"error":"Não foi possível encerrar a sessão. Tente novamente."})
+        self.send_response(303)
+        self.send_header("Location", "/panel" if getattr(self,"account_prefix", "") else "../panel")
+        if editorial_workspace.session_token(self.headers):
+            self.send_header("Set-Cookie", editorial_workspace.session_cookie())
+        self.send_header("Set-Cookie", panel_login.clear_cookie_header(secure=_external_https(self.headers)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def browser_navigation(self):
         mode = self.headers.get("Sec-Fetch-Mode", "")
         return mode == "navigate" or (not mode and "text/html" in self.headers.get("Accept", ""))
@@ -1892,8 +1965,11 @@ class Handler(BaseHTTPRequestHandler):
                             and not self.headers.get('Authorization', '').startswith('Basic '))
         if not page and not ui_api and not oauth_navigation:
             return True
-        if panel_session_authorized(self.headers, settings()):
+        if panel_session_authorized(self.headers, settings()) or self.scoped_editorial_route(method,path):
             return True
+        if self.collaboration_member() and path not in ("/", "/panel"):
+            self.respond(403, {"error":"Você não tem acesso a esta área ou marca."})
+            return False
         # Preserve the existing Basic-auth handoff contract.
         if suffix == '/panel/handoff' and self.headers.get('Authorization', '').startswith('Basic '):
             return True
@@ -1992,7 +2068,8 @@ class Handler(BaseHTTPRequestHandler):
             return False
         if not route.path.startswith('/accounts/'):
             return True
-        if not panel_session_authorized(self.headers, settings()):
+        if (not panel_session_authorized(self.headers, settings())
+                and not self.scoped_editorial_route(method,route.path)):
             self.respond(403, {'error': 'authentication required'})
             return False
         match = re.fullmatch(r'/accounts/([a-z][a-z0-9_-]{1,39})(/.*)?', route.path)
@@ -2027,6 +2104,17 @@ class Handler(BaseHTTPRequestHandler):
         if urlsplit(self.path).path == editorial_workspace_http.PATH:
             return editorial_workspace_http.handle(self, "GET", editorial_workspace.Workspace(DB_PATH), settings(), multi_store, PUBLICATIONS)
         original = urlsplit(self.path)
+        if original.path in ("/", "/panel") and self.member_routes():
+            dest = login_return_query(original.query)
+            if not (dest.startswith("/panel/workspace") or
+                    (dest and self.scoped_editorial_route("GET",urlsplit(dest).path))):
+                dest = "/panel/workspace"
+            self.send_response(303)
+            self.send_header("Location",dest)
+            self.send_header("Cache-Control","no-store")
+            self.send_header("Content-Length","0")
+            self.end_headers()
+            return
         if original.path == '/panel' and original.query.partition('=')[0] == 'return_to':
             destination = login_return_query(original.query) or '/panel'
             if destination:
@@ -2080,9 +2168,9 @@ class Handler(BaseHTTPRequestHandler):
         if editorial_delivery.serve(self, route, PUBLICATION_DELIVERY):
             return
         if route.path.startswith("/editorial") and editorial_http.handle(self, "GET", route,
-                navigation_configuration(self.request_configuration()) if route.path in ("/editorial", "/editorial/") else self.request_configuration(),
-                panel_session_authorized(self.headers, settings()), editorial_store_for_business,
-                business_id=self.request_business(), publisher=PUBLICATIONS, history=HISTORY, connections=multi_connections()):
+                self.legacy_editorial_config(route), panel_session_authorized(self.headers, settings()),
+                editorial_store_for_business, business_id=self.request_business(), publisher=PUBLICATIONS,
+                history=HISTORY, connections=multi_connections(), member=self.member_routes()):
             return
         if route.path == "/panel/account-context" and not route.query:
             cfg = self.request_configuration()
@@ -2354,7 +2442,8 @@ class Handler(BaseHTTPRequestHandler):
         route = urlsplit(self.path)
         if route.path.startswith("/editorial") and editorial_http.handle(self, "POST", route, self.request_configuration(),
                 panel_session_authorized(self.headers, settings()), editorial_store_for_business,
-                business_id=self.request_business(), publisher=PUBLICATIONS, history=HISTORY, connections=multi_connections()):
+                business_id=self.request_business(), publisher=PUBLICATIONS, history=HISTORY,
+                connections=multi_connections(), member=self.member_routes() if self.central_origin(settings(),write=True) else None):
             return
         if self.path in ("/panel/meta/check", "/panel/meta/subscribe"):
             try:
@@ -2467,40 +2556,47 @@ class Handler(BaseHTTPRequestHandler):
             if size <= 0 or size > 4096:
                 return self.respond(413, {"error": "size not allowed"})
             fields = _login_form_fields(self.rfile.read(size))
-            if (fields is None or fields[0] != "admin" or
-                    not hmac.compare_digest(fields[1].encode("utf-8"), password.encode("utf-8"))):
-                panel_login.failed_attempt(client_id)
-                return self.respond(401, render_login(cfg, invalid=True, return_to=fields[2] if fields else ''), "text/html")
+            is_owner = bool(fields and fields[0] == "admin" and
+                hmac.compare_digest(fields[1].encode("utf-8"),password.encode("utf-8")))
             try:
-                with database() as conn:
-                    token = panel_login.create_session(conn, password)
-            except (OSError, sqlite3.Error, ValueError):
-                return self.respond(503, {"error": "session unavailable"})
+                if is_owner:
+                    with database() as conn:
+                        token = panel_login.create_session(conn,password)
+                        previous = editorial_workspace.session_token(self.headers)
+                        if previous:
+                            editorial_identity.end_session(conn,previous)
+                    cookies = ((editorial_workspace.session_cookie(),) if previous else ()) + (
+                        panel_login.set_cookie_header(token,secure=_external_https(self.headers)),)
+                elif fields and fields[0] != "admin" and self.central_origin(cfg,write=True):
+                    token = self.collaboration_service().login(fields[0],fields[1],client_id)
+                    with database() as conn:
+                        old_cookie = self.headers.get("Cookie","")
+                        panel_login.revoke_session(conn,old_cookie,password)
+                        editorial_identity.end_session(conn,panel_login.cookie_token(old_cookie))
+                    cookies = ((panel_login.clear_cookie_header(secure=True),) if
+                               panel_login.cookie_token(old_cookie) else ()) + (editorial_workspace.session_cookie(token),)
+                else:
+                    raise PermissionError("invalid Central login")
+            except PermissionError:
+                panel_login.failed_attempt(client_id)
+                return self.respond(401,render_login(cfg,invalid=True,return_to=fields[2] if fields else ''),"text/html")
+            except (OSError,sqlite3.Error,ValueError):
+                return self.respond(503,{"error":"session unavailable"})
             panel_login.successful_attempt(client_id)
             self.send_response(303)
-            self.send_header("Location", fields[2] or "../panel")
-            self.send_header("Set-Cookie", panel_login.set_cookie_header(
-                token, secure=_external_https(self.headers)))
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("Content-Length", "0")
+            wanted = fields[2]
+            if not is_owner and not (wanted.startswith("/panel/workspace") or
+                    re.fullmatch(r'(?:/accounts/[a-z][a-z0-9_-]{1,39})?/editorial/?',urlsplit(wanted).path)):
+                wanted = "/panel/workspace"
+            self.send_header("Location",wanted or "../panel")
+            for cookie in cookies:
+                self.send_header("Set-Cookie",cookie)
+            self.send_header("Cache-Control","no-store")
+            self.send_header("Content-Length","0")
             self.end_headers()
             return
         if self.path == "/auth/logout":
-            cfg = settings()
-            try:
-                with database() as conn:
-                    panel_login.revoke_session(conn, self.headers.get("Cookie", ""),
-                                               cfg.get("panel_password"))
-            except (OSError, sqlite3.Error, ValueError):
-                pass  # Still clear the browser cookie.
-            self.send_response(303)
-            self.send_header("Location", "/panel" if self.account_prefix else "../panel")
-            self.send_header("Set-Cookie", panel_login.clear_cookie_header(
-                secure=_external_https(self.headers)))
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("Content-Length", "0")
-            self.end_headers()
-            return
+            return self.finish_panel_logout()
         if self.path == "/panel/automation/policy":
             cfg = self.request_configuration()
             if not panel_session_authorized(self.headers, cfg):

@@ -143,6 +143,8 @@ def _require_owner(conn, session_token):
 
 def create_user(conn, owner_session, login, password_hash):
     owner = _require_owner(conn, owner_session)
+    if login == 'admin':
+        raise ValueError("login reservado ao proprietário")
     user_id = _insert_person(conn, login, password_hash)
     audit(conn, owner.id, None, "user_created", user_id)
     return user_id
@@ -159,7 +161,7 @@ def replace_grants(conn, owner_session, user_id, space_id, actions):
     if space_id is not None and not conn.execute("SELECT 1 FROM editorial_space WHERE id=?", (space_id,)).fetchone():
         raise ValueError("unknown space")
     scope = space_id if space_id is not None else "global"
-    conn.execute("DELETE FROM editorial_grant WHERE user_id=?", (user_id,))
+    conn.execute("DELETE FROM editorial_grant WHERE user_id=? AND scope=?", (user_id, scope))
     conn.executemany("INSERT INTO editorial_grant VALUES (?,?,?,?)",
                      [(user_id, scope, space_id, a.value) for a in actions])
     audit(conn, owner.id, None, "grants_replaced", user_id,

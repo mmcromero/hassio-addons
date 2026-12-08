@@ -94,3 +94,9 @@
 #delete-dialog [hidden]{display:none}
 #delete-dialog .dialog-actions{gap:10px;flex-wrap:wrap}
 #delete-dialog .dialog-actions button{min-height:44px;white-space:normal}
+
+/* Collaborators use the same session and the revisioned publication flow. */
+[data-editorial-member] #new-post,
+[data-editorial-member] #resume-editor,
+[data-editorial-member] [data-owner-editorial],
+[data-editorial-member]:not([data-editorial-upload]) #upload-trigger { display:none !important; }

@@ -1,20 +1,19 @@
 """Controller for the browser-only editorial workspace.
 
-HTTP adapters must enforce same-origin and HTTPS on writes before invoking
-this module. Legacy credentials are only accepted during first-owner setup.
+HTTP adapters enforce same-origin and HTTPS before resolving browser identity.
 """
 from dataclasses import dataclass
 import hashlib
 import hmac
 from http.cookies import CookieError, SimpleCookie
 
+import account_registry
 import editorial_access as access
 import editorial_collaboration as plans
 import editorial_identity as ids
-import editorial_provision
 import panel_login
 
-COOKIE = "ig_editorial_workspace"
+COOKIE = "ig_editorial_user"
 
 
 def session_token(headers):
@@ -27,10 +26,10 @@ def session_token(headers):
 
 def session_cookie(token=None):
     if token is None:
-        return COOKIE + "=; Max-Age=0; Path=/panel; HttpOnly; Secure; SameSite=Strict"
+        return COOKIE + "=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Strict"
     if ids._digest(token) is None:
         raise ValueError("invalid workspace session")
-    return f"{COOKIE}={token}; Max-Age=43200; Path=/panel; HttpOnly; Secure; SameSite=Strict"
+    return f"{COOKIE}={token}; Max-Age=43200; Path=/; HttpOnly; Secure; SameSite=Strict"
 
 
 def csrf_token(session, action):
@@ -56,7 +55,9 @@ class Workspace:
         if not panel_login.allowed_attempt(bucket):
             raise PermissionError("workspace login unavailable")
         with ids.transaction(self.path) as conn:
-            record = ids.login_record(conn, username)
+            record = ids.login_record(conn, username) if conn.execute(
+                "SELECT 1 FROM editorial_person WHERE login=? AND owner=0 AND active=1", (username,)
+            ).fetchone() else None
         if not ids.verify_password(password, record):
             panel_login.failed_attempt(bucket)
             raise PermissionError("invalid workspace login")
@@ -65,28 +66,68 @@ class Workspace:
         panel_login.successful_attempt(bucket)
         return token
 
-    def logout(self, token, presented_csrf):
-        check_csrf(token, "logout", presented_csrf)
-        with ids.transaction(self.path, write=True) as conn:
-            ids.end_session(conn, token)
-
-    def can_setup_owner(self, headers, legacy_password):
+    def browser_token(self, headers, owner_password):
+        # A collaborator cookie never grants owner rights; validate the
+        # installation-owner session independently and retain its original expiry.
+        cookie = headers.get("Cookie", "")
+        owner_token = panel_login.cookie_token(cookie)
+        if owner_token:
+            with ids.transaction(self.path) as conn:
+                expiry = panel_login.session_expiry(conn, cookie, owner_password)
+                if expiry and (user := ids.session_user(conn, owner_token)) and user.owner:
+                    return owner_token
+            if expiry:
+                with ids.transaction(self.path, write=True) as conn:
+                    expiry = panel_login.session_expiry(conn, cookie, owner_password)
+                    if expiry:
+                        row = conn.execute("SELECT id FROM editorial_person WHERE owner=1 AND active=1").fetchone()
+                        # The owner verifier is the configured Central password.
+                        # This marker cannot authenticate at the collaborator login.
+                        owner = row[0] if row else ids.bootstrap_owner(conn, "admin", ids._DUMMY_HASH)
+                        if not conn.execute("SELECT 1 FROM editorial_space").fetchone():
+                            # Reuse verified existing accounts, each in its own space.
+                            # Never guess groupings or modify previously linked spaces.
+                            for account in account_registry.administrative_accounts(conn):
+                                if not account["instagram_account_id"]:
+                                    continue
+                                business = account["business_id"]
+                                conn.execute("INSERT INTO editorial_space VALUES(?,?)",
+                                             (business,account["display_name"]))
+                                conn.execute("INSERT INTO editorial_space_account VALUES(?,?)",(business,business))
+                                ids.audit(conn,owner,None,"space_seeded_from_existing_account",business)
+                        conn.execute("INSERT OR IGNORE INTO editorial_session VALUES(?,?,?)",
+                                     (ids._digest(owner_token), owner, expiry))
+                        return owner_token
+        token = session_token(headers)
         with ids.transaction(self.path) as conn:
-            if conn.execute("SELECT 1 FROM editorial_person WHERE owner=1").fetchone():
-                return False
-            return panel_login.valid_session(conn,headers.get("Cookie",""),legacy_password)
+            user = ids.session_user(conn, token)
+            return token if user and not user.owner else None
+
+    def collaborator(self, headers):
+        token = session_token(headers)
+        if not token:
+            return None
+        with ids.transaction(self.path) as conn:
+            user = ids.session_user(conn, token)
+            return token if user and not user.owner else None
+
+    def permits_business(self, token, business, action):
+        with ids.transaction(self.path) as conn:
+            row = conn.execute("SELECT space_id FROM editorial_space_account WHERE business_id=?", (business,)).fetchone()
+            return bool(row and ids.authorized_actor(conn, action, row[0], session=token))
+
+    def businesses(self, token, space=None):
+        with ids.transaction(self.path) as conn:
+            records = conn.execute("""SELECT a.business_id,a.display_name,b.space_id
+                FROM instagram_accounts a JOIN editorial_space_account b ON b.business_id=a.business_id
+                WHERE a.enabled=1 AND (a.business_id=? OR a.operational=1) ORDER BY a.display_name COLLATE NOCASE""",
+                (account_registry.PRIMARY_BUSINESS,)).fetchall()
+            return [(business,name) for business,name,bound in records if (space is None or bound == space)
+                    and ids.authorized_actor(conn, access.Action.VIEW, bound, session=token)]
 
     def can_create(self, token, space):
         with ids.transaction(self.path) as conn:
             return ids.authorized_actor(conn,access.Action.CREATE,space,session=token) is not None
-
-    def setup_owner(self, headers, legacy_password, username, password, presented_csrf):
-        legacy_cookie = headers.get("Cookie", "")
-        if not panel_login.admin_csrf_valid(legacy_cookie, legacy_password,
-                                           "workspace:owner_setup", presented_csrf):
-            raise PermissionError("existing owner action required")
-        return editorial_provision.provision_owner(self.path, legacy_cookie, legacy_password,
-                                                    username, password)
 
     def context(self, token):
         with ids.transaction(self.path) as conn:

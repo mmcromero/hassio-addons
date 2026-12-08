@@ -19,7 +19,7 @@ _ATTEMPTS = {}
 _ATTEMPTS_LOCK = threading.Lock()
 _MAX_FAILURES = 8
 _FAILURE_WINDOW = 120
-_ADMIN_ACTIONS = frozenset(("check", "subscribe", "routing", "inbox_refresh", "automation", "workspace:owner_setup")) | frozenset(
+_ADMIN_ACTIONS = frozenset(("check", "subscribe", "routing", "inbox_refresh", "automation")) | frozenset(
     "editorial:umdoislab:" + action for action in ("upload", "draft", "approve", "schedule", "cancel"))
 
 
@@ -71,17 +71,21 @@ def cookie_token(cookie_header):
     return token if isinstance(token, str) and TOKEN_PATTERN.fullmatch(token) else None
 
 
-def valid_session(conn, cookie_header, password, now=None):
+def session_expiry(conn, cookie_header, password, now=None):
     if not _valid_password(password):
-        return False
+        return None
     token = cookie_token(cookie_header)
     if token is None:
-        return False
+        return None
     now = int(time.time()) if now is None else int(now)
     prepare(conn)
-    found = conn.execute("""SELECT 1 FROM panel_sessions
+    found = conn.execute("""SELECT expires_at FROM panel_sessions
       WHERE session_digest=? AND expires_at>?""", (_digest(token, password), now)).fetchone()
-    return found is not None
+    return found[0] if found else None
+
+
+def valid_session(conn, cookie_header, password, now=None):
+    return session_expiry(conn, cookie_header, password, now) is not None
 
 
 def revoke_session(conn, cookie_header, password):

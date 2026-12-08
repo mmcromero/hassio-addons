@@ -26,16 +26,16 @@ class WorkspaceTests(unittest.TestCase):
                              [("one","UmDoisLab"),("two","Tudo é 3D")])
 
     def setup_login(self):
-        csrf = panel_login.admin_csrf_token(self.old_cookie["Cookie"],self.old,"workspace:owner_setup")
-        self.service.setup_owner(self.old_cookie,self.old,"marco",self.pin,csrf)
-        return self.service.login("marco",self.pin,"owner-test")
+        return self.service.browser_token(self.old_cookie,self.old)
 
-    def test_first_setup_requires_legacy_csrf_not_just_cookie(self):
-        with self.assertRaises(PermissionError):
-            self.service.setup_owner(self.old_cookie,self.old,"marco",self.pin,"0"*64)
+    def test_owner_session_requires_current_password_and_preserves_identity(self):
+        self.assertIsNone(self.service.browser_token(self.old_cookie,self.old+"rotated"))
         owner = self.setup_login()
         self.assertTrue(self.service.context(owner)["owner"])
         self.assertEqual({s["id"] for s in self.service.context(owner)["spaces"]},{"one","two"})
+        self.assertEqual(self.setup_login(),owner)
+        with ids.transaction(self.path) as conn:
+            self.assertEqual(conn.execute("SELECT count(*) FROM editorial_person WHERE owner=1").fetchone()[0],1)
 
     def test_partner_sees_only_granted_workspace_and_csrf_matches_action(self):
         owner = self.setup_login()
@@ -51,13 +51,10 @@ class WorkspaceTests(unittest.TestCase):
         self.service.add_plan(token,"two","roadmap","Plan",{},ui.csrf_token(token,"add:two:roadmap"))
         self.assertEqual(self.service.list_plan(token,"two","roadmap")[0]["title"],"Plan")
 
-    def test_individual_cookie_and_logout_leave_legacy_session_separate(self):
+    def test_owner_identity_cannot_be_promoted_by_using_the_collaborator_cookie(self):
         token = self.setup_login()
-        self.assertIn("; HttpOnly; Secure; SameSite=Strict", ui.session_cookie(token))
-        self.assertIsNone(ui.session_token(self.old_cookie))
-        self.assertEqual(ui.session_token({"Cookie":ui.COOKIE+"="+token}),token)
-        self.service.logout(token,ui.csrf_token(token,"logout"))
-        with self.assertRaises(PermissionError):
-            self.service.context(token)
-        with ids.transaction(self.path) as conn:
-            self.assertTrue(panel_login.valid_session(conn,self.old_cookie["Cookie"],self.old))
+        fake = {"Cookie":ui.COOKIE+"="+token}
+        self.assertIsNone(self.service.browser_token(fake,self.old))
+        self.assertIsNone(self.service.collaborator(fake))
+        self.assertIsNone(self.service.browser_token(self.old_cookie,self.old+"rotated"))
+        self.assertIn("Path=/; HttpOnly; Secure; SameSite=Strict", ui.session_cookie(token))

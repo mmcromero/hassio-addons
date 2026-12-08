@@ -11,6 +11,8 @@ import warnings
 from zoneinfo import ZoneInfo
 
 from PIL import Image, UnidentifiedImageError
+from editorial_access import Action
+from editorial_workspace import csrf_token, check_csrf
 import editorial_core
 import editorial_import
 import editorial_connections
@@ -125,13 +127,14 @@ def _schedule_time(value):
     return first
 
 
-def handle(handler, method, route, cfg, authorized, store_factory, *, business_id="umdoislab", publisher=None, history=None, connections=None):
+def handle(handler, method, route, cfg, authorized, store_factory, *, business_id="umdoislab", publisher=None, history=None, connections=None, member=None):
     if route.path != "/editorial" and not route.path.startswith("/editorial/"):
         return False
     def reply(status, body, mime="application/json"):
         handler.respond(status, body, mime, csp=CSP)
         return True
-    if not authorized:
+    token = member.collaborator(handler.headers) if member and not authorized else None
+    if not authorized and not (token and member.permits_business(token,business_id,Action.VIEW)):
         return reply(403, {"error": "Entre na Central Instagram para acessar o Editorial."})
     if route.query:
         return reply(404, {"error": "Rota indisponível"})
@@ -162,10 +165,18 @@ def handle(handler, method, route, cfg, authorized, store_factory, *, business_i
                            .replace('<strong>UMDOISLAB</strong>', '<strong>' + display + '</strong>')
                            .replace('<div class="crumb">Umdoislab ', '<div class="crumb">' + display + ' ').encode())
                     raw = raw.decode().replace('<!--CENTRAL_SIDEBAR-->', interface_ui.sidebar(cfg, editorial=True))
+                    if token:
+                        raw = raw.replace('<!--COLLABORATION_BANNER-->',
+                            '<p class="ui-context-actions"><a class="btn primary" href="/panel/workspace">Criar, revisar e publicar no planejamento</a></p>')
+                        raw = raw.replace('<body ', '<body data-editorial-member="true" ' +
+                            ('data-editorial-upload="true" ' if cfg.get("editorial_upload") else ""),1)
                     raw = raw.replace('<!--CENTRAL_HEADER-->', interface_ui.header(cfg, 'Visão geral', editorial=True))
                     raw = raw.replace('<!--INITIAL_SKELETON-->', interface_ui.INITIAL_SKELETON).encode()
                 return reply(200, raw, mime)
             if route.path == "/editorial/api/csrf":
+                if token:
+                    return reply(200, {"upload":csrf_token(token,csrf_action("upload",business_id))}
+                        if member.permits_business(token,business_id,Action.CREATE) else {})
                 return reply(200, {a: panel_login.admin_csrf_token(handler.headers.get("Cookie", ""),
                     cfg.get("panel_password"), csrf_action(a, business_id)) for a in ACTIONS})
             if route.path == "/editorial/api/state":
@@ -173,7 +184,7 @@ def handle(handler, method, route, cfg, authorized, store_factory, *, business_i
                 return reply(200, {**store.snapshot(), "businessId": business_id,
                     'accountUsername': cfg.get('instagram_expected_username'),
                     'instagramAccountId': cfg.get('instagram_account_id'),
-                    "publishingEnabled": publication['ready'], 'publication': publication,
+                    "publishingEnabled": publication['ready'] if not token else False, 'publication': publication,
                     'history':history.public_state(business_id) if history else {'status':'idle'}})
             if re.fullmatch("/editorial/media/" + _ID, route.path):
                 raw, mime = store.read_media(route.path.rsplit("/", 1)[1])
@@ -205,7 +216,16 @@ def handle(handler, method, route, cfg, authorized, store_factory, *, business_i
                 action = requested_action
             else:
                 return reply(422, {'error': 'Ação indisponível nesta rota.'})
-        if not panel_login.admin_csrf_valid(handler.headers.get("Cookie", ""), cfg.get("panel_password"),
+        if token:
+            # Collaborative approval, schedules and publishing must use the
+            # versioned workspace flow, never the old owner-only queue.
+            if action != "upload" or not member.permits_business(token,business_id,Action.CREATE):
+                return reply(403, {"error":"Abra Planejamento e colaboração para preparar, revisar ou publicar peças."})
+            try:
+                check_csrf(token,csrf_action(action,business_id),handler.headers.get("X-CSRF-Token"))
+            except PermissionError:
+                return reply(403, {"error":"Sessão ou proteção CSRF inválida"})
+        elif not panel_login.admin_csrf_valid(handler.headers.get("Cookie", ""), cfg.get("panel_password"),
                                            csrf_action(action, business_id), handler.headers.get("X-CSRF-Token")):
             return reply(403, {"error": "Sessão ou proteção CSRF inválida"})
         if action == "upload":

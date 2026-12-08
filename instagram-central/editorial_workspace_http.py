@@ -9,7 +9,6 @@ import editorial_workspace_piece_ui as piece_ui
 from editorial_core import EditorialError
 import editorial_workspace_publication as publication
 import origin_configuration
-import panel_login
 
 PATH = "/panel/workspace"
 _LABELS = {"roadmap":"Roadmap", "campaign":"Campanhas", "decision":"Decisões", "identity":"Identidade"}
@@ -78,25 +77,6 @@ def _redirect(handler, target, cookie=None):
     handler.end_headers()
 
 
-def _login_fields():
-    return ('<label>Usuário <input name="username" autocomplete="username" required maxlength="64"></label>'
-            '<label>Senha <input type="password" name="password" autocomplete="current-password" '
-            'required maxlength="512"></label><button type="submit">Entrar</button>')
-
-
-def _login_page(handler, service, cfg, status=200, notice=""):
-    body = (f"<p>{_escape(notice)}</p>" if notice else "") + _form("login", _login_fields())
-    if service.can_setup_owner(handler.headers, cfg.get("panel_password")):
-        token = panel_login.admin_csrf_token(handler.headers.get("Cookie",""), cfg.get("panel_password"),
-                                             "workspace:owner_setup")
-        body += ("<h2>Primeiro acesso do proprietário</h2><p>Crie o login individual do painel editorial.</p>"
-                 + _form("setup", _field("csrf",token)
-                         + '<label>Usuário <input name="username" autocomplete="username" required maxlength="64"></label>'
-                         + '<label>Senha nova <input type="password" name="password" autocomplete="new-password" '
-                         + 'minlength="12" maxlength="512" required></label><button>Criar login</button>'))
-    return handler.respond(status, _page("Planejamento editorial",body), "text/html")
-
-
 _PERM_LABEL = {"view":"Ver", "create":"Criar", "edit":"Editar", "delete":"Excluir",
                "approve":"Aprovar", "publish":"Publicar"}
 
@@ -104,7 +84,7 @@ _PERM_LABEL = {"view":"Ver", "create":"Criar", "edit":"Editar", "delete":"Exclui
 def _scope(spaces, current=None):
     return '<label>Escopo <select name="scope">' + "".join(
         f'<option value="{_escape(value)}"' + (" selected" if current==value else "") +
-        f'>{_escape(label)}</option>' for value,label in [("", "Todos os espaços"), *spaces]
+        f'>{_escape(label)}</option>' for value,label in [*spaces, ("", "Todos os espaços (inclusive futuros)")]
     ) + "</select></label>"
 
 
@@ -144,7 +124,8 @@ def _admin_page(handler, service, token):
                                  f'<option value="{_escape(space)}">{_escape(name)}</option>'
                                  for space,name in ctx["spaces"]) +
                              '</select></label><button type="submit">Vincular conta</button>')
-    body += "<h2>Usuários</h2>" + _form("admin_user",_field("csrf",workspace.csrf_token(token,"admin:user"))
+    body += ("<h2>Usuários</h2><p>Conceda permissões por espaço. Se escolher todos os espaços, " 
+             "essas permissões se somam às específicas e valem também para espaços futuros.</p>") + _form("admin_user",_field("csrf",workspace.csrf_token(token,"admin:user"))
               + '<label>Usuário <input name="username" required maxlength="64"></label>'
               + '<label>Senha inicial <input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="512" required></label>'
               + _scope(ctx["spaces"])+_grants()+'<button type="submit">Criar usuário</button>')
@@ -154,9 +135,11 @@ def _admin_page(handler, service, token):
         if not row["active"]:
             body += "<p>Acesso revogado</p>"
             continue
-        body += _form("admin_permissions",_field("csrf",workspace.csrf_token(token,"admin:grants:"+uid))
-                     +_field("user",uid)+_scope(ctx["spaces"],row["scope"] or "")+_grants(row["actions"])
-                     +'<button type="submit">Salvar permissões</button>')
+        for scope,label in [("", "Todos os espaços (inclusive futuros)"), *ctx["spaces"]]:
+            body += "<details><summary>" + _escape(label) + "</summary>" + _form(
+                "admin_permissions",_field("csrf",workspace.csrf_token(token,"admin:grants:"+uid))
+                +_field("user",uid)+_field("scope",scope)+_grants(row["grants"].get(scope,[]))
+                +'<button type="submit">Salvar permissões deste escopo</button>') + "</details>"
         body += _form("admin_revoke",_field("csrf",workspace.csrf_token(token,"admin:revoke:"+uid))
                      +_field("user",uid)+'<button type="submit">Revogar acesso</button>')
     body += "<h2>Agentes editoriais</h2><p>Use uma credencial aleatória criada no cofre (prefixo cew1.); o valor não é exibido nem guardado no painel.</p>"
@@ -213,7 +196,7 @@ def _show(handler, service, cfg, route, token, resolver):
     try:
         ctx = service.context(token)
     except PermissionError:
-        return _login_page(handler, service, cfg)
+        return handler.login_redirect(handler.path)
     args = parse_qs(route.query, max_num_fields=5, keep_blank_values=True)
     if any(len(v)!=1 for v in args.values()):
         raise ValueError("multiple query values")
@@ -226,7 +209,8 @@ def _show(handler, service, cfg, route, token, resolver):
             raise ValueError("invalid pieces selection")
         body=piece_ui.render(service,resolver,token,fields["space"],fields.get("business",""),
                             fields.get("piece",""),fields.get("road",""))
-        return handler.respond(200,_page("Peças editoriais",body),"text/html",
+        body = f'<p><a href="{_escape(_url(space=fields["space"]))}">Voltar ao planejamento</a></p>' + body
+        return handler.respond(200,_page("Peças e publicação",body),"text/html",
                                csp="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; media-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'")
     if route.query == "view=admin":
         return _admin_page(handler,service,token)
@@ -240,12 +224,20 @@ def _show(handler, service, cfg, route, token, resolver):
         raise ValueError("invalid plan type")
     if selected and selected not in {s["id"] for s in spaces}:
         raise PermissionError("space unavailable")
-    body = _form("logout", _field("csrf",workspace.csrf_token(token,"logout"))
+    body = '<nav aria-label="Central Editorial"><a href="/panel/workspace">Planejamento e colaboração</a>'
+    if ctx["owner"]:
+        body += '<a href="/editorial/">Editorial</a><a href="/panel">Caixa de entrada</a>'
+    for business,label in service.businesses(token, selected) if selected else []:
+        prefix = "" if business == "umdoislab" else "/accounts/" + business
+        body += f'<a href="{_escape(prefix)}/editorial/">Calendário e biblioteca · {_escape(label)}</a>'
+    body += '</nav>' + _form("logout", _field("csrf",workspace.csrf_token(token,"logout"))
                  + '<button type="submit">Sair</button>')
     if ctx["owner"]:
         body += f"<p><a href='{PATH}?view=admin'>Gerenciar espaços e acessos</a></p>"
     if not selected:
-        return handler.respond(200,_page("Planejamento editorial",body+"<p>Nenhum espaço disponível.</p>"),"text/html")
+        notice = ("Nenhum espaço disponível. Para começar, associe uma conta em Gerenciar espaços e acessos."
+                  if ctx["owner"] else "Nenhum espaço disponível. Peça ao proprietário acesso a uma marca.")
+        return handler.respond(200,_page("Planejamento editorial",body+f"<p>{notice}</p>"),"text/html")
     body += "<nav aria-label='Espaços'>" + " ".join(
         f"<a href='{_escape(_url(space=s['id'],kind=kind))}'>{_escape(s['name'])}</a>"
         for s in spaces
@@ -253,7 +245,7 @@ def _show(handler, service, cfg, route, token, resolver):
         f"<a href='{_escape(_url(space=selected,kind=k))}'>{_LABELS[k]}</a>" for k in _LABELS
     ) + "</nav>"
     if resolver:
-        body += f"<p><a href='{_escape(_url(view='pieces',space=selected))}'>Peças e revisão</a></p>"
+        body += f"<p><a href='{_escape(_url(view='pieces',space=selected))}'>Peças e publicação</a></p>"
     record_id = query.get("record",[""])[0]
     if record_id:
         body += "<h2>Histórico do item</h2><ol>"
@@ -323,23 +315,9 @@ def _write(handler, service, cfg, token, resolver, publisher):
         return _redirect(handler,piece_ui.write(service,resolver,token,data))
     data.pop("action",None)
     details = _collect_details(data.get("kind",""),data) if action in ("add","edit") else {}
-    if action in ("login","setup"):
-        expected = {"username","password"} | ({"csrf"} if action == "setup" else set())
-        if set(data) != expected:
-            raise ValueError("invalid login fields")
-        if action == "setup":
-            service.setup_owner(handler.headers,cfg.get("panel_password"),
-                                data["username"],data["password"],data["csrf"])
-            return _redirect(handler,PATH)
-        try:
-            key = handler.headers.get("X-Real-IP") or handler.client_address[0]
-            token = service.login(data["username"],data["password"],key)
-        except PermissionError:
-            return _login_page(handler,service,cfg,401,"Não foi possível entrar. Revise os dados ou tente mais tarde.")
-        return _redirect(handler,PATH,workspace.session_cookie(token))
     if action == "logout" and set(data) == {"csrf"}:
-        service.logout(token,data["csrf"])
-        return _redirect(handler,PATH,workspace.session_cookie())
+        workspace.check_csrf(token,"logout",data["csrf"])
+        return handler.finish_panel_logout()
     if action == "add" and set(data) == {"space","kind","title","description","csrf"}:
         if len(data["description"]) > 4000:
             raise ValueError("invalid description")
@@ -404,9 +382,9 @@ def handle(handler, method, service, cfg, resolver=None, publisher=None):
         elif method == "POST" and handler.headers.get_all("Origin",[]) != [origin]:
             raise PermissionError("invalid workspace origin")
         elif method == "GET":
-            _show(handler,service,cfg,route,workspace.session_token(handler.headers),resolver)
+            _show(handler,service,cfg,route,service.browser_token(handler.headers,cfg.get("panel_password")),resolver)
         elif method == "POST" and not route.query:
-            _write(handler,service,cfg,workspace.session_token(handler.headers),resolver,publisher)
+            _write(handler,service,cfg,service.browser_token(handler.headers,cfg.get("panel_password")),resolver,publisher)
         else:
             raise ValueError("unsupported workspace request")
     except PermissionError:
