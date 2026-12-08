@@ -98,6 +98,14 @@ def lease_matches(local, remote, now):
     return False
 
 
+def _ensure_state_directory(parent):
+    os.makedirs(parent, mode=0o700, exist_ok=True)
+    info = os.stat(parent, follow_symlinks=False)
+    if (not stat.S_ISDIR(info.st_mode) or info.st_uid != 0
+            or stat.S_IMODE(info.st_mode) != 0o700):
+        raise AdminAccessError("admin_lease_directory_untrusted")
+
+
 def read_state(path):
     flags = os.O_RDONLY
     if hasattr(os, "O_NOFOLLOW"):
@@ -131,12 +139,11 @@ def read_state(path):
 def write_state(path, value):
     path = os.fspath(path)
     parent = os.path.dirname(path)
-    os.makedirs(parent, mode=0o700, exist_ok=True)
+    _ensure_state_directory(parent)
     fd, temporary = tempfile.mkstemp(prefix=".admin-lease-", dir=parent)
     try:
         os.fchmod(fd, 0o600)
-        if os.geteuid() == 0:
-            os.fchown(fd, 0, 0)
+        os.fchown(fd, 0, 0)
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             fd = -1
             json.dump(value, handle, sort_keys=True)
@@ -181,10 +188,10 @@ def supervisor_post(endpoint, payload, token, opener=None):
     try:
         response = call(request, timeout=10)
         status = getattr(response, "status", 200)
-        body = response.read()
+        response.read()
         if status < 200 or status >= 300:
             raise AdminAccessError("supervisor_self_api_failed")
-        return body
+        return True
     except AdminAccessError:
         raise
     except Exception as exc:

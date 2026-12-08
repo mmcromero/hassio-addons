@@ -18,12 +18,12 @@ from ssh_start import (
 
 EXPECTED_COMMAND_ALLOWLIST = "hostname|id|uname -m|publisher-inspect|publisher-upgrade"
 assert COMMAND_ALLOWLIST == EXPECTED_COMMAND_ALLOWLIST, "Unexpected restricted allowlist"
-_pattern = re.compile("^(?:" + COMMAND_ALLOWLIST + ")$")
-assert _pattern.fullmatch("publisher-inspect")
-assert _pattern.fullmatch("publisher-upgrade")
+pattern = re.compile("^(?:" + COMMAND_ALLOWLIST + ")$")
+assert pattern.fullmatch("publisher-inspect")
+assert pattern.fullmatch("publisher-upgrade")
 for forbidden in ("publisher-upgrade; id", "publisher-upgrade --help",
                   "publisher-inspect; id", "publisher-inspect --help"):
-    assert not _pattern.fullmatch(forbidden), "Restricted command accepted: " + forbidden
+    assert not pattern.fullmatch(forbidden), "Restricted command accepted: " + forbidden
 assert enable_command(15) == "ssh-mcp-admin-enable-15"
 assert enable_command("30") == "ssh-mcp-admin-enable-30"
 try:
@@ -39,10 +39,8 @@ remote = {
     "started_at": now + 1, "expires_at": now + 1801, "duration_minutes": 30,
 }
 assert lease_matches(pending, remote, now + 2), "Pending lease recovery failed"
-active = dict(remote)
-active["state"] = "active"
-assert lease_matches(active, remote, now + 2), "Active lease resume failed"
-assert not lease_matches(active, remote, remote["expires_at"]), "Expired lease accepted"
+assert lease_matches(dict(remote), remote, now + 2), "Active lease resume failed"
+assert not lease_matches(dict(remote), remote, remote["expires_at"]), "Expired lease accepted"
 assert parse_remote_status(json.dumps(remote))["lease_id"] == "a" * 32
 assert parse_remote_status('{"schema":1,"state":"inactive"}')["state"] == "inactive"
 try:
@@ -83,13 +81,14 @@ with tempfile.TemporaryDirectory() as temp:
             command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL, text=True, env=env,
         )
-        seq = 0
+        seq = [0]
 
         def request(method, params, notification=False):
-            nonlocal_seq[0] += 1
+            if not notification:
+                seq[0] += 1
             message = {"jsonrpc": "2.0", "method": method, "params": params}
             if not notification:
-                message["id"] = nonlocal_seq[0]
+                message["id"] = seq[0]
             proc.stdin.write(json.dumps(message) + "\n")
             proc.stdin.flush()
             if notification:
@@ -101,11 +100,10 @@ with tempfile.TemporaryDirectory() as temp:
                 response = json.loads(line)
                 if "method" in response and "id" not in response:
                     continue
-                if response.get("id") != nonlocal_seq[0] or "error" in response:
+                if response.get("id") != seq[0] or "error" in response:
                     raise RuntimeError("Unexpected qualification response: " + method + ": " + repr(response))
                 return response["result"]
 
-        nonlocal_seq = [0]
         try:
             init = request("initialize", {
                 "protocolVersion":"2025-06-18", "capabilities":{},
