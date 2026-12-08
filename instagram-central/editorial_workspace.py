@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import hashlib
 import hmac
 from http.cookies import CookieError, SimpleCookie
+import json
 
 import account_registry
 import editorial_access as access
@@ -181,6 +182,30 @@ class Workspace:
     def plan_relations(self, token, space, record):
         with ids.transaction(self.path) as conn:
             return plans.list_record_links(conn,space,record,session=token)
+
+    def timeline(self, token, space):
+        """Read-only timeline data for a space: campaigns, roadmap items, pieces
+        and which campaigns each roadmap item belongs to.
+
+        VIEW permission is enforced once by list_records; pieces are read in the
+        same transaction under the same grant. No mutation happens here.
+        """
+        with ids.transaction(self.path) as conn:
+            campaigns = plans.list_records(conn, space, "campaign", session=token)
+            roadmaps = plans.list_records(conn, space, "roadmap", session=token)
+            pieces = []
+            for row in conn.execute("""SELECT p.id,p.roadmap_id,p.revision,p.state,r.content_json
+                FROM collaboration_piece p JOIN collaboration_piece_revision r
+                ON r.space_id=p.space_id AND r.piece_id=p.id AND r.revision=p.revision
+                WHERE p.space_id=? ORDER BY p.rowid DESC LIMIT 100""", (space,)).fetchall():
+                pieces.append({"id": row[0], "roadmap": row[1], "revision": row[2],
+                               "state": row[3], "content": json.loads(row[4])})
+            campaign_of = {}
+            for campaign in campaigns:
+                for target in plans.list_record_links(conn, space, campaign["id"], session=token):
+                    campaign_of.setdefault(target["id"], []).append(campaign["title"])
+            return {"campaigns": campaigns, "roadmaps": roadmaps, "pieces": pieces,
+                    "campaign_of": campaign_of}
 
     def link_plan(self, token, space, source, target, presented_csrf):
         check_csrf(token,"link:"+space+":"+source,presented_csrf)

@@ -151,7 +151,7 @@ def sidebar(cfg=None, *, active='accounts', editorial=False):
     def group(label, links):
         return '<section class="ui-nav-group"><h2>' + label + '</h2><nav class="nav" aria-label="' + label + '">' + links + '</nav></section>'
 
-    planning = item('Planejamento e colaboração', '▤', '/panel/workspace')
+    planning = item('Planejamento e colaboração', '▤', '/panel/workspace', selected=active == 'workspace')
     if member:
         contents = ''.join(item(label, icon, prefix + '/editorial/#' + view, view,
                             editorial and view == 'overview') for view,label,icon in (

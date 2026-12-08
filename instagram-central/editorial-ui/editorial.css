@@ -100,3 +100,37 @@
 [data-editorial-member] #resume-editor,
 [data-editorial-member] [data-owner-editorial],
 [data-editorial-member]:not([data-editorial-upload]) #upload-trigger { display:none !important; }
+
+/* Workspace (planejamento): linha do tempo vertical e formulários server-rendered. */
+.workspace-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}
+.workspace-tabs .btn{white-space:nowrap}
+.timeline{display:grid;gap:26px}
+.timeline-date{font-size:15px;margin:0 0 12px;color:var(--text)}
+.timeline-date small{display:block;color:var(--muted);font-weight:400;font-size:12px;margin-top:3px}
+.timeline-items{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid var(--edge);display:grid;gap:14px}
+.timeline-item{position:relative;min-width:0}
+.timeline-dot{position:absolute;left:-21px;top:22px;width:12px;height:12px;border-radius:50%;background:var(--surface);border:2px solid var(--orange)}
+.timeline-card{padding:16px}
+.timeline-card h3,.record-card h3{margin:0 0 6px;font-size:16px;line-height:1.35}
+.timeline-card p,.record-card p{margin:0 0 8px;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}
+.timeline-meta{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.timeline-time{font-weight:800;font-variant-numeric:tabular-nums;color:var(--orange)}
+.timeline-card dl,.record-card dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:0 0 10px;font-size:13px}
+.timeline-card dt,.record-card dt{color:var(--muted)}
+.timeline-card dd,.record-card dd{margin:0;overflow-wrap:anywhere}
+.timeline-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.timeline-nodate{border:1px dashed #425566;border-radius:14px;padding:18px;background:#1c2b39}
+.timeline-nodate h3{margin:0 0 4px;font-size:15px}
+.timeline-nodate>p{margin:0 0 14px;color:var(--muted);font-size:13px;line-height:1.5}
+.timeline-nodate .timeline-items{border-left-color:#425566}
+.workspace-form label{display:grid;gap:6px;font-weight:650;margin-bottom:14px}
+.workspace-form label.check,.workspace-form label.media-choice{display:flex;align-items:center;gap:9px;font-weight:400;margin-bottom:8px}
+.workspace-form input,.workspace-form select,.workspace-form textarea{width:100%;background:#101c29;color:var(--text);border:1px solid #456075;border-radius:9px;padding:12px;min-width:0;font:inherit}
+.workspace-form textarea{resize:vertical;line-height:1.55;min-height:5rem}
+.workspace-form input[type=checkbox]{width:auto;accent-color:var(--orange)}
+.workspace-form fieldset{border:1px solid var(--edge);border-radius:11px;padding:14px;margin:0 0 14px;min-width:0}
+.workspace-form legend{font-weight:700;padding:0 8px}
+.workspace-form details{border:1px solid var(--edge);border-radius:11px;padding:12px;margin-top:10px}
+.workspace-form summary{cursor:pointer;font-weight:650}
+.workspace-form .form-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+@media(max-width:760px){.timeline-items{padding-left:12px}.timeline-dot{left:-19px}}

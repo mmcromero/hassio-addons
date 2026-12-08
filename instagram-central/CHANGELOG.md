@@ -1,3 +1,11 @@
+# 0.1.69 — linha do tempo vertical no planejamento
+
+- A aba Roadmap da página de planejamento (/panel/workspace) vira uma linha do tempo vertical: agrupa por dia (data e horário em pt-BR), mostra formato, estado e campanha de cada item, e cada peça pode ser aberta para revisão/aprovação/publicação.
+- A página usa o mesmo sistema visual do painel (sidebar, header, tokens de cor e classes do editorial.css); a navegação "Planejamento e colaboração" fica marcada como ativa.
+- Itens de roadmap sem data válida (e peças sem horário) vão para um balde "Sem data"; itens de roadmap que já têm peça não se duplicam.
+- Campanhas, Decisões e Identidade continuam como listas, reestilizadas com as classes do painel; histórico e admin também reestilizados.
+- Backend, rotas, formulários, autenticação, CSRF e nomes de campos não mudam; nenhum query param novo.
+
 # 0.1.66 — agendamento editorial, aprovação única e recuperação de 168 horas
 
 - Aceita agendamento prévio pelo contrato de importação, com RFC 3339 e offset explícito; mantém envios sem horário compatíveis.

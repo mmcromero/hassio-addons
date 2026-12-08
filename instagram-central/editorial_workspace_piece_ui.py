@@ -27,7 +27,9 @@ def hidden(name,value):
 
 
 def _button_form(label, fields):
-    return f'<form method="post" action="{PATH}">' + "".join(hidden(k,v) for k,v in fields.items()) + f'<button>{label}</button></form>'
+    return (f'<form method="post" action="{PATH}" class="workspace-form">'
+            + "".join(hidden(k,v) for k,v in fields.items())
+            + f'<div class="form-actions"><button class="btn primary" type="submit">{label}</button></div></form>')
 
 
 def _preview(space,business,asset,mime):
@@ -42,7 +44,7 @@ def _editor(token,space,business,road,piece,catalog):
     mode = "revise" if piece else "create"
     target = piece["id"] if piece else road["id"]
     csrf = workspace.csrf_token(token,"piece:"+mode+":"+space+":"+target)
-    form = f'<form method="post" action="{PATH}">'+hidden("action","piece_"+mode)+hidden("space",space)+hidden("business",business)+hidden("target",target)+hidden("csrf",csrf)
+    form = f'<form method="post" action="{PATH}" class="workspace-form">'+hidden("action","piece_"+mode)+hidden("space",space)+hidden("business",business)+hidden("target",target)+hidden("csrf",csrf)
     if piece:
         form += hidden("revision",piece["revision"])
     form += '<label>Formato <select name="format">' + "".join(
@@ -56,9 +58,9 @@ def _editor(token,space,business,road,piece,catalog):
     ordered = [k for k in chosen if k in items] + [k for k in items if k not in chosen]
     for i,asset in enumerate(ordered,1):
         checked = " checked" if asset in chosen else ""
-        form += f'<label>{_preview(space,business,asset,items[asset]["type"])}<input name="media" type="checkbox" value="{e(asset)}"{checked}> Selecionar mídia {i}</label>'
+        form += f'<label class="media-choice">{_preview(space,business,asset,items[asset]["type"])}<input name="media" type="checkbox" value="{e(asset)}"{checked}> Selecionar mídia {i}</label>'
     form += "</fieldset>"
-    return form + "<button>Salvar peça</button></form>"
+    return form + '<div class="form-actions"><button class="btn primary" type="submit">Salvar peça</button></div></form>'
 
 
 def render(service,resolver,token,space,business,piece_id="",road_id=""):
@@ -76,7 +78,7 @@ def render(service,resolver,token,space,business,piece_id="",road_id=""):
         snapshots = [plans.get_piece(conn,space,row[0],session=token) for row in items]
         # Direct navigation is independently scope-checked, even outside the list page.
         chosen = plans.get_piece(conn,space,piece_id,session=token) if piece_id else None
-    body = f"<a href='{e(url(space=space,kind='roadmap'))}'>Voltar ao planejamento</a><h2>Peças e revisão</h2>"
+    body = "<h2>Peças e revisão</h2>"
     if not accounts:
         return body+"<p>Vincule uma conta a este espaço para usar a biblioteca.</p>"
     choices = dict(accounts)
@@ -88,22 +90,28 @@ def render(service,resolver,token,space,business,piece_id="",road_id=""):
     business = business or accounts[0][0]
     if business not in choices:
         raise LookupError("account unavailable in this space")
-    body += "<nav aria-label='Contas da marca'>"+ " ".join(
-        f"<a href='{e(url(view='pieces',space=space,business=acc))}'>{e(label)}</a>" for acc,label in accounts
+    body += "<nav class='workspace-tabs' aria-label='Contas da marca'>"+ " ".join(
+        f"<a class='btn{' primary' if acc==business else ''}' href='{e(url(view='pieces',space=space,business=acc))}'>{e(label)}</a>" for acc,label in accounts
     )+"</nav>"
     if chosen:
-        body += f"<p><a href='{e(url(view='pieces',space=space,business=business))}'>Ver todas as peças</a></p>"
+        body += f"<p><a class='btn quiet' href='{e(url(view='pieces',space=space,business=business))}'>Ver todas as peças</a></p>"
         content=chosen["content"]
-        body += f"<p>{STATE[chosen['state']]} · revisão {chosen['revision']} · {e(FORMATS.get(content['format'],content['format']))}</p>"
+        state_class = {"approved":"chip approved","review":"chip awaiting-review"}.get(chosen["state"],"chip")
+        body += (f'<section class="panel"><div class="timeline-meta"><span class="{state_class}">{e(STATE[chosen["state"]])}</span>'
+                 f'<span class="chip">{e(FORMATS.get(content["format"],content["format"]))}</span>'
+                 f'<span class="chip">revisão {chosen["revision"]}</span></div>')
         body += f"<p>{e(content['caption'])}</p><p>{e(content['scheduled_for'] or 'Sem horário definido')}</p>"
         catalog=pieces.list_catalog(service.path,resolver,token,space,business)
         by_id={entry["id"]:entry["type"] for entry in catalog}
+        previews = ""
         for ref in content["media"]:
             _,asset=ref["id"].split(":",1)
             if asset in by_id:
-                body += _preview(space,business,asset,by_id[asset])
+                previews += _preview(space,business,asset,by_id[asset])
             else:
-                body+="<p>Mídia não está mais disponível.</p>"
+                previews+="<p>Mídia não está mais disponível.</p>"
+        if previews:
+            body += f'<div class="media-grid">{previews}</div>'
         base={"space":space,"business":business,"target":chosen["id"],"revision":chosen["revision"]}
         if may_edit and chosen["state"]=="production":
             body += _button_form("Enviar para revisão",{**base,"action":"piece_submit",
@@ -122,14 +130,18 @@ def render(service,resolver,token,space,business,piece_id="",road_id=""):
                 "csrf":workspace.csrf_token(token,"piece:publish:"+space+":"+chosen["id"])})
         if may_edit:
             body += "<details><summary>Editar peça e criar nova revisão</summary>"+_editor(token,space,business,None,chosen,catalog)+"</details>"
-        return body
-    body += "<ul>"
+        return body + "</section>"
+    body += "<div class='stack'>"
     for item in snapshots:
         if not item["content"]["media"][0]["id"].startswith(business+":"):
             continue
         label=item["content"]["caption"][:90] or "Peça sem legenda"
-        body += f"<li><a href='{e(url(view='pieces',space=space,business=business,piece=item['id']))}'>{e(label)}</a> · {STATE[item['state']]}</li>"
-    body += "</ul>"
+        state_class = {"approved":"chip approved","review":"chip awaiting-review"}.get(item["state"],"chip")
+        body += (f'<article class="item"><div class="item-content"><strong>{e(label)}</strong>'
+                 f'<small>{e(FORMATS.get(item["content"]["format"],item["content"]["format"]))}</small> '
+                 f'<span class="{state_class}">{e(STATE[item["state"]])}</span></div>'
+                 f'<div class="item-actions"><a class="btn quiet" href="{e(url(view="pieces",space=space,business=business,piece=item["id"]))}">Ver peça</a></div></article>')
+    body += "</div>"
     if may_create:
         catalog = pieces.list_catalog(service.path,resolver,token,space,business)
         if not roads or not catalog:
@@ -141,10 +153,11 @@ def render(service,resolver,token,space,business,piece_id="",road_id=""):
                     raise LookupError("roadmap item unavailable")
                 body += "<h3>Nova peça: " + e(road["title"]) + "</h3>" + _editor(token,space,business,road,None,catalog)
             else:
-                body += "<h3>Criar peça a partir do roadmap</h3><ul>"
+                body += "<h3>Criar peça a partir do roadmap</h3><div class='stack'>"
                 for road in roads:
-                    body += f"<li><a href='{e(url(view='pieces',space=space,business=business,road=road['id']))}'>{e(road['title'])}</a></li>"
-                body += "</ul>"
+                    body += (f'<article class="item"><div class="item-content"><strong>{e(road["title"])}</strong></div>'
+                             f'<div class="item-actions"><a class="btn quiet" href="{e(url(view="pieces",space=space,business=business,road=road["id"]))}">Criar peça</a></div></article>')
+                body += "</div>"
     return body
 
 
