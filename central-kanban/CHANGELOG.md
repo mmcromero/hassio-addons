@@ -1,3 +1,11 @@
+# 0.1.0-dev.15
+
+- O poller pode retomar um cursor de até sete dias somente no repositório autorizado, sem ampliar a janela manual de 24 horas ou processar um lote incompleto.
+
+# 0.1.0-dev.14
+
+- Executa leitura e processamento do poller dentro de escopos individuais de credenciais compartilhadas, sem fallback e com isolamento entre eventos.
+
 # 0.1.0-dev.13
 
 - O sincronizador de eventos passa a usar credenciais compartilhadas, com renovação a cada consulta e proteção contra iniciar sem cursor migrado. A opção de ativação permanece desligada por padrão.

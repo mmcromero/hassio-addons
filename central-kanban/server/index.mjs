@@ -79,8 +79,8 @@ const github = createGitHubClient({
   cacheMs: 5 * 60_000,
   cacheFilePath: path.join(DATA, 'portfolio-snapshot.json')
 });
-const currentGitHub = async()=>sharedAccess
-  ? createGitHubClient({token:await sharedAccess.repository(),logImpl:()=>{}})
+const currentGitHub = async(allowEventRecovery=false)=>sharedAccess
+  ? createGitHubClient({token:await sharedAccess.repository(),agentEventRecovery:allowEventRecovery,logImpl:()=>{}})
   : github;
 const sharedCatalog = sharedAccess && options.shared_project_catalog_enabled === true
   ? createKanbanCatalog({fixed:allowedTargets,
@@ -161,7 +161,8 @@ let eventSyncEnabled = false;
 if (options.event_sync_enabled === true) {
   try {
     if ((!sharedAccess && (!readToken || !projectsToken)) || !allowedTargets.length) throw Error('EVENT_SYNC_CREDENTIALS_MISSING');
-    const eventGitHub = createAgentEventGitHub(currentGitHub);
+    const runEvent = action => sharedAccess ? sharedAccess.run(action) : action();
+    const eventGitHub = createAgentEventGitHub(() => currentGitHub(true), runEvent);
     const eventDomain = projectKanban.agentDomain(
       createAgentJournal(path.join(DATA, 'kanban-event-sync-operations')),
       { getAgentPortfolioOverride: getAuthorizedPortfolio, repositoryScopedInventory: true }
@@ -179,8 +180,9 @@ if (options.event_sync_enabled === true) {
     agentEventPoller = createAgentEventPoller({
       github: eventGitHub,
       requireExistingCursor: !!sharedAccess,
+      requireCompleteBatch: !!sharedAccess,
       targets: allowedTargets,
-      processEvent: (payload, source) => processor.process({ payload, source }),
+      processEvent: (payload, source) => runEvent(() => processor.process({ payload, source })),
       journal: createAgentJournal(path.join(DATA, 'agent-event-poll-journal')),
       intervalMs,
       log: record => process.stdout.write('[agent-event-poller] ' + JSON.stringify(record) + '\n')
