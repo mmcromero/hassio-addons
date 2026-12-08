@@ -88,7 +88,12 @@ def _resolve_space(service, token, spaces, space, account):
             raise PermissionError("space unavailable")
         bound = service.businesses(token, space)
         return space, (bound[0][0] if bound else "")
-    selected = spaces[0]["id"] if spaces else ""
+    # No account/space given: default to the primary account's space, not
+    # the alphabetically-first space, so a bare /panel/workspace lands on
+    # the main account (umdoislab) instead of tudoé3d.
+    primary = _space_for_business(service, token, spaces,
+                                  account_registry.PRIMARY_BUSINESS)
+    selected = primary or (spaces[0]["id"] if spaces else "")
     if selected:
         bound = service.businesses(token, selected)
         return selected, (bound[0][0] if bound else "")

@@ -1,3 +1,9 @@
+# 0.1.75 — seletor não troca mais sozinho para tudoé3d ao entrar no planejamento
+
+- Causa: ao entrar em /panel/workspace sem ?account= (link direto, favorito ou qualquer entrada sem a conta), o espaço padrão era o primeiro em ordem alfabética — "Tudo é 3D" antes de "Umdoislab" — então o seletor mudava sozinho para tudoé3d mesmo com o umdoislab selecionado antes.
+- Correção: sem ?account= e sem ?space=, o padrão passa a ser o espaço da conta principal (umdoislab). Entrar com ?account= explícito continua respeitando a conta pedida, então trocar para tudoé3d de propósito segue funcionando.
+- Verificado localmente: py_compile OK e 142 testes passando; entrar sem parâmetro (umdoislab), com ?account=umdoislab (umdoislab), com ?account=tudoé3d (tudoé3d) e pelo link da sidebar (umdoislab).
+
 # 0.1.74 — vínculo do agente: aceitar Origin "null" (causa real)
 
 - O diagnóstico da 0.1.73 revelou a causa exata: o navegador envia `Origin: null` (origem opaca) no POST do vínculo, e o servidor rejeitava qualquer Origin diferente do endereço público. Por isso a 0.1.72 (que só tolerava Origin ausente) não resolveu.
