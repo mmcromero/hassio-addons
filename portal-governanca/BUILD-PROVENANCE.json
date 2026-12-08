@@ -1,12 +1,12 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.134",
+  "addon_version": "0.1.0-dev.135",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "46fb624bdd06158943a65100af3fb5d885386ae4",
+  "source_commit": "42225c71d238b96850d019f369b33c8eb4cb13ac",
   "source_worktree": {
     "state": "clean",
     "status_entries": [],
-    "fingerprint_sha256": "4fe4a2a8e7d75dc182fe1db12da37bb9ea2d0fcf30ebe0e839a718a29bec7c19"
+    "fingerprint_sha256": "b9d2531285327ed6ef4bdf9568bf4dd650d42155f00813203a31fd4400e8d8d4"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -17,16 +17,16 @@
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
   "npm_lockfile_sha256": "f6308c4e3e68b536fba3faa64fde27f3a0aa6cf41c86c28dfcc5f7591b9cd843",
-  "package_manifest_sha256": "3be00804c8d1bbda3c4dffa45999517ea3f1aafc26879f2c35aa20e8b4913200",
+  "package_manifest_sha256": "5dc31185c0244d66466f0e37ccd1dc81164a6546dcd3cd3a5e68575b4fd1c913",
   "build_strategy": "Supervisor Docker multi-stage build; npm ci + npm test + npm run build on target architecture",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "2a55231ca6d0c0285c16b578bba4cdfb0d03b361d68b41abe7e5b7a5a95f70db"
+      "sha256": "cc64d8cd7ef684268f8e3ce2d67fd5e5b9fc174898772f453c3564648c11edf2"
     },
     {
       "path": "config.yaml",
-      "sha256": "d79010bae4af2faefdc8191a9a9a0dd6ae048a53bab91bc9d0355a49db5452da"
+      "sha256": "0d5334f88db1b33b65c7c19457d4cd74833eeb0a5d4995a1609efb49fc555bbe"
     },
     {
       "path": "config/design-system.lock.json",
@@ -70,7 +70,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "e812c6223013a3a50e8ab7ad9de4eeedc64ae8304825ceb9e488b754c9c3afb0"
+      "sha256": "a7f6bf79e3288ff36774f1a473143b3cd831d86eeb11d3c84f086126d18d4f9b"
     },
     {
       "path": "run.sh",
@@ -590,11 +590,11 @@
     },
     {
       "path": "tests/repository-catalog-state.test.ts",
-      "sha256": "593fee18b37d76dc9f96941e2d6ecc7bc116bb2bfb1b05237c512a6b2eab8358"
+      "sha256": "486ed418e20271d1df6867aec1094ca111dc24aa9c6fe5dc560abef5210c2591"
     },
     {
       "path": "tests/repository-catalog-ui-contract.test.mjs",
-      "sha256": "53bcc5d6599787d16af8e929f6a38e68ea65d1321c854706290f4bc44056dba9"
+      "sha256": "4ad5aeaa0ed7a7179bb8e174130943f941969366aea42118e4fe484bb83aeac5"
     },
     {
       "path": "tests/repository-catalog-ui.test.mjs",

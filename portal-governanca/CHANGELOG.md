@@ -1,3 +1,6 @@
+## 0.1.0-dev.135 — 08/12/2026
+- Ajusta os contratos e fixtures Vitest da correção do catálogo; a lógica funcional da candidata .134 foi preservada.
+
 ## 0.1.0-dev.134 — 08/12/2026
 - Corrige o cadastro/descadastro do Portfólio: mantém a lista visível, atualiza apenas o repositório afetado e evita nova descoberta completa após cada operação.
 - Persiste o catálogo de repositórios no backend e recupera o estado após reinicialização.
