@@ -1,3 +1,10 @@
+## Documentação — 07/12/2026
+
+- Corrige o estado do túnel OpenAI: o objeto existente já foi renomeado para **SSH MCP Forja** em 06/12/2026, preservando o mesmo Tunnel ID.
+- Registra que algumas sessões ChatGPT ainda podem exibir o namespace legado `SSH_MCP___Raspberry_Pi`.
+- Documenta o limite de chamadas observado de 10 requests/min e orienta aguardar a renovação da janela em vez de transferir a execução ao proprietário.
+- Reforça o roteamento obrigatório para agentes ChatGPT em GOV-STD-001 §5.2.1. Nenhuma configuração de runtime ou credencial foi alterada nesta atualização documental.
+
 # Changelog
 
 ## 0.1.0-test.6 — 06/12/2026
