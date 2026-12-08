@@ -220,7 +220,7 @@ class PublishingTests(unittest.TestCase):
         self.assertFalse(expired['publishAuthorized'])
         self.assertEqual(self.meta.published, [])
 
-    def test_started_but_unissued_schedule_expires_after_168_hours(self):
+    def test_started_within_recovery_window_finishes_after_168_hours(self):
         post = self.draft(); store = self.stores['umdoislab']
         when = self.now + 120
         store.schedule(post, datetime.fromtimestamp(when, timezone.utc),
@@ -233,12 +233,9 @@ class PublishingTests(unittest.TestCase):
         self.assertEqual(started['status'], 'publishing')
         self.assertFalse(started['publicationAttempted'])
         self.now = when + 168 * 60 * 60 + 1
-        self.assertFalse(self.hub.step('umdoislab'))
-        expired = self.snapshot(post)
-        self.assertEqual(expired['status'], 'draft')
-        self.assertEqual(expired['scheduleStatus'], 'expired_recovery_window')
-        self.assertFalse(expired['publishAuthorized'])
-        self.assertEqual(self.meta.published, [])
+        recovered = self.finish(post)
+        self.assertEqual(recovered['status'], 'published')
+        self.assertEqual(len(self.meta.published), 1)
 
     def test_approved_schedule_at_exact_168_hour_boundary_is_recovered(self):
         post = self.draft(); store = self.stores['umdoislab']

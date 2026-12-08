@@ -375,7 +375,8 @@ class PublisherHub:
                 WHERE (state='draft' AND pending_schedule_at IS NOT NULL AND pending_schedule_at<=?)
                    OR (state='scheduled' AND scheduled_at<=? AND publish_authorized=0)
                    OR (state='scheduled' AND scheduled_at<? AND publish_authorized=1)
-                   OR (state='publishing' AND scheduled_at<? AND publish_authorized=1)""",
+                   OR (state='publishing' AND scheduled_at<? AND publish_authorized=1
+                       AND publication_started IS NULL)""",
                 (clock, clock, cutoff, cutoff)).fetchall()
             for row in rows:
                 if row['state'] == 'draft' and row['pending_schedule_at'] is not None:
