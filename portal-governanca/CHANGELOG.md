@@ -1,3 +1,7 @@
+## 0.1.0-dev.133
+
+- Mantém o isolamento das respostas por projeto ao avisar sobre o histórico indisponível.
+
 ## 0.1.0-dev.132
 
 - Combina o histórico do Portal e os eventos da Central Kanban autenticada, sem duplicar eventos e sem esconder a indisponibilidade da Central.
