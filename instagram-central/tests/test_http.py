@@ -299,7 +299,7 @@ class HTTPContractTests(unittest.TestCase):
                     "/oauth/meta/callback?" + probe_query,
                     headers={**public_headers, **changes})
             self.assertEqual(status, 400)
-            self.assertIn(b"0.1.65", body)
+            self.assertIn(server.APP_VERSION.encode("ascii"), body)
 
     def test_meta_oauth_link_opens_in_new_tab(self):
         cfg = {
