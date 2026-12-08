@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "project": {
+    "id": "hassio-addons",
+    "name": "hassio-addons",
+    "domain": "Tecnologia",
+    "description": "Projeto do repositório GitHub mmcromero/hassio-addons.",
+    "enabled": true,
+    "repositories": [
+      {
+        "full_name": "mmcromero/hassio-addons",
+        "role": "Repositório do projeto"
+      }
+    ]
+  }
+}
