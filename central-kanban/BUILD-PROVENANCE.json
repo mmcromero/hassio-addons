@@ -3,10 +3,27 @@
   "source_commit": "045bacd9aea937e2221fb6a6316df71376bf43d6",
   "candidate": "0.1.0-dev.18",
   "validation": {
-    "status": "PENDING_SUPERVISOR_BUILD_AND_RUNTIME_HOMOLOGATION",
+    "status": "PASS",
     "previous_installed_version": "0.1.0-dev.16",
-    "previous_candidate": "0.1.0-dev.17 failed npm test: 189/190 tests passed; the remaining assertion expected the pre-reconciliation indeterminate result and has been corrected in this candidate.",
-    "local_checks": "Not executed. The repository is not admitted in the Factory Runner catalog; the installed HA Factory Runner is read-only. Supervisor Plan C will run npm ci, npm test and npm run build."
+    "previous_candidate": "0.1.0-dev.17 failed npm test (189/190); the outdated ambiguous-move expectation was corrected in .18.",
+    "supervisor_build": {
+      "status": "PASS",
+      "architecture": "aarch64",
+      "started_at": "2026-12-07T23:00:07-03:00",
+      "completed_at": "2026-12-07T23:01:00-03:00",
+      "steps": [
+        "npm ci: PASS",
+        "npm test: PASS (exit 0)",
+        "npm run build: PASS"
+      ]
+    },
+    "installation": {
+      "status": "PASS",
+      "version": "0.1.0-dev.18",
+      "state": "started",
+      "confirmed_at": "2026-12-07T23:01:07-03:00"
+    },
+    "local_checks": "Not executed. The repository is not admitted in the Factory Runner catalog; the installed HA Factory Runner is read-only. Supervisor Plan C was used after verifying those executor limits."
   },
   "scope": "Generic MCP reconciliation repair. No project IDs, board IDs, tokens, certificates or credential values are embedded."
 }
