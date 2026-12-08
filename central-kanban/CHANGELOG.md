@@ -1,3 +1,7 @@
+# 0.1.0-dev.16
+
+- A automação aceita os nomes equivalentes em português e inglês das colunas de status, sem adivinhar quando há duas candidatas.
+
 # 0.1.0-dev.15
 
 - O poller pode retomar um cursor de até sete dias somente no repositório autorizado, sem ampliar a janela manual de 24 horas ou processar um lote incompleto.

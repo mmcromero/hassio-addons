@@ -53,7 +53,8 @@ export function createAgentKanbanSync({getAuthorizedProjects,domain,eventJournal
  const targets=normalizeTargets(allowedTargets);
  async function sync({event,source}={}){
   if(!event||!source)return result("skipped","SOURCE_CONTEXT_NOT_PROVIDED");
-  const targetNames={inicio:"Em execução",atualizacao:"Em execução",conclusao:"Concluído",impedimento:"Impedido"};
+  const targetNames={inicio:["Em execução","In Progress"],atualizacao:["Em execução","In Progress"],
+   conclusao:["Concluído","Done"],impedimento:["Impedido","Blocked"]};
   if(!Object.hasOwn(targetNames,event.eventType))return result("skipped","EVENT_TYPE_NOT_MAPPED");
   const match=ISSUE_TASK.exec(String(event.taskId||""));
   if(!match)return result("skipped","TASK_ID_NOT_ISSUE_REFERENCE");
@@ -75,7 +76,7 @@ export function createAgentKanbanSync({getAuthorizedProjects,domain,eventJournal
    .filter(r=>r?.fullName===source.repository&&typeof r.nodeId==="string"&&r.nodeId.length>0);
   if(repositories.length!==1)return result("blocked",repositories.length?"REPOSITORY_ID_AMBIGUOUS":"REPOSITORY_NOT_IN_PROJECT");
   const repositoryId=repositories[0].nodeId;
-  const targetName=targetNames[event.eventType];
+  const targetNamesNormalized=new Set(targetNames[event.eventType].map(normalize));
   const commentTime=Date.parse(source.commentCreatedAt);
   const cursorKey=String(issueNumber);
   try{
@@ -195,7 +196,7 @@ export function createAgentKanbanSync({getAuthorizedProjects,domain,eventJournal
       return blocked;
      }
     }
-    const columns=board.columns.filter(c=>normalize(c.name)===normalize(targetName));
+    const columns=board.columns.filter(c=>targetNamesNormalized.has(normalize(c.name)));
     if(columns.length!==1){
      const blocked=result("blocked",columns.length?"STATUS_COLUMN_AMBIGUOUS":"STATUS_COLUMN_NOT_FOUND",{boardId:board.id});
      cursors[cursorKey]={commentTime,commentId:source.commentId,eventId:event.eventId,status:blocked.status};

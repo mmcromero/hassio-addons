@@ -303,3 +303,22 @@ describe("recuperação limitada de eventos",()=>{
   expect(save).not.toHaveBeenCalled();
  });
 });
+
+
+describe("colunas do quadro GitHub em português e inglês",()=>{
+ it("resolve In Progress e recusa sem escolher quando também existe Em execução",async()=>{
+  const board={id:"B",columns:[{id:"TODO",name:"Todo"},{id:"GOING",name:"In Progress"}],
+   items:[{id:"ITEM-17",kind:"issue",number:17,columnId:"GOING"}]};
+  const targets=[{projectId:"portal-governanca",repository:repo}];
+  const dispatch=vi.fn(async()=>({status:"confirmed",board:structuredClone(board)}));
+  const makeSync=()=>createAgentKanbanSync({allowedTargets:targets,
+   getAuthorizedProjects:async()=>({projects:[{id:"portal-governanca",repositories:[{fullName:repo,nodeId:"R"}]}]}),
+   domain:{dispatch},eventJournal:{lock:async(_,cb)=>cb({operations:{}},vi.fn())}});
+  const args={event:{eventId:"11111111-2222-4333-8444-555555555555",eventType:"atualizacao",projectId:"portal-governanca",taskId:"issue-17"},
+   source:validateAgentEventSource(source())};
+  expect(await makeSync().sync(args)).toMatchObject({status:"already_in_target",columnId:"GOING"});
+  board.columns.push({id:"OTHER",name:"Em execução"});
+  expect(await makeSync().sync(args)).toMatchObject({status:"blocked",reason:"STATUS_COLUMN_AMBIGUOUS"});
+  expect(dispatch.mock.calls.map(([,op])=>op)).toEqual(["get_board","get_board"]);
+ });
+});
