@@ -27,6 +27,12 @@ import account_avatar
 import sender_profiles
 import account_registry
 import account_management
+import editorial_identity
+import editorial_collaboration
+import editorial_workspace
+import editorial_workspace_http
+import editorial_workspace_agent
+import editorial_workspace_publication
 import editorial_core
 import editorial_http
 import editorial_import
@@ -48,7 +54,7 @@ DB_PATH = DATA_DIR / "instagram.sqlite3"
 OPTIONS_PATH = Path(os.environ.get("INSTAGRAM_OPTIONS", "/data/options.json"))
 MAX_BODY = 256 * 1024
 LOGGER = logging.getLogger("instagram-central")
-APP_VERSION = "0.1.66"
+APP_VERSION = "0.1.67"
 HANDOFF_NOTICE = "Não consegui resolver sua solicitação agora. Vou encaminhar seu atendimento para uma pessoa da Umdoislab. Assim que possível, alguém entra em contato. 😊"
 HUMAN_OFFER_PROMPT = "Quer que eu encaminhe sua dúvida para um atendente? Responda SIM ou NÃO."
 _INBOX_LOCK = threading.Lock()
@@ -1765,7 +1771,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var
 <div class="shell">
 """ + interface_ui.sidebar(cfg, active='settings' if settings_page else 'messages') + """
 <main id="principal" class="main">
-""" + interface_ui.header(cfg, page_name) + '\n<div class="content' + ('' if settings_page else ' ui-inbox-page') + '">' + content + """
+""" + interface_ui.header(cfg, page_name) + '\n<div class="content' + ('' if settings_page else ' ui-inbox-page') + '">' + '<p><a href="/panel/workspace">Planejamento e colaboração</a></p>' + content + """
   </div>
  </main>
 </div></body></html>""")
@@ -2018,6 +2024,8 @@ class Handler(BaseHTTPRequestHandler):
         return True
 
     def do_GET(self):
+        if urlsplit(self.path).path == editorial_workspace_http.PATH:
+            return editorial_workspace_http.handle(self, "GET", editorial_workspace.Workspace(DB_PATH), settings(), multi_store, PUBLICATIONS)
         original = urlsplit(self.path)
         if original.path == '/panel' and original.query.partition('=')[0] == 'return_to':
             destination = login_return_query(original.query) or '/panel'
@@ -2315,6 +2323,12 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
+        if self.path == editorial_workspace_agent.PATH:
+            if not self.transport_https():
+                return self.respond(403, {"error":"HTTPS required"})
+            return editorial_workspace_agent.handle(self,DB_PATH,multi_store,PUBLICATIONS)
+        if urlsplit(self.path).path == editorial_workspace_http.PATH:
+            return editorial_workspace_http.handle(self, "POST", editorial_workspace.Workspace(DB_PATH), settings(), multi_store, PUBLICATIONS)
         if self.path.partition('?')[0] == '/webhook/instagram':
             raw_length = self.headers.get('Content-Length')
             try:
@@ -2712,7 +2726,8 @@ def publication_businesses():
 PUBLICATION_DELIVERY = editorial_delivery.MediaDelivery(database, editorial_store_for_business)
 PUBLICATIONS = editorial_publishing.PublisherHub(
     meta_configuration_for_business, _meta_credential, editorial_store_for_business,
-    publication_businesses, PUBLICATION_DELIVERY)
+    publication_businesses, PUBLICATION_DELIVERY,
+    workspace_guard=lambda business,ticket,post,when: editorial_workspace_publication.guard(DB_PATH,multi_store,business,ticket,post,when))
 HISTORY = editorial_history.HistoryHub(PUBLICATIONS)
 AUTOMATION_WAKEUP = automation_wakeup.AutomationWakeup(lambda: settings(), database)
 
@@ -2721,6 +2736,11 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     with database():
         pass
+    with editorial_identity.transaction(DB_PATH, write=True) as editorial_db:
+        account_registry.prepare(editorial_db)
+        editorial_identity.prepare(editorial_db)
+        editorial_collaboration.prepare(editorial_db)
+        editorial_workspace_publication.prepare(editorial_db)
     with create_internal_http_server(int(os.environ.get("PORT", "8099"))) as internal:
         transport = "ipv4_ipv6" if internal.address_family == socket.AF_INET6 else "ipv4"
         LOGGER.info("Central internal HTTP ready: port=%s version=%s transport=%s; public TLS belongs to reverse proxy",

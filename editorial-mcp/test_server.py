@@ -4,7 +4,7 @@ import json
 import threading
 import unittest
 from http.client import HTTPConnection
-from server import make_server, Refused, PROBE, Central
+from server import VERSION, make_server, Refused, PROBE, Central
 
 TOKEN = 'cei1.umdoislab.'+'a'*32+'.'+'b'*43
 SECOND = 'cei1.secondary.'+'c'*32+'.'+'d'*43
@@ -92,7 +92,7 @@ class Contract(unittest.TestCase):
     def test_lifecycle_and_tools(self):
         code,body=self.request('initialize',{'protocolVersion':'2025-11-25'}); self.assertEqual(code,200)
         self.assertEqual(body['result']['protocolVersion'],'2025-11-25')
-        self.assertEqual(body['result']['serverInfo']['version'],'0.1.16')
+        self.assertEqual(body['result']['serverInfo']['version'],VERSION)
         self.assertEqual(self.request('notifications/initialized',notification=True),(202,None))
         code,body=self.request(); self.assertEqual(code,200)
         self.assertEqual([t['name'] for t in body['result']['tools']],['consultar_conexao','consultar_envio','enviar_para_revisao','validar_arquivo_temporario','enviar_arquivo_temporario_para_revisao'])
@@ -109,7 +109,7 @@ class Contract(unittest.TestCase):
         code,body=self.request('initialize',{'protocolVersion':'2025-11-25'},
                                token=None,headers={'x-api-key':TOKEN})
         self.assertEqual(code,200)
-        self.assertEqual(body['result']['serverInfo']['version'],'0.1.16')
+        self.assertEqual(body['result']['serverInfo']['version'],VERSION)
         self.assertEqual(self.fake.calls[0][0],TOKEN)
         # Supplying both supported headers is ambiguous and must be rejected.
         self.assertEqual(self.request(token=TOKEN,headers={'x-api-key':TOKEN})[0],403)

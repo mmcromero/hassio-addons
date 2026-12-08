@@ -8,13 +8,14 @@ import socket
 import time
 import threading
 import oauth_bridge
+import workspace_mcp
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit, parse_qs, unquote
 from datetime import datetime, timezone, timedelta
 from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
 
-VERSION = '0.1.16'
+VERSION = '0.1.17'
 PROTOCOLS = ('2025-11-25', '2025-06-18', '2025-03-26')
 KEY = re.compile(r'cei1\.([a-z][a-z0-9_-]{1,39})\.[0-9a-f]{32}\.[A-Za-z0-9_-]{43}\Z')
 MULTI_KEY = re.compile(r'cei2\.[0-9a-f]{32}\.[A-Za-z0-9_-]{43}\Z')
@@ -454,13 +455,15 @@ def dispatch(central, token, request):
     elif method == 'ping':
         response['result'] = {}
     elif method == 'tools/list':
-        response['result'] = {'tools':_multi_tools() if MULTI_KEY.fullmatch(token) else TOOLS}
+        response['result'] = {'tools':workspace_mcp.TOOLS if workspace_mcp.KEY.fullmatch(token) else (_multi_tools() if MULTI_KEY.fullmatch(token) else TOOLS)}
     elif method == 'tools/call':
         args, name = params.get('arguments', {}), params.get('name')
         try:
             if not isinstance(args, dict):
                 raise Refused('Argumentos inválidos')
-            if MULTI_KEY.fullmatch(token):
+            if workspace_mcp.KEY.fullmatch(token):
+                result = workspace_mcp.call(central,token,name,args)
+            elif MULTI_KEY.fullmatch(token):
                 result = multi_call(central, token, name, args)
             elif name == 'consultar_conexao' and not args:
                 result = {'connected':True,'account':KEY.fullmatch(token)[1],'publishingAvailable':False}
@@ -475,7 +478,7 @@ def dispatch(central, token, request):
             else:
                 raise Refused('Ferramenta ou argumentos inválidos')
             response['result'] = {'content':[{'type':'text','text':json.dumps(result, ensure_ascii=False)}]}
-        except Refused as exc:
+        except (Refused, workspace_mcp.WorkspaceRefused) as exc:
             response['result'] = {'content':[{'type':'text','text':str(exc)}],'isError':True}
     else:
         response['error'] = {'code':-32601,'message':'Method not found'}
@@ -627,7 +630,8 @@ class Handler(BaseHTTPRequestHandler):
                 keys=[oauth.resolve(headers[0][7:])]
             except oauth_bridge.Denied:
                 return self.reply(401,{'error':'invalid_token'},extra_headers=oauth.challenge())
-        elif len(keys) != 1 or not (KEY.fullmatch(keys[0]) or MULTI_KEY.fullmatch(keys[0])):
+        elif len(keys) != 1 or not (KEY.fullmatch(keys[0]) or MULTI_KEY.fullmatch(keys[0]) or
+                                       (route == '/mcp' and workspace_mcp.KEY.fullmatch(keys[0]))):
             return self.reply(403, {'error': 'Chave inválida'})
         lengths = self.headers.get_all('Content-Length', [])
         if self.headers.get('Transfer-Encoding') or len(lengths) != 1 or not re.fullmatch(r'[0-9]{1,8}', lengths[0]):
@@ -639,11 +643,13 @@ class Handler(BaseHTTPRequestHandler):
         if route != '/mcp' and not MULTI_KEY.fullmatch(keys[0]):
             return self.reply(403, {'error': 'A interface de compartilhamento exige chave multi-conta cei2'})
         try:
-            if MULTI_KEY.fullmatch(keys[0]):
+            if route == '/mcp' and workspace_mcp.KEY.fullmatch(keys[0]):
+                workspace_mcp.call(self.server.central,keys[0],'consultar_conexao',{})
+            elif MULTI_KEY.fullmatch(keys[0]):
                 self.server.central.call(keys[0], 'accounts', {})
             else:
                 receipt(self.server.central, keys[0], PROBE)
-        except Refused:
+        except (Refused, workspace_mcp.WorkspaceRefused):
             if is_oauth: return self.reply(401,{'error':'invalid_token'},extra_headers=oauth.challenge())
             return self.reply(403, {'error': 'Central recusou a autenticação'})
         try:
@@ -1151,13 +1157,15 @@ def dispatch(central, token, request):
     elif method == 'ping':
         response['result'] = {}
     elif method == 'tools/list':
-        response['result'] = {'tools':_multi_tools() if MULTI_KEY.fullmatch(token) else TOOLS}
+        response['result'] = {'tools':workspace_mcp.TOOLS if workspace_mcp.KEY.fullmatch(token) else (_multi_tools() if MULTI_KEY.fullmatch(token) else TOOLS)}
     elif method == 'tools/call':
         args, name = params.get('arguments', {}), params.get('name')
         try:
             if not isinstance(args, dict):
                 raise Refused('Argumentos inválidos')
-            if MULTI_KEY.fullmatch(token):
+            if workspace_mcp.KEY.fullmatch(token):
+                result = workspace_mcp.call(central,token,name,args)
+            elif MULTI_KEY.fullmatch(token):
                 result = multi_call(central, token, name, args)
             elif name == 'consultar_conexao' and not args:
                 result = {'connected':True,'account':KEY.fullmatch(token)[1],'publishingAvailable':False}
@@ -1172,7 +1180,7 @@ def dispatch(central, token, request):
             else:
                 raise Refused('Ferramenta ou argumentos inválidos')
             response['result'] = {'content':[{'type':'text','text':json.dumps(result, ensure_ascii=False)}]}
-        except Refused as exc:
+        except (Refused, workspace_mcp.WorkspaceRefused) as exc:
             response['result'] = {'content':[{'type':'text','text':str(exc)}],'isError':True}
     else:
         response['error'] = {'code':-32601,'message':'Method not found'}
@@ -1324,7 +1332,8 @@ class Handler(BaseHTTPRequestHandler):
                 keys=[oauth.resolve(headers[0][7:])]
             except oauth_bridge.Denied:
                 return self.reply(401,{'error':'invalid_token'},extra_headers=oauth.challenge())
-        elif len(keys) != 1 or not (KEY.fullmatch(keys[0]) or MULTI_KEY.fullmatch(keys[0])):
+        elif len(keys) != 1 or not (KEY.fullmatch(keys[0]) or MULTI_KEY.fullmatch(keys[0]) or
+                                       (route == '/mcp' and workspace_mcp.KEY.fullmatch(keys[0]))):
             return self.reply(403, {'error': 'Chave inválida'})
         lengths = self.headers.get_all('Content-Length', [])
         if self.headers.get('Transfer-Encoding') or len(lengths) != 1 or not re.fullmatch(r'[0-9]{1,8}', lengths[0]):
@@ -1336,11 +1345,13 @@ class Handler(BaseHTTPRequestHandler):
         if route != '/mcp' and not MULTI_KEY.fullmatch(keys[0]):
             return self.reply(403, {'error': 'A interface de compartilhamento exige chave multi-conta cei2'})
         try:
-            if MULTI_KEY.fullmatch(keys[0]):
+            if route == '/mcp' and workspace_mcp.KEY.fullmatch(keys[0]):
+                workspace_mcp.call(self.server.central,keys[0],'consultar_conexao',{})
+            elif MULTI_KEY.fullmatch(keys[0]):
                 self.server.central.call(keys[0], 'accounts', {})
             else:
                 receipt(self.server.central, keys[0], PROBE)
-        except Refused:
+        except (Refused, workspace_mcp.WorkspaceRefused):
             if is_oauth: return self.reply(401,{'error':'invalid_token'},extra_headers=oauth.challenge())
             return self.reply(403, {'error': 'Central recusou a autenticação'})
         try:

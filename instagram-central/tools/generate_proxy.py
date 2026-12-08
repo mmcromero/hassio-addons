@@ -85,6 +85,8 @@ server {{
         if path == '/editorial/api/media': extra = '        client_max_body_size 25m;\n'
         if path == '/oauth/meta/callback': extra = '        proxy_read_timeout 60s;\n'
         result += location('= '+path, methods, extra)
+    result += location('= /panel/workspace', 'GET POST', '        client_max_body_size 72k;\n')
+    result += location('= /editorial/api/workspace', 'POST', '        client_max_body_size 72k;\n')
     result += location('= /accounts', 'GET POST', '        client_max_body_size 4k;\n')
     account_id = r'[a-z][a-z0-9_-]{1,39}'
     result += location('~ "^/accounts/' + account_id + '$"', 'GET')

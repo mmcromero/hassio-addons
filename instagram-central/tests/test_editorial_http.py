@@ -207,12 +207,19 @@ class EditorialHTTPTests(unittest.TestCase):
         approved = self.state()["posts"][0]
         local = (datetime.now(timezone.utc) + timedelta(days=2)).strftime("%Y-%m-%dT09:30")
         self.assertEqual(self.post("posts/" + post_id + "/schedule", {"version": approved["version"], "localTime": local}, "schedule")[0], 200)
+        pending = self.state()["posts"][0]
+        expected_time = int(api._schedule_time(local).timestamp()) * 1000
+        self.assertEqual(pending["status"], "draft")
+        self.assertIsNone(pending["scheduledAt"])
+        self.assertEqual(pending["pendingScheduledAt"], expected_time)
+        self.assertFalse(pending["publishAuthorized"])
+        self.assertEqual(self.post("posts/" + post_id + "/approve", {"version": pending["version"]}, "approve")[0], 200)
         scheduled = self.state()["posts"][0]
-        self.assertEqual(scheduled["scheduledAt"], int(api._schedule_time(local).timestamp()) * 1000)
+        self.assertEqual(scheduled["scheduledAt"], expected_time)
         reopened = core.EditorialStore(Path(self.tmp.name) / "editorial")
         self.assertEqual(reopened.snapshot()["posts"][0], scheduled)
         self.assertEqual(reopened.read_media(mid)[1], "image/png")
-        self.assertEqual(self.post("drafts", {"id": post_id, "version": scheduled["version"], "format": "story", "caption": "edited", "mediaIds": [mid]}, "draft")[0], 200)
+        self.assertEqual(self.post("drafts", {"id": post_id, "version": scheduled["version"], "format": "feed", "caption": "edited", "mediaIds": [mid]}, "draft")[0], 200)
         edited = self.state()["posts"][0]
         self.assertEqual(edited["status"], "draft")
         self.assertIsNone(edited["approvedRevision"]); self.assertIsNone(edited["scheduledAt"])
@@ -226,7 +233,9 @@ class EditorialHTTPTests(unittest.TestCase):
         self.assertIsNone(restored["pendingScheduledAt"])
         self.assertEqual(self.post("posts/" + post_id + "/cancel", {"version": restored["version"]}, "cancel")[0], 200)
         cancelled = self.state()["posts"][0]
-        self.assertEqual(cancelled["status"], "approved")
+        self.assertEqual(cancelled["status"], "draft")
+        self.assertFalse(cancelled["publishAuthorized"])
+        self.assertIsNone(cancelled["approvedRevision"])
         self.assertIsNone(cancelled["scheduledAt"])
         self.assertIsNone(cancelled["pendingScheduledAt"])
 
@@ -264,7 +273,9 @@ class EditorialHTTPTests(unittest.TestCase):
         store.approve(post_id)
         now = datetime.now(timezone.utc)
         store.schedule(post_id, now + timedelta(seconds=1), now=now)
+        store.approve(post_id, now=now, publication_account_id=self.cfg["instagram_account_id"])
         lease = store.claim_due(now=now + timedelta(seconds=2))
+        self.assertIsNotNone(lease)
         store.mark_review_required(post_id, lease["lease_token"])
         post = self.state()["posts"][0]
         for action in ("approve", "cancel"):

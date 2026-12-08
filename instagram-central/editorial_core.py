@@ -104,6 +104,9 @@ class EditorialStore:
                     approved_revision INTEGER, state TEXT NOT NULL DEFAULT 'draft',
                     scheduled_at INTEGER, lease_token TEXT, lease_until INTEGER,
                     remote_id TEXT, created_at INTEGER NOT NULL);
+                CREATE TABLE IF NOT EXISTS workspace_publication_origin (
+                    post_id TEXT PRIMARY KEY, space_id TEXT NOT NULL, piece_id TEXT NOT NULL,
+                    ticket TEXT NOT NULL, UNIQUE(space_id,piece_id));
                 CREATE TABLE IF NOT EXISTS attachments (
                     post_id TEXT NOT NULL REFERENCES posts(id),
                     media_id TEXT NOT NULL REFERENCES media(id),
@@ -545,7 +548,7 @@ class EditorialStore:
             raise EditorialConflict("Conteúdo mudou. Recarregue antes de tentar novamente.")
 
     def save_draft(self, format, caption, media_ids, *, post_id=None, expected_version=None,
-                   caption_mode="general", slide_captions=None):
+                   caption_mode="general", slide_captions=None, workspace_origin=None):
         """HTTP edit is one transaction: no partial attachment/caption updates."""
         if (not isinstance(format, str) or format not in _FORMATS or
                 not isinstance(caption, str) or len(caption) > 2200 or
@@ -562,6 +565,15 @@ class EditorialStore:
                 (caption_mode == "general" and any(slide_captions))):
             raise EditorialError("Legendas individuais inválidas")
         with self._tx() as db:
+            if workspace_origin is not None:
+                if post_id is not None:
+                    raise EditorialError("Origem colaborativa exige nova publicação")
+                existing=db.execute("SELECT post_id,ticket FROM workspace_publication_origin WHERE space_id=? AND piece_id=?",
+                                    (workspace_origin["space"],workspace_origin["piece"])).fetchone()
+                if existing is not None:
+                    if json.loads(existing["ticket"]) != workspace_origin:
+                        raise EditorialConflict("A origem da publicação já foi reservada")
+                    return existing["post_id"]
             for mid in media_ids:
                 if not db.execute("SELECT 1 FROM media WHERE id=?", (mid,)).fetchone():
                     raise EditorialError("Mídia inexistente")
@@ -584,7 +596,15 @@ class EditorialStore:
                 "INSERT INTO attachments(post_id,media_id,position,slide_caption) VALUES(?,?,?,?)",
                 [(post_id, mid, i, slide_captions[i]) for i, mid in enumerate(media_ids)])
             self._audit(db, post_id, event)
+            if workspace_origin is not None:
+                db.execute("INSERT INTO workspace_publication_origin VALUES (?,?,?,?)",
+                           (post_id, workspace_origin["space"], workspace_origin["piece"], json.dumps(workspace_origin)))
         return post_id
+
+    def workspace_origin(self,post_id):
+        with self._db() as db:
+            row=db.execute("SELECT ticket FROM workspace_publication_origin WHERE post_id=?",(post_id,)).fetchone()
+        return json.loads(row["ticket"]) if row else None
 
     def snapshot(self):
         with self._db() as db:
@@ -631,6 +651,13 @@ class EditorialStore:
                       "size": r["size"], "type": {"png": "image/png", "jpg": "image/jpeg", "mp4": "video/mp4"}[r["extension"]],
                       "usageCount": r['uses'], "url": "media/" + r["id"]} for r in db.execute("SELECT m.*,(SELECT COUNT(*) FROM attachments a WHERE a.media_id=m.id) AS uses FROM media m ORDER BY m.rowid")]
             return {"posts": posts, "media": media}
+
+    def collaboration_media(self):
+        """Only media metadata for an already authorized, account-scoped workspace."""
+        mime = {"png":"image/png","jpg":"image/jpeg","mp4":"video/mp4"}
+        with self._db() as db:
+            return [{"id": row["id"], "type": mime[row["extension"]], "size": row["size"]}
+                    for row in db.execute("SELECT id,extension,size FROM media ORDER BY rowid DESC LIMIT 500")]
 
     def read_media(self, media_id):
         if not isinstance(media_id, str) or not re.fullmatch(r"[0-9a-f]{32}", media_id):

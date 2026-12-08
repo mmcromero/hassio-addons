@@ -50,10 +50,11 @@ MAX_RECOVERY_SECONDS = 7 * 24 * 60 * 60
 
 class PublisherHub:
     def __init__(self, config_for, credential_for, store_for, businesses, media_delivery,
-                 *, api_factory=graph.PublishingAPI, checker=graph.check_connection, clock=time.time):
+                 *, api_factory=graph.PublishingAPI, checker=graph.check_connection, clock=time.time, workspace_guard=None):
         self.config_for, self.credential_for, self.store_for = config_for, credential_for, store_for
         self.businesses, self.delivery = businesses, media_delivery
         self.api_factory, self.checker, self.clock = api_factory, checker, clock
+        self.workspace_guard = workspace_guard
         self._checks = {}
         self._metrics_pending = set()
         self._delete_pending = set()
@@ -261,8 +262,15 @@ class PublisherHub:
                     if not .8 <= ratio <= 1.91:
                         raise core.EditorialError('Imagens de feed e carrossel precisam ter proporção entre 4:5 e 1,91:1. Ajuste a mídia antes de publicar.')
 
-    def queue(self, business, post_id, version, *, when=None, activate=False, import_request=None, expected_account=None):
+    def queue(self, business, post_id, version, *, when=None, activate=False, import_request=None, expected_account=None, workspace_origin=None):
         store = self.store_for(business)
+        origin = store.workspace_origin(post_id)
+        if origin is not None:
+            if workspace_origin != origin or self.workspace_guard is None or activate or import_request is not None:
+                raise core.EditorialError("Use o painel colaborativo para publicar esta peça.")
+            self.workspace_guard(business,origin,self._post(store,post_id),when)
+        elif workspace_origin is not None:
+            raise core.EditorialError("Origem colaborativa não registrada.")
         if import_request is not None:
             with store._db() as db:
                 receipt = db.execute('SELECT * FROM import_receipts WHERE request_id=? AND post_id=?', (import_request,post_id)).fetchone()
@@ -451,7 +459,12 @@ class PublisherHub:
         post = self._post(store, post_id)
         data = json.loads(post['publication_data'])
         phase = post['publication_phase']
+        origin = store.workspace_origin(post_id)
         try:
+            if origin is not None and phase != 'confirm':
+                if self.workspace_guard is None:
+                    raise core.EditorialError("Validação colaborativa indisponível.")
+                self.workspace_guard(business,origin,post,post['scheduled_at'])
             ready = self._ready(business)
             cfg, credential, _ = self._identity(business)
             if cfg['instagram_account_id'] != post['publication_account_id']:
@@ -500,6 +513,9 @@ class PublisherHub:
                 else:
                     raise graph.PublishingError('processing_failed')
             elif phase == 'ready':
+                # Last active-permission check before the irreversible Meta attempt.
+                if origin is not None:
+                    self.workspace_guard(business,origin,post,post['scheduled_at'])
                 # Commit the irreversible-attempt marker BEFORE the network call.
                 # A crash here resumes with status reads, never another POST.
                 data['issued'] = True
