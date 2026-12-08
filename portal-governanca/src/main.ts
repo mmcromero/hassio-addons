@@ -793,8 +793,10 @@ function agentsPage(projectId: string | null = contextProjectId) {
 
 function syncPortfolioProjectionFromCatalog() {
   if (!snapshot || !catalog) return;
-  snapshot = applyRepositoryCatalogToPortfolioSnapshot(snapshot, catalog);
-  selected = contextProjectId ? snapshot.projects.find(project => project.id === contextProjectId) || null : null;
+  const updated = applyRepositoryCatalogToPortfolioSnapshot(snapshot, catalog);
+  if (!updated) return;
+  snapshot = updated;
+  selected = contextProjectId ? updated.projects.find(project => project.id === contextProjectId) || null : null;
 }
 
 function renderCatalogView() {

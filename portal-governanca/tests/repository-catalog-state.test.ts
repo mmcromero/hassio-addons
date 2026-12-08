@@ -1,6 +1,6 @@
 import {describe,expect,it} from "vitest";
 import type {RepositoryActionResult,RepositoryCatalog} from "../src/api/client";
-import {applyRepositoryActionToCatalog,applyRepositoryCatalogToPortfolioSnapshot} from "../src/repository-catalog-state.ts";
+import {applyRepositoryActionToCatalog,applyRepositoryCatalogToPortfolioSnapshot} from "../src/repository-catalog-state";
 const catalog:RepositoryCatalog={owner:"mmcromero",canRegister:true,marker:".portal-governanca.json",cache:"HIT",repositories:[{fullName:"mmcromero/app-a",defaultBranch:"main",description:"A",htmlUrl:"https://github.com/mmcromero/app-a",archived:false,markerStatus:"registered",projectId:"app-a",projectName:"App A",projectDomain:"Tecnologia",projectSummary:"Projeto A"},{fullName:"mmcromero/app-b",defaultBranch:"main",description:"B",htmlUrl:"https://github.com/mmcromero/app-b",archived:false,markerStatus:"available",projectId:null,projectName:null}]};
 const result=(action:RepositoryActionResult["action"],repository:string):RepositoryActionResult=>({success:true,action,repository,branch:"main",marker:".portal-governanca.json",projectId:"app-b",projectName:"App B",projectDomain:"Tecnologia",projectSummary:"Projeto B",role:"Repositório do projeto"});
 describe("atualização focal do catálogo",()=>{

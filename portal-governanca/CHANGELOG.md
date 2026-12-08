@@ -1,3 +1,6 @@
+## 0.1.0-dev.136 — 08/12/2026
+- Corrige os tipos do estado do catálogo e a referência TypeScript do teste, preservando a lógica funcional.
+
 ## 0.1.0-dev.135 — 08/12/2026
 - Ajusta os contratos e fixtures Vitest da correção do catálogo; a lógica funcional da candidata .134 foi preservada.
 

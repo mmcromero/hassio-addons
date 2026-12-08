@@ -1,7 +1,7 @@
-import type {PortfolioSnapshot,RepositoryActionResult,RepositoryCatalog} from "./api/client";
+import type {PortfolioSnapshot,RepositoryActionResult,RepositoryCatalog,RepositoryCatalogItem} from "./api/client";
 export function applyRepositoryActionToCatalog(catalog:RepositoryCatalog|null,result:RepositoryActionResult):RepositoryCatalog|null{
  if(!catalog)return catalog;
- const markerStatus=result.action==="disabled"||result.action==="already_disabled"?"disabled":"registered";
+ const markerStatus:RepositoryCatalogItem["markerStatus"]=result.action==="disabled"||result.action==="already_disabled"?"disabled":"registered";
  let found=false;
  const repositories=catalog.repositories.map(repository=>{
   if(repository.fullName!==result.repository)return repository;
