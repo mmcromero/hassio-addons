@@ -100,7 +100,7 @@ assert re.fullmatch(COMMAND_ALLOWLIST, "publisher-inspect")
 assert re.fullmatch(COMMAND_ALLOWLIST, "publisher-upgrade")
 assert not re.fullmatch(COMMAND_ALLOWLIST, "publisher-upgrade; id")
 assert not re.fullmatch(COMMAND_ALLOWLIST, "publisher-upgrade --help")
-assert ADMIN_COMMAND_ALLOWLIST == ".*"
+assert ADMIN_COMMAND_ALLOWLIST == "(?s).*"
 assert re.fullmatch(ADMIN_COMMAND_ALLOWLIST, "sudo -n /bin/bash -lc 'id'")
 assert set(ADMIN_TOOLS).isdisjoint(set(ADMIN_DISABLED))
 assert set(TOOLS).isdisjoint(set(RESTRICTED_DISABLED))

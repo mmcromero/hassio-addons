@@ -18,7 +18,7 @@ ADMIN_TOOLS = TOOLS | {
     "ssh_open_terminal", "ssh_send_input", "ssh_read_output", "ssh_close_terminal",
 }
 COMMAND_ALLOWLIST = "hostname|id|uname -m|publisher-inspect|publisher-upgrade"
-ADMIN_COMMAND_ALLOWLIST = ".*"
+ADMIN_COMMAND_ALLOWLIST = "(?s).*"
 
 
 def arguments(cidr, directory, profile="restricted"):
