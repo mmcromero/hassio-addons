@@ -1,3 +1,6 @@
+## 0.1.0-dev.137 — 08/12/2026
+- Exibe o PNG opcional dos projetos nos cards da Visão Geral e do Portfólio, com iniciais de reserva e cache independente do catálogo.
+
 ## 0.1.0-dev.136 — 08/12/2026
 - Corrige os tipos do estado do catálogo e a referência TypeScript do teste, preservando a lógica funcional.
 

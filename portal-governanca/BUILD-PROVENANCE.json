@@ -1,12 +1,14 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.136",
+  "addon_version": "0.1.0-dev.137",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "abd5372a8e67b63811b5923f0e4e6141741871d9",
+  "source_commit": "e4a6549fb3765f253e13243cd571526e1052ed65",
   "source_worktree": {
-    "state": "clean",
-    "status_entries": [],
-    "fingerprint_sha256": "39479da2e6c1a8a4aaaa14f6178ef67b6c5921203ef2948f86a40236f4aa864c"
+    "state": "catalog_overlay",
+    "status_entries": [
+      "Preserved installed DEV.136 payload outside the approved logos change"
+    ],
+    "fingerprint_sha256": "8af20b7ecff3d0e57a3a69d75176f59312c888845c27d494fa52ccfab4b8baaf"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -17,16 +19,16 @@
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
   "npm_lockfile_sha256": "f6308c4e3e68b536fba3faa64fde27f3a0aa6cf41c86c28dfcc5f7591b9cd843",
-  "package_manifest_sha256": "636f7a0f7327ffb954dacd3fdf1bed970c3337097d775f47939edb00260cbafb",
+  "package_manifest_sha256": "ec615f886a47befeba551d4c86219128fad3662f462d37d6dcba8f3f35fe1d10",
   "build_strategy": "Supervisor Docker multi-stage build; npm ci + npm test + npm run build on target architecture",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "016f40b97d18934b8210533c1398374ce2e789657296100fe333488dda827914"
+      "sha256": "5c036a6ec4c10dbf5fff3b175e4dcf38c5605085ebadcf1c274c6404ffb7fca5"
     },
     {
       "path": "config.yaml",
-      "sha256": "3ed91cf45e6f35b5fe921e869462860f6f5ab7c5a4ac7e94610d77f2ad18f955"
+      "sha256": "39881ffdf099c774b98612394aa07d30f3b9953600e765d727fe70801c36fe50"
     },
     {
       "path": "config/design-system.lock.json",
@@ -70,7 +72,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "850d9250f9ea91532f69d8c875434f8f587bd398f111c7c43bf7b47134d8e8ff"
+      "sha256": "1f7366cd7f54f842fd695134f498eead64fb0457d4ba6bd986befe72abaa79ac"
     },
     {
       "path": "run.sh",
@@ -202,11 +204,11 @@
     },
     {
       "path": "server/github.mjs",
-      "sha256": "0d518551420ee66ca89161e7beb883b934b698a8e2cc4dca6df7d46786eef04d"
+      "sha256": "c0bb104a23b99993645ed130021c933479e5bff9a1913d9697525ea9c6ef19f5"
     },
     {
       "path": "server/index.mjs",
-      "sha256": "a259bbfa3aa7a86c0e32a2d3951d27d414075471cd0b91fbb2ed1b0eebbd060d"
+      "sha256": "b98096189778eec1f32891e50e4a39242722b8ac0e9cb427f24df44f1da5ea9c"
     },
     {
       "path": "server/ingress.mjs",
@@ -267,6 +269,10 @@
     {
       "path": "server/portfolio-cache.mjs",
       "sha256": "d28ca0b75e325e3f6624e5ecda7eaac9216cd5c4aad9684de31b305c9312f2d3"
+    },
+    {
+      "path": "server/project-logo.mjs",
+      "sha256": "a7100f5a50aedc2a0030e6b36d33cceecf55bd8c99a685ebe1491452f69f07e2"
     },
     {
       "path": "server/qa-channel-probe.mjs",
@@ -338,7 +344,7 @@
     },
     {
       "path": "src/main.ts",
-      "sha256": "2f3573d1106f575c45c8c4e9bc1be147254301f741b963fb5145425108974a20"
+      "sha256": "cb3632d4f74781b67e500a755b5eccce7e4d7e20276614e290ba0f70904c09ac"
     },
     {
       "path": "src/project-age.ts",
@@ -378,7 +384,7 @@
     },
     {
       "path": "src/styles.css",
-      "sha256": "683fabd3f7c3bade4cf22a0576bf63d11ed5fd31781ef4e18403500f0ffa5c85"
+      "sha256": "aaaa752813790d36dd5031006d317eb1fbe1e4a3565b1a61f2615c41393ee127"
     },
     {
       "path": "src/tools-view.ts",
@@ -565,6 +571,10 @@
       "sha256": "8bcc6dec1fe1fdbf7d3b291ab05447def813384ef50ab6e85cf8d5a34e694e72"
     },
     {
+      "path": "tests/project-logo.test.mjs",
+      "sha256": "2f915ae825cbbe8d54f6b5c70c0e3c9248574122b8c36cb3fd2874b6b157b04e"
+    },
+    {
       "path": "tests/project-navigation.test.mjs",
       "sha256": "446fa56b36e33c74febf45b1acc435275b4d61fada223aad124b44e5a9299217"
     },
@@ -737,5 +747,18 @@
       "sha256": "5004a1cfd3bad6346e04979f8ffc58cb8e769283dba4705edf32e3438a9e3ae3"
     }
   ],
-  "generated_by": "GitHub Git Data API — exportação controlada; npm run package:addon não foi executado"
+  "generated_by": "GitHub Git Data API — verified overlay on the installed DEV.136 artifact; npm run package:addon was not used.",
+  "baseline_catalog_commit": "8542e56c117435c9b202a3a8924f23121c9e6c8a",
+  "baseline_addon_version": "0.1.0-dev.136",
+  "source_changed_files": [
+    "config.yaml",
+    "README.md",
+    "CHANGELOG.md",
+    "server/github.mjs",
+    "server/index.mjs",
+    "server/project-logo.mjs",
+    "src/main.ts",
+    "src/styles.css",
+    "tests/project-logo.test.mjs"
+  ]
 }

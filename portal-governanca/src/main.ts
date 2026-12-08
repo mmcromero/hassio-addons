@@ -81,6 +81,11 @@ const nav: { id: View; label: string }[] = [
 ];
 
 const app = document.querySelector<HTMLDivElement>('#app');
+app?.addEventListener('load', event => {
+  const image = event.target;
+  if (!(image instanceof HTMLImageElement) || !image.matches('[data-project-logo]') || !image.naturalWidth) return;
+  image.parentElement?.classList.add('has-project-image');
+}, true);
 if (!app) throw new Error('Elemento #app não encontrado.');
 
 const initialRoute = parsePortalHash(window.location.hash);
@@ -359,7 +364,10 @@ function projectLogoMarkup(p: Project, large = false): string {
   };
   const fallback = p.name.trim().split(/[ ]+/).slice(0, 2).map(part => part[0] || '').join('').toUpperCase();
   const mark = marks[p.id] || { initials: fallback || 'PR', tone: 'neutral' };
-  return '<span class="project-logo ' + (large ? 'project-logo-lg ' : '') + 'tone-' + mark.tone + '" role="img" aria-label="Identidade visual provisória de ' + esc(p.name) + '"><span aria-hidden="true">' + mark.initials + '</span></span>';
+  const image = !large && /^[a-z0-9][a-z0-9_-]{0,119}$/i.test(p.id)
+    ? '<img data-project-logo src="api/v1/portfolio/logos/' + encodeURIComponent(p.id) + '.png" alt="" aria-hidden="true" width="44" height="44" loading="lazy" decoding="async">'
+    : '';
+  return '<span class="project-logo ' + (large ? 'project-logo-lg ' : '') + 'tone-' + mark.tone + '" aria-hidden="true"><span>' + esc(mark.initials) + '</span>' + image + '</span>';
 }
 
 function projectChatUrl(p: Project, lifecycle: ReturnType<typeof getProjectStatus>, ageLabel: string, issueLookup: ProjectOpenIssues): string {

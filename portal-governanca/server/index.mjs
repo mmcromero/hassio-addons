@@ -799,6 +799,14 @@ const server=http.createServer(async(req,res)=>{
   }catch(error){const retry=Number.isSafeInteger(error.retryAfterSeconds)&&error.retryAfterSeconds>0?error.retryAfterSeconds:null;json(res,error.status||502,{error:{code:error.code||"PROJECT_OPEN_ISSUES_FAILED",message:error.message,...(retry?{retryAfterSeconds:retry,retryAt:error.retryAt}:{})}},retry?{"Retry-After":String(retry)}:{});}
   return;
  }
+ const logoPath=/^\/api\/v1\/portfolio\/logos\/([a-z0-9][a-z0-9_-]{0,119})\.png$/i.exec(pathname);
+ if(logoPath&&req.method==="GET"){
+  let logo=null;
+  try{logo=await github.getProjectLogo(logoPath[1]);}catch{}
+  if(!logo){text(res,404,"Not found",{"Cache-Control":"private, max-age=30"});return;}
+  res.writeHead(200,securityHeaders({"Content-Type":"image/png","Content-Length":logo.length,"Cache-Control":"private, max-age=60","X-Content-Type-Options":"nosniff"}));
+  res.end(logo);return;
+ }
  if(pathname==="/api/v1/portfolio"){
   try{json(res,200,await github.getPortfolio(registry.projects,{force:requestUrl.searchParams.get("refresh")==="1"}));}
   catch(error){json(res,error.status||502,{error:{code:error.code||"PORTFOLIO_UNAVAILABLE",message:error.message},source:"GitHub REST API",checkedAt:new Date().toISOString()});}

@@ -1,5 +1,6 @@
 import {assessPortfolioSnapshot,createPortfolioCache} from "./portfolio-cache.mjs";
 import {createRepositoryCatalogCache} from "./repository-catalog-cache.mjs";
+import {createProjectLogoLookup} from "./project-logo.mjs";
 const API_ROOT="https://api.github.com";
 const API_VERSION="2022-11-28";
 const OWNER="mmcromero";
@@ -104,7 +105,7 @@ export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=
   logCache("request_failed",{httpStatus:status,errorCode:error.code,rateRemaining:rate.remaining,rateReset:rate.reset!==null&&rate.reset<1e11?rate.reset:null,retryAfterSeconds:error.retryAfterSeconds??null});
   return error;
  }
- async function readOnce(path){
+ async function readOnce(path,timeout=12_000){
   if(clock()<readBlockedUntil)throw errorWithWait(readBlockedError,readBlockedUntil);
   const usePage=isOpenPage(path);
   let entry=usePage?openPages.get(path):null;
@@ -112,7 +113,7 @@ export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=
   const headers={Accept:"application/vnd.github+json",Authorization:"Bearer "+token,"X-GitHub-Api-Version":API_VERSION,"User-Agent":"mmcromero-portal-governanca"};
   if(entry)headers["If-None-Match"]=entry.etag;
   let response;
-  try{response=await fetchImpl(new URL(path,API_ROOT),{method:"GET",headers,signal:AbortSignal.timeout(12_000)});}
+  try{response=await fetchImpl(new URL(path,API_ROOT),{method:"GET",headers,signal:AbortSignal.timeout(timeout)});}
   catch{throw Object.assign(new GitHubApiError("Falha temporária de rede ao consultar o GitHub.",502,"GITHUB_NETWORK_FAILURE"),{transient:true});}
   if(response.status===304){
    if(!entry)throw new GitHubApiError("GitHub retornou 304 sem uma página local validável.",502,"GITHUB_INVALID_NOT_MODIFIED");
@@ -199,7 +200,7 @@ export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=
    let p=projects.get(item.id);
    if(!p){p={id:item.id,name:item.name,domain:item.domain,summary:item.summary,repositories:[]};projects.set(item.id,p);}
    else if(p.name!==item.name||p.domain!==item.domain||p.summary!==item.summary){warnings.push({repository:repo.full_name,code:"GITHUB_PROJECT_METADATA_CONFLICT",message:"Metadados divergentes para project.id "+item.id+" em "+repo.full_name});continue;}
-   p.repositories.push({fullName:repo.full_name,nodeId:repo.node_id,role:item.role});
+   p.repositories.push({fullName:repo.full_name,nodeId:repo.node_id,role:item.role,defaultBranch:repo.default_branch});
   }
   return{projects:[...projects.values()].sort((a,b)=>a.name.localeCompare(b.name,"pt-BR")),scannedRepositories:repos.length,warnings};
  }
@@ -659,5 +660,26 @@ async function registerProject(input){
   logCache("serve",{outcome:force?"FORCE":"MISS",durationMs:Date.now()-started});
   return refreshPortfolio();
  }
- return{getPortfolio,discoverProjects,getAuthorizedProjects,getRepositoryCatalog,registerProject,quickRegisterProject,unregisterProject,getLatestIssues,getProjectOpenIssues,getRecentAgentComments,getProjectHistory};
+ let logoInFlight=0;const logoWaiters=[];
+ const lookupProjectLogo=createProjectLogoLookup({clock,log:logCache,read:async path=>{
+  if(logoInFlight<2)logoInFlight++;
+  else await new Promise(resolve=>logoWaiters.push(resolve));
+  try{return (await readOnce(path,2500)).data;}
+  finally{const next=logoWaiters.shift();if(next)next();else logoInFlight--;}
+ }});
+ async function getProjectLogo(projectId){
+  if(!token)return null;
+  await Promise.all([loadPortfolioCache(),loadRepositoryCatalogCache()]);
+  if(repositoryCatalogState){
+   const catalog=repositoryCatalogState.payload;
+   const project=discoveryFromRepositoryCatalog(catalog).projects.find(p=>p.id===projectId);
+   if(!project)return null;
+   const branches=new Map(catalog.repositories.map(repo=>[repo.fullName,repo.defaultBranch]));
+   return lookupProjectLogo({...project,repositories:project.repositories.map(repo=>({...repo,defaultBranch:branches.get(repo.fullName)}))});
+  }
+  const project=cached?.payload?.projects?.find(p=>p.id===projectId);
+  if(!project)return null;
+  return lookupProjectLogo({...project,repositories:project.repositories.map(repo=>({...repo,defaultBranch:repo.defaultBranch||repo.snapshot?.defaultBranch}))});
+ }
+ return{getPortfolio,getProjectLogo,discoverProjects,getAuthorizedProjects,getRepositoryCatalog,registerProject,quickRegisterProject,unregisterProject,getLatestIssues,getProjectOpenIssues,getRecentAgentComments,getProjectHistory};
 }
