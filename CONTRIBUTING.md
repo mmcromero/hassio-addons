@@ -4,6 +4,8 @@
 
 **Antes de declarar impedimento:** identificar sintoma, repositório, versão/HEAD, add-on e etapa; consultar este arquivo e a documentação específica vigente; executar o procedimento autorizado; verificar alternativas já aprovadas, inclusive GOV-BLK-002. Sem evidência de que a rotina não atende ao caso, um NO-GO é **DESVIO DE PROCEDIMENTO**, e deve ser devolvido para corrigir apenas a etapa necessária. Não presumir que hardware, CI, Actions, QEMU ou virtualização ausentes bloqueiam a publicação.
 
+**Build e testes na Forja (Plano A):** use o [manual vigente do Factory Runner Agent](https://github.com/mmcromero/factory-runner-agent/blob/main/docs/operacao/MANUAL-USO-FACTORY-RUNNER-AGENT.md#comece-aqui-o-catálogo-fixo-não-limita-a-forja). O catálogo de quatro projetos de `forja_projects_list` é legado, não uma lista de origens autorizadas para descoberta dinâmica. Não cadastre alias nem escreva receita para fazer um add-on novo aparecer. No monorepo, selecione somente o candidato do add-on pedido se o plano incluir outros alvos. Um build de diagnóstico não autoriza publicação ou instalação.
+
 ## P0 — Identidade visível obrigatória
 
 Todo add-on deste catálogo deve usar o prefixo literal **`Fábrica de Ideias - `** no campo `name` do `config.yaml` e também em `panel_title`, quando declarado.
