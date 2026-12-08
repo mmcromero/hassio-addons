@@ -54,7 +54,45 @@ def _editorial_css():
     return _EDITORIAL_CSS
 
 
-def _shell(service, token, cfg, ctx, selected_space=None):
+def _space_for_business(service, token, spaces, business):
+    """Return the first viewable space bound to an Instagram account, or None."""
+    if not business:
+        return None
+    for s in spaces:
+        try:
+            bound = service.businesses(token, s["id"])
+        except Exception:
+            continue
+        if any(b[0] == business for b in bound):
+            return s["id"]
+    return None
+
+
+def _resolve_space(service, token, spaces, space, account):
+    """Return (space_id, business_id) for the workspace view.
+
+    The panel's selected account (?account=) is the source of truth and
+    wins when it maps to a viewable space; otherwise an explicit ?space=
+    wins; otherwise the first viewable space. The business is the selected
+    account when it maps to the space, else the first business bound to it.
+    """
+    if account:
+        mapped = _space_for_business(service, token, spaces, account)
+        if mapped:
+            return mapped, account
+    if space:
+        if space not in {s["id"] for s in spaces}:
+            raise PermissionError("space unavailable")
+        bound = service.businesses(token, space)
+        return space, (bound[0][0] if bound else "")
+    selected = spaces[0]["id"] if spaces else ""
+    if selected:
+        bound = service.businesses(token, selected)
+        return selected, (bound[0][0] if bound else "")
+    return "", ""
+
+
+def _shell(service, token, cfg, ctx, selected_space=None, business=None, view="main"):
     """Panel shell (sidebar + header) for the workspace page, scoped to the
     spaces/accounts the session can view. The owner sees every account; a
     collaborator sees only the accounts bound to spaces they can view."""
@@ -70,15 +108,15 @@ def _shell(service, token, cfg, ctx, selected_space=None):
     navigation = [{"business_id": business, "display_name": name,
                    "username": usernames.get(business, business)}
                   for business, name in viewable]
-    current = ""
-    if selected_space:
+    current = business or ""
+    if not current and selected_space:
         bound = service.businesses(token, selected_space)
         if bound:
             current = bound[0][0]
     if not current:
         current = navigation[0]["business_id"] if navigation else "umdoislab"
     shell_cfg = {**cfg, "business_id": current, "navigation_accounts": navigation,
-                 "editorial_member": member}
+                 "editorial_member": member, "workspace_view": view}
     return (interface_ui.sidebar(shell_cfg, active="workspace"),
             interface_ui.header(shell_cfg, "Planejamento e colaboração"))
 
@@ -480,11 +518,9 @@ def _add_form(token, space, kind):
 
 
 def _tabs(spaces, selected, kind):
-    body = '<nav class="workspace-tabs" aria-label="Espaços">'
-    for s in spaces:
-        active = " primary" if s["id"] == selected else ""
-        body += f'<a class="btn{active}" href="{_escape(_url(space=s["id"],kind=kind))}">{_escape(s["name"])}</a>'
-    body += '</nav><nav class="workspace-tabs" aria-label="Planejamento">'
+    # Space switching happens only via the universal account picker in the
+    # header; the workspace no longer renders its own space tabs.
+    body = '<nav class="workspace-tabs" aria-label="Planejamento">'
     for k in _LABELS:
         active = " primary" if k == kind else ""
         body += f'<a class="btn{active}" href="{_escape(_url(space=selected,kind=k))}">{_LABELS[k]}</a>'
@@ -506,29 +542,35 @@ def _show(handler, service, cfg, route, token, resolver):
     if fields.get("view")=="pieces" and resolver:
         if set(fields)-{"view","space","business","piece","road"} or "space" not in fields:
             raise ValueError("invalid pieces selection")
-        shell = _shell(service, token, cfg, ctx, fields["space"])
+        shell = _shell(service, token, cfg, ctx, fields["space"],
+                       business=fields.get("business", ""), view="pieces")
         body=piece_ui.render(service,resolver,token,fields["space"],fields.get("business",""),
                             fields.get("piece",""),fields.get("road",""))
         body = f'<p><a class="btn quiet" href="{_escape(_url(space=fields["space"]))}">Voltar ao planejamento</a></p>' + body
         return handler.respond(200,_page("Peças e publicação",body,shell=shell,eyebrow="PLANEJAMENTO"),"text/html",
                                csp="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; media-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'")
-    if route.query == "view=admin":
-        shell = _shell(service, token, cfg, ctx)
+    if fields.get("view") == "admin":
+        if set(fields) - {"view", "space", "account"}:
+            raise ValueError("invalid admin filter")
+        spaces = ctx["spaces"]
+        selected, business = _resolve_space(service, token, spaces,
+                                            fields.get("space", ""), fields.get("account", ""))
+        shell = _shell(service, token, cfg, ctx, selected, business=business, view="admin")
         return _admin_page(handler,service,token,shell)
-    query = parse_qs(route.query, max_num_fields=3, keep_blank_values=True)
-    if set(query) - {"space","kind","record"} or any(len(v) != 1 for v in query.values()):
+    if "view" in fields:
+        raise ValueError("invalid view")
+    if set(fields) - {"space", "kind", "record", "account"}:
         raise ValueError("invalid filter")
     spaces = ctx["spaces"]
-    selected = query.get("space",[spaces[0]["id"] if spaces else ""])[0]
-    kind = query.get("kind",["roadmap"])[0]
+    selected, business = _resolve_space(service, token, spaces,
+                                        fields.get("space", ""), fields.get("account", ""))
+    kind = fields.get("kind", "roadmap")
     if kind not in _LABELS:
         raise ValueError("invalid plan type")
-    if selected and selected not in {s["id"] for s in spaces}:
-        raise PermissionError("space unavailable")
-    shell = _shell(service, token, cfg, ctx, selected)
+    shell = _shell(service, token, cfg, ctx, selected, business=business, view="main")
     body = ""
     if ctx["owner"]:
-        body += f"<p><a class='btn quiet' href='{PATH}?view=admin'>Gerenciar espaços e acessos</a></p>"
+        body += f"<p><a class='btn quiet' href='{_escape(_url(view='admin', space=selected))}'>Gerenciar espaços e acessos</a></p>"
     if not selected:
         notice = ("Nenhum espaço disponível. Para começar, associe uma conta em Gerenciar espaços e acessos."
                   if ctx["owner"] else "Nenhum espaço disponível. Peça ao proprietário acesso a uma marca.")
@@ -536,7 +578,7 @@ def _show(handler, service, cfg, route, token, resolver):
     body += _tabs(spaces, selected, kind)
     if resolver:
         body += f"<p><a class='btn quiet' href='{_escape(_url(view='pieces',space=selected))}'>Peças e publicação</a></p>"
-    record_id = query.get("record",[""])[0]
+    record_id = fields.get("record", "")
     if record_id:
         body += "<h2>Histórico do item</h2><div class='stack'>"
         for version in service.plan_history(token,selected,record_id):
@@ -626,7 +668,11 @@ def _write(handler, service, cfg, token, resolver, publisher):
                 raise ValueError("invalid access form")
         else:
             raise ValueError("unsupported admin action")
-        return _redirect(handler,PATH+"?view=admin")
+        target = PATH + "?view=admin"
+        space = data.get("space", "") or (data.get("slug", "") if action == "admin_space" else "")
+        if space:
+            target = _url(view="admin", space=space)
+        return _redirect(handler, target)
     raise ValueError("unsupported workspace action")
 
 

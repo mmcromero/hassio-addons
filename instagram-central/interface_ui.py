@@ -97,11 +97,21 @@ def header(cfg, section, *, editorial=False):
         'username': cfg.get('instagram_expected_username') or 'umdoislab'}]
     options, links = [], []
     current = next((account for account in choices if account['business_id'] == business), choices[0])
+    workspace_view = cfg.get('workspace_view')
     for account in choices:
         name = account['business_id']
         path = '' if name == 'umdoislab' else '/accounts/' + name
-        target = ('/accounts?account=' + name if section == 'Contas' else path +
-                  ('/editorial/' if editorial else '/panel?view=settings' if section == 'Configurações Meta' else '/panel'))
+        if workspace_view:
+            # Stay on the workspace page when switching accounts; the
+            # workspace resolves ?account= to its bound space. The admin
+            # view is preserved; other sub-views return to the timeline.
+            if workspace_view == 'admin':
+                target = '/panel/workspace?view=admin&account=' + name
+            else:
+                target = '/panel/workspace?account=' + name
+        else:
+            target = ('/accounts?account=' + name if section == 'Contas' else path +
+                      ('/editorial/' if editorial else '/panel?view=settings' if section == 'Configurações Meta' else '/panel'))
         selected = ' selected' if name == business else ''
         options.append('<option value="' + html.escape(target, quote=True) + '"' + selected + '>' +
                        html.escape(account['display_name'] + ' · @' + account['username']) + '</option>')
@@ -151,7 +161,7 @@ def sidebar(cfg=None, *, active='accounts', editorial=False):
     def group(label, links):
         return '<section class="ui-nav-group"><h2>' + label + '</h2><nav class="nav" aria-label="' + label + '">' + links + '</nav></section>'
 
-    planning = item('Planejamento e colaboração', '▤', '/panel/workspace', selected=active == 'workspace')
+    planning = item('Planejamento e colaboração', '▤', '/panel/workspace?account=' + business, selected=active == 'workspace')
     if member:
         contents = ''.join(item(label, icon, prefix + '/editorial/#' + view, view,
                             editorial and view == 'overview') for view,label,icon in (

@@ -1,3 +1,11 @@
+# 0.1.70 — seletor de conta unificado no planejamento
+
+- O planejamento (/panel/workspace) passa a usar o seletor universal de contas do painel como única fonte de verdade: entrar em "Planejamento e colaboração" mantém a conta selecionada (não volta mais para o primeiro espaço), e trocar a conta no seletor mantém o usuário na mesma página (linha do tempo ou admin) em vez de voltar para a caixa de entrada.
+- As abas de espaço dentro do planejamento foram removidas; a troca de projeto acontece só pelo seletor universal no topo.
+- O link "Gerenciar espaços e acessos" preserva o espaço atual, e a página de admin aceita ?view=admin&account=, então dá para trocar de conta dentro do admin sem sair dele.
+- O link "Planejamento e colaboração" na sidebar carrega a conta atual (?account=), para entrar no planejamento do projeto certo de qualquer página.
+- Backend, rotas, formulários, autenticação, CSRF e nomes de campos não mudam, exceto o novo query param ?account= no planejamento.
+
 # 0.1.69 — linha do tempo vertical no planejamento
 
 - A aba Roadmap da página de planejamento (/panel/workspace) vira uma linha do tempo vertical: agrupa por dia (data e horário em pt-BR), mostra formato, estado e campanha de cada item, e cada peça pode ser aberta para revisão/aprovação/publicação.
