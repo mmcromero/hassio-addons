@@ -251,7 +251,12 @@ class Queue:
         if previous and (previous[0] in ('done','rejected') or previous[2] > now):
             return
         attempts = previous[1] if previous else 0
+        request_id = None
         try:
+            # The folder list discovers IDs only. Its metadata projection may
+            # differ from get() even for an unchanged file and read-only caller.
+            item = self.drive.metadata(file_id)
+            require(item.get('id') == file_id and item.get('version'), 'ORDER_IDENTITY_INVALID')
             private_item(self.drive,item,self.owner,folder['id'])
             owner_authored(item,self.owner)
             require(item.get('mimeType') == 'application/json' and 0 < int(item.get('size',0)) <= MAX_ORDER)
@@ -262,7 +267,8 @@ class Queue:
             checksum = item.get('sha256Checksum')
             require(checksum is None or checksum == hashlib.sha256(raw).hexdigest(), 'ORDER_HASH_MISMATCH')
             args = parse_order(raw,account,file_id)
-            require(item['name'] == 'ordem-'+args['requestId']+'.json')
+            request_id = args['requestId']
+            require(item['name'] == 'ordem-'+request_id+'.json')
             # Verify source manifest is unmodified and access has not changed before transfer.
             current = self.drive.metadata(file_id)
             require(item.get('version') and current == item, 'ORDER_CHANGED')
@@ -285,7 +291,7 @@ class Queue:
             print('Drive queue PASS requestId='+args['requestId']+' account='+account+' id='+str(confirmed.get('id')),flush=True)
         except Reject as exc:
             self.record(file_id,'rejected',attempts=attempts+1)
-            print('Drive queue REJECT '+diagnostic(exc),flush=True)
+            print('Drive queue REJECT '+diagnostic(exc)+(' requestId='+request_id if request_id else ''),flush=True)
         except Exception as exc:
             # Ambiguous transport: retry with the SAME requestId; Central checks receipt first.
             self.record(file_id,'retry',attempts=attempts+1,retry_after=now+min(900,30*2**min(attempts,5)))

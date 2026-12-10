@@ -103,7 +103,11 @@ class TestQueue(unittest.TestCase):
     def test_no_approval(self):
         self.drive.set_manifest({**MANIFEST,'transferApproved':False});self.queue.poll();self.assertEqual(self.state(),('rejected',));self.assertFalse(self.calls)
     def test_manifest_changed(self):
-        with patch.object(self.drive,'metadata',side_effect=lambda id_: {**self.drive.data[id_],'version':'2'} if id_==FILE else self.drive.data[id_]): self.queue.poll()
+        def read_and_change(id_):
+            self.drive.data[id_]['version'] = '2'
+            return self.drive.raw
+        with patch.object(self.drive,'content',side_effect=read_and_change):
+            self.queue.poll()
         self.assertEqual(self.state(),('rejected',));self.assertFalse(self.calls)
     def test_invalid_receipt(self):
         with patch.object(self.queue,'call',return_value={'found':True,'published':True}): self.queue.poll()
@@ -169,6 +173,15 @@ class TestOwnerAuth(TestQueue):
     def test_missing_author_rejected(self):
         self.drive.data[FILE].pop('lastModifyingUser')
         self.queue.poll(); self.assertEqual(self.state(),('rejected',)); self.assertFalse(self.calls)
+    def test_list_projection_does_not_reject_stable_order(self):
+        children = self.drive.children
+        def partial(folder):
+            return [{k:v for k,v in obj.items() if k != 'version'} if obj['id'] == FILE else obj
+                    for obj in children(folder)]
+        with patch.object(self.drive,'children',side_effect=partial):
+            self.queue.poll()
+        self.assertEqual(self.state(),('done',))
+
     def test_order_hash_rejected(self):
         self.drive.data[FILE]['sha256Checksum']='f'*64
         self.queue.poll(); self.assertEqual(self.state(),('rejected',)); self.assertFalse(self.calls)
