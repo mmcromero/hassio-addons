@@ -21,6 +21,39 @@ class EditorialStoreTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.store = EditorialStore(Path(self.tmp.name) / "editorial")
 
+    def test_large_drive_carousel_is_reserved_not_authorized(self):
+        import hashlib
+        import json
+        import editorial_import as incoming
+
+        incoming.prepare(self.store)
+        key = {'id': 'integration-test', 'can_publish': 0}
+        request = 'synthetic_carousel_0001'
+        sizes, media, digest_items = [], [], []
+        for index in range(6):
+            # Storage/commit boundary: modeled bytes, not an image decoder test.
+            raw = bytes([index]) * (3 * 1024**2)
+            sizes.append(len(raw))
+            digest = hashlib.sha256(raw).hexdigest()
+            got = incoming.stage(self.store,key,request,index,raw,'png',
+                check_active=lambda: None,
+                source={'size':len(raw),'digest':digest,'mime':'image/png'})
+            media.append(got['id'])
+            digest_items.append({'sha256':digest,'mime':'image/png'})
+        self.assertEqual(sum(sizes),18 * 1024**2)
+        info = {'format':'carousel','caption':'Legenda de teste','files':digest_items}
+        schedule = (datetime.now(timezone.utc) + timedelta(hours=2)).replace(microsecond=0)
+        payload = {'schemaVersion':1,'requestId':request,'transferApproved':True,
+                   'format':'carousel','caption':info['caption'],'mediaIds':media,
+                   'scheduledAt':schedule.isoformat(),
+                   'contentDigest':hashlib.sha256(json.dumps(info,sort_keys=True).encode()).hexdigest()}
+        draft = incoming.commit(self.store,key,payload,check_active=lambda:None,verify_sources=True)
+        self.assertEqual(datetime.fromisoformat(draft['scheduledAt']),schedule)
+        self.assertEqual(draft['status'],'draft')
+        self.assertFalse(draft['publicationAuthorized'])
+        self.assertFalse(draft['published'])
+        self.assertEqual(incoming.commit(self.store,key,payload,check_active=lambda:None,verify_sources=True),draft)
+
     def _ready(self, kind="feed", count=1):
         post = self.store.create_draft(kind, "Legenda de teste")
         for index in range(count):
@@ -299,3 +332,4 @@ class EditorialStoreTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

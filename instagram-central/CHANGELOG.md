@@ -1,3 +1,9 @@
+# 0.1.76 — carrossel com horário pela fila editorial privada
+
+- Mantém o único publicador e a aprovação da Central. O agendamento é somente uma reserva enquanto não aprovado.
+- Aceita no Drive até 25 MiB por arquivo sem o teto agregado de 4 MiB, mantendo isolamento, integridade e cotas da biblioteca.
+- Preserva os ajustes 0.1.69–0.1.75 em planejamento, seletor e vínculo do agente.
+
 # 0.1.75 — seletor não troca mais sozinho para tudoé3d ao entrar no planejamento
 
 - Causa: ao entrar em /panel/workspace sem ?account= (link direto, favorito ou qualquer entrada sem a conta), o espaço padrão era o primeiro em ordem alfabética — "Tudo é 3D" antes de "Umdoislab" — então o seletor mudava sozinho para tudoé3d mesmo com o umdoislab selecionado antes.

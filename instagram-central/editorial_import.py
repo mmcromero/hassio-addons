@@ -14,7 +14,7 @@ import account_registry
 TOKEN = re.compile(r'cei1\.([a-z][a-z0-9_-]{1,39})\.([0-9a-f]{32})\.([A-Za-z0-9_-]{43})')
 REQUEST = re.compile(r'[A-Za-z0-9_-]{16,100}')
 ACTIONS = ('integration_list', 'integration_create', 'integration_revoke')
-MULTI_LIMIT = 4 * 1024 * 1024
+MULTI_FILE_LIMIT = 25 * 1024 * 1024
 
 
 def prepare(store):
@@ -101,7 +101,7 @@ def stage(store, key, request, position, content, extension, *, check_active=Non
         raise core.EditorialError('Identificador ou posição inválidos.')
     if source is not None:
         if (not isinstance(source, dict) or set(source) != {'size','digest','mime'}
-                or type(source['size']) is not int or not 1 <= source['size'] <= MULTI_LIMIT
+                or type(source['size']) is not int or not 1 <= source['size'] <= MULTI_FILE_LIMIT
                 or not isinstance(source['digest'],str) or not re.fullmatch(r'[0-9a-f]{64}',source['digest'])
                 or {'jpg':'image/jpeg','png':'image/png','mp4':'video/mp4'}.get(extension) != source['mime']):
             raise core.EditorialError('Origem da mídia inválida.')
@@ -125,10 +125,6 @@ def stage(store, key, request, position, content, extension, *, check_active=Non
             count, size = db.execute('''SELECT COUNT(*),COALESCE(SUM(size),0) FROM (
               SELECT size FROM media UNION ALL SELECT size FROM media_deletions UNION ALL SELECT size FROM incoming_media)''').fetchone()
             if count >= 500 or size + len(content) > 1024**3: raise core.EditorialError('Limite da biblioteca atingido.')
-            if source is not None:
-                total = db.execute('SELECT COALESCE(SUM(s.size),0) FROM multi_incoming_sources s JOIN incoming_media m ON m.id=s.media_id WHERE m.key_id=? AND m.request_id=?',(key['id'],request)).fetchone()[0]
-                if total + source['size'] > MULTI_LIMIT:
-                    raise core.EditorialError('Limite de 4 MiB de mídia por transferência.')
             media_id = secrets.token_hex(16)
             path = store.media_dir / (media_id + '.' + extension)
             created_path = path
@@ -223,7 +219,7 @@ def commit(store, key, data, *, check_active=None, verify_sources=False):
             if verify_sources:
                 expected = hashlib.sha256(json.dumps({'format':data['format'],'caption':data['caption'],
                     'files':[{'sha256':src['digest'],'mime':src['mime']} for src in sources]},sort_keys=True).encode()).hexdigest()
-                if sum(src['size'] for src in sources) > MULTI_LIMIT or expected != data['contentDigest']:
+                if expected != data['contentDigest']:
                     raise core.EditorialError('Manifesto não confere com os bytes recebidos.')
             post_id = secrets.token_hex(16)
             db.execute('INSERT INTO posts(id,format,caption,created_at,pending_schedule_at) VALUES(?,?,?,?,?)',
@@ -298,3 +294,4 @@ def handle(handler, store_for, configuration_for, publisher):
     except (ValueError,TypeError,OverflowError,RecursionError): return reply(422,{'error':'Dados inválidos.'})
     except (TimeoutError,socket.timeout): return reply(408,{'error':'Tempo de leitura excedido.'})
     except Exception: return reply(503,{'error':'Integração temporariamente indisponível.'})
+

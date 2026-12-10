@@ -6,7 +6,7 @@ import time
 
 from editorial_connections import DRIVE_ID, Denied
 
-MAX_BYTES = 4 * 1024 * 1024
+MAX_BYTES = 25 * 1024 * 1024
 MIMES = ('image/png', 'image/jpeg', 'video/mp4')
 FOLDER = 'application/vnd.google-apps.folder'
 _FIELDS = 'id,name,mimeType,size,parents,trashed,version,sha256Checksum,capabilities(canDownload),permissions(type,role)'
@@ -130,3 +130,4 @@ def download(service_account_json, root, account, item):
         raise
     except Exception:
         raise Denied('Não foi possível autenticar a identidade técnica do Drive.') from None
+

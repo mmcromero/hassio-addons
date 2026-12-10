@@ -10,6 +10,8 @@ import editorial_core as core
 import editorial_drive as drive
 import editorial_import as incoming
 
+INLINE_UPLOAD_LIMIT = 4 * 1024 * 1024
+
 _ACTIONS = ('accounts', 'resolve', 'receipt', 'upload', 'drive_validate', 'drive_stage', 'commit')
 
 
@@ -105,7 +107,7 @@ def handle(handler, connections, settings, store_for, *, drive_download=None):
                 return reply(429, {'error': 'Uploads ocupados.'})
         if action == 'upload':
             mime = _single(handler.headers, 'Content-Type')
-            raw = http._read(handler, drive.MAX_BYTES)
+            raw = http._read(handler, INLINE_UPLOAD_LIMIT)
             content, extension = http.validated_upload(raw, mime)
             request = _single(handler.headers, 'X-Import-Id')
             position = _index(_single(handler.headers, 'X-Media-Index'))
@@ -188,3 +190,4 @@ def handle(handler, connections, settings, store_for, *, drive_download=None):
         return reply(503, {'error': 'Integração temporariamente indisponível.'})
     finally:
         if acquired: http._UPLOAD_SLOTS.release()
+

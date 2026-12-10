@@ -3,7 +3,7 @@ import json
 import tempfile
 import time
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -47,13 +47,43 @@ class TestQueue(unittest.TestCase):
     def call(self,central,key,method,args):
         self.assertEqual(key,KEY); self.assertEqual(args['conta'],ACCOUNT); self.calls.append((method,args['requestId']))
         if method=='enviar_arquivo_drive_para_revisao':
-            self.receipt={'found':True,'id':'a'*32,'status':'draft','published':False,'publicationAuthorized':False,'account':ACCOUNT}
+            self.receipt={'found':True,'id':'a'*32,'status':'draft','published':False,'publicationAuthorized':False,'account':ACCOUNT,
+                          'scheduledAt':args.get('scheduledAt')}
             if self.fail: raise OSError('lost response')
         return self.receipt.copy()
     def state(self): return self.queue.db.execute('SELECT state FROM orders WHERE id=?',(FILE,)).fetchone()
     def test_success_and_restart(self):
         self.queue.poll(); self.assertEqual(self.state(),('done',)); self.assertEqual(len(self.calls),2)
         self.queue.close(); self.queue=Queue(self.drive,None,self.call,self.config,self.path); self.queue.poll(); self.assertEqual(len(self.calls),2)
+    def test_carousel_larger_than_4_mib_preserves_schedule(self):
+        schedule = (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat(timespec='seconds')
+        parts = []
+        for index in range(6):
+            fid = f'synthetic_photo_{index:04}'
+            part = {**MANIFEST['media'][0], 'fileId':fid, 'bytes':3 * 1024**2}
+            self.drive.data[fid] = {**self.drive.data[MEDIA], 'id':fid, 'size':str(part['bytes'])}
+            parts.append(part)
+        self.drive.set_manifest({**MANIFEST,'format':'carousel','media':parts,'scheduledAt':schedule})
+        self.queue.poll()
+        self.assertEqual(self.state(),('done',))
+        self.assertEqual(self.receipt['scheduledAt'], schedule)
+        self.assertFalse(self.receipt['publicationAuthorized'])
+        self.assertFalse(self.receipt['published'])
+
+    def test_rejects_offsetless_schedule_and_oversize_parts(self):
+        for changes in ({'scheduledAt':'2026-12-10T18:30:00'},
+                        {'media':[{**MANIFEST['media'][0], 'bytes':25 * 1024**2 + 1}]}):
+            with self.subTest(changes=changes), self.assertRaises(Reject):
+                parse_order(json.dumps({**MANIFEST,**changes}).encode(),ACCOUNT,FILE)
+
+    def test_receipt_that_drops_schedule_is_not_a_pass(self):
+        self.drive.set_manifest({**MANIFEST,'scheduledAt':'2099-12-10T18:30:00-03:00'})
+        wrong = {'found':True,'id':'a'*32,'status':'draft','published':False,
+                 'publicationAuthorized':False,'account':ACCOUNT}
+        with patch.object(self.queue,'call',return_value=wrong):
+            self.queue.poll()
+        self.assertEqual(self.state(),('retry',))
+
     def test_lost_response_same_id(self):
         self.fail=True; self.queue.poll(); self.assertEqual(self.state(),('retry',)); self.fail=False
         self.queue.db.execute('UPDATE orders SET retry_after=0'); self.queue.db.commit(); self.queue.poll(); self.assertEqual(self.state(),('done',)); self.assertEqual(len({x[1] for x in self.calls}),1)
@@ -142,3 +172,4 @@ class TestOwnerAuth(TestQueue):
     def test_order_hash_rejected(self):
         self.drive.data[FILE]['sha256Checksum']='f'*64
         self.queue.poll(); self.assertEqual(self.state(),('rejected',)); self.assertFalse(self.calls)
+

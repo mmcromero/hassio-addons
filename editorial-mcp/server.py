@@ -15,12 +15,13 @@ from urllib.parse import urlsplit, parse_qs, unquote
 from datetime import datetime, timezone, timedelta
 from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
 
-VERSION = '0.1.17'
+VERSION = '0.1.18'
 PROTOCOLS = ('2025-11-25', '2025-06-18', '2025-03-26')
 KEY = re.compile(r'cei1\.([a-z][a-z0-9_-]{1,39})\.[0-9a-f]{32}\.[A-Za-z0-9_-]{43}\Z')
 MULTI_KEY = re.compile(r'cei2\.[0-9a-f]{32}\.[A-Za-z0-9_-]{43}\Z')
 RID = re.compile(r'[A-Za-z0-9_-]{16,100}\Z')
 MAX_MEDIA = 4 * 1024 * 1024
+MAX_DRIVE_FILE = 25 * 1024 * 1024
 MAX_BODY = 6 * 1024 * 1024
 MIMES = ('image/png', 'image/jpeg', 'video/mp4')
 FORMATS = ('feed', 'carousel', 'story', 'reel')
@@ -324,17 +325,17 @@ def _multi_tools():
                       'inputSchema':schema({},[]),'annotations':{'readOnlyHint':True}})
     result.append({'name':'validar_arquivo_drive','description':'Teste somente de leitura. Confirma acesso aos bytes reais no Drive e manifesto, na subpasta da conta autorizada. Não cria rascunho, não armazena, não publica. Use apenas arquivo escolhido pelo usuário.',
                    'inputSchema':schema({'conta':{'type':'string','maxLength':160},'fileId':{'type':'string','pattern':'^[A-Za-z0-9_-]{10,200}$'},
-                       'mime':{'type':'string','enum':list(MIMES)},'bytes':{'type':'integer','minimum':1,'maximum':MAX_MEDIA},
+                       'mime':{'type':'string','enum':list(MIMES)},'bytes':{'type':'integer','minimum':1,'maximum':MAX_DRIVE_FILE},
                        'sha256':{'type':'string','pattern':'^[0-9a-f]{64}$'}},['fileId','mime','bytes','sha256']),
                    'annotations':{'readOnlyHint':True,'idempotentHint':True}})
-    result.append({'name':'enviar_arquivo_drive_para_revisao','description':'Após pedido explícito de transferência para revisão, use o ID do arquivo binário já salvo pelo conector oficial Drive na subpasta da conta autorizada, dentro da pasta privada indicada em listar_contas. Forneça tamanho e SHA-256 reais; não invente. Não publica nem altera o Drive; scheduledAt opcional reserva um horário para revisão. A Central só publica após a aprovação. Máximo 4 MiB no total.',
+    result.append({'name':'enviar_arquivo_drive_para_revisao','description':'Após pedido explícito de transferência para revisão, use o ID do arquivo binário já salvo pelo conector oficial Drive na subpasta da conta autorizada, dentro da pasta privada indicada em listar_contas. Forneça tamanho e SHA-256 reais; não invente. Não publica nem altera o Drive; scheduledAt opcional reserva um horário para revisão. A Central só publica após a aprovação. Até 25 MiB por arquivo, sem teto agregado de 4 MiB.',
                    'inputSchema':schema({'conta':{'type':'string','maxLength':160},'requestId':REQUEST,
                        'transferApproved':{'type':'boolean','const':True},'format':{'type':'string','enum':list(FORMATS)},
                        'caption':{'type':'string','maxLength':2200},
                        'scheduledAt':{'type':'string','pattern':SCHEDULE_PATTERN,'description':'Horário futuro em RFC 3339 com offset explícito; fuso operacional America/Sao_Paulo.'},
                        'media':{'type':'array','minItems':1,'maxItems':20,
                            'items':schema({'fileId':{'type':'string','pattern':'^[A-Za-z0-9_-]{10,200}$'},
-                                           'mime':{'type':'string','enum':list(MIMES)},'bytes':{'type':'integer','minimum':1,'maximum':MAX_MEDIA},
+                                           'mime':{'type':'string','enum':list(MIMES)},'bytes':{'type':'integer','minimum':1,'maximum':MAX_DRIVE_FILE},
                                            'sha256':{'type':'string','pattern':'^[0-9a-f]{64}$'}},['fileId','mime','bytes','sha256'])}},
                        ['requestId','transferApproved','format','caption','media']),
                    'annotations':{'readOnlyHint':False,'destructiveHint':False,'idempotentHint':True,'openWorldHint':True}})
@@ -360,16 +361,13 @@ def drive_transfer(central, token, args):
             or not isinstance(caption,str) or len(caption)>2200 or not isinstance(media,list)
             or not (2 <= len(media) <= 20 if fmt=='carousel' else len(media)==1)):
         raise Refused('Manifesto inválido')
-    total = 0
     metadata = []
     for item in media:
         if (not isinstance(item,dict) or set(item)!={'fileId','mime','bytes','sha256'} or item['mime'] not in MIMES
                 or not isinstance(item['fileId'],str) or not re.fullmatch(r'[A-Za-z0-9_-]{10,200}',item['fileId'])
-                or type(item['bytes']) is not int or not 1 <= item['bytes'] <= MAX_MEDIA
+                or type(item['bytes']) is not int or not 1 <= item['bytes'] <= MAX_DRIVE_FILE
                 or not isinstance(item['sha256'],str) or not re.fullmatch(r'[0-9a-f]{64}',item['sha256'])):
             raise Refused('Manifesto de arquivo Drive inválido')
-        total += item['bytes']
-        if total > MAX_MEDIA: raise Refused('Limite inicial de 4 MiB de mídia por transferência')
         metadata.append({'sha256':item['sha256'],'mime':item['mime']})
     digest = hashlib.sha256(json.dumps({'format':fmt,'caption':caption,'files':metadata},sort_keys=True).encode()).hexdigest()
     previous = receipt(central,token,request)
@@ -392,7 +390,8 @@ def drive_transfer(central, token, args):
     if 'scheduledAt' in args:
         payload['scheduledAt'] = args['scheduledAt']
     result = central.call(token,'commit',payload)
-    if result.get('found') is not True or result.get('contentDigest') != digest:
+    if (result.get('found') is not True or result.get('contentDigest') != digest
+            or not same_schedule(args.get('scheduledAt'), result.get('scheduledAt'))):
         raise Refused('Commit não confirmado; consulte o mesmo recibo antes de repetir')
     return safe_receipt(result)
 
@@ -1026,17 +1025,17 @@ def _multi_tools():
                       'inputSchema':schema({},[]),'annotations':{'readOnlyHint':True}})
     result.append({'name':'validar_arquivo_drive','description':'Teste somente de leitura. Confirma acesso aos bytes reais no Drive e manifesto, na subpasta da conta autorizada. Não cria rascunho, não armazena, não publica. Use apenas arquivo escolhido pelo usuário.',
                    'inputSchema':schema({'conta':{'type':'string','maxLength':160},'fileId':{'type':'string','pattern':'^[A-Za-z0-9_-]{10,200}$'},
-                       'mime':{'type':'string','enum':list(MIMES)},'bytes':{'type':'integer','minimum':1,'maximum':MAX_MEDIA},
+                       'mime':{'type':'string','enum':list(MIMES)},'bytes':{'type':'integer','minimum':1,'maximum':MAX_DRIVE_FILE},
                        'sha256':{'type':'string','pattern':'^[0-9a-f]{64}$'}},['fileId','mime','bytes','sha256']),
                    'annotations':{'readOnlyHint':True,'idempotentHint':True}})
-    result.append({'name':'enviar_arquivo_drive_para_revisao','description':'Após pedido explícito de transferência para revisão, use o ID do arquivo binário já salvo pelo conector oficial Drive na subpasta da conta autorizada, dentro da pasta privada indicada em listar_contas. Forneça tamanho e SHA-256 reais; não invente. Nunca publica nem altera o Drive. Máximo 4 MiB no total.',
+    result.append({'name':'enviar_arquivo_drive_para_revisao','description':'Após pedido explícito de transferência para revisão, use o ID do arquivo binário já salvo pelo conector oficial Drive na subpasta da conta autorizada, dentro da pasta privada indicada em listar_contas. Forneça tamanho e SHA-256 reais; não invente. Nunca publica nem altera o Drive. Até 25 MiB por arquivo, sem teto agregado de 4 MiB.',
                    'inputSchema':schema({'conta':{'type':'string','maxLength':160},'requestId':REQUEST,
                        'transferApproved':{'type':'boolean','const':True},'format':{'type':'string','enum':list(FORMATS)},
                        'caption':{'type':'string','maxLength':2200},
                        'scheduledAt':{'type':'string','pattern':SCHEDULE_PATTERN,'description':'Horário futuro em RFC 3339 com offset explícito; fuso operacional America/Sao_Paulo.'},
                        'media':{'type':'array','minItems':1,'maxItems':20,
                            'items':schema({'fileId':{'type':'string','pattern':'^[A-Za-z0-9_-]{10,200}$'},
-                                           'mime':{'type':'string','enum':list(MIMES)},'bytes':{'type':'integer','minimum':1,'maximum':MAX_MEDIA},
+                                           'mime':{'type':'string','enum':list(MIMES)},'bytes':{'type':'integer','minimum':1,'maximum':MAX_DRIVE_FILE},
                                            'sha256':{'type':'string','pattern':'^[0-9a-f]{64}$'}},['fileId','mime','bytes','sha256'])}},
                        ['requestId','transferApproved','format','caption','media']),
                    'annotations':{'readOnlyHint':False,'destructiveHint':False,'idempotentHint':True,'openWorldHint':True}})
@@ -1062,16 +1061,13 @@ def drive_transfer(central, token, args):
             or not isinstance(caption,str) or len(caption)>2200 or not isinstance(media,list)
             or not (2 <= len(media) <= 20 if fmt=='carousel' else len(media)==1)):
         raise Refused('Manifesto inválido')
-    total = 0
     metadata = []
     for item in media:
         if (not isinstance(item,dict) or set(item)!={'fileId','mime','bytes','sha256'} or item['mime'] not in MIMES
                 or not isinstance(item['fileId'],str) or not re.fullmatch(r'[A-Za-z0-9_-]{10,200}',item['fileId'])
-                or type(item['bytes']) is not int or not 1 <= item['bytes'] <= MAX_MEDIA
+                or type(item['bytes']) is not int or not 1 <= item['bytes'] <= MAX_DRIVE_FILE
                 or not isinstance(item['sha256'],str) or not re.fullmatch(r'[0-9a-f]{64}',item['sha256'])):
             raise Refused('Manifesto de arquivo Drive inválido')
-        total += item['bytes']
-        if total > MAX_MEDIA: raise Refused('Limite inicial de 4 MiB de mídia por transferência')
         metadata.append({'sha256':item['sha256'],'mime':item['mime']})
     digest = hashlib.sha256(json.dumps({'format':fmt,'caption':caption,'files':metadata},sort_keys=True).encode()).hexdigest()
     previous = receipt(central,token,request)
@@ -1094,7 +1090,8 @@ def drive_transfer(central, token, args):
     if 'scheduledAt' in args:
         payload['scheduledAt'] = args['scheduledAt']
     result = central.call(token,'commit',payload)
-    if result.get('found') is not True or result.get('contentDigest') != digest:
+    if (result.get('found') is not True or result.get('contentDigest') != digest
+            or not same_schedule(args.get('scheduledAt'), result.get('scheduledAt'))):
         raise Refused('Commit não confirmado; consulte o mesmo recibo antes de repetir')
     return safe_receipt(result)
 
@@ -1405,3 +1402,4 @@ def make_server(origin, host='127.0.0.1', port=8765, public_host=''):
         server.allowed_origins.add('https://'+public_host)
         server.oauth = oauth_bridge.OAuth('https://'+public_host)
     return server
+

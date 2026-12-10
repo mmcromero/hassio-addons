@@ -15,6 +15,7 @@ ACCOUNT = re.compile(r'[a-z][a-z0-9_-]{1,39}\Z')
 ORDER_ID = re.compile(r'driveq_[0-9a-f]{32}\Z')
 KEY = re.compile(r'cei2\.[0-9a-f]{32}\.[A-Za-z0-9_-]{43}\Z')
 MAX_ORDER = 65536
+MAX_DRIVE_FILE = 25 * 1024 * 1024
 SCOPE = 'https://www.googleapis.com/auth/drive.readonly'
 TOKEN_URL = 'https://oauth2.googleapis.com/token'
 API = 'https://www.googleapis.com/drive/v3/'
@@ -65,24 +66,31 @@ def parse_order(raw, account, file_id):
         item = json.loads(raw.decode('utf-8'), object_pairs_hook=unique_pairs)
     except (UnicodeError, ValueError, RecursionError) as exc:
         raise Reject('JSON inválido') from exc
-    require(isinstance(item, dict) and set(item) == {'schemaVersion','conta','requestId','transferApproved','format','caption','media'})
+    require(isinstance(item, dict) and set(item) - {'scheduledAt'} == {'schemaVersion','conta','requestId','transferApproved','format','caption','media'})
     require(type(item['schemaVersion']) is int and item['schemaVersion'] == 1 and item['conta'] == account and item['transferApproved'] is True)
     request = identifier(item['requestId'],ORDER_ID)
     fmt, caption, media = item['format'], item['caption'], item['media']
     require(isinstance(fmt, str) and fmt in ('feed','carousel','story','reel'))
     require(isinstance(caption, str) and len(caption) <= 2200 and isinstance(media, list))
     require(2 <= len(media) <= 20 if fmt == 'carousel' else len(media) == 1)
-    total = 0
+    if 'scheduledAt' in item:
+        from server import Refused, parse_scheduled_at
+        try:
+            # Past orders may be a retry of a committed draft; the Central
+            # decides whether the idempotent receipt already exists.
+            parse_scheduled_at(item['scheduledAt'], require_future=False)
+        except Refused:
+            raise Reject('SCHEDULE_INVALID') from None
     for part in media:
         require(isinstance(part, dict) and set(part) == {'fileId','mime','bytes','sha256'})
         identifier(part['fileId'])
         require(part['fileId'] != file_id and part['mime'] in ('image/png','image/jpeg','video/mp4'))
-        require(type(part['bytes']) is int and 0 < part['bytes'] <= 4194304)
+        require(type(part['bytes']) is int and 0 < part['bytes'] <= MAX_DRIVE_FILE)
         require(isinstance(part['sha256'], str) and re.fullmatch(r'[0-9a-f]{64}',part['sha256']))
-        total += part['bytes']
-    require(total <= 4194304 and len({p['fileId'] for p in media}) == len(media))
+    require(len({p['fileId'] for p in media}) == len(media))
     return {'conta': account, 'requestId': request,
-            'transferApproved': True, 'format': fmt, 'caption': caption, 'media': media}
+            'transferApproved': True, 'format': fmt, 'caption': caption, 'media': media,
+            **({'scheduledAt': item['scheduledAt']} if 'scheduledAt' in item else {})}
 
 
 class Drive:
@@ -268,7 +276,8 @@ class Queue:
             if not (result.get('found') is True and result.get('account') == account and result.get('status') == 'draft' and result.get('publicationAuthorized') is False and result.get('published') is False):
                 raise RuntimeError('Recibo não confirmado')
             confirmed = self.call(self.central,self.key,'consultar_envio',{'conta':account,'requestId':args['requestId']})
-            if confirmed != result:
+            from server import same_schedule
+            if confirmed != result or not same_schedule(args.get('scheduledAt'), confirmed.get('scheduledAt')):
                 raise RuntimeError('Recibo não confirmado')
             if not re.fullmatch(r'[0-9a-f]{32}',str(confirmed.get('id',''))):
                 raise RuntimeError('Recibo não confirmado')
@@ -324,3 +333,4 @@ def run_queue(raw_config, origin, stop, db_path='/data/drive-queue.sqlite3'):
     finally:
         if queue:
             queue.close()
+
