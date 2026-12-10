@@ -1,3 +1,11 @@
+## 0.1.41 — 10/12/2026
+
+- Fonte estável: `3a3e60bd293a0a4fc3bbe696b47e42a82b36309e` (PR #40). O código, os testes, a interface e o Dockerfile são byte a byte idênticos à candidata instalada e homologada. Foram rodados 67 testes em cada espelho, com sintaxe Python e JavaScript verificada.
+- Distribuição: compilação no Supervisor como contingência documentada no repositório de origem. O Publicador OCI não aceita a tag estável sem sufixo; o Dockerfile e o digest da base são os mesmos já compilados para ARM64 e AMD64 na Forja. Sem alteração de serviços, credenciais, permissões, dados ou arquivos da Central Instagram.
+- A instalação e a verificação de runtime da versão estável são registradas separadamente após o update.
+
+---
+
 ## 0.1.41-rc.1 — download de originais de Produtos
 
 - Fonte testada: `0941bde9f1c662e7fb756fba8c6f4cb95a985da2`. Os blobs do código coincidem com os da RC `7dd71809226f77f88b4ecf5aa82cdede9fd38773` (PR #39).
