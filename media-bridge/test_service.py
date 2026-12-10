@@ -1011,6 +1011,108 @@ class LibraryHttpTests(unittest.TestCase):
                 server.shutdown();server.server_close();thread.join(timeout=3)
 
 
+class ProductOriginalTests(unittest.TestCase):
+    def test_download_original_http_and_membership(self):
+        import io
+        import contextlib
+        from urllib.parse import urlencode
+        raw = b"\xff\xd8" + bytes(range(256)) * 8192 + b"\xff\xd9"
+        path = "Fotos de 2023/Bender original.jpg"
+        other = "Fotos de 2023/Institucional.jpg"
+        outside = "outros/fora.jpg"
+        class Client(FakeClient):
+            def list_items(self, folder):
+                return {"files": ["Bender original.jpg", "Institucional.jpg"] if folder == "Fotos de 2023" else []}
+            def preview(self, path, size):
+                return "image/jpeg", b"preview"
+            @contextlib.contextmanager
+            def original_photo_stream(self, path, mime):
+                self.calls.append(("original", path, mime))
+                with io.BytesIO(raw) as stream:
+                    yield stream, len(raw)
+        with tempfile.TemporaryDirectory() as tmp:
+            client = Client()
+            bridge = MediaBridge(client, AuditLog(os.path.join(tmp,"audit.jsonl")),
+                                 "/MIDIAS2/UMDOISLAB-ACERVO", "catalogo")
+            reviews = ReviewStore(os.path.join(tmp,"reviews.jsonl"))
+            reviews.save(path,"UM_DOIS_LAB_PRODUTOS")
+            reviews.save(other,"UM_DOIS_LAB_INSTITUCIONAL")
+            reviews.save(outside,"UM_DOIS_LAB_PRODUTOS")
+            product = ProductReviewStore(os.path.join(tmp,"product_reviews.jsonl"))
+            product.save(path,"PORTA_BECK_SLICK")
+            server = ThreadingHTTPServer(("127.0.0.1", 0), build_handler(
+                bridge, "k"*40, reviews, inventory_store=LocalInventoryStore(os.path.join(tmp,"inv.json"))))
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            base = "http://127.0.0.1:%d" % server.server_address[1]
+            def get(lid="products", p=path, auth=True, download=True):
+                query = urlencode({"library":lid,"path":p,"size":"large","download":"1" if download else "0"})
+                return urlopen(Request(base+"/v2/asset?"+query,
+                    headers={"X-Bridge-Key":"k"*40} if auth else {}), timeout=5)
+            try:
+                # No prior catalogue listing; use current classification and metadata.
+                with get() as response:
+                    self.assertEqual(response.status,200)
+                    self.assertEqual(response.headers.get_content_type(),"image/jpeg")
+                    self.assertEqual(response.headers["Content-Length"],str(len(raw)))
+                    self.assertIn("Bender%20original.jpg",response.headers["Content-Disposition"])
+                    self.assertEqual(response.headers["Cache-Control"],"private, no-store")
+                    self.assertEqual(hashlib.sha256(response.read()).digest(),hashlib.sha256(raw).digest())
+                for args, status in [({"auth":False},403),({"lid":"institutional","p":other},403),
+                                     ({"lid":"legacy"},403),({"p":other},403),({"p":outside},409),
+                                     ({"p":"../secret.jpg"},400)]:
+                    with self.subTest(args=args), self.assertRaises(HTTPError) as exc:
+                        get(**args)
+                    self.assertEqual(exc.exception.code,status)
+                self.assertEqual([c for c in client.calls if c[0]=="original"],[("original",path,"image/jpeg")])
+                with urlopen(Request(base+"/v2/items?library=products&category=PORTA_BECK_SLICK",
+                                    headers={"X-Bridge-Key":"k"*40}), timeout=5) as response:
+                    data=json.loads(response.read())
+                    self.assertEqual([(i["path"],i["category"]) for i in data["items"]],[(path,"PORTA_BECK_SLICK")])
+                with get(download=False) as response:
+                    self.assertEqual(response.read(),b"preview")
+                reviews.save(path,"UM_DOIS_LAB_INSTITUCIONAL")
+                with self.assertRaises(HTTPError) as exc:
+                    get()
+                self.assertEqual(exc.exception.code,403)
+            finally:
+                server.shutdown();server.server_close();thread.join(timeout=3)
+
+    def test_filebrowser_original_stream_keeps_bytes_and_rejects_partial(self):
+        import io
+        from email.message import Message
+        raw = b"\xff\xd8unchanged\xff\xd9"
+        class Response(io.BytesIO):
+            def __init__(self,status=200,mime="image/jpeg",encoding="identity"):
+                super().__init__(raw)
+                self.status=status
+                self.headers=Message()
+                self.headers["Content-Type"]=mime
+                self.headers["Content-Length"]=str(len(raw))
+                self.headers["Content-Encoding"]=encoding
+        class Opener:
+            def __init__(self,response):
+                self.response=response
+            def open(self,request,timeout):
+                assert request.get_header("Authorization") == "Bearer " + "k"*40
+                assert request.get_header("Accept-encoding") == "identity"
+                assert request.get_header("Range") is None
+                assert "/api/resources/download?" in request.full_url
+                return self.response
+        client=FileBrowserClient("http://db21ed7f-filebrowser-quantum:8072","k"*40)
+        client.base_path = "/api/hassio_ingress/test"
+        for response in (Response(),Response(mime="application/octet-stream")):
+            client.opener=Opener(response)
+            with client.original_photo_stream("Fotos de 2023/a.jpg","image/jpeg") as (stream,length):
+                self.assertEqual(length,len(raw))
+                self.assertEqual(stream.read(),raw)
+        for response in (Response(status=206),Response(mime="text/html"),Response(encoding="gzip")):
+            client.opener=Opener(response)
+            with self.assertRaises(BridgeError):
+                with client.original_photo_stream("Fotos de 2023/a.jpg","image/jpeg"):
+                    pass
+
+
 class VideoInventoryTests(unittest.TestCase):
     def test_video_scan_is_separate_from_photo_cleanup(self):
         class Client(FakeClient):

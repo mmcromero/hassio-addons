@@ -1,3 +1,12 @@
+## 0.1.41-rc.1 — download de originais de Produtos
+
+- Fonte testada: `0941bde9f1c662e7fb756fba8c6f4cb95a985da2`. Os blobs do código coincidem com os da RC `7dd71809226f77f88b4ecf5aa82cdede9fd38773` (PR #39).
+- Forja: candidato `080cfd8af158bae352bb99d6402575f9`, job `2aaa568662e24b83a03f6c6574fcdf14`; proveniência verificada, result=passed, linux/amd64+linux/arm64.
+- Registro privado: `ghcr.io/mmcromero/gerenciador-de-midias:0.1.41-rc.1`; índice `sha256:f737485fab714186c7262f97dc14d52589f1cf04de8ede55170a3721b7f664c3`.
+- Assets oficiais do catálogo preservados sem alteração; Ingress e permissões existentes mantidos. Homologação funcional da transferência ainda não concluída.
+
+---
+
 ## 0.1.40-rc.1 — autoplay opcional no visualizador (04/12/2026)
 
 - Código-fonte: `mmcromero/gerenciador-de-midias`, commit testado `fe3361c24a053bfb00367d2bad7c7fcc2c8a145e`; PR #38 incorporada à `release-candidate` no merge `957a555556cb6ecdc79a669100c6d9ab765ceeaf`. Os arquivos de execução `addon/` foram conferidos contra o commit usado no build; sem divergências.

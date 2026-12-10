@@ -1,3 +1,7 @@
+## 0.1.41 — Download original de Produtos (09/12/2026)
+
+Na Galeria da biblioteca Produtos, abra uma foto e selecione **Baixar original**. A rota autenticada `GET /v2/asset?library=products&path=<caminho-codificado>&download=1` transmite os bytes do FileBrowser com MIME e nome originais, sem recompressão, cópia persistente ou novo login. O servidor verifica a classificação atual, o escopo anual e os metadados; as demais bibliotecas não ganham download de fotos. O parâmetro opcional `category` em `/v2/items?library=products&category=PORTA_BECK_SLICK` limita a resposta ao filtro solicitado. O download de vídeos e as prévias permanecem inalterados. A homologação do transporte binário pelo assistente exige captura integral e SHA-256 independente; resposta textual do proxy não comprova isso.
+
 ## 0.1.40 — Autoplay opcional na Galeria (04/12/2026)
 
 - Checkbox Autoplay na barra superior do visualizador, desligado por padrão.

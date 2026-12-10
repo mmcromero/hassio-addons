@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.41 — 2026-12-09
+- Download original binário de fotos da biblioteca Produtos, com nome e MIME, via autenticação existente.
+- Filtro opcional por categoria na API v2 de itens; prévias, classificação e vídeo preservados.
+- Testes de autorização, escopo e integridade adicionados.
+
 ## 0.1.40 — 2026-12-04
 - Adiciona checkbox Autoplay ao visualizador da Galeria, desligado por padrão.
 - Quando ativado, inicia a reprodução de vídeos ao navegar para outra mídia de vídeo por botões ou setas do teclado; imagens não são reproduzidas.

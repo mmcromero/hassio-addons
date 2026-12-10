@@ -300,6 +300,33 @@ class FileBrowserClient:
                 raise BridgeError("Status de download inesperado", 502)
             yield response
 
+    @contextlib.contextmanager
+    def original_photo_stream(self, path, mime):
+        """Stream the unchanged representation using the existing scoped account."""
+        url = self._api_url("/api/resources/download", {
+            "source": self.source, "file": api_path(path)})
+        req = Request(url, headers={"Authorization": "Bearer " + self.token,
+                                    "Accept": "application/octet-stream",
+                                    "Accept-Encoding": "identity"}, method="GET")
+        try:
+            response = self.opener.open(req, timeout=self.timeout)
+        except HTTPError as exc:
+            status = exc.code
+            exc.close()
+            raise BridgeError("Download FileBrowser recusado (HTTP %d)" % status,
+                              404 if status == 404 else 502) from None
+        except (URLError, TimeoutError, OSError):
+            raise BridgeError("FileBrowser indisponível para download", 502) from None
+        with response:
+            import re
+            length = response.headers.get("Content-Length", "")
+            if (response.status != 200 or response.headers.get("Content-Range") or
+                    response.headers.get("Content-Encoding", "identity").lower() != "identity" or
+                    response.headers.get_content_type() not in (mime, "application/octet-stream") or
+                    not re.fullmatch(r"[0-9]{1,19}", length) or int(length) <= 0):
+                raise BridgeError("Representação original não confirmada", 502)
+            yield response, int(length)
+
     def sha256(self, path: str):
         """Stream a file through FileBrowser's authenticated download API and hash it."""
         url = self._api_url("/api/resources/download", {
@@ -1268,7 +1295,7 @@ class LibraryCatalog:
             result.update(self.latest("videos"))
         return result
 
-    def items(self, lid):
+    def items(self, lid, category=None):
         with self.lock:
             lib = self.get(lid)
             items = self.mounted_items(lib) if lib["kind"] == "mounted" else self.legacy_items(lib)
@@ -1278,6 +1305,10 @@ class LibraryCatalog:
             self.snapshots[lid] = {item["path"] for item in items}
             if lid == "legacy":
                 lib["categories"] = self.get("products")["categories"] + self.get("videos")["categories"]
+            if category is not None:
+                if not any(c["id"] == category for c in lib["categories"]):
+                    raise BridgeError("Categoria não encontrada nesta biblioteca", 404)
+                items = [item for item in items if item["category"] == category]
             return {"library": lib, "items": items,
                     "total": len(items), "classified": sum(item["category"] is not None for item in items)}
 
@@ -1304,6 +1335,26 @@ class LibraryCatalog:
             finally:
                 if filefd is not None:
                     os.close(filefd)
+
+    def product_photo_metadata(self, lid, path):
+        """Check current product membership; no prior full listing is required."""
+        path = safe_relative_path(path)
+        if lid != "products" or self.get(lid)["kind"] != "products":
+            raise BridgeError("Download de foto restrito à biblioteca Produtos", 403)
+        if self.bridge is None or self.bridge.expected_scope != "/MIDIAS2/UMDOISLAB-ACERVO":
+            raise BridgeError("Origem do acervo não confirmada", 503)
+        if self.reviews.list_latest().get(path, {}).get("relevance_class") != "UM_DOIS_LAB_PRODUTOS":
+            raise BridgeError("Foto não pertence à biblioteca Produtos", 403)
+        meta = SelectiveCleanup.image_metadata(self.bridge, path)
+        mime = str(meta["type"]).lower()
+        import re
+        if not re.fullmatch(r"image/[a-z0-9][a-z0-9.+-]*", mime):
+            raise BridgeError("Tipo da fotografia não confirmado", 415)
+        # JPEG and other browser image formats must agree with their extension.
+        expected = BROWSER_IMAGES.get(os.path.splitext(path)[1].lower())
+        if expected and mime != expected:
+            raise BridgeError("Tipo da fotografia divergente", 415)
+        return mime
 
     def annual_video_metadata(self, path):
         path = safe_relative_path(path)
@@ -1491,7 +1542,7 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
                     elif route == "/v2/folders":
                         self._send(200, catalog.folders(value("mount"), value("path")))
                     elif route == "/v2/items":
-                        self._send(200, catalog.items(value("library")))
+                        self._send(200, catalog.items(value("library"), value("category") or None))
                     elif route == "/v2/asset":
                         self._asset(catalog, value("library"), value("path"), value("size", "small"), value("download") == "1")
                     else:
@@ -1584,11 +1635,15 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
         def _asset(self, catalog, lid, path, size, download=False):
             lib = catalog.get(lid)
             path = safe_relative_path(path)
+            if download and not is_video_path(path):
+                mime = catalog.product_photo_metadata(lid, path)
+                with catalog.bridge.client.original_photo_stream(path, mime) as (stream, length):
+                    self._send_asset(stream, length, mime, path, True, 0, length-1, 200,
+                                     original_photo=True)
+                return
             if path not in catalog.snapshots.get(lid, set()):
                 raise BridgeError("Mídia não pertence ao inventário atual", 404)
             annual_video = lib["kind"] in ("videos", "legacy") and is_video_path(path)
-            if download and not is_video_path(path):
-                raise BridgeError("Download original disponível somente para vídeo", 415)
             if lib["kind"] != "mounted" and not annual_video:
                 if catalog.bridge is None:
                     raise BridgeError("Acervo original indisponível", 503)
@@ -1642,17 +1697,17 @@ def build_handler(bridge: MediaBridge, api_key: str, reviews: ReviewStore | None
             self.end_headers()
             return None
 
-        def _send_asset(self, stream, length, mime, path, download, start, end, status):
+        def _send_asset(self, stream, length, mime, path, download, start, end, status, original_photo=False):
             amount = max(0, end-start+1)
             self.send_response(status)
-            self.send_header("Content-Type", "application/octet-stream" if download else mime)
+            self.send_header("Content-Type", "application/octet-stream" if download and not original_photo else mime)
             if download:
                 from urllib.parse import quote
                 self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + quote(path.split("/")[-1], safe=""))
             self.send_header("Content-Length", str(amount))
             self.send_header("Cache-Control", "private, no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Accept-Ranges", "none" if original_photo else "bytes")
             if status == 206:
                 self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, length))
             self.end_headers()
