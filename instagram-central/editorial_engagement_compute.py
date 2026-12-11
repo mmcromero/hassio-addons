@@ -115,7 +115,7 @@ def shares(buckets):
     return out, base
 
 
-def quick_reads(*, follower_share, first_hour, top_age):
+def quick_reads(*, follower_share, first_hour, top_age, scope="account"):
     """The three "Leitura rápida" readings, computed from real numbers.
 
     Each argument is a dict with the numbers that reading needs, or None
@@ -123,6 +123,8 @@ def quick_reads(*, follower_share, first_hour, top_age):
     follower_share: {"followers": n, "non_followers": n}
     first_hour: {"buckets": [v|None x4]} (views gained per quarter)
     top_age: {"bucket": "25-34", "share": pct} of the engaged audience
+    scope "account" reads the account window; scope "post" reads one post
+    (used for Clit-fed per-post data) and says so in the text.
     """
     readings = []
     if follower_share is not None:
@@ -131,14 +133,17 @@ def quick_reads(*, follower_share, first_hour, top_age):
         if (isinstance(followers, (int, float)) and isinstance(others, (int, float))
                 and followers + others > 0):
             pct = followers / (followers + others) * 100
+            where = ("deste post" if scope == "post"
+                     else "da conta nos últimos 7 dias")
             if pct >= 90:
                 readings.append({"title": "Ainda é a base",
-                                 "text": "%s%% das visualizações da conta nos últimos 7 dias "
-                                         "são de seguidores." % _pct(pct)})
+                                 "text": "%s%% das visualizações %s "
+                                         "são de seguidores." % (_pct(pct), where)})
             else:
                 readings.append({"title": "A base está se abrindo",
-                                 "text": "%s%% das visualizações da conta nos últimos 7 dias "
-                                         "são de seguidores; o resto chegou de fora." % _pct(pct)})
+                                 "text": "%s%% das visualizações %s "
+                                         "são de seguidores; o resto chegou de fora."
+                                         % (_pct(pct), where)})
         else:
             readings.append(None)
     else:
@@ -168,9 +173,14 @@ def quick_reads(*, follower_share, first_hour, top_age):
         bucket = top_age.get("bucket")
         share = top_age.get("share")
         if isinstance(bucket, str) and bucket and isinstance(share, (int, float)):
-            readings.append({"title": "Quem engaja tem %s anos" % bucket,
-                             "text": "%s%% do público engajado da conta está na faixa "
-                                     "de %s anos." % (_pct(share), bucket)})
+            if scope == "post":
+                readings.append({"title": "Quem viu tem %s anos" % bucket,
+                                 "text": "%s%% de quem viu este post está na faixa "
+                                         "de %s anos." % (_pct(share), bucket)})
+            else:
+                readings.append({"title": "Quem engaja tem %s anos" % bucket,
+                                 "text": "%s%% do público engajado da conta está na faixa "
+                                         "de %s anos." % (_pct(share), bucket)})
         else:
             readings.append(None)
     else:

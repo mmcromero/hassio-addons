@@ -57,7 +57,8 @@ test('manual refresh gives visible feedback for account and post without sending
   const calls=[], fixtures=[];
   function node() {
     return {children:[],textContent:'',dataset:{},events:{},append(...args){this.children.push(...args);},
-      replaceChildren(...args){this.children=args;},addEventListener(name,fn){this.events[name]=fn;}};
+      replaceChildren(...args){this.children=args;},setAttribute(){},
+      addEventListener(name,fn){this.events[name]=fn;}};
   }
   const grid=node(), status=node(), checked=node(), button=node(), select=node(), root=node();
   const postBox=node(), readingsBox=node(), firstHourBox=node(), breakdownsBox=node(),
@@ -123,14 +124,15 @@ test('prototype sections render post card, totals, first hour, donut and demogra
   }
   const grid=node(), status=node(), checked=node(), button=node(), select=node(),
     postBox=node(), readingsBox=node(), firstHourBox=node(), breakdownsBox=node(),
-    demographicsBox=node(), root=node();
+    demographicsBox=node(), sourceBox=node(), root=node();
   select.value='a'.repeat(32);
   root.dataset.endpoint='/panel/insights/data';
   const bySelector={'select':select,'[data-engagement-refresh]':button,
     '[data-engagement-status]':status,'[data-engagement-check]':checked,
     '[data-engagement-metrics]':grid,'[data-engagement-post]':postBox,
     '[data-engagement-readings]':readingsBox,'[data-engagement-first-hour]':firstHourBox,
-    '[data-engagement-breakdowns]':breakdownsBox,'[data-engagement-demographics]':demographicsBox};
+    '[data-engagement-breakdowns]':breakdownsBox,'[data-engagement-demographics]':demographicsBox,
+    '[data-engagement-source]':sourceBox};
   root.querySelector=s=>bySelector[s];
   const document={readyState:'complete',hidden:false,querySelector:()=>root,
     createElement:node,createElementNS:node,addEventListener(){}};
@@ -168,12 +170,14 @@ test('prototype sections render post card, totals, first hour, donut and demogra
   assert.match(texts(grid),/Taxa de engajamento/);
   assert.match(texts(grid),/Espectadores/);
   assert.match(texts(grid),/Contas engajadas/);
-  assert.match(texts(firstHourBox),/0–15 min: 318/);
-  assert.match(texts(firstHourBox),/45–60 min: 111/);
-  assert.match(texts(breakdownsBox),/Seguidores: 849/);
+  assert.match(texts(firstHourBox),/0–15 min\s+318/);
+  assert.match(texts(firstHourBox),/45–60 min\s+111/);
+  assert.match(texts(breakdownsBox),/Seguidores\s+849/);
   assert.match(texts(breakdownsBox),/Feed × Perfil/);
-  assert.match(texts(demographicsBox),/25-34 anos: 58/);
-  assert.match(texts(demographicsBox),/Brasil: 97/);
+  assert.match(texts(demographicsBox),/25-34 anos\s+58/);
+  assert.match(texts(demographicsBox),/Brasil\s+97/);
   assert.match(texts(readingsBox),/Ainda é a base/);
   assert.match(texts(readingsBox),/Quem engaja tem 25-34 anos/);
+  assert.match(texts(sourceBox),/Fonte: API da Meta/);
+  assert.match(texts(sourceBox),/Nada aqui é inventado/);
 });
