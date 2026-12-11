@@ -1865,7 +1865,7 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return True
 
-    def respond(self, status, body, content_type="application/json", *, csp=None):
+    def respond(self, status, body, content_type="application/json", *, csp=None, referrer_policy="no-referrer"):
         raw = body if isinstance(body, bytes) else body.encode("utf-8") if isinstance(body, str) else json.dumps(body).encode("utf-8")
         if content_type == 'text/html':
             raw = interface_ui.enhance(raw)
@@ -1875,7 +1875,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(raw)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Referrer-Policy", referrer_policy)
         if getattr(self, "ui_session_missing", False) and (status in (401, 403) or (status == 200 and content_type == 'text/html')):
             self.send_header("X-Central-Session-Required", "1")
         if csp:
@@ -2385,6 +2385,7 @@ class Handler(BaseHTTPRequestHandler):
             if automation_result not in ('', 'saved', 'invalid'):
                 automation_result = ''
             insights_result = query_fields.get('insights_result', [''])[0]
+            has_insights_form = False
             page = render_panel(cfg, settings_page=settings_page, meta_result=meta_result or '',
                                 automation_result=automation_result, insights_result=insights_result)
             if not settings_page:
@@ -2407,6 +2408,7 @@ class Handler(BaseHTTPRequestHandler):
                     except (oauth_meta.OAuthError, OSError):
                         has_insights = False
                     if csrf_insights:
+                        has_insights_form = True
                         page = page.replace('<div id="insights-credential"></div>',
                             insights_credential.render(business, csrf_insights,
                                 saved=has_insights, result=insights_result))
@@ -2431,7 +2433,10 @@ class Handler(BaseHTTPRequestHandler):
                                     '<div id="meta-actions">' + controls +
                                     '<p id="meta-action-progress" role="status" aria-live="polite" hidden></p>' +
                                     '</div><script>' + META_ACTION_SCRIPT + '</script>')
-            return self.respond(200, page, "text/html", csp=META_ACTION_CSP + "; connect-src 'self'")
+            # Native same-origin form posts send Origin: null under no-referrer.
+            # Keep external referrers suppressed and leave POST origin/CSRF checks intact.
+            return self.respond(200, page, "text/html", csp=META_ACTION_CSP + "; connect-src 'self'",
+                referrer_policy="same-origin" if has_insights_form else "no-referrer")
         if self.path == "/bridge/pending":
             cfg = settings()
             if not bridge_authorized(self.headers, cfg):

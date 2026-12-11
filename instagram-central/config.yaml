@@ -1,5 +1,5 @@
 name: "Fábrica de Ideias - Central Instagram"
-version: "0.1.77-rc.1"
+version: "0.1.77-rc.3"
 image: "ghcr.io/mmcromero/instagram-automacoes"
 slug: umdoislab_instagram
 description: "Central Instagram: múltiplas contas, publicação editorial e atendimento automático restrito a perfis de teste"

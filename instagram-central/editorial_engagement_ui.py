@@ -23,7 +23,7 @@ def render(cfg, posts):
             '<div class="engagement-controls"><label for="engagement-target">Acompanhar</label>'
             '<select id="engagement-target"><option value="">Conta inteira</option>' +
             "".join(options) + '</select>'
-            '<button type="button" data-engagement-refresh disabled>Atualizar agora</button></div>'
-            '<p data-engagement-status role="status">Lendo os dados salvos…</p>'
+            '<button type="button" data-engagement-refresh aria-describedby="engagement-status" disabled>Atualizar agora</button></div>'
+            '<p id="engagement-status" data-engagement-status data-state="working" role="status" aria-atomic="true">Lendo os dados salvos…</p>'
             '<p data-engagement-check></p><div class="engagement-grid" data-engagement-metrics></div>'
             '</section></main></div></body></html>')

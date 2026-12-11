@@ -672,12 +672,17 @@
     const memo = new Map();
     const stamp = new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'});
     const number = new Intl.NumberFormat('pt-BR');
-    let revision = 0, controller, renderedKey;
+    let revision = 0, controller, renderedKey, manual = false;
+    const missing = 'Credencial de Insights não configurada. Cadastre em Configurações Meta → Ferramentas.';
+    function announce(kind, text) {
+      status.dataset.state = kind;
+      status.textContent = text;
+    }
     const line = (tag, value) => {
       const el = document.createElement(tag); el.textContent = value; return el;
     };
     function draw(data) {
-      button.disabled = !data?.configured || ['queued','refreshing'].includes(data.state);
+      button.disabled = manual || ['queued','refreshing'].includes(data?.state);
       checked.textContent = data?.lastSuccessfulCheck ?
         'Última consulta à Meta: ' + stamp.format(data.lastSuccessfulCheck*1000) : '';
       const metrics = data?.metrics || {};
@@ -716,20 +721,34 @@
       renderedKey = key;
     }
     function message(data) {
-      return !data.configured ? 'Cadastre a credencial de Insights em Configurações Meta → Ferramentas.' :
+      return !data.configured ? missing :
         ({queued:'Consulta na fila…',refreshing:'Consultando a Meta…',
           stale_error:'A última tentativa falhou. Mantive os dados salvos.',
           partial:'A Meta respondeu só a parte das consultas. Mantive os dados anteriores quando disponíveis.',
           initial:'Aguardando a primeira consulta.',ready:'Exibindo os dados salvos.'}[data.state] || '');
     }
+    function cachedNotice(data) {
+      const kind = !data.configured || ['stale_error','partial'].includes(data.state) ? 'warning' :
+        ['queued','refreshing'].includes(data.state) ? 'working' : 'neutral';
+      announce(kind, message(data));
+    }
     async function load(reason) {
       const id = ++revision, post = select.value;
       controller?.abort(); controller = new AbortController();
       const signal = controller.signal;
+      manual = reason === 'manual';
+      let timedOut = false, busy = false;
+      const timeout = setTimeout(() => {
+        if (id === revision) { timedOut = true; controller.abort(); }
+      }, 20000);
       const known = memo.get(post);
-      if (reason === 'open') {
+      if (manual) {
+        button.disabled = true;
+        announce('working', 'Verificando se a atualização pode ser iniciada…');
+      } else if (reason === 'open') {
         draw(known);
-        status.textContent = known ? message(known) : 'Lendo os dados salvos…';
+        if (known) cachedNotice(known);
+        else announce('working', 'Lendo os dados salvos…');
       }
       try {
         const url = endpoint + (post ? '?post=' + encodeURIComponent(post) : '');
@@ -737,28 +756,42 @@
         if (!response.ok) throw new Error();
         const data = await response.json();
         if (id !== revision) return;
-        memo.set(post,data); draw(data); status.textContent = message(data);
+        busy = ['queued','refreshing'].includes(data.state);
+        memo.set(post,data); draw(data); cachedNotice(data);
         if (!reason || !data.configured) return;
+        if (manual) announce('working', 'Solicitando atualização à Meta…');
         const body = new URLSearchParams({csrf:data.csrf,post,reason});
         const refreshed = await fetch(endpoint, {method:'POST',body,signal});
         if (!refreshed.ok) throw new Error();
         const result = await refreshed.json();
         if (id !== revision) return;
         if (['queued','running'].includes(result.request)) {
-          button.disabled = true; status.textContent = 'Atualização solicitada…';
+          busy = true;
+          announce('working', 'Atualização solicitada…');
           setTimeout(()=>{if (id === revision && !document.hidden) load();}, 2500);
         } else if (result.request === 'cooldown') {
-          status.textContent = 'Aguarde o intervalo antes de uma nova consulta.';
+          announce('warning', 'Aguarde um pouco antes de tentar atualizar novamente.');
+        } else if (result.request === 'not_configured') {
+          busy = false;
+          announce('warning', missing);
+        } else if (result.request === 'fresh') {
+          if (manual) announce('neutral', 'Os dados já estão atualizados.');
+        } else {
+          throw new Error();
         }
       } catch (error) {
-        if (id !== revision || error.name === 'AbortError') return;
-        status.textContent = 'Não consegui atualizar o painel. Os dados já exibidos foram preservados.';
+        if (id !== revision || (error.name === 'AbortError' && !timedOut)) return;
+        announce('warning', timedOut ? 'A atualização demorou demais. Tente novamente.' :
+          'Não foi possível atualizar. Mantive os dados salvos, se houver.');
+      } finally {
+        clearTimeout(timeout);
+        if (id === revision) { manual = false; button.disabled = busy; }
       }
     }
     select.addEventListener('change',()=>load('open'));
     button.addEventListener('click',()=>load('manual'));
-    setInterval(()=>{if (!document.hidden) load();},15000);
-    document.addEventListener('visibilitychange',()=>{if (!document.hidden) load('open');});
+    setInterval(()=>{if (!document.hidden && !manual) load();},15000);
+    document.addEventListener('visibilitychange',()=>{if (!document.hidden && !manual) load('open');});
     load('open');
   }
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded',start,{once:true});

@@ -305,6 +305,10 @@ body[data-ui-page]{margin:0;background:var(--bg);color:var(--text);font-size:14p
 .engagement-controls select,.engagement-controls button{max-width:100%;min-height:44px;padding:8px;border:1px solid #4a6174;border-radius:8px;background:#182a39;color:#fff;font:inherit}
 .engagement-controls select{width:min(100%,420px)}
 .engagement-controls button:not(:disabled){border-color:#ff9654;cursor:pointer}
+.engagement-panel [data-engagement-status]{padding:10px 12px;border-radius:8px;margin:12px 0;line-height:1.45;border:1px solid transparent}
+.engagement-panel [data-engagement-status][data-state=warning]{background:#382817;color:#ffdbac;border-color:#b87536;font-weight:650}
+.engagement-panel [data-engagement-status][data-state=working]{background:#142b3e;color:#cbeaff;border-color:#4c80a4}
+.engagement-controls button:disabled{opacity:.65;cursor:wait}
 .engagement-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
 .engagement-grid article{background:#132331;border:1px solid #344c5f;border-radius:12px;padding:14px;min-width:0}
 .engagement-grid h2{margin:0 0 6px;font-size:1rem}

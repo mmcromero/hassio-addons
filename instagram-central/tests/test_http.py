@@ -525,8 +525,10 @@ class HTTPContractTests(unittest.TestCase):
             for prefix in ("", "/accounts/umdoislab"):
                 page = prefix + "/panel?view=engagement"
                 self.assertEqual(self.request(page, headers=headers)[0], 200)
-                status, _, settings_page = self.request(prefix + "/panel?view=settings", headers=headers)
+                status, settings_headers, settings_page = self.request(prefix + "/panel?view=settings", headers=headers)
                 self.assertEqual(status, 200)
+                self.assertEqual(settings_headers["Referrer-Policy"], "same-origin")
+                self.assertEqual(self.request(page, headers=headers)[1]["Referrer-Policy"], "no-referrer")
                 self.assertIn(b'name="mode"', settings_page)
                 self.assertIn(b'Credencial de Insights', settings_page)
                 api = prefix + "/panel/insights/data"
@@ -543,6 +545,38 @@ class HTTPContractTests(unittest.TestCase):
                 self.assertEqual(status, 202)
                 self.assertEqual(json.loads(response)["request"], "not_configured")
             self.assertEqual(self.request("/panel/insights/data")[0], 403)
+
+    def test_native_insights_form_policy_and_saved_credentials(self):
+        origin = "https://instagram.example.test"
+        self.config.update(instagram_account_id="1234567890", public_base_url=origin)
+        with server.database() as db:
+            session = server.panel_login.create_session(db, self.config["panel_password"])
+        cookie = server.panel_login.COOKIE_NAME + "=" + session
+        headers = {"Host": "instagram.example.test", "X-Forwarded-Proto": "https", "Cookie": cookie}
+        route = "/panel/insights/credential"
+        page = "/panel?view=settings"
+        status, page_headers, html = self.request(page, headers=headers)
+        self.assertEqual(status, 200)
+        self.assertEqual(page_headers["Referrer-Policy"], "same-origin")
+        self.assertIn(b'action="/panel/insights/credential"', html)
+        self.assertEqual(self.request(page, headers={**headers, "Cookie": ""})[1]["Referrer-Policy"], "no-referrer")
+        csr = server.panel_login.admin_csrf_token(cookie, self.config["panel_password"],
+                                                 server.insights_credential.action("umdoislab"))
+        secret = "synthetic-insights-credential-only"
+        body = urlencode({"csrf": csr, "mode": "facebook", "version": "v27.0", "token": secret}).encode()
+        post = {**headers, "Content-Type": "application/x-www-form-urlencoded"}
+        self.assertEqual(403, self.request(route, "POST", body, {**post, "Origin":"null"})[0])
+        self.assertIsNone(server.insights_credential.load(server.DATA_DIR, "umdoislab", "1234567890"))
+        status, response, _ = self.request(route, "POST", body, {**post, "Origin": origin})
+        self.assertEqual(303, status)
+        self.assertEqual(response["Referrer-Policy"], "no-referrer")
+        self.assertNotIn(secret, response["Location"])
+        status, _, html = self.request(response["Location"], headers=headers)
+        self.assertEqual(status, 200)
+        self.assertIn(b"Credencial cadastrada.", html)
+        self.assertNotIn(secret.encode(), html)
+        self.assertEqual(secret, server.insights_credential.load(
+            server.DATA_DIR, "umdoislab", "1234567890")["access_token"])
 
     def test_expired_session_api_marker_and_no_open_redirect(self):
         status, headers, _ = self.request("/editorial/api/state")
