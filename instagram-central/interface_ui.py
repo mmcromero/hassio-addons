@@ -167,7 +167,9 @@ def sidebar(cfg=None, *, active='accounts', editorial=False):
                             editorial and view == 'overview') for view,label,icon in (
                               ('overview','Visão geral','◫'),('calendar','Calendário','▦'),
                               ('library','Biblioteca','▧'),('history','Histórico','◷')))
-    groups = group('Editorial', planning + contents)
+    engagement = ('' if member else item('Engajamento', '↗', prefix + '/panel?view=engagement',
+                                        selected=active == 'engagement'))
+    groups = group('Editorial', planning + contents + engagement)
     if not member:
         groups += group('Atendimento', messages) + group('Gestão', accounts + meta)
     return ('<aside class="sidebar ui-sidebar"><div class="ui-sidebar-heading"><a class="brand" href="' + accounts_url + '" aria-label="Central Instagram — Contas">' +

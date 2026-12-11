@@ -36,6 +36,10 @@ import editorial_workspace_agent
 import editorial_workspace_publication
 import editorial_core
 import editorial_http
+import editorial_insights_credential as insights_credential
+import editorial_engagement_app as engagement_app
+import editorial_engagement_http as engagement_http
+import editorial_engagement_ui as engagement_ui
 import editorial_import
 import editorial_connections
 import editorial_multi_api
@@ -55,7 +59,18 @@ DB_PATH = DATA_DIR / "instagram.sqlite3"
 OPTIONS_PATH = Path(os.environ.get("INSTAGRAM_OPTIONS", "/data/options.json"))
 MAX_BODY = 256 * 1024
 LOGGER = logging.getLogger("instagram-central")
-APP_VERSION = "0.1.68"
+def manifest_version(path):
+    # Both images copy the Supervisor manifest next to this module.
+    try:
+        versions = re.findall(
+            r'^version:[ \t]*"([0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)?)"[ \t]*$',
+            path.read_text(encoding="utf-8"), re.MULTILINE)
+    except (OSError, UnicodeError):
+        return "unknown"
+    return versions[0] if len(versions) == 1 else "unknown"
+
+
+APP_VERSION = manifest_version(Path(__file__).with_name("config.yaml"))
 HANDOFF_NOTICE = "Não consegui resolver sua solicitação agora. Vou encaminhar seu atendimento para uma pessoa da Umdoislab. Assim que possível, alguém entra em contato. 😊"
 HUMAN_OFFER_PROMPT = "Quer que eu encaminhe sua dúvida para um atendente? Responda SIM ou NÃO."
 _INBOX_LOCK = threading.Lock()
@@ -963,7 +978,7 @@ def safe_login_return(value):
             return ''
     elif path in ('/', '/panel') or re.fullmatch(account + r'(?:/panel|/)?', path):
         query = panel_navigation_query(query)
-        if query and settings_result(query) is None:
+        if query and query != 'view=engagement' and settings_result(query) is None:
             return ''
         if fragment not in ('', 'connection'):
             return ''
@@ -1413,11 +1428,13 @@ def settings_result(query):
         fields = parse_qs(query, keep_blank_values=True, max_num_fields=3)
     except ValueError:
         return None
-    if fields.get('view') != ['settings'] or set(fields) - {'view', 'meta_result', 'automation_result'}:
+    if fields.get('view') != ['settings'] or set(fields) - {'view', 'meta_result', 'automation_result', 'insights_result'}:
         return None
     if ('automation_result' in fields and
             (len(fields['automation_result']) != 1 or
              fields['automation_result'][0] not in ('saved', 'invalid'))):
+        return None
+    if 'insights_result' in fields and fields['insights_result'] not in (['saved'], ['invalid']):
         return None
     if ('meta_result' in fields and
             (len(fields['meta_result']) != 1 or fields['meta_result'][0] not in META_RESULTS)):
@@ -1556,7 +1573,7 @@ def render_automation_settings(cfg, result='', messaging_ready=False, receiving_
       </form>
     </section>''')
 
-def render_panel(cfg=None, *, settings_page=False, meta_result='', automation_result=''):
+def render_panel(cfg=None, *, settings_page=False, meta_result='', automation_result='', insights_result=''):
     """Account-scoped messages or settings, rendered as separate documents."""
     cfg = navigation_configuration(cfg or {})
     rows, message_count, audits, failures = [], 0, {}, {}
@@ -1671,10 +1688,10 @@ def render_panel(cfg=None, *, settings_page=False, meta_result='', automation_re
                    '<h1>Configurações Meta</h1><p>Conexão e diagnósticos desta conta do Instagram.</p></div>' + feedback +
                    interface_ui.settings_tabs(render_connection_section(cfg, summary),
                        render_receiving_settings(cfg, summary) + render_routing_settings(cfg) + render_publication_settings(cfg),
-                       render_integration_settings(cfg), automation=render_automation_settings(
+                       render_integration_settings(cfg) + '<div id="insights-credential"></div>', automation=render_automation_settings(
                            cfg, automation_result, summary.get('messagingPageReady') is True,
                            summary.get('receivingDiagnostics')),
-                       default='automation' if automation_result else 'diagnostics' if meta_result and not summary.get('reauthRequired')
+                       default='tools' if insights_result else 'automation' if automation_result else 'diagnostics' if meta_result and not summary.get('reauthRequired')
                            and summary.get('tokenStored') else 'connection'))
     return ("""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -1958,7 +1975,7 @@ class Handler(BaseHTTPRequestHandler):
         suffix = path[len(prefix):]
         page = safe_login_return(self.path) if method == 'GET' else ''
         ui_api = (suffix.startswith('/editorial/') or suffix == '/panel/account-context'
-                  or suffix == '/panel' or path == '/accounts'
+                  or suffix == '/panel' or path == '/accounts' or suffix == engagement_http.PATH
                   or suffix in ('/panel/meta/check', '/panel/meta/subscribe', '/panel/automation/policy', '/panel/handoff'))
         oauth_navigation = (method == 'GET' and suffix == '/oauth/meta/start' and not route.query
                             and self.browser_navigation()
@@ -2090,8 +2107,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header('Content-Length', '0')
             self.end_headers()
             return False
-        allowed = ({'/', '/panel', '/panel/account-context', '/oauth/meta/status', '/oauth/meta/start'} if method == 'GET'
-                   else {'/panel/handoff', '/panel/meta/check', '/panel/meta/subscribe', '/panel/automation/policy', '/auth/logout'})
+        allowed = ({'/', '/panel', '/panel/account-context', '/oauth/meta/status', '/oauth/meta/start', engagement_http.PATH} if method == 'GET'
+                   else {'/panel/handoff', '/panel/meta/check', '/panel/meta/subscribe', '/panel/automation/policy', '/auth/logout', insights_credential.PATH, engagement_http.PATH})
         if suffix not in allowed and suffix != '/editorial' and not suffix.startswith('/editorial/'):
             self.respond(404, {'error': 'account route not found'})
             return False
@@ -2132,6 +2149,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self.account_route('GET'):
             return
         route = urlsplit(self.path)
+        if route.path == engagement_http.PATH:
+            return engagement_http.handle(self, "GET", route, ENGAGEMENT, panel_session_authorized)
         sender_route = re.fullmatch(r'view=(sender-profile|sender-image)&sender=([0-9]{8,30})', route.query)
         if route.path == '/panel' and sender_route:
             if not panel_session_authorized(self.headers, settings()):
@@ -2339,6 +2358,20 @@ class Handler(BaseHTTPRequestHandler):
         panel_path = route.path in ('/', '/panel')
         panel_query = panel_navigation_query(route.query) if panel_path else route.query
         meta_result = settings_result(panel_query) if panel_path else None
+        if panel_path and panel_query == 'view=engagement':
+            cfg = self.request_configuration()
+            if not panel_session_authorized(self.headers, cfg):
+                return self.respond(200, render_login(cfg, return_to=safe_login_return(self.path),
+                    expired=bool(self.headers.get("Cookie"))), "text/html")
+            if not self.central_origin(cfg) or ENGAGEMENT is None:
+                return self.respond(503, {"error": "engagement unavailable"})
+            try:
+                account = cfg.get("instagram_account_id")
+                posts = ENGAGEMENT.choices(self.request_business(), account) if account else ()
+            except (sqlite3.Error, ValueError, OSError):
+                return self.respond(503, {"error": "engagement unavailable"})
+            return self.respond(200, engagement_ui.render(cfg, posts), "text/html",
+                csp="default-src 'none'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'")
         settings_page = panel_path and meta_result is not None
         messages_page = self.path in ('/', '/panel') or (
             panel_path and bool(route.query) and not panel_query)
@@ -2351,7 +2384,9 @@ class Handler(BaseHTTPRequestHandler):
             automation_result = query_fields.get('automation_result', [''])[0]
             if automation_result not in ('', 'saved', 'invalid'):
                 automation_result = ''
-            page = render_panel(cfg, settings_page=settings_page, meta_result=meta_result or '', automation_result=automation_result)
+            insights_result = query_fields.get('insights_result', [''])[0]
+            page = render_panel(cfg, settings_page=settings_page, meta_result=meta_result or '',
+                                automation_result=automation_result, insights_result=insights_result)
             if not settings_page:
                 csrf_inbox = panel_login.admin_csrf_token(
                     self.headers.get('Cookie', ''), cfg.get('panel_password'), self.meta_csrf_action('inbox_refresh'))
@@ -2360,6 +2395,21 @@ class Handler(BaseHTTPRequestHandler):
                 self.headers.get("Cookie", ""), cfg.get("panel_password"), self.meta_csrf_action("check"))
             csrf_subscribe = panel_login.admin_csrf_token(
                 self.headers.get("Cookie", ""), cfg.get("panel_password"), self.meta_csrf_action("subscribe"))
+            if settings_page and csrf_check and self.central_origin(cfg):
+                business = self.request_business()
+                account = cfg.get('instagram_account_id')
+                if account_registry.valid_meta_id(account):
+                    csrf_insights = panel_login.admin_csrf_token(
+                        self.headers.get('Cookie', ''), cfg.get('panel_password'),
+                        insights_credential.action(business))
+                    try:
+                        has_insights = insights_credential.load(DATA_DIR, business, account) is not None
+                    except (oauth_meta.OAuthError, OSError):
+                        has_insights = False
+                    if csrf_insights:
+                        page = page.replace('<div id="insights-credential"></div>',
+                            insights_credential.render(business, csrf_insights,
+                                saved=has_insights, result=insights_result))
             if settings_page and csrf_check:
                 csrf_automation = panel_login.admin_csrf_token(
                     self.headers.get('Cookie', ''), cfg.get('panel_password'), self.meta_csrf_action('automation'))
@@ -2445,6 +2495,10 @@ class Handler(BaseHTTPRequestHandler):
                 business_id=self.request_business(), publisher=PUBLICATIONS, history=HISTORY,
                 connections=multi_connections(), member=self.member_routes() if self.central_origin(settings(),write=True) else None):
             return
+        if route.path == engagement_http.PATH:
+            return engagement_http.handle(self, "POST", route, ENGAGEMENT, panel_session_authorized)
+        if self.path == insights_credential.PATH:
+            return insights_credential.handle(self, DATA_DIR, panel_session_authorized)
         if self.path in ("/panel/meta/check", "/panel/meta/subscribe"):
             try:
                 cfg = self.request_configuration()
@@ -2819,6 +2873,31 @@ def publication_businesses():
         return [item['business_id'] for item in account_registry.administrative_accounts(conn)]
 
 
+def engagement_accounts():
+    with database() as conn:
+        account_registry.ensure_primary(conn, settings().get("instagram_account_id"))
+        return [(row["business_id"], row["instagram_account_id"])
+                for row in account_registry.administrative_accounts(conn)]
+
+
+def engagement_credential(business, account):
+    try:
+        return insights_credential.load(DATA_DIR, business, account)
+    except (oauth_meta.OAuthError, account_registry.RegistryError, OSError):
+        return None
+
+
+ENGAGEMENT = None
+
+
+def run_engagement(runtime):
+    try:
+        runtime.schedule.run()
+    except (OSError, sqlite3.Error, ValueError):
+        # Keep publishing running; never log provider data or credential details.
+        LOGGER.warning("Engagement collector unavailable")
+
+
 PUBLICATION_DELIVERY = editorial_delivery.MediaDelivery(database, editorial_store_for_business)
 PUBLICATIONS = editorial_publishing.PublisherHub(
     meta_configuration_for_business, _meta_credential, editorial_store_for_business,
@@ -2848,6 +2927,13 @@ if __name__ == "__main__":
         wakeup_worker = threading.Thread(target=AUTOMATION_WAKEUP.run, name="instagram-n8n-wakeup", daemon=True)
         AUTOMATION_WAKEUP.notify()
         wakeup_worker.start()
+        ENGAGEMENT = engagement_app.create(
+            root=DATA_DIR, settings=settings, accounts=engagement_accounts,
+            store=editorial_store_for_business,
+            credential=engagement_credential)
+        engagement_worker = threading.Thread(target=run_engagement, args=(ENGAGEMENT,),
+                                             name="editorial-engagement", daemon=True)
+        engagement_worker.start()
         try:
             internal.serve_forever()
         finally:
@@ -2856,6 +2942,8 @@ if __name__ == "__main__":
             HISTORY.stop.set()
             HISTORY.wake.set()
             AUTOMATION_WAKEUP.stop()
+            ENGAGEMENT.schedule.close()
+            engagement_worker.join(timeout=3)
             worker.join(timeout=3)
             history_worker.join(timeout=3)
             wakeup_worker.join(timeout=3)

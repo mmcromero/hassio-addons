@@ -297,3 +297,19 @@ body[data-ui-page]{margin:0;background:var(--bg);color:var(--text);font-size:14p
  .ui-inbox-page .inbox-page-title{flex:1 1 100%}
  .ui-inbox-page #refresh-inbox{width:100%}
 }
+
+.engagement-shell{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100dvh}
+.engagement-shell .main{min-width:0}
+.engagement-panel{padding:clamp(16px,4vw,40px);max-width:1400px;margin:auto}
+.engagement-controls{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.engagement-controls select,.engagement-controls button{max-width:100%;min-height:44px;padding:8px;border:1px solid #4a6174;border-radius:8px;background:#182a39;color:#fff;font:inherit}
+.engagement-controls select{width:min(100%,420px)}
+.engagement-controls button:not(:disabled){border-color:#ff9654;cursor:pointer}
+.engagement-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+.engagement-grid article{background:#132331;border:1px solid #344c5f;border-radius:12px;padding:14px;min-width:0}
+.engagement-grid h2{margin:0 0 6px;font-size:1rem}
+.engagement-grid strong{font-size:1.6rem}
+.engagement-grid p{color:#b9cbd8;font-size:.875rem;margin:5px 0}
+.engagement-grid svg{display:block;width:100%;max-height:76px}
+.engagement-grid polyline{stroke:#57dcb2;stroke-width:2;fill:none}
+@media(max-width:760px){.engagement-shell{grid-template-columns:minmax(0,1fr)}}

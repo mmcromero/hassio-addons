@@ -51,6 +51,20 @@ class AutomationPolicyProxyTests(unittest.TestCase):
             block = self.config.split(marker, 1)[1].split("\n    }", 1)[0]
             self.assertNotIn("limit_except GET", block)
 
+    def test_insights_routes_match_in_generator_and_distributed_config(self):
+        static = (ROOT / "proxy" / "instagram.conf").read_text()
+        for source in (static, self.config):
+            for route, methods, cap in (
+                ("data", "GET POST", "2k"), ("credential", "POST", "12k")
+            ):
+                for marker in (
+                    f"location = /panel/insights/{route} {{",
+                    f'location ~ "^/accounts/[a-z][a-z0-9_-]{{1,39}}/panel/insights/{route}$" {{',
+                ):
+                    block = source.split(marker, 1)[1].split("\n    }", 1)[0]
+                    self.assertIn(f"limit_except {methods} {{ deny all;", block)
+                    self.assertIn(f"client_max_body_size {cap};", block)
+
 
 if __name__ == "__main__":
     unittest.main()

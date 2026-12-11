@@ -1,0 +1,119 @@
+"""Collect insights for one selected account; transport and clock are injected."""
+from dataclasses import dataclass
+import re
+
+from editorial_engagement_normalize import normalize
+from editorial_engagement_store import write_snapshots
+
+_ID = re.compile(r"[0-9]{1,32}")
+_NAME = re.compile(r"[a-z][a-z0-9_]{0,63}")
+
+
+@dataclass(frozen=True)
+class Query:
+    scope: str
+    entity_id: str
+    metrics: tuple[str, ...]
+    period: str
+    metric_type: str | None = None
+    published_at: int | None = None
+    window_days: int | None = None
+    breakdown: str | None = None
+
+
+class RateLimited(Exception):
+    def __init__(self, retry_after):
+        if type(retry_after) is not int or not 1 <= retry_after <= 86400:
+            raise ValueError("invalid retry interval")
+        super().__init__("Insights rate limit")
+        self.retry_after = retry_after
+
+
+@dataclass(frozen=True)
+class Collection:
+    attempted: int
+    succeeded: int
+    failed: int
+    skipped: int
+    samples: int
+    retry_after: int = 0
+
+
+def _matched(pattern, value):
+    return isinstance(value, str) and pattern.fullmatch(value)
+
+
+def _request(query, account, start, slot, authorized_media):
+    if (not _matched(_ID, query.entity_id) or
+            not _matched(_NAME, query.period) or
+            not 1 <= len(query.metrics) <= 25 or
+            any(not _matched(_NAME, name) for name in query.metrics) or
+            len(set(query.metrics)) != len(query.metrics) or
+            query.metric_type not in (None, "time_series", "total_value")):
+        raise ValueError("invalid Insights query")
+    params = {"metric": ",".join(query.metrics)}
+    if query.scope == "account":
+        if query.entity_id != account or query.published_at is not None or query.breakdown is not None:
+            raise ValueError("query is outside selected account")
+        since = start
+        if query.window_days is not None:
+            if type(query.window_days) is not int or not 1 <= query.window_days <= 30:
+                raise ValueError("invalid Insights rolling window")
+            since = max(start, slot - query.window_days * 86400)
+        params.update(period=query.period, since=str(since), until=str(slot))
+        if query.metric_type:
+            params["metric_type"] = query.metric_type
+    elif query.scope == "media":
+        if (query.entity_id not in authorized_media or
+                type(query.published_at) is not int or query.metric_type or
+                query.window_days is not None):
+            raise ValueError("query is outside selected published media")
+        if query.breakdown is not None:
+            if (query.breakdown != "action_type" or query.metrics != ("profile_activity",)
+                    or query.period != "lifetime"):
+                raise ValueError("invalid media breakdown")
+            params["breakdown"] = query.breakdown
+        if not start <= query.published_at <= slot:
+            return None
+    else:
+        raise ValueError("invalid Insights scope")
+    return f"/{query.entity_id}/insights", params
+
+
+def collect(db, account_id, *, queries, authorized_media, start, slot, get):
+    """Persist observed samples; keep last good results on fetch/parse errors.
+
+    authorized_media must come from the selected account's verified publication
+    records, not from browser input. get(path, params) is a GET-only callable
+    bound to that account by the production adapter. No raw response is stored.
+    """
+    if (not _matched(_ID, account_id) or type(start) is not int or
+            type(slot) is not int or not 0 <= start < slot <= 2**63 - 1):
+        raise ValueError("invalid collection account or range")
+    plans = [(q, _request(q, account_id, start, slot, authorized_media))
+             for q in queries]
+    tried = passed = failed = skipped = retry_after = 0
+    observed = []
+    for query, request in plans:
+        if request is None:
+            skipped += 1
+            continue
+        tried += 1
+        try:
+            payload = get(*request)
+            points = normalize(payload, scope=query.scope, entity_id=query.entity_id,
+                               requested=((m, query.period) for m in query.metrics),
+                               sampled_at=slot, not_before=start, breakdown=query.breakdown)
+        except RateLimited as limited:
+            failed += 1
+            retry_after = limited.retry_after
+            break
+        except Exception:
+            # The adapter response/exception can contain a token or raw URL.
+            # Recover per query; never log, persist or echo that object.
+            failed += 1
+            continue
+        observed.extend(points)
+        passed += 1
+    write_snapshots(db, account_id, observed)
+    return Collection(tried, passed, failed, skipped, len(observed), retry_after)

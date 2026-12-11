@@ -510,6 +510,40 @@ class HTTPContractTests(unittest.TestCase):
         new_cookie = headers["Set-Cookie"].split(";", 1)[0]
         self.assertEqual(self.request(target, headers={"Cookie": new_cookie})[0], 200)
 
+    def test_insights_owner_panel_and_refresh_are_scoped_in_http(self):
+        self.config.update(instagram_account_id="1234567890",
+                           public_base_url="https://instagram.example.test")
+        with server.database() as db:
+            token = server.panel_login.create_session(db, self.config["panel_password"])
+        headers = {"Host":"instagram.example.test", "X-Forwarded-Proto":"https",
+                   "Cookie":server.panel_login.COOKIE_NAME + "=" + token}
+        runtime = server.engagement_app.create(
+            root=server.DATA_DIR, settings=server.settings, accounts=server.engagement_accounts,
+            store=server.editorial_store_for_business, credential=server.engagement_credential)
+        runtime.worker.initialize()
+        with patch.object(server, "ENGAGEMENT", runtime):
+            for prefix in ("", "/accounts/umdoislab"):
+                page = prefix + "/panel?view=engagement"
+                self.assertEqual(self.request(page, headers=headers)[0], 200)
+                status, _, settings_page = self.request(prefix + "/panel?view=settings", headers=headers)
+                self.assertEqual(status, 200)
+                self.assertIn(b'name="mode"', settings_page)
+                self.assertIn(b'Credencial de Insights', settings_page)
+                api = prefix + "/panel/insights/data"
+                status, _, payload = self.request(api, headers=headers)
+                self.assertEqual(status, 200)
+                data = json.loads(payload)
+                self.assertFalse(data["configured"])
+                self.assertEqual(data["metrics"]["reach"]["series"], [])
+                body = urlencode({"reason":"manual","csrf":data["csrf"]}).encode()
+                post_headers = {**headers, "Content-Type":"application/x-www-form-urlencoded"}
+                self.assertEqual(self.request(api, "POST", body, post_headers)[0], 403)
+                status, _, response = self.request(api, "POST", body,
+                    {**post_headers, "Origin": "https://instagram.example.test"})
+                self.assertEqual(status, 202)
+                self.assertEqual(json.loads(response)["request"], "not_configured")
+            self.assertEqual(self.request("/panel/insights/data")[0], 403)
+
     def test_expired_session_api_marker_and_no_open_redirect(self):
         status, headers, _ = self.request("/editorial/api/state")
         self.assertEqual(status, 403)

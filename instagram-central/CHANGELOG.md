@@ -1,3 +1,11 @@
+# 0.1.77-rc.1 — Engajamento (preparação privada, não publicada)
+
+- Painel de conta e publicações com último dado salvo, atualização periódica nativa e botão Atualizar agora.
+- Credencial de leitura guardada na conta selecionada em Configurações, separada das credenciais de publicação.
+- A coleta diferencia zero e indisponibilidade e separa toques no link da bio dos contatos do perfil.
+- Health e logs seguem a versão do manifesto do pacote. Sem alteração no publicador ou nas regras de aprovação.
+- Disponibilidade de cada métrica, visual em tela real e instalação aguardam homologação. Não é uma oferta de atualização no Supervisor.
+
 # 0.1.76 — carrossel com horário pela fila editorial privada
 
 - Mantém o único publicador e a aprovação da Central. O agendamento é somente uma reserva enquanto não aprovado.

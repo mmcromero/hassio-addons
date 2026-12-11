@@ -654,3 +654,113 @@
     dialog:{open:openDialog,close:closeDialog},closeMenu:()=>setMenu(false)};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
+
+(() => {
+  function start() {
+    const root = document.querySelector('[data-engagement]');
+    if (!root) return;
+    const endpoint = root.dataset.endpoint;
+    const select = root.querySelector('select');
+    const button = root.querySelector('[data-engagement-refresh]');
+    const status = root.querySelector('[data-engagement-status]');
+    const checked = root.querySelector('[data-engagement-check]');
+    const grid = root.querySelector('[data-engagement-metrics]');
+    const names = {reach:'Alcance',views:'Visualizações',viewers:'Espectadores',likes:'Curtidas',
+      comments:'Comentários',shares:'Compartilhamentos',saved:'Salvamentos',reposts:'Republicações',
+      follows:'Novos seguidores',profile_visits:'Visitas ao perfil',profile_views:'Visitas ao perfil',
+      profile_links_taps:'Toques no link da bio',follower_count:'Seguidores',total_interactions:'Interações'};
+    const memo = new Map();
+    const stamp = new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'});
+    const number = new Intl.NumberFormat('pt-BR');
+    let revision = 0, controller, renderedKey;
+    const line = (tag, value) => {
+      const el = document.createElement(tag); el.textContent = value; return el;
+    };
+    function draw(data) {
+      button.disabled = !data?.configured || ['queued','refreshing'].includes(data.state);
+      checked.textContent = data?.lastSuccessfulCheck ?
+        'Última consulta à Meta: ' + stamp.format(data.lastSuccessfulCheck*1000) : '';
+      const metrics = data?.metrics || {};
+      const key = JSON.stringify([select.value, Boolean(data?.lastSuccessfulCheck), data?.state === 'partial', metrics]);
+      if (key === renderedKey) return;
+      grid.replaceChildren(...Object.entries(metrics).map(([key, metric]) => {
+        const card = document.createElement('article');
+        const label = !select.value && key === 'profile_links_taps' ?
+          'Toques nos contatos do perfil' : names[key] || key;
+        card.append(line('h2', label));
+        const series = Array.isArray(metric.series) ? metric.series.filter(
+          x => Array.isArray(x) && x.length === 2 && x.every(Number.isFinite)) : [];
+        if (!series.length) {
+          card.append(line('p', data.state === 'partial' ? 'Sem dado confirmado' :
+            data.lastSuccessfulCheck ? 'Sem dado disponível' : 'Ainda sem dados'));
+          return card;
+        }
+        const last = series.at(-1);
+        const labelTime = metric.windowDays ?
+          'Até ' + metric.windowDays + ' dias, apurados em ' : select.value ? 'Amostra de ' : 'Referência: ';
+        card.append(line('strong', number.format(last[1])),
+          line('p', labelTime + stamp.format(last[0]*1000)));
+        if (series.length > 1) {
+          const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+          svg.setAttribute('viewBox','0 0 300 76'); svg.setAttribute('role','img');
+          svg.setAttribute('aria-label','Evolução de '+label);
+          const low = Math.min(...series.map(x=>x[1])), high = Math.max(...series.map(x=>x[1]));
+          const dt = series.at(-1)[0]-series[0][0] || 1;
+          const path = document.createElementNS(svg.namespaceURI,'polyline');
+          path.setAttribute('points',series.map(([at,value])=>[4+292*(at-series[0][0])/dt,
+            70-62*(value-low)/(high-low || 1)].join(',')).join(' '));
+          svg.append(path); card.append(svg);
+        }
+        return card;
+      }));
+      renderedKey = key;
+    }
+    function message(data) {
+      return !data.configured ? 'Cadastre a credencial de Insights em Configurações Meta → Ferramentas.' :
+        ({queued:'Consulta na fila…',refreshing:'Consultando a Meta…',
+          stale_error:'A última tentativa falhou. Mantive os dados salvos.',
+          partial:'A Meta respondeu só a parte das consultas. Mantive os dados anteriores quando disponíveis.',
+          initial:'Aguardando a primeira consulta.',ready:'Exibindo os dados salvos.'}[data.state] || '');
+    }
+    async function load(reason) {
+      const id = ++revision, post = select.value;
+      controller?.abort(); controller = new AbortController();
+      const signal = controller.signal;
+      const known = memo.get(post);
+      if (reason === 'open') {
+        draw(known);
+        status.textContent = known ? message(known) : 'Lendo os dados salvos…';
+      }
+      try {
+        const url = endpoint + (post ? '?post=' + encodeURIComponent(post) : '');
+        const response = await fetch(url, {cache:'no-store', signal});
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (id !== revision) return;
+        memo.set(post,data); draw(data); status.textContent = message(data);
+        if (!reason || !data.configured) return;
+        const body = new URLSearchParams({csrf:data.csrf,post,reason});
+        const refreshed = await fetch(endpoint, {method:'POST',body,signal});
+        if (!refreshed.ok) throw new Error();
+        const result = await refreshed.json();
+        if (id !== revision) return;
+        if (['queued','running'].includes(result.request)) {
+          button.disabled = true; status.textContent = 'Atualização solicitada…';
+          setTimeout(()=>{if (id === revision && !document.hidden) load();}, 2500);
+        } else if (result.request === 'cooldown') {
+          status.textContent = 'Aguarde o intervalo antes de uma nova consulta.';
+        }
+      } catch (error) {
+        if (id !== revision || error.name === 'AbortError') return;
+        status.textContent = 'Não consegui atualizar o painel. Os dados já exibidos foram preservados.';
+      }
+    }
+    select.addEventListener('change',()=>load('open'));
+    button.addEventListener('click',()=>load('manual'));
+    setInterval(()=>{if (!document.hidden) load();},15000);
+    document.addEventListener('visibilitychange',()=>{if (!document.hidden) load('open');});
+    load('open');
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded',start,{once:true});
+  else start();
+})();
