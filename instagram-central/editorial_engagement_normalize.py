@@ -42,17 +42,27 @@ def normalize(payload, *, scope, entity_id, requested, sampled_at, not_before, b
     if scope not in ("account", "media"):
         raise ValueError("invalid scope")
     wanted = set(requested)
-    if breakdown is not None and (scope != "media" or breakdown != "action_type"
-                                  or wanted != {("profile_activity", "lifetime")}):
+    # Breakdowns the Meta Insights API serves, by response shape. Media
+    # supports only action_type; follower_type/follow_type and the
+    # demographic dimensions exist at account level only. The store holds
+    # follower_type under the "follow_type" dimension.
+    _STORE_DIMENSION = {"follower_type": "follow_type", "follow_type": "follow_type",
+                        "age": "age", "gender": "gender", "country": "country"}
+    if breakdown is not None and breakdown != "action_type" and (
+            scope != "account" or breakdown not in _STORE_DIMENSION):
+        raise ValueError("invalid Insights breakdown")
+    if breakdown == "action_type" and (scope != "media"
+                                        or wanted != {("profile_activity", "lifetime")}):
         raise ValueError("invalid Insights breakdown")
     result = {}
 
-    def record(name, period, at, value):
+    def record(name, period, at, value, breakdown_values=None):
         if at is not None and not_before <= at <= sampled_at and _number(value):
-            key = (name, period, at)
+            key = (name, period, at, tuple(sorted((breakdown_values or {}).items())))
             if key in result and result[key].value != value:
                 raise InsightsResponseError("conflicting Insights samples")
-            result[key] = Snapshot(scope, entity_id, name, period, at, value)
+            result[key] = Snapshot(scope, entity_id, name, period, at, value,
+                                   dict(breakdown_values or {}))
 
     for item in payload["data"]:
         if not isinstance(item, dict):
@@ -77,6 +87,22 @@ def normalize(payload, *, scope, entity_id, requested, sampled_at, not_before, b
                             and key[0].lower() == "bio_link_clicked" and type(value) is int
                             and value >= 0):
                         record("profile_links_taps", period, sampled_at, value)
+            continue
+        if breakdown is not None:
+            # Account breakdown: one bucket per row, stored with its dimension.
+            groups = total.get("breakdowns") if isinstance(total, dict) else None
+            dimension = _STORE_DIMENSION[breakdown]
+            for group in groups if isinstance(groups, list) else ():
+                if not isinstance(group, dict) or group.get("dimension_keys") != [breakdown]:
+                    continue
+                rows = group.get("results")
+                for row in rows if isinstance(rows, list) else ():
+                    if not isinstance(row, dict):
+                        continue
+                    key, value = row.get("dimension_values"), row.get("value")
+                    if (isinstance(key, list) and len(key) == 1 and isinstance(key[0], str)
+                            and key[0] and type(value) is int and value >= 0):
+                        record(name, period, sampled_at, value, {dimension: key[0]})
             continue
         if isinstance(total, dict):
             record(name, period, sampled_at, total.get("value"))

@@ -99,3 +99,59 @@ class EngagementCollectionTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.collect([q])
         self.assertEqual(self.calls, [])
+
+    def test_account_follower_split_uses_breakdown_without_since(self):
+        q = Query("account", "101", ("views",), "day", "total_value",
+                  window_days=7, breakdown="follower_type")
+        def fetch(path, params):
+            self.assertEqual(params, {"metric": "views", "period": "day",
+                                      "metric_type": "total_value",
+                                      "breakdown": "follower_type",
+                                      "since": "60", "until": "120"})
+            return {"data": [{"name": "views", "period": "day",
+                    "total_value": {"value": 850, "breakdowns": [
+                        {"dimension_keys": ["follower_type"], "results": [
+                            {"dimension_values": ["FOLLOWER"], "value": 849},
+                            {"dimension_values": ["NON_FOLLOWER"], "value": 1}]}]}}]}
+        self.assertEqual(self.collect([q], fetch).samples, 2)
+        self.assertEqual(read_series(self.db, "101", "account", "101", "views",
+                                     "day", start=60, end=121,
+                                     breakdown={"follow_type": "FOLLOWER"}), [(120, 849)])
+        self.assertEqual(read_series(self.db, "101", "account", "101", "views",
+                                     "day", start=60, end=121,
+                                     breakdown={"follow_type": "NON_FOLLOWER"}), [(120, 1)])
+
+    def test_demographics_use_lifetime_timeframe_and_no_range(self):
+        q = Query("account", "101", ("engaged_audience_demographics",), "lifetime",
+                  "total_value", breakdown="age", timeframe="this_month")
+        def fetch(path, params):
+            self.assertEqual(params, {"metric": "engaged_audience_demographics",
+                                      "period": "lifetime",
+                                      "metric_type": "total_value",
+                                      "breakdown": "age", "timeframe": "this_month"})
+            return {"data": [{"name": "engaged_audience_demographics",
+                    "period": "lifetime",
+                    "total_value": {"value": 100, "breakdowns": [
+                        {"dimension_keys": ["age"], "results": [
+                            {"dimension_values": ["25-34"], "value": 58},
+                            {"dimension_values": ["35-44"], "value": 24}]}]}}]}
+        self.assertEqual(self.collect([q], fetch).samples, 2)
+        self.assertEqual(read_series(self.db, "101", "account", "101",
+                                     "engaged_audience_demographics", "lifetime",
+                                     start=60, end=121, breakdown={"age": "25-34"}),
+                         [(120, 58)])
+
+    def test_media_follower_split_and_demographics_are_refused(self):
+        for invalid in (
+                Query("media", "990", ("views",), "lifetime", published_at=70,
+                      breakdown="follower_type"),
+                Query("account", "101", ("views",), "lifetime", "total_value",
+                      breakdown="age", timeframe="this_month"),
+                Query("account", "101", ("engaged_audience_demographics",), "lifetime",
+                      "total_value", breakdown="age", timeframe="last_year"),
+                Query("account", "101", ("engaged_audience_demographics",), "lifetime",
+                      "total_value", breakdown="age", timeframe="this_month",
+                      window_days=7)):
+            with self.assertRaises(ValueError):
+                self.collect([invalid])
+        self.assertEqual(self.calls, [])

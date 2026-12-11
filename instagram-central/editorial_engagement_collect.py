@@ -19,6 +19,27 @@ class Query:
     published_at: int | None = None
     window_days: int | None = None
     breakdown: str | None = None
+    timeframe: str | None = None
+
+
+# Breakdowns the Meta Insights API actually serves. Media supports only
+# action_type (profile_activity); follower/source splits exist at account
+# level only -- there is no per-media follower_type or source breakdown.
+_ACCOUNT_BREAKDOWNS = {
+    "views": {"follower_type", "media_product_type"},
+    "reach": {"follow_type", "media_product_type"},
+    "total_interactions": {"media_product_type"},
+    "likes": {"media_product_type"},
+    "comments": {"media_product_type"},
+    "saves": {"media_product_type"},
+    "shares": {"media_product_type"},
+    "follows_and_unfollows": {"follow_type"},
+    "profile_links_taps": {"contact_button_type"},
+}
+_DEMOGRAPHICS = ("follower_demographics", "engaged_audience_demographics")
+_DEMOGRAPHIC_BREAKDOWNS = ("age", "city", "country", "gender")
+_TIMEFRAMES = ("last_14_days", "last_30_days", "last_90_days",
+               "prev_month", "this_month", "this_week")
 
 
 class RateLimited(Exception):
@@ -53,8 +74,25 @@ def _request(query, account, start, slot, authorized_media):
         raise ValueError("invalid Insights query")
     params = {"metric": ",".join(query.metrics)}
     if query.scope == "account":
-        if query.entity_id != account or query.published_at is not None or query.breakdown is not None:
+        if query.entity_id != account or query.published_at is not None:
             raise ValueError("query is outside selected account")
+        if query.timeframe is not None:
+            # Demographics: period lifetime, one breakdown, no since/until.
+            if (query.metrics[0] not in _DEMOGRAPHICS or len(query.metrics) != 1
+                    or query.period != "lifetime" or query.metric_type != "total_value"
+                    or query.breakdown not in _DEMOGRAPHIC_BREAKDOWNS
+                    or query.timeframe not in _TIMEFRAMES
+                    or query.window_days is not None):
+                raise ValueError("invalid Insights demographics query")
+            params.update(period="lifetime", metric_type="total_value",
+                          breakdown=query.breakdown, timeframe=query.timeframe)
+            return f"/{query.entity_id}/insights", params
+        if query.breakdown is not None:
+            if (len(query.metrics) != 1 or query.metric_type != "total_value"
+                    or query.breakdown not in
+                    _ACCOUNT_BREAKDOWNS.get(query.metrics[0], ())):
+                raise ValueError("invalid Insights account breakdown")
+            params["breakdown"] = query.breakdown
         since = start
         if query.window_days is not None:
             if type(query.window_days) is not int or not 1 <= query.window_days <= 30:
@@ -66,7 +104,7 @@ def _request(query, account, start, slot, authorized_media):
     elif query.scope == "media":
         if (query.entity_id not in authorized_media or
                 type(query.published_at) is not int or query.metric_type or
-                query.window_days is not None):
+                query.window_days is not None or query.timeframe is not None):
             raise ValueError("query is outside selected published media")
         if query.breakdown is not None:
             if (query.breakdown != "action_type" or query.metrics != ("profile_activity",)

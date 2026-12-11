@@ -11,7 +11,28 @@ from urllib.parse import urlencode
 from editorial_engagement_collect import RateLimited
 
 _HOSTS = {"instagram": "graph.instagram.com", "facebook": "graph.facebook.com"}
-_PARAMS = {"metric", "period", "since", "until", "metric_type", "breakdown"}
+_PARAMS = {"metric", "period", "since", "until", "metric_type", "breakdown",
+           "timeframe"}
+_BREAKDOWNS = {
+    ("profile_activity", "action_type"),
+    ("views", "follower_type"),
+    ("reach", "follow_type"),
+    ("total_interactions", "media_product_type"),
+    ("likes", "media_product_type"),
+    ("comments", "media_product_type"),
+    ("saves", "media_product_type"),
+    ("shares", "media_product_type"),
+    ("follows_and_unfollows", "follow_type"),
+    ("profile_links_taps", "contact_button_type"),
+    ("follower_demographics", "age"),
+    ("follower_demographics", "city"),
+    ("follower_demographics", "country"),
+    ("follower_demographics", "gender"),
+    ("engaged_audience_demographics", "age"),
+    ("engaged_audience_demographics", "city"),
+    ("engaged_audience_demographics", "country"),
+    ("engaged_audience_demographics", "gender"),
+}
 _LIMIT = 1024 * 1024
 _THROTTLE = (4, 17, 32, 613, 80002)
 
@@ -50,8 +71,11 @@ def reader(mode, version, token, ids, *, connection=HTTPSConnection, now=time.ti
                 or not params.get("metric") or set(params) - _PARAMS
                 or any(not isinstance(v, str) or len(v) > 1700 for v in params.values())):
             raise ValueError("Invalid Insights request")
-        if "breakdown" in params and params != {"metric": "profile_activity", "breakdown": "action_type"}:
+        if "breakdown" in params and (params.get("metric"), params["breakdown"]) not in _BREAKDOWNS:
             raise ValueError("Invalid Insights breakdown")
+        if "timeframe" in params and params.get("metric") not in (
+                "follower_demographics", "engaged_audience_demographics"):
+            raise ValueError("Invalid Insights timeframe")
         try:
             with closing(connection(_HOSTS[mode], timeout=12)) as conn:
                 conn.request("GET", f"/{version}{path}?{urlencode(params)}",

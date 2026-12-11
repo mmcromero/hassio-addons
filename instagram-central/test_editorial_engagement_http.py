@@ -74,3 +74,79 @@ class EngagementHTTPTests(TestCase):
             self.assertEqual(account["metrics"][name]["windowDays"], 7)
         self.assertNotIn("windowDays", account["metrics"]["reach"])
         self.assertNotIn("windowDays", media["metrics"]["views"])
+
+    def test_viewers_card_reads_reach_and_post_accounts_engaged_stays_empty(self):
+        with patch("panel_login.admin_csrf_token", return_value="test-csrf"):
+            _, media = self.run_method("GET", "post=" + POST)
+        self.assertEqual(media["metrics"]["viewers"],
+                         {"available": True, "series": [(75, 0)],
+                          "note": "Contas únicas que viram (estimado) — no app "
+                                  "do Instagram aparece como Espectadores."})
+        self.assertEqual(media["metrics"]["accounts_engaged"]["available"], False)
+        self.assertIn("não entrega contas engajadas por post",
+                      media["metrics"]["accounts_engaged"]["note"])
+
+    def test_post_sections_carry_card_totals_and_honest_gaps(self):
+        self.runtime.selected_post.return_value = SimpleNamespace(
+            label="Porta Beck", format="carousel", published_at=70,
+            permalink="https://www.instagram.com/p/DgyIALVDDwC/")
+        with patch("panel_login.admin_csrf_token", return_value="test-csrf"):
+            _, media = self.run_method("GET", "post=" + POST)
+        self.assertEqual([p["name"] for p in media["post"]["products"]],
+                         ["Bender", "Cartucho 12", "Disco Voador", "Homer Capeta",
+                          "Caneta Posca"])
+        self.assertEqual(media["post"]["products"][1]["note"],
+                         "cartucho de espingarda calibre 12")
+        self.assertEqual(media["post"]["permalink"],
+                         "https://www.instagram.com/p/DgyIALVDDwC/")
+        self.assertEqual(media["totals"],
+                         {"totalInteractions": None, "engagementRate": None})
+        self.assertEqual(media["firstHour"]["buckets"], [None, None, None, None])
+        for section in ("followers", "source", "demographics"):
+            self.assertFalse(media[section]["available"])
+            self.assertIn("API da Meta", media[section]["reason"])
+        self.assertEqual(media["readings"], [None, None, None])
+
+    def test_post_totals_sum_parts_and_first_hour_uses_stored_samples(self):
+        self.runtime.selected_post.return_value = SimpleNamespace(
+            label="Porta Beck", format="carousel", published_at=70,
+            permalink="https://www.instagram.com/p/DgyIALVDDwC/")
+        def series(*args, **kw):
+            if args[3] == "reach":
+                return [(75, 850)]
+            if args[3] == "views" and args[4] == "lifetime" and kw.get("start") == 70:
+                return [(70, 0), (970, 318), (1870, 574), (2770, 739), (3670, 850)]
+            return {"likes": [(75, 17)], "comments": [(75, 0)], "shares": [(75, 1)],
+                    "saved": [(75, 1)], "reposts": [(75, 0)]}.get(args[3], [])
+        self.runtime.series.side_effect = series
+        with patch("panel_login.admin_csrf_token", return_value="test-csrf"):
+            _, media = self.run_method("GET", "post=" + POST)
+        self.assertEqual(media["totals"]["totalInteractions"], 19)
+        self.assertAlmostEqual(media["totals"]["engagementRate"], 19 / 850 * 100)
+        self.assertEqual(media["firstHour"]["buckets"], [318, 256, 165, 111])
+        self.assertEqual(media["readings"][1]["title"], "A primeira hora manda")
+
+    def test_account_sections_carry_follower_split_and_demographics(self):
+        def series(*args, **kw):
+            if kw.get("breakdown") == {"follow_type": "FOLLOWER"}:
+                return [(75, 849)]
+            if kw.get("breakdown") == {"follow_type": "NON_FOLLOWER"}:
+                return [(75, 1)]
+            return [(75, 0)] if args[3] == "reach" else []
+        self.runtime.series.side_effect = series
+        self.runtime.breakdowns.side_effect = lambda *a, **k: {
+            "age": {"25-34": 58, "35-44": 24, "18-24": 14},
+            "gender": {"M": 69, "F": 31},
+            "country": {"BR": 97, "ES": 1},
+        }[a[5]]
+        with patch("panel_login.admin_csrf_token", return_value="test-csrf"):
+            _, account = self.run_method("GET")
+        self.assertEqual(account["followers"],
+                         {"available": True, "followers": 849, "nonFollowers": 1,
+                          "base": 850, "reason": None})
+        self.assertTrue(account["demographics"]["available"])
+        self.assertEqual(account["demographics"]["age"]["25-34"], 58)
+        self.assertEqual(account["demographics"]["source"], "engaged_audience")
+        self.assertEqual(account["readings"][0]["title"], "Ainda é a base")
+        self.assertEqual(account["readings"][2]["title"], "Quem engaja tem 25-34 anos")
+        self.assertEqual(account["metrics"]["accounts_engaged"]["windowDays"], 7)

@@ -316,4 +316,13 @@ body[data-ui-page]{margin:0;background:var(--bg);color:var(--text);font-size:14p
 .engagement-grid p{color:#b9cbd8;font-size:.875rem;margin:5px 0}
 .engagement-grid svg{display:block;width:100%;max-height:76px}
 .engagement-grid polyline{stroke:#57dcb2;stroke-width:2;fill:none}
+.engagement-post article,.engagement-readings section,.engagement-first-hour section,.engagement-breakdowns section,.engagement-demographics section{background:#132331;border:1px solid #344c5f;border-radius:12px;padding:14px;margin:12px 0}
+.engagement-post h2,.engagement-readings h2,.engagement-first-hour h2,.engagement-breakdowns h2,.engagement-demographics h2{margin:0 0 6px;font-size:1rem}
+.engagement-post p,.engagement-readings p,.engagement-first-hour p,.engagement-breakdowns p,.engagement-demographics p{color:#b9cbd8;font-size:.875rem;margin:5px 0}
+.engagement-post ol{margin:6px 0;padding-left:22px;color:#fff}
+.engagement-post a{color:#7cc7ff;margin-right:16px}
+.engagement-bar{height:12px;background:#57dcb2;border-radius:6px;margin:2px 0 8px}
+.engagement-gender{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:4px 0 8px}
+.engagement-gender span{display:block;height:100%}
+.engagement-breakdowns svg{display:block;width:120px;height:120px;margin:6px 0}
 @media(max-width:760px){.engagement-shell{grid-template-columns:minmax(0,1fr)}}

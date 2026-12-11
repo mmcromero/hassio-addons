@@ -48,7 +48,26 @@ class GraphReadTests(TestCase):
             get("/456/insights", {"metric": "views"})
         with self.assertRaises(ValueError):
             get("/123/insights", {"metric": "views", "access_token": "secret"})
+        with self.assertRaises(ValueError):
+            get("/123/insights", {"metric": "views", "breakdown": "source"})
+        with self.assertRaises(ValueError):
+            get("/123/insights", {"metric": "views", "timeframe": "this_month"})
+        with self.assertRaises(ValueError):
+            get("/123/insights", {"metric": "profile_activity",
+                                  "breakdown": "follower_type"})
         self.assertEqual(calls, [])
+
+    def test_account_breakdown_and_demographics_timeframe_are_sent(self):
+        get, calls = self.bind()
+        self.assertEqual(get("/123/insights", {"metric": "views",
+                                              "breakdown": "follower_type"}),
+                         {"data": []})
+        self.assertEqual(get("/123/insights",
+                             {"metric": "engaged_audience_demographics",
+                              "breakdown": "age", "timeframe": "this_month"}),
+                         {"data": []})
+        self.assertIn("breakdown=follower_type", calls[1][0][1])
+        self.assertIn("timeframe=this_month", calls[3][0][1])
 
     def test_redirect_not_followed_and_response_limited(self):
         get, calls = self.bind(302, headers={"Location": "https://other.example"})

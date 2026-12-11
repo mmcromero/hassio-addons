@@ -25,5 +25,10 @@ def render(cfg, posts):
             "".join(options) + '</select>'
             '<button type="button" data-engagement-refresh aria-describedby="engagement-status" disabled>Atualizar agora</button></div>'
             '<p id="engagement-status" data-engagement-status data-state="working" role="status" aria-atomic="true">Lendo os dados salvos…</p>'
-            '<p data-engagement-check></p><div class="engagement-grid" data-engagement-metrics></div>'
+            '<p data-engagement-check></p><div class="engagement-post" data-engagement-post></div>'
+            '<div class="engagement-readings" data-engagement-readings></div>'
+            '<div class="engagement-grid" data-engagement-metrics></div>'
+            '<div class="engagement-first-hour" id="primeira-hora" data-engagement-first-hour></div>'
+            '<div class="engagement-breakdowns" data-engagement-breakdowns></div>'
+            '<div class="engagement-demographics" data-engagement-demographics></div>'
             '</section></main></div></body></html>')
