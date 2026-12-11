@@ -1,12 +1,3 @@
-**/options.json
-**/secrets.yaml
-**/secrets.yml
-**/.env
-**/.env.*
-!**/.env.example
-**/postgres/
-**/instances/
-**/node_modules/
-**/*.db
-**/*.sqlite*
-.DS_Store
+instagram-central/__pycache__/
+instagram-central/tests/__pycache__/
+instagram-central/tools/__pycache__/

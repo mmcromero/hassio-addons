@@ -45,6 +45,19 @@ class PublishedTests(TestCase):
         self.assertEqual(self.targets(remote_id="1"), ())
         self.assertEqual(len(self.targets()), 1)
 
+    def test_permalink_comes_from_the_publication_receipt_only(self):
+        good = self.add(1, at=1100)
+        bad = self.add(2, at=1100)
+        with self.store._tx() as db:
+            db.execute("UPDATE posts SET remote_details=? WHERE id=?",
+                       (json.dumps({"permalink": "https://www.instagram.com/p/DgyIALVDDwC/"}), good))
+            db.execute("UPDATE posts SET remote_details=? WHERE id=?",
+                       (json.dumps({"permalink": "https://attacker.invalid/p/x/"}), bad))
+        found = {row.post_id: row for row in self.targets()}
+        self.assertEqual(found[good].permalink,
+                         "https://www.instagram.com/p/DgyIALVDDwC/")
+        self.assertIsNone(found[bad].permalink)
+
     def test_pending_remote_deletion_removes_target(self):
         post = self.add(1, at=1000)
         with self.store._tx() as db:

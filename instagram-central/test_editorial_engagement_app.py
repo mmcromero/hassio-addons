@@ -23,17 +23,44 @@ class AppTests(TestCase):
 
     def test_account_totals_use_separate_bounded_requests_without_aliasing(self):
         slot = START + 10 * 86400
-        rows = {_request(q, "123", START, slot, frozenset())[1]["metric"]:
-                _request(q, "123", START, slot, frozenset())[1]
-                for q in plans("123", None)}
-        self.assertEqual(set(rows), {"reach", "profile_views", "views",
-                                     "total_interactions", "profile_links_taps"})
-        self.assertEqual(rows["reach"]["metric_type"], "time_series")
-        self.assertNotIn("metric_type", rows["profile_views"])
-        for metric in ("views", "total_interactions", "profile_links_taps"):
-            self.assertEqual(rows[metric], {"metric": metric, "period": "day",
-                             "metric_type": "total_value",
-                             "since": str(START + 3 * 86400), "until": str(slot)})
+        params = [_request(q, "123", START, slot, frozenset())[1]
+                  for q in plans("123", None)]
+        by_metric = {}
+        for item in params:
+            by_metric.setdefault(item["metric"], []).append(item)
+        self.assertEqual(set(by_metric), {"reach", "profile_views", "views",
+                                          "total_interactions", "profile_links_taps",
+                                          "accounts_engaged", "follower_demographics",
+                                          "engaged_audience_demographics"})
+        self.assertEqual(by_metric["reach"][0]["metric_type"], "time_series")
+        self.assertNotIn("metric_type", by_metric["profile_views"][0])
+        window = {"period": "day", "metric_type": "total_value",
+                  "since": str(START + 3 * 86400), "until": str(slot)}
+        for metric in ("views", "total_interactions", "profile_links_taps",
+                       "accounts_engaged"):
+            self.assertIn({"metric": metric, **window}, by_metric[metric])
+        # Follower split: same 7-day window, one breakdown per metric.
+        self.assertIn({"metric": "views", "breakdown": "follower_type", **window},
+                      by_metric["views"])
+        self.assertIn({"metric": "reach", "breakdown": "follow_type", **window},
+                      by_metric["reach"])
+        # Demographics: lifetime + timeframe, never a since/until range.
+        for metric in ("follower_demographics", "engaged_audience_demographics"):
+            self.assertEqual(len(by_metric[metric]), 3)
+            for dimension in ("age", "gender", "country"):
+                self.assertIn({"metric": metric, "period": "lifetime",
+                               "metric_type": "total_value", "breakdown": dimension,
+                               "timeframe": "this_month"}, by_metric[metric])
+
+    def test_media_plans_never_request_viewers_accounts_engaged_or_demographics(self):
+        for fmt in ("feed", "carousel", "reel", "story"):
+            post = Published("0"*32, "345", fmt, START)
+            for query in plans("123", post):
+                self.assertNotIn("viewers", query.metrics)
+                self.assertNotIn("accounts_engaged", query.metrics)
+                self.assertNotIn("follower_demographics", query.metrics)
+                self.assertNotIn("engaged_audience_demographics", query.metrics)
+                self.assertIsNone(query.timeframe)
 
     def test_native_schedule_can_initialize_without_token(self):
         with TemporaryDirectory() as root:

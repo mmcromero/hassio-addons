@@ -1,3 +1,16 @@
+# 0.1.78-rc.1 — Engajamento igual ao protótipo Porta Beck (Clit, branch local, não publicada)
+
+- Cartão do post com os 5 produtos do carrossel, link "Ver o post no Instagram" (do registro de publicação) e âncora "Ver a primeira hora".
+- Total de interações do post somando as partes; taxa de engajamento (interações por 100 contas alcançadas), com "Ainda sem dados" quando não há base.
+- Primeira hora em 4 buckets de 15 min a partir das amostras de views guardadas a cada 15 min; quarto sem amostra aparece como ainda sem dados, não como zero.
+- Espectadores passa a mostrar o alcance (contas únicas, estimado — no app aparece como Espectadores), pois a API da Meta não tem métrica `viewers` para mídia.
+- Quebra seguidores × não-seguidores da conta (7 dias) e demografia do público engajado da conta (idade, gênero, país, este mês); por post a API não entrega essas quebras, e o painel diz isso na tela em vez de inventar.
+- Contas engajadas passa a ser coletada para a conta inteira (7 dias); por post a API não tem a métrica, e o cartão fica em "Ainda sem dados" com explicação.
+- Origem das views (Feed × Perfil): a API da Meta não entrega, nem por post nem por conta; a seção existe e explica a limitação. A base de cada quebra é declarada na tela (ex.: Feed 627 + Perfil 3 = 630 no protótipo, não 850).
+- "Leitura rápida" calculada dos números reais, com "Ainda sem dados" por leitura quando falta a base.
+- Nada muda no coletor de credenciais: o token continua lido da Central Editorial, por conta; nenhum token foi gerado, copiado ou guardado aqui.
+- Verificado localmente: 434 testes passando (431 Python + 3 Node). Sem publicação, sem instalação; a decisão de subir/instalar é do Marco.
+
 # 0.1.77-rc.1 — Engajamento (preparação privada, não publicada)
 
 - Painel de conta e publicações com último dado salvo, atualização periódica nativa e botão Atualizar agora.

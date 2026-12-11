@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 import json
 import re
+from urllib.parse import urlsplit
 
 _META_ID = re.compile(r"[0-9]{1,32}")
 _POST_ID = re.compile(r"[0-9a-f]{32}")
@@ -14,6 +15,24 @@ class Published:
     format: str
     published_at: int
     label: str = ""
+    permalink: str | None = None
+
+
+def _permalink(details):
+    """Instagram publication link from the stored receipt, or None.
+
+    Same rule as the history recorder: https, instagram.com, a /p/, /reel/
+    or /stories/ path, no query or fragment.
+    """
+    value = details.get("permalink") if isinstance(details, dict) else None
+    if not isinstance(value, str) or len(value) > 400:
+        return None
+    parts = urlsplit(value)
+    if (parts.scheme == "https" and parts.netloc in ("www.instagram.com", "instagram.com")
+            and not parts.query and not parts.fragment
+            and parts.path.startswith(("/p/", "/reel/", "/stories/"))):
+        return value
+    return None
 
 
 def published_targets(store, account, *, start, now, post_id=None, remote_id=None):
@@ -52,13 +71,15 @@ def published_targets(store, account, *, start, now, post_id=None, remote_id=Non
             if not isinstance(remote, str) or not _META_ID.fullmatch(remote):
                 continue
             stamp = row["receipt"]
+            details = {}
             try:
                 details = json.loads(row["remote_details"] or "{}")
                 if isinstance(details, dict) and type(details.get("timestamp")) is int:
                     stamp = details["timestamp"]
             except (TypeError, ValueError, RecursionError):
-                pass
+                details = {}
             if type(stamp) is int and start <= stamp <= now:
                 label = " ".join((row["label"] or "").split())
-                out.append(Published(row["id"], remote, row["format"], stamp, label))
+                out.append(Published(row["id"], remote, row["format"], stamp, label,
+                                     _permalink(details)))
     return tuple(sorted(out, key=lambda x: (-x.published_at, x.post_id)))

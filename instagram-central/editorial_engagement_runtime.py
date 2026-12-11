@@ -6,7 +6,7 @@ import time
 from editorial_engagement_graph import reader
 from editorial_engagement_refresh import Refresh
 from editorial_engagement_schedule import Schedule
-from editorial_engagement_store import read_series
+from editorial_engagement_store import read_latest_breakdowns, read_series
 from editorial_engagement_targets import published_targets
 from editorial_engagement_worker import Plan, Worker
 
@@ -123,6 +123,23 @@ class Runtime:
         target = self._target(business, account, post_id)
         return {**self.worker.status(target),
                 "configured": self._credential(business, account) is not None}
+
+    def selected_post(self, business, account, post_id):
+        """The verified published post for the panel card, or None."""
+        account, remote = self._target(business, account, post_id)
+        if not remote:
+            return None
+        posts = self._posted(business, account, remote_id=remote)
+        return posts[0] if posts else None
+
+    def breakdowns(self, business, account, post_id, metric, period, dimension,
+                   *, start, end):
+        """Latest {bucket: value} for one breakdown dimension."""
+        account, remote = self._target(business, account, post_id)
+        with closing(self.open_db()) as db:
+            return read_latest_breakdowns(db, account, "media" if remote else "account",
+                                          remote or account, metric, period, dimension,
+                                          start=start, end=end)
 
     def series(self, business, account, post_id, metric, period, *, start, end, breakdown=None):
         account, remote = self._target(business, account, post_id)

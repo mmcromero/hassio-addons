@@ -1,7 +1,8 @@
 import sqlite3
 import unittest
 
-from editorial_engagement_store import Snapshot, prepare, read_series, write_snapshots
+from editorial_engagement_store import (
+    Snapshot, prepare, read_latest_breakdowns, read_series, write_snapshots)
 
 
 class EngagementStoreTest(unittest.TestCase):
@@ -74,6 +75,29 @@ class EngagementStoreTest(unittest.TestCase):
                 Snapshot("media", "777", "views", "lifetime", 20, None),
             ])
         self.assertEqual(self.series(), [])
+
+    def test_latest_breakdowns_use_only_the_newest_slot(self):
+        write_snapshots(self.db, "101", [
+            Snapshot("account", "101", "engaged_audience_demographics", "lifetime",
+                     10, 40, {"age": "25-34"}),
+            Snapshot("account", "101", "engaged_audience_demographics", "lifetime",
+                     10, 20, {"age": "35-44"}),
+            Snapshot("account", "101", "engaged_audience_demographics", "lifetime",
+                     12, 58, {"age": "25-34"}),
+            Snapshot("account", "101", "engaged_audience_demographics", "lifetime",
+                     12, 24, {"age": "35-44"}),
+        ])
+        self.assertEqual(read_latest_breakdowns(
+            self.db, "101", "account", "101", "engaged_audience_demographics",
+            "lifetime", "age", start=0, end=20),
+            {"25-34": 58, "35-44": 24})
+        self.assertEqual(read_latest_breakdowns(
+            self.db, "101", "account", "101", "engaged_audience_demographics",
+            "lifetime", "gender", start=0, end=20), {})
+        with self.assertRaises(ValueError):
+            read_latest_breakdowns(self.db, "101", "account", "101",
+                                   "engaged_audience_demographics", "lifetime",
+                                   "email", start=0, end=20)
 
 
 if __name__ == "__main__":

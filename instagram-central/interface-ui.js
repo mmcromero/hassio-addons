@@ -665,13 +665,22 @@
     const status = root.querySelector('[data-engagement-status]');
     const checked = root.querySelector('[data-engagement-check]');
     const grid = root.querySelector('[data-engagement-metrics]');
+    const postBox = root.querySelector('[data-engagement-post]');
+    const readingsBox = root.querySelector('[data-engagement-readings]');
+    const firstHourBox = root.querySelector('[data-engagement-first-hour]');
+    const breakdownsBox = root.querySelector('[data-engagement-breakdowns]');
+    const demographicsBox = root.querySelector('[data-engagement-demographics]');
     const names = {reach:'Alcance',views:'Visualizações',viewers:'Espectadores',likes:'Curtidas',
       comments:'Comentários',shares:'Compartilhamentos',saved:'Salvamentos',reposts:'Republicações',
       follows:'Novos seguidores',profile_visits:'Visitas ao perfil',profile_views:'Visitas ao perfil',
-      profile_links_taps:'Toques no link da bio',follower_count:'Seguidores',total_interactions:'Interações'};
+      profile_links_taps:'Toques no link da bio',follower_count:'Seguidores',total_interactions:'Interações',
+      accounts_engaged:'Contas engajadas'};
     const memo = new Map();
     const stamp = new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'});
     const number = new Intl.NumberFormat('pt-BR');
+    const pct = new Intl.NumberFormat('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
+    const countryNames = {BR:'Brasil',ES:'Espanha',DE:'Alemanha',PT:'Portugal',CO:'Colômbia'};
+    const genderNames = {F:'Mulheres',M:'Homens',U:'Não informado'};
     let revision = 0, controller, renderedKey, manual = false;
     const missing = 'Credencial de Insights não configurada. Cadastre em Configurações Meta → Ferramentas.';
     function announce(kind, text) {
@@ -681,14 +690,185 @@
     const line = (tag, value) => {
       const el = document.createElement(tag); el.textContent = value; return el;
     };
+    function bar(value, max) {
+      const el = document.createElement('div');
+      el.setAttribute('class', 'engagement-bar');
+      el.setAttribute('style', 'width:' + Math.max(2, Math.round(value/max*100)) + '%');
+      return el;
+    }
+    function renderPost(data) {
+      const post = data?.post;
+      if (!post) { postBox.replaceChildren(); return; }
+      const card = document.createElement('article');
+      const kind = typeof post.format === 'string' && post.format ?
+        post.format[0].toUpperCase() + post.format.slice(1) : 'Publicação';
+      card.append(line('h2', kind + ' · ' + (post.label || '')));
+      if (typeof post.publishedAt === 'number')
+        card.append(line('p', 'Publicado em ' + stamp.format(post.publishedAt*1000)));
+      if (Array.isArray(post.products) && post.products.length) {
+        const list = document.createElement('ol');
+        post.products.forEach(p => {
+          const item = document.createElement('li');
+          item.textContent = p.number + ' ' + p.name + (p.note ? ' — ' + p.note : '');
+          list.append(item);
+        });
+        card.append(list);
+      }
+      if (typeof post.permalink === 'string' && post.permalink) {
+        const link = document.createElement('a');
+        link.href = post.permalink; link.textContent = 'Ver o post no Instagram';
+        link.target = '_blank'; link.rel = 'noopener';
+        card.append(link);
+      }
+      const anchor = document.createElement('a');
+      anchor.href = '#primeira-hora'; anchor.textContent = 'Ver a primeira hora';
+      card.append(anchor);
+      postBox.replaceChildren(card);
+    }
+    function renderReadings(data) {
+      const readings = Array.isArray(data?.readings) ? data.readings : [];
+      if (!readings.some(r => r)) { readingsBox.replaceChildren(); return; }
+      const box = document.createElement('section');
+      box.append(line('h2', 'Leitura rápida'));
+      readings.forEach(r => {
+        if (r && typeof r.title === 'string')
+          box.append(line('p', r.title + ' — ' + (r.text || '')));
+        else box.append(line('p', 'Ainda sem dados'));
+      });
+      readingsBox.replaceChildren(box);
+    }
+    function renderFirstHour(data) {
+      const first = data?.firstHour;
+      if (!first) { firstHourBox.replaceChildren(); return; }
+      const box = document.createElement('section');
+      box.append(line('h2', 'A primeira hora'));
+      const labels = ['0–15 min', '15–30 min', '30–45 min', '45–60 min'];
+      const buckets = Array.isArray(first.buckets) ? first.buckets : [];
+      const known = buckets.filter(v => typeof v === 'number');
+      const total = known.reduce((a, b) => a + b, 0);
+      const max = known.length ? Math.max(...known) : 0;
+      buckets.forEach((value, i) => {
+        const text = typeof value === 'number' ?
+          number.format(value) + (total > 0 ? ' (' + pct.format(value/total*100) + '%)' : '') :
+          'Ainda sem dados';
+        box.append(line('p', labels[i] + ': ' + text));
+        if (typeof value === 'number' && max > 0) box.append(bar(value, max));
+      });
+      box.append(line('p', 'Base: views acumuladas do post, com amostras a cada 15 minutos. '
+        + 'Um quarto sem amostra aparece como ainda sem dados, não como zero.'));
+      firstHourBox.replaceChildren(box);
+    }
+    function donut(followers, nonFollowers) {
+      const total = followers + nonFollowers;
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 120 120');
+      svg.setAttribute('role', 'img');
+      svg.setAttribute('aria-label', 'Seguidores e não-seguidores');
+      const radius = 50, circ = 2 * Math.PI * radius;
+      const arc = (value, color, offset) => {
+        const circle = document.createElementNS(svg.namespaceURI, 'circle');
+        circle.setAttribute('cx', '60'); circle.setAttribute('cy', '60');
+        circle.setAttribute('r', String(radius)); circle.setAttribute('fill', 'none');
+        circle.setAttribute('stroke', color); circle.setAttribute('stroke-width', '24');
+        circle.setAttribute('stroke-dasharray', (value/total*circ) + ' ' + circ);
+        circle.setAttribute('stroke-dashoffset', String(offset));
+        circle.setAttribute('transform', 'rotate(-90 60 60)');
+        return circle;
+      };
+      svg.append(arc(followers, '#57dcb2', 0),
+        arc(nonFollowers, '#4a6174', -followers/total*circ));
+      return svg;
+    }
+    function renderBreakdowns(data) {
+      const followers = data?.followers, source = data?.source;
+      if (!followers && !source) { breakdownsBox.replaceChildren(); return; }
+      const box = document.createElement('section');
+      box.append(line('h2', 'Quem viu'));
+      if (followers?.available) {
+        const total = followers.followers + followers.nonFollowers;
+        box.append(line('p', 'Seguidores: ' + number.format(followers.followers)
+          + ' (' + pct.format(followers.followers/total*100) + '%) — Não-seguidores: '
+          + number.format(followers.nonFollowers)
+          + ' (' + pct.format(followers.nonFollowers/total*100) + '%)'));
+        box.append(donut(followers.followers, followers.nonFollowers));
+        box.append(line('p', 'Base: ' + number.format(total)
+          + ' views da conta nos últimos 7 dias. É a quebra da conta, não do post: '
+          + 'a API não entrega seguidores × não-seguidores por post.'));
+      } else if (followers?.reason) {
+        box.append(line('p', followers.reason));
+      }
+      box.append(line('h2', 'De onde veio'));
+      if (source?.reason) box.append(line('p', source.reason));
+      breakdownsBox.replaceChildren(box);
+    }
+    function renderDemographics(data) {
+      const demo = data?.demographics;
+      if (!demo) { demographicsBox.replaceChildren(); return; }
+      const box = document.createElement('section');
+      box.append(line('h2', 'Idade, gênero e país'));
+      if (!demo.available) {
+        box.append(line('p', demo.reason || 'Ainda sem dados'));
+        demographicsBox.replaceChildren(box);
+        return;
+      }
+      const age = demo.age || {}, gender = demo.gender || {}, country = demo.country || {};
+      const ageTotal = Object.values(age).reduce((a, b) => a + b, 0);
+      const ageMax = Math.max(0, ...Object.values(age));
+      Object.entries(age).sort((a, b) => b[1] - a[1]).forEach(([bucket, value]) => {
+        box.append(line('p', bucket + ' anos: ' + number.format(value)
+          + (ageTotal > 0 ? ' (' + pct.format(value/ageTotal*100) + '%)' : '')));
+        if (ageMax > 0) box.append(bar(value, ageMax));
+      });
+      const genderTotal = Object.values(gender).reduce((a, b) => a + b, 0);
+      if (genderTotal > 0) {
+        box.append(line('p', 'Gênero: ' + Object.entries(gender).map(([bucket, value]) =>
+          (genderNames[bucket] || bucket) + ' ' + pct.format(value/genderTotal*100) + '%').join(' · ')));
+        const split = document.createElement('div');
+        split.setAttribute('class', 'engagement-gender');
+        Object.entries(gender).forEach(([bucket, value], i) => {
+          const part = document.createElement('span');
+          part.setAttribute('style', 'width:' + (value/genderTotal*100) + '%;background:' +
+            (i === 0 ? '#57dcb2' : '#4a6174'));
+          split.append(part);
+        });
+        box.append(split);
+      }
+      const countryTotal = Object.values(country).reduce((a, b) => a + b, 0);
+      Object.entries(country).sort((a, b) => b[1] - a[1]).forEach(([code, value]) => {
+        box.append(line('p', (countryNames[code] || code) + ': ' + number.format(value)
+          + (countryTotal > 0 ? ' (' + pct.format(value/countryTotal*100) + '%)' : '')));
+      });
+      box.append(line('p', 'Público engajado da conta, este mês — a API não entrega idade, '
+        + 'gênero e país de quem viu um post específico.'));
+      demographicsBox.replaceChildren(box);
+    }
     function draw(data) {
       button.disabled = manual || ['queued','refreshing'].includes(data?.state);
       checked.textContent = data?.lastSuccessfulCheck ?
         'Última consulta à Meta: ' + stamp.format(data.lastSuccessfulCheck*1000) : '';
       const metrics = data?.metrics || {};
-      const key = JSON.stringify([select.value, Boolean(data?.lastSuccessfulCheck), data?.state === 'partial', metrics]);
+      const key = JSON.stringify([select.value, Boolean(data?.lastSuccessfulCheck), data?.state === 'partial', metrics, data?.post, data?.totals, data?.firstHour, data?.followers, data?.source, data?.demographics, data?.readings]);
       if (key === renderedKey) return;
-      grid.replaceChildren(...Object.entries(metrics).map(([key, metric]) => {
+      renderPost(data);
+      renderReadings(data);
+      const extras = [];
+      if (select.value && data?.totals) {
+        const totalCard = document.createElement('article');
+        totalCard.append(line('h2', 'Interações'));
+        if (typeof data.totals.totalInteractions === 'number')
+          totalCard.append(line('strong', number.format(data.totals.totalInteractions)),
+            line('p', 'Soma de curtidas, comentários, compartilhamentos, salvamentos e reposts.'));
+        else totalCard.append(line('p', 'Ainda sem dados'));
+        extras.push(totalCard);
+        const rateCard = document.createElement('article');
+        rateCard.append(line('h2', 'Taxa de engajamento'));
+        if (typeof data.totals.engagementRate === 'number')
+          rateCard.append(line('strong', pct.format(data.totals.engagementRate) + '%'),
+            line('p', 'Interações por 100 contas alcançadas.'));
+        else rateCard.append(line('p', 'Ainda sem dados — o Instagram não calculou'));
+        extras.push(rateCard);
+      }
+      const cards = Object.entries(metrics).map(([key, metric]) => {
         const card = document.createElement('article');
         const label = !select.value && key === 'profile_links_taps' ?
           'Toques nos contatos do perfil' : names[key] || key;
@@ -698,6 +878,7 @@
         if (!series.length) {
           card.append(line('p', data.state === 'partial' ? 'Sem dado confirmado' :
             data.lastSuccessfulCheck ? 'Sem dado disponível' : 'Ainda sem dados'));
+          if (typeof metric.note === 'string') card.append(line('p', metric.note));
           return card;
         }
         const last = series.at(-1);
@@ -716,8 +897,13 @@
             70-62*(value-low)/(high-low || 1)].join(',')).join(' '));
           svg.append(path); card.append(svg);
         }
+        if (typeof metric.note === 'string') card.append(line('p', metric.note));
         return card;
-      }));
+      });
+      grid.replaceChildren(...extras, ...cards);
+      renderFirstHour(data);
+      renderBreakdowns(data);
+      renderDemographics(data);
       renderedKey = key;
     }
     function message(data) {

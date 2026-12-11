@@ -106,6 +106,42 @@ def write_snapshots(db, account_id, snapshots):
                     breakdown) DO UPDATE SET value = excluded.value""", rows)
 
 
+def read_latest_breakdowns(db, account_id, scope, entity_id, metric, period,
+                           dimension, *, start, end):
+    """Latest {bucket: value} for one breakdown dimension, or {} when absent.
+
+    Only the most recent reference_at in [start, end) is used, so a partial
+    demographic response never mixes two collection slots.
+    """
+    account = _identifier(account_id)
+    entity = _identifier(entity_id)
+    start, end = _timestamp(start), _timestamp(end)
+    if start >= end or dimension not in _DIMENSIONS:
+        raise ValueError("invalid range or dimension")
+    rows = db.execute("""SELECT reference_at, breakdown, value
+        FROM engagement_snapshots
+        WHERE account_id = ? AND scope = ? AND entity_id = ? AND metric = ?
+          AND period = ? AND reference_at >= ? AND reference_at < ?
+        ORDER BY reference_at DESC""",
+        (account, _scope(account, scope, entity), entity, _descriptor(metric),
+         _descriptor(period), start, end))
+    latest = None
+    out = {}
+    for at, raw, value in rows:
+        if latest is None:
+            latest = at
+        if at != latest:
+            break
+        try:
+            parsed = json.loads(raw)
+        except (TypeError, ValueError):
+            continue
+        if (isinstance(parsed, dict) and set(parsed) == {dimension}
+                and isinstance(parsed[dimension], str)):
+            out[parsed[dimension]] = value
+    return out
+
+
 def read_series(db, account_id, scope, entity_id, metric, period, *,
                 start, end, breakdown=None, limit=500):
     """Read [start, end) for exactly one account, metric and breakdown."""

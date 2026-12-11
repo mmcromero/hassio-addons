@@ -4,9 +4,11 @@ from editorial_engagement_normalize import InsightsResponseError, normalize
 
 
 class InsightsNormalizeTest(unittest.TestCase):
-    def call(self, *items, requested=(("views", "day"),), scope="account"):
+    def call(self, *items, requested=(("views", "day"),), scope="account",
+             breakdown=None):
         return normalize({"data": list(items)}, scope=scope, entity_id="123",
-                         requested=requested, sampled_at=120, not_before=30)
+                         requested=requested, sampled_at=120, not_before=30,
+                         breakdown=breakdown)
 
     def test_numeric_total_zero_is_preserved(self):
         result = self.call({"name": "views", "period": "day",
@@ -48,3 +50,34 @@ class InsightsNormalizeTest(unittest.TestCase):
             normalize({"error": {"message": "sensitive"}, "data": []},
                       scope="account", entity_id="123", requested=(),
                       sampled_at=120, not_before=30)
+
+    def test_account_breakdown_buckets_are_stored_per_bucket(self):
+        item = {"name": "views", "period": "day",
+                "total_value": {"value": 850, "breakdowns": [
+                    {"dimension_keys": ["follower_type"], "results": [
+                        {"dimension_values": ["FOLLOWER"], "value": 849},
+                        {"dimension_values": ["NON_FOLLOWER"], "value": 1}]}]}}
+        result = self.call(item, breakdown="follower_type")
+        self.assertEqual(sorted(((tuple(sorted(x.breakdown.items())), x.value)
+                                 for x in result)),
+                         [((("follow_type", "FOLLOWER"),), 849),
+                          ((("follow_type", "NON_FOLLOWER"),), 1)])
+
+    def test_demographic_breakdown_buckets_are_stored(self):
+        item = {"name": "engaged_audience_demographics", "period": "lifetime",
+                "total_value": {"value": 100, "breakdowns": [
+                    {"dimension_keys": ["age"], "results": [
+                        {"dimension_values": ["25-34"], "value": 58}]}]}}
+        result = self.call(item,
+                           requested=(("engaged_audience_demographics", "lifetime"),),
+                           breakdown="age")
+        self.assertEqual([(x.breakdown, x.value) for x in result],
+                         [({"age": "25-34"}, 58)])
+
+    def test_unknown_breakdown_dimension_is_refused(self):
+        item = {"name": "views", "period": "day",
+                "total_value": {"value": 1, "breakdowns": []}}
+        with self.assertRaises(ValueError):
+            self.call(item, breakdown="source")
+        with self.assertRaises(ValueError):
+            self.call(item, breakdown="follower_type", scope="media")
