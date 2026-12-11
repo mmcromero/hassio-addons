@@ -5,6 +5,8 @@ Dados pertencem a um volume persistente separado: /data/editorial.
 """
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+import math
 import hashlib
 import json
 import os
@@ -35,6 +37,31 @@ def _timestamp(value=None):
     if not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() is None:
         raise EditorialError("Data deve conter fuso horário")
     return int(value.timestamp())
+
+
+_RFC3339 = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-]\d\d:\d\d)$")
+
+
+def parse_schedule_at(value, *, now=None, require_future=True):
+    """Parse an RFC 3339 instant with an explicit offset."""
+    if not isinstance(value, str) or not _RFC3339.fullmatch(value):
+        raise EditorialError("scheduledAt deve ser RFC 3339 com offset explícito")
+    try:
+        parsed = datetime.fromisoformat(value[:-1] + "+00:00" if value.endswith("Z") else value)
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            raise ValueError()
+        instant = math.ceil(parsed.timestamp())
+    except (ValueError, OverflowError):
+        raise EditorialError("scheduledAt inválido") from None
+    if require_future and instant <= _timestamp(now):
+        raise EditorialError("scheduledAt deve ser uma data futura")
+    return instant
+
+
+def schedule_iso(timestamp):
+    if timestamp is None:
+        return None
+    return datetime.fromtimestamp(int(timestamp), ZoneInfo("America/Sao_Paulo")).isoformat(timespec="seconds")
 
 
 def _check_media(content, extension):
@@ -77,6 +104,9 @@ class EditorialStore:
                     approved_revision INTEGER, state TEXT NOT NULL DEFAULT 'draft',
                     scheduled_at INTEGER, lease_token TEXT, lease_until INTEGER,
                     remote_id TEXT, created_at INTEGER NOT NULL);
+                CREATE TABLE IF NOT EXISTS workspace_publication_origin (
+                    post_id TEXT PRIMARY KEY, space_id TEXT NOT NULL, piece_id TEXT NOT NULL,
+                    ticket TEXT NOT NULL, UNIQUE(space_id,piece_id));
                 CREATE TABLE IF NOT EXISTS attachments (
                     post_id TEXT NOT NULL REFERENCES posts(id),
                     media_id TEXT NOT NULL REFERENCES media(id),
@@ -121,6 +151,10 @@ class EditorialStore:
             # Old schedules were explicitly non-executable. Only a new publishing
             # action can authorize them; an upgrade never publishes old material.
             publication_columns = {
+                'approved_at': 'INTEGER',
+                'approved_schedule_at': 'INTEGER',
+                'schedule_result': "TEXT NOT NULL DEFAULT ''",
+                'schedule_reason': "TEXT NOT NULL DEFAULT ''",
                 'publish_authorized': 'INTEGER NOT NULL DEFAULT 0',
                 'publication_account_id': 'TEXT',
                 'publication_phase': "TEXT NOT NULL DEFAULT ''",
@@ -134,6 +168,13 @@ class EditorialStore:
             for name, declaration in publication_columns.items():
                 if name not in columns:
                     db.execute('ALTER TABLE posts ADD COLUMN ' + name + ' ' + declaration)
+            # Old unconfirmed schedules remain drafts. Only the new approval flow
+            # can authorize them; an upgrade never publishes legacy reservations.
+            db.execute("""UPDATE posts SET state='draft',
+                pending_schedule_at=COALESCE(pending_schedule_at,scheduled_at),
+                scheduled_at=NULL,approved_revision=NULL,approved_at=NULL,
+                approved_schedule_at=NULL,publish_authorized=0,publication_account_id=NULL
+                WHERE state='scheduled' AND publish_authorized=0 AND scheduled_at IS NOT NULL""")
             metric_columns = {r[1] for r in db.execute('PRAGMA table_info(publication_metrics)')}
             for name, declaration in {'extra_data': "TEXT NOT NULL DEFAULT '{}'", 'extra_checked_at': 'INTEGER', 'extra_error': "TEXT NOT NULL DEFAULT ''"}.items():
                 if name not in metric_columns: db.execute('ALTER TABLE publication_metrics ADD COLUMN '+name+' '+declaration)
@@ -339,12 +380,16 @@ class EditorialStore:
 
     @staticmethod
     def _invalidate(db, post_id, revision):
-        # Editing a scheduled publication preserves its time as a non-executable
-        # reservation. The scheduler only claims state='scheduled'.
-        db.execute("""UPDATE posts SET state='draft', revision=?, approved_revision=NULL,publish_authorized=0,
+        # Keep the reserved time for a new review, but revoke the previous approval.
+        db.execute("""UPDATE posts SET state='draft', revision=?, approved_revision=NULL,
+                      approved_at=NULL,approved_schedule_at=NULL,publish_authorized=0,
+                      publication_account_id=NULL,publication_phase='',publication_data='{}',
+                      publication_next=NULL,publication_started=NULL,publication_error='',
+                      schedule_result='',schedule_reason='',
                       pending_schedule_at=CASE WHEN state='scheduled'
                           THEN scheduled_at ELSE pending_schedule_at END,
-                      scheduled_at=NULL WHERE id=?""", (revision + 1, post_id))
+                      scheduled_at=NULL,lease_token=NULL,lease_until=NULL WHERE id=?""",
+                   (revision + 1, post_id))
 
     def edit_caption(self, post_id, caption):
         if not isinstance(caption, str) or len(caption) > 2200:
@@ -368,7 +413,8 @@ class EditorialStore:
             self._invalidate(db, post_id, row["revision"])
             self._audit(db, post_id, "media_changed")
 
-    def approve(self, post_id, *, expected_version=None, now=None):
+    def approve(self, post_id, *, expected_version=None, now=None, publication_account_id=None):
+        clock = _timestamp(now)
         with self._tx() as db:
             self._check_version(db, post_id, expected_version)
             row = db.execute(
@@ -387,17 +433,29 @@ class EditorialStore:
                 if invalid:
                     raise EditorialError("Mídia incompatível com o formato")
             pending = row["pending_schedule_at"]
-            if pending is not None and pending > _timestamp(now):
-                # Only future reservations resume after the new revision is approved.
+            if pending is not None and pending >= clock:
+                if not isinstance(publication_account_id, str) or not publication_account_id.strip():
+                    raise EditorialError("A conta de publicação não está configurada.")
                 db.execute("""UPDATE posts SET state='scheduled',approved_revision=revision,
-                              scheduled_at=pending_schedule_at,pending_schedule_at=NULL
-                              WHERE id=?""", (post_id,))
-                self._audit(db, post_id, "approved_schedule_restored")
+                    approved_at=?,approved_schedule_at=?,scheduled_at=pending_schedule_at,
+                    pending_schedule_at=NULL,publish_authorized=1,publication_account_id=?,
+                    publication_phase='',publication_data=?,publication_next=?,publication_started=NULL,
+                    publication_error='',schedule_result='',schedule_reason='',lease_token=NULL,lease_until=NULL
+                    WHERE id=?""",
+                    (clock, pending, publication_account_id, json.dumps({'run_id': secrets.token_hex(16)}),
+                     pending, post_id))
+                self._audit(db, post_id, "approved_schedule_authorized")
+            elif pending is not None:
+                db.execute("""UPDATE posts SET state='approved',approved_revision=revision,
+                    approved_at=?,approved_schedule_at=NULL,scheduled_at=pending_schedule_at,
+                    pending_schedule_at=NULL,publish_authorized=0,publication_account_id=NULL,
+                    schedule_result='skipped_not_approved',
+                    schedule_reason='A aprovação foi registrada após o horário agendado.'
+                    WHERE id=?""", (clock, post_id))
+                self._audit(db, post_id, "approved_after_schedule_skipped")
             else:
-                # Past reservations remain visible for review, not runnable.
-                db.execute(
-                    "UPDATE posts SET state='approved',approved_revision=revision WHERE id=?",
-                    (post_id,))
+                db.execute("""UPDATE posts SET state='approved',approved_revision=revision,
+                    approved_at=?,approved_schedule_at=NULL WHERE id=?""", (clock, post_id))
                 self._audit(db, post_id, "approved")
 
     def schedule(self, post_id, when: datetime, *, now=None, expected_version=None):
@@ -407,20 +465,30 @@ class EditorialStore:
         with self._tx() as db:
             self._check_version(db, post_id, expected_version)
             row = db.execute("SELECT state,revision,approved_revision FROM posts WHERE id=?", (post_id,)).fetchone()
-            if row is None or row["state"] != "approved" or row["revision"] != row["approved_revision"]:
+            if row is None or row["state"] not in ("approved", "scheduled") or row["revision"] != row["approved_revision"]:
                 raise EditorialError("A versão atual precisa de aprovação")
-            db.execute("""UPDATE posts SET state='scheduled', scheduled_at=?,
-                          pending_schedule_at=NULL WHERE id=?""", (utc_when, post_id))
-            self._audit(db, post_id, "scheduled")
+            db.execute("""UPDATE posts SET state='draft',scheduled_at=NULL,pending_schedule_at=?,
+                approved_revision=NULL,approved_at=NULL,approved_schedule_at=NULL,publish_authorized=0,
+                publication_account_id=NULL,publication_phase='',publication_data='{}',publication_next=NULL,
+                publication_started=NULL,publication_error='',schedule_result='',schedule_reason='',
+                lease_token=NULL,lease_until=NULL WHERE id=?""", (utc_when, post_id))
+            self._audit(db, post_id, "schedule_changed_requires_approval")
 
     def cancel_schedule(self, post_id, *, expected_version=None):
         with self._tx() as db:
             self._check_version(db, post_id, expected_version)
-            cur = db.execute("""UPDATE posts SET state='approved', scheduled_at=NULL,publish_authorized=0,
-                                pending_schedule_at=NULL
-                                WHERE id=? AND state='scheduled'""", (post_id,))
-            if cur.rowcount != 1:
+            row = db.execute("SELECT state,pending_schedule_at FROM posts WHERE id=?", (post_id,)).fetchone()
+            if row is None or not (
+                row["state"] == "scheduled" or
+                (row["state"] == "draft" and row["pending_schedule_at"] is not None)
+            ):
                 raise EditorialError("Agenda indisponível para cancelamento")
+            db.execute("""UPDATE posts SET state='draft',scheduled_at=NULL,pending_schedule_at=NULL,
+                approved_revision=NULL,approved_at=NULL,approved_schedule_at=NULL,publish_authorized=0,
+                publication_account_id=NULL,publication_phase='',publication_data='{}',publication_next=NULL,
+                publication_started=NULL,publication_error='',schedule_result='cancelled',
+                schedule_reason='Agendamento cancelado no painel.',lease_token=NULL,lease_until=NULL
+                WHERE id=?""", (post_id,))
             self._audit(db, post_id, "schedule_cancelled")
 
     def claim_due(self, *, now=None, lease_seconds=120):
@@ -465,7 +533,9 @@ class EditorialStore:
     def get_post(self, post_id):
         with self._db() as db:
             row = db.execute("""SELECT id,format,caption,revision,approved_revision,state,
-                                scheduled_at,pending_schedule_at,remote_id FROM posts WHERE id=?""", (post_id,)).fetchone()
+                                scheduled_at,pending_schedule_at,approved_at,approved_schedule_at,
+                                schedule_result,schedule_reason,publish_authorized,publication_account_id,
+                                remote_id FROM posts WHERE id=?""", (post_id,)).fetchone()
             return dict(row) if row else None
 
 
@@ -478,7 +548,7 @@ class EditorialStore:
             raise EditorialConflict("Conteúdo mudou. Recarregue antes de tentar novamente.")
 
     def save_draft(self, format, caption, media_ids, *, post_id=None, expected_version=None,
-                   caption_mode="general", slide_captions=None):
+                   caption_mode="general", slide_captions=None, workspace_origin=None):
         """HTTP edit is one transaction: no partial attachment/caption updates."""
         if (not isinstance(format, str) or format not in _FORMATS or
                 not isinstance(caption, str) or len(caption) > 2200 or
@@ -495,6 +565,15 @@ class EditorialStore:
                 (caption_mode == "general" and any(slide_captions))):
             raise EditorialError("Legendas individuais inválidas")
         with self._tx() as db:
+            if workspace_origin is not None:
+                if post_id is not None:
+                    raise EditorialError("Origem colaborativa exige nova publicação")
+                existing=db.execute("SELECT post_id,ticket FROM workspace_publication_origin WHERE space_id=? AND piece_id=?",
+                                    (workspace_origin["space"],workspace_origin["piece"])).fetchone()
+                if existing is not None:
+                    if json.loads(existing["ticket"]) != workspace_origin:
+                        raise EditorialConflict("A origem da publicação já foi reservada")
+                    return existing["post_id"]
             for mid in media_ids:
                 if not db.execute("SELECT 1 FROM media WHERE id=?", (mid,)).fetchone():
                     raise EditorialError("Mídia inexistente")
@@ -517,7 +596,15 @@ class EditorialStore:
                 "INSERT INTO attachments(post_id,media_id,position,slide_caption) VALUES(?,?,?,?)",
                 [(post_id, mid, i, slide_captions[i]) for i, mid in enumerate(media_ids)])
             self._audit(db, post_id, event)
+            if workspace_origin is not None:
+                db.execute("INSERT INTO workspace_publication_origin VALUES (?,?,?,?)",
+                           (post_id, workspace_origin["space"], workspace_origin["piece"], json.dumps(workspace_origin)))
         return post_id
+
+    def workspace_origin(self,post_id):
+        with self._db() as db:
+            row=db.execute("SELECT ticket FROM workspace_publication_origin WHERE post_id=?",(post_id,)).fetchone()
+        return json.loads(row["ticket"]) if row else None
 
     def snapshot(self):
         with self._db() as db:
@@ -555,11 +642,22 @@ class EditorialStore:
                               "scheduledAt": row["scheduled_at"] * 1000 if row["scheduled_at"] else None,
                               "pendingScheduledAt": row["pending_schedule_at"] * 1000
                                   if row["pending_schedule_at"] else None,
+                              "approvedAt": row["approved_at"] * 1000 if row["approved_at"] else None,
+                              "approvedScheduleAt": row["approved_schedule_at"] * 1000 if row["approved_schedule_at"] else None,
+                              "scheduleStatus": row["schedule_result"],
+                              "scheduleReason": row["schedule_reason"],
                               "createdAt": row["created_at"] * 1000})
             media = [{"id": r["id"], "name": r["id"] + "." + r["extension"],
                       "size": r["size"], "type": {"png": "image/png", "jpg": "image/jpeg", "mp4": "video/mp4"}[r["extension"]],
                       "usageCount": r['uses'], "url": "media/" + r["id"]} for r in db.execute("SELECT m.*,(SELECT COUNT(*) FROM attachments a WHERE a.media_id=m.id) AS uses FROM media m ORDER BY m.rowid")]
             return {"posts": posts, "media": media}
+
+    def collaboration_media(self):
+        """Only media metadata for an already authorized, account-scoped workspace."""
+        mime = {"png":"image/png","jpg":"image/jpeg","mp4":"video/mp4"}
+        with self._db() as db:
+            return [{"id": row["id"], "type": mime[row["extension"]], "size": row["size"]}
+                    for row in db.execute("SELECT id,extension,size FROM media ORDER BY rowid DESC LIMIT 500")]
 
     def read_media(self, media_id):
         if not isinstance(media_id, str) or not re.fullmatch(r"[0-9a-f]{32}", media_id):

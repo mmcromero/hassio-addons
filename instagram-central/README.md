@@ -1,4 +1,14 @@
-# Central Instagram — 0.1.65 (outbox durável e assinatura HMAC)
+# Central Instagram — 0.1.66 (agendamento editorial e recuperação limitada)
+
+**Agendamento editorial 0.1.66 — instalado via Plano C:** o MCP pode incluir `scheduledAt` RFC 3339 com offset explícito. A Central mantém a reserva como rascunho e a aprovação no painel é a única autorização de publicação. A aprovação fica vinculada à revisão e ao horário exatos; alterar mídia, legenda, formato ou horário invalida a aprovação anterior e exige nova aprovação.
+
+O worker/publicador já existente continua sendo o único agendador. Se o horário chegar sem aprovação, a Central registra `skipped_not_approved` e nunca publica depois. Se a publicação tiver sido aprovada antes do horário e a Central ficar indisponível, ela recupera o trabalho ao voltar somente quando o atraso for de até 168 horas. Depois disso, registra `expired_recovery_window` e não publica. Trabalhos recuperados são processados por horário; falhas definitivas não são repetidas automaticamente e resultados incertos são consultados sem repetir o POST.
+
+O MCP não publica e não recebe permissões Meta de publicação. Cancelamento e reagendamento são feitos no painel; uma nova data exige nova aprovação. Carrosséis exigem a legenda geral aprovada. Nenhum novo servidor, túnel, porta, container ou serviço foi criado.
+
+**Estado de distribuição:** fonte congelada em `release-candidate`; pacote exportado para `mmcromero/hassio-addons:main`; build ARM64 e testes do Dockerfile concluídos pelo Supervisor; Central 0.1.66 instalada e iniciada no Raspberry Pi. Nenhuma publicação real na Meta foi realizada; os testes usam Meta simulada.
+
+# Histórico de versão operacional — 0.1.65 (outbox durável e assinatura HMAC)
 
 **Acionamento por evento (0.1.65):** cada inbound elegível cria um registro de outbox SQLite na mesma transação. O worker retoma eventos pendentes após reinício e aplica retry com backoff. Cada claim usa o dispatchId do evento; mensagens antigas sem outbox não entram na automação. O Webhook recebe apenas um evento genérico, um identificador de despacho, um timestamp e uma assinatura HMAC temporária. A Central valida a assinatura por uma chamada autenticada com a credencial Instagram já existente no n8n. O segredo mestre não é enviado no Webhook.
 
@@ -22,9 +32,9 @@ Há proteção contra perda de alterações e **Continuar composição** para re
 
 No novo modal **Excluir**, escolha **Somente da Central Editorial** ou, para publicações com ID remoto confirmado, **Da Central Editorial e do Instagram**. A opção remota pede confirmação da conta indicada e só remove o registro local após a Meta confirmar a exclusão. Pode exigir incluir `instagram_manage_contents` no aplicativo e na configuração do Login do Facebook para Empresas e usar **Conexão Meta → Atualizar permissões da conta → Renovar autorização da conta**. A permissão e o suporte da conexão são conferidos antes de enviar a exclusão; uma recusa preserva registro e arquivos. Carrosséis são excluídos inteiros, não uma imagem isolada. Em caso de resultado incerto, confira o Instagram antes de autorizar nova tentativa; a Central não repete a exclusão automaticamente. As mídias usadas por outras publicações continuam preservadas.
 
-## Atendimento automático — estado operacional em 04/12/2026
+## Atendimento automático — arquitetura e operação
 
-O procedimento completo para configurar a Meta, conectar contas e repetir a configuração em novos perfis está em [IG-META-SETUP-001 — Configuração de mensagens Instagram por perfil](../docs/IG-META-SETUP-001.md). Ele registra as oito permissões do Login Unificado, o caminho confirmado para disponibilizar `pages_read_engagement`, a ordem segura para salvar/reabrir a configuração, OAuth, token de Página, assinatura `messages`, evidências reais e desvios de procedimento que não devem ser repetidos.
+O procedimento completo para configurar a Meta, conectar contas e repetir a configuração em novos perfis está em [IG-META-SETUP-001 — Configuração de mensagens Instagram por perfil](../docs/IG-META-SETUP-001.md). Ele registra as permissões do Login Unificado, OAuth, token de Página e assinatura `messages`. O [arquivo de continuidade](../docs/CONTINUIDADE-CENTRAL-INSTAGRAM-001.md) é a fonte única para versões instaladas/publicadas, estado operacional e evidências da homologação mais recente.
 
 A aba **Configurações Meta → Atendimento** controla o modo da conta principal Umdoislab. O padrão é **Testes**, com lista de perfis autorizados; exclusões prevalecem em qualquer modo. Os perfis são identificados pelo ID numérico estável do Instagram, não pelo @. A política é aplicada na leitura/reserva da fila e novamente no envio. Mensagens fora da janela conservadora de 24 horas, importações manuais, remetentes excluídos, mensagens de outra conta e conversas assumidas por uma pessoa não podem ser enviadas automaticamente. Claims são temporários e o envio é idempotente por mensagem; uma tentativa de resultado incerto não é repetida automaticamente.
 
@@ -38,44 +48,54 @@ Após mudar permissões, renovar o OAuth da conta e executar **Verificar acesso 
 
 A assinatura do webhook é independente: **Webhook habilitado** não significa que `messages` esteja assinado, e a assinatura não cria token de Página. Para cada conta, conferir **Assinatura solicitada**. Se estiver **Não**, executar **Assinar mensagens na Meta** e confirmar **Sim**. A assinatura é por conta, via `/{instagram_account_id}/subscribed_apps`, com o campo `messages`. Provar recebimento exige uma DM nova e avanço do contador/última entrada por webhook; consulta manual da caixa não é prova.
 
-### Estado real homologado nesta sessão
+### Arquitetura de acionamento por evento (outbox + HMAC)
 
-- Conta principal Umdoislab: OAuth renovado; identidade verificada.
-- Diagnóstico de envio: Página vinculada encontrada; tarefa `MESSAGING` confirmada; Page Token retornado e armazenado; permissões necessárias confirmadas.
-- Webhook: habilitado e assinatura `messages` solicitada; o diagnóstico registrou sete entradas por webhook.
-- Perfil técnico de teste: já cadastrado antes desta sessão. Credencial n8n **Instagram**: já configurada e recriada nesta sessão; é separada da credencial WhatsApp.
-- Workflow Instagram `XkIn9QnqW6Tml5Ld`: ativo em **TESTES RESTRITOS**, acionado por Webhook interno autenticado (`central-instagram-wakeup`), sem polling periódico. A Central envia um evento genérico após persistir novo inbound; o adapter processa a fila até esvaziar e confirma a conclusão. O evento contém apenas o tipo e um identificador temporário, nunca texto ou IDs de clientes. A credencial de ponte existente é reutilizada.
-- Execução real n8n **3275**: claim e decisão local aprovados; Gemini Gateway respondeu com `finishReason=STOP`; endpoint autenticado da Central retornou HTTP 200 e `sent=true`; o proprietário confirmou o recebimento da resposta.
+Desde a versão 0.1.65, o atendimento automático é acionado por evento persistido, não por consulta periódica:
 
-**Limite da homologação:** a execução 3275 enviou resposta para uma mensagem elegível antiga “Oi”, não para o texto livre “teste 2” enviado durante a investigação. O envio real pelo Meta está comprovado para a saudação; a classificação de mensagens livres continua pendente.
+1. O webhook Meta valida a assinatura do provedor, identifica a conta e persiste o inbound.
+2. Na mesma transação SQLite, a Central cria um registro único em `automation_outbox` para cada mensagem elegível. A chave única por conta/remetente/mensagem evita duplicação.
+3. O worker lê o outbox durável, aplica leases e retry com backoff e retoma despachos pendentes após reinicialização. SQLite é a fonte de verdade; o sinal de wakeup não substitui o registro persistido.
+4. A Central envia ao n8n somente quatro campos: `event`, `dispatchId`, `timestamp` (epoch em segundos, como string) e `signature`. Não envia texto da DM, IDs do cliente nem o segredo mestre.
+5. A assinatura é HMAC-SHA256 sobre a string canônica `instagram.inbound.available\n<dispatchId>\n<timestamp>`, usando o segredo de ponte já existente na Central. A validação rejeita assinatura inválida, timestamp com mais de 300 segundos de diferença, dispatch inexistente e despacho terminal.
+6. O Webhook n8n `central-instagram-wakeup` não exige autenticação de header na entrada. Isso não significa aceitar o evento sem validação: o primeiro nó seguinte chama `POST /bridge/wakeup/verify` com a credencial de ponte existente `Instagram`; a Central valida o HMAC. As chamadas internas subsequentes também usam essa credencial.
+7. O nó Claim chama `POST /bridge/claim` com o `dispatchId`. A Central só reserva a mensagem associada àquele despacho; claims sem dispatchId não fazem parte do contrato.
+8. O workflow aplica as guardas, recupera o contexto da conversa e chama o núcleo conversacional compartilhado `71LrWsU2wdIfT7Hs`. O núcleo devolve um comando, não envia diretamente pela Meta.
+9. O adapter valida o comando e envia pela Central/API Meta. Após confirmação, registra ACK e continua drenando a fila. Só chama `POST /bridge/wakeup/complete` quando a fila está vazia e não há claim ativo.
 
-### Arquitetura vigente e desvio de implementação
+**Endpoints do contrato n8n ↔ Central:**
 
-A decisão aprovada pelo proprietário em 24/11/2026 exige que WhatsApp e Instagram usem o **mesmo núcleo conversacional** para mensagens comuns de atendimento. Não basta compartilhar a chamada Gemini. A decisão e o contrato estão em [ADR-001 — Núcleo conversacional compartilhado](https://github.com/mmcromero/n8n-plataforma/blob/desenvolvimento/docs/ADR-001-NUCLEO-CONVERSACIONAL-COMPARTILHADO-2026-11-24.md) e [Contrato de canais v1.1](https://github.com/mmcromero/n8n-plataforma/blob/desenvolvimento/docs/CONTRATO-INTEGRACAO-CANAIS-v1.1.md).
+| Endpoint | Finalidade |
+|---|---|
+| `POST /bridge/wakeup/verify` | Validar envelope HMAC temporário e despacho existente |
+| `POST /bridge/claim` | Reservar somente a mensagem vinculada ao `dispatchId` |
+| `POST /bridge/context` | Recuperar contexto isolado da conversa sob claim válido |
+| `POST /bridge/reply` | Validar autorização/claim e executar envio pela Meta |
+| `POST /bridge/ack` | Confirmar resultado do envio e persistir idempotência/contexto |
+| `POST /bridge/wakeup/complete` | Encerrar despacho após drenagem e ausência de claims ativos |
 
-O núcleo comum deve concentrar classificação, contexto, regras comerciais, prompt, Gemini, validação de resposta, fallback e decisão de handoff. Os adaptadores mantêm somente as responsabilidades específicas de cada canal: autenticação do provedor, identidade/IDs, autorização por conta, histórico da própria conversa, mídia e envio pela API correspondente.
+Não existe Schedule Trigger nem polling de 10 segundos neste fluxo. A atualização manual da caixa de entrada é uma ação explícita do operador e não substitui nem alimenta o acionamento automático.
 
-**Desvio original comprovado:** WhatsApp encaminhava conversas comuns ao workflow Comercial, que contém contexto, consulta WooCommerce, prompt, Gemini, validação e handoff. Instagram usava policy.py semântica local e Gemini Gateway, bloqueando mensagens livres como teste 2.
+### Núcleo conversacional e fronteiras
 
-**Primeira correção em desenvolvimento — ainda não instalada:**
+O workflow Instagram `XkIn9QnqW6Tml5Ld` chama o núcleo compartilhado `71LrWsU2wdIfT7Hs`. O workflow Comercial WhatsApp também chama esse núcleo; rotas específicas do WhatsApp permanecem no respectivo adapter. O núcleo concentra contexto, WooCommerce/catálogo, regras comerciais, prompt, Gemini, validação de resposta, fallback e decisão de handoff. Ele devolve comandos `send_text`, `handoff` ou `no_reply`; não envia mensagens diretamente.
 
-- policy.py foi alterado para não classificar semanticamente nem bloquear texto livre; mensagens estruturalmente válidas seguem para o núcleo compartilhado.
-- A Central continua impondo no servidor allowlist Testes, exclusões, estado humano, janela de 24 horas, claim, origem webhook, conta correta e idempotência. send_automatic_reply não aceita mais uma segunda decisão semântica local.
-- Foi criado o endpoint autenticado POST /bridge/context. Ele devolve até oito turnos da conversa correspondente, combinando mensagens recebidas por webhook e respostas automáticas enviadas.
-- Para compor contexto, automation_sends recebeu a coluna reply_text. A Central armazena texto somente após envio confirmado e mantém no máximo os oito textos de resposta mais recentes por conversa; os registros de envio/idempotência antigos permanecem intactos. A consulta é isolada por conta e remetente e não inclui importações manuais.
-- Foram adicionados testes para texto livre, autorização, contexto ordenado e isolamento de conversas. Os cinco testes unitários de policy.py passaram; os testes completos de server.py ainda precisam ser executados.
+O adapter Instagram permanece responsável por autenticação e identidade Meta, conta destinatária, autorização por conta, histórico isolado, handoff, janela de 24 horas, claim/idempotência e envio pela Send API. Credenciais, IDs, allowlist e histórico não são compartilhados entre canais.
 
-**Núcleo n8n criado, mas não conectado:**
+### Credenciais e validação
 
-- Workflow [SHARED] Umdoislab — Núcleo Conversacional, ID 71LrWsU2wdIfT7Hs, 7 nós, inativo.
-- Contém envelope comum, consulta WooCommerce, seleção de produtos, prompt de referência do WhatsApp, chamada Gemini com o mesmo modelo/configuração do nó WhatsApp e validação de resposta.
-- Retorna send_text/handoff/no_reply; não envia mensagens.
-- Caller allowlist restrita aos workflows Instagram XkIn9QnqW6Tml5Ld e WhatsApp Comercial k4cBDh9pZcTCqKIu. Retenção de dados de execução desativada.
-- Teste sintético n8n 3561 passou com mensagem livre teste 2 e nós WooCommerce/Gemini fixados. Não houve chamadas externas nem envio.
+A credencial n8n `Instagram` já existente autentica as chamadas internas à Central e é distinta do OAuth/token Meta. Não criar outra credencial nem reutilizar a credencial WhatsApp sem evidência técnica de perda/rotação. O segredo de ponte não é transportado no payload do Webhook; somente a assinatura temporária é enviada.
 
-**Estado ainda pendente:** os adapters WhatsApp e Instagram ainda não foram conectados ao núcleo. Os workflows ativos permanecem inalterados; a Central instalada também não recebeu esta candidata. Portanto, a correção ainda não está em funcionamento real nem homologada.
+### Guardas que permanecem obrigatórias
 
-Rotas especiais do WhatsApp (Avisaqui, comandos do proprietário, eco Evolution e áudio) permanecem no adaptador WhatsApp; não devem ser movidas para o núcleo comum.
+- Modo **Testes** e allowlist de perfis autorizados por ID numérico estável.
+- Exclusões têm prioridade sobre autorização.
+- Somente inbound real de origem webhook; importações manuais não entram no outbox automático.
+- Conta principal configurada na instalação; não presumir automação multi-conta.
+- Janela conservadora de 24 horas, claim válido e controle humano/handoff.
+- Idempotência por mensagem; resultado incerto de envio não deve ser repetido automaticamente.
+- O n8n não deve remover nem duplicar as validações feitas pela Central.
+
+A execução real mais recente e a prova ponta a ponta estão no [arquivo canônico de continuidade](../docs/CONTINUIDADE-CENTRAL-INSTAGRAM-001.md). A execução histórica 3275, descrita em documentos antigos, não representa a homologação do contrato 0.1.65.
 
 ### Novos perfis: o que repetir
 
@@ -87,7 +107,7 @@ As oito permissões pertencem à configuração do aplicativo Meta e não devem 
 
 A caixa mostra cartões com remetente, data/hora de Brasília, texto completo, controle e origem. Os botões **Assumir, Aguardar, Concluir e Voltar ao bot** mantêm as ações locais de atendimento. A origem distingue mensagens recebidas por webhook de consultas manuais à Meta. Importações manuais não entram na fila automática; ver uma mensagem importada não comprova entrega de webhook.
 
-O workflow Instagram está atualmente ativo em **Testes Restritos**, não em Produção. A Central revalida a política no envio; remetentes fora da allowlist, excluídos, mensagens manuais, mensagens fora da janela e conversas sob controle humano permanecem bloqueados. Não reutilizar credencial da Central WhatsApp nem repetir cadastro de perfil/credencial já concluídos sem evidência de perda.
+O workflow de atendimento deve permanecer em **Testes Restritos** até decisão e autorização específicas para Produção. A Central revalida a política no envio; remetentes fora da allowlist, excluídos, mensagens manuais, mensagens fora da janela e conversas sob controle humano permanecem bloqueados. Não reutilizar credencial da Central WhatsApp nem repetir cadastro de perfil/credencial já concluídos sem evidência de perda. Consulte a continuidade para o estado ativo e a versão publicada.
 
 ## Busca manual de mensagens
 

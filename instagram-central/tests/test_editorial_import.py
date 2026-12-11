@@ -1,5 +1,6 @@
 """Incoming API: synthetic accounts, loopback and simulated Meta only."""
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 from pathlib import Path
@@ -43,6 +44,39 @@ class IncomingHTTPTests(EditorialHTTPTests):
                  'caption':'Synthetic caption','mediaIds':[mid],'contentDigest':'a'*64}
         status,_,body=self.call('commit',payload);self.assertEqual(status,200,body)
         return payload,json.loads(body)
+
+    def test_scheduled_commit_is_private_and_receipt_exposes_the_schedule(self):
+        status,_,raw=self.call('upload');self.assertEqual(status,201,raw)
+        mid=json.loads(raw)['id']
+        when=datetime.now(timezone.utc)+timedelta(hours=2)
+        scheduled_at=when.isoformat(timespec='seconds')
+        payload={'schemaVersion':1,'requestId':self.request_id,'transferApproved':True,'format':'feed',
+                 'caption':'Scheduled synthetic caption','mediaIds':[mid],'contentDigest':'d'*64,
+                 'scheduledAt':scheduled_at}
+        status,_,body=self.call('commit',payload);self.assertEqual(status,200,body)
+        post=self.store.get_post(json.loads(body)['id'])
+        expected=int(when.timestamp())
+        self.assertEqual(post['state'],'draft')
+        self.assertEqual(post['pending_schedule_at'],expected)
+        self.assertFalse(post['publish_authorized'])
+        receipt=incoming.receipt(self.store,self.key,self.request_id)
+        self.assertEqual(receipt['scheduledAt'],core.schedule_iso(expected))
+        self.assertFalse(receipt['publicationAuthorized'])
+        self.assertFalse(receipt['published'])
+        self.assertIsNone(receipt['approvedAt'])
+        self.assertIsNone(receipt['publishedAt'])
+
+    def test_past_schedule_is_rejected_and_same_request_cannot_change_schedule(self):
+        status,_,raw=self.call('upload');self.assertEqual(status,201,raw)
+        mid=json.loads(raw)['id']
+        base={'schemaVersion':1,'requestId':self.request_id,'transferApproved':True,'format':'feed',
+              'caption':'Scheduled synthetic caption','mediaIds':[mid],'contentDigest':'e'*64}
+        past=(datetime.now(timezone.utc)-timedelta(minutes=1)).isoformat(timespec='seconds')
+        self.assertEqual(self.call('commit',{**base,'scheduledAt':past})[0],422)
+        future=(datetime.now(timezone.utc)+timedelta(hours=2)).isoformat(timespec='seconds')
+        status,_,body=self.call('commit',{**base,'scheduledAt':future});self.assertEqual(status,200,body)
+        changed=(datetime.now(timezone.utc)+timedelta(hours=3)).isoformat(timespec='seconds')
+        self.assertEqual(self.call('commit',{**base,'scheduledAt':changed})[0],409)
 
     def test_transfer_stays_private_until_explicit_commit_and_never_publishes(self):
         status,_,raw=self.call('upload');self.assertEqual(status,201)

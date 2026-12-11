@@ -1,3 +1,96 @@
+# 0.1.79-rc.1 — Engajamento: visual igual ao protótipo + Clit como API (Clit, branch local, não publicada)
+
+- Diagnóstico do post de hoje (Capas, Dg0s1skCbp0): o painel já lista o post — a descoberta funciona. Ao selecionar, os dados não carregam porque o coletor (Graph API) ainda não tem amostras para o media_id 18113584300897831: post com poucas horas, e a Meta documenta lag de até 48h. Os dados existem no Instagram (confirmado via instagram-cli: Views 679, espectadores 279, 21 interações) — é exatamente o vão que a ingestão abaixo cobre. Sem mexer no coletor nem na credencial.
+- Visual do painel refeito para igualar o protótipo `acompanhamento-porta-beck`: fundo #0d0d0d, painéis #161616/#1c1c1c, amarelo #FFD400, Barlow Condensed nos títulos e números, ordem das seções igual (cartão do post → números gerais → o que as pessoas fizeram → primeira hora → de onde vieram as views → quem viu → leitura rápida → nota de fonte). Sem inventar valores: sem dado, aparece "Ainda sem dados".
+- "Clit como API": novo endpoint POST /panel/insights/feed, autenticado pela chave `insights_feed_api_key` (opção do add-on, mínimo 32 caracteres; sem chave configurada, o endpoint fica desativado). Recebe um documento validado por post (métricas, primeira hora em 4 buckets de 15 min, quebras seguidor/não-seguidor, origem, idade/sexo/país) e grava na tabela `engagement_feed`. O `remote_id` precisa ser um post publicado da conta.
+- Merge no GET /panel/insights/data: dado ao vivo do Graph API sempre vence; o dado alimentado preenche só o que a API não entrega por post, marcado com `"source": "clit"` e `fedAt`, e a tela mostra a etiqueta "Via Clit" com a data/hora da alimentação. A chave é definida pelo Marco nas opções do add-on; a Clit guarda a cópia no cofre e alimenta via POST.
+- Correção latente registrada (não alterada aqui): o caminho `confirm` da publicação marca o post como publicado sem `remote_id`, o que o deixaria invisível para o painel; fica como acompanhamento.
+- Verificado localmente: suíte Python + Node (ver RELATORIO.md do build). Sem publicação, sem instalação; a decisão de subir/instalar é do Marco.
+
+# 0.1.78-rc.1 — Engajamento igual ao protótipo Porta Beck (Clit, branch local, não publicada)
+
+- Cartão do post com os 5 produtos do carrossel, link "Ver o post no Instagram" (do registro de publicação) e âncora "Ver a primeira hora".
+- Total de interações do post somando as partes; taxa de engajamento (interações por 100 contas alcançadas), com "Ainda sem dados" quando não há base.
+- Primeira hora em 4 buckets de 15 min a partir das amostras de views guardadas a cada 15 min; quarto sem amostra aparece como ainda sem dados, não como zero.
+- Espectadores passa a mostrar o alcance (contas únicas, estimado — no app aparece como Espectadores), pois a API da Meta não tem métrica `viewers` para mídia.
+- Quebra seguidores × não-seguidores da conta (7 dias) e demografia do público engajado da conta (idade, gênero, país, este mês); por post a API não entrega essas quebras, e o painel diz isso na tela em vez de inventar.
+- Contas engajadas passa a ser coletada para a conta inteira (7 dias); por post a API não tem a métrica, e o cartão fica em "Ainda sem dados" com explicação.
+- Origem das views (Feed × Perfil): a API da Meta não entrega, nem por post nem por conta; a seção existe e explica a limitação. A base de cada quebra é declarada na tela (ex.: Feed 627 + Perfil 3 = 630 no protótipo, não 850).
+- "Leitura rápida" calculada dos números reais, com "Ainda sem dados" por leitura quando falta a base.
+- Nada muda no coletor de credenciais: o token continua lido da Central Editorial, por conta; nenhum token foi gerado, copiado ou guardado aqui.
+- Verificado localmente: 434 testes passando (431 Python + 3 Node). Sem publicação, sem instalação; a decisão de subir/instalar é do Marco.
+
+# 0.1.77-rc.1 — Engajamento (preparação privada, não publicada)
+
+- Painel de conta e publicações com último dado salvo, atualização periódica nativa e botão Atualizar agora.
+- Credencial de leitura guardada na conta selecionada em Configurações, separada das credenciais de publicação.
+- A coleta diferencia zero e indisponibilidade e separa toques no link da bio dos contatos do perfil.
+- Health e logs seguem a versão do manifesto do pacote. Sem alteração no publicador ou nas regras de aprovação.
+- Disponibilidade de cada métrica, visual em tela real e instalação aguardam homologação. Não é uma oferta de atualização no Supervisor.
+
+# 0.1.76 — carrossel com horário pela fila editorial privada
+
+- Mantém o único publicador e a aprovação da Central. O agendamento é somente uma reserva enquanto não aprovado.
+- Aceita no Drive até 25 MiB por arquivo sem o teto agregado de 4 MiB, mantendo isolamento, integridade e cotas da biblioteca.
+- Preserva os ajustes 0.1.69–0.1.75 em planejamento, seletor e vínculo do agente.
+
+# 0.1.75 — seletor não troca mais sozinho para tudoé3d ao entrar no planejamento
+
+- Causa: ao entrar em /panel/workspace sem ?account= (link direto, favorito ou qualquer entrada sem a conta), o espaço padrão era o primeiro em ordem alfabética — "Tudo é 3D" antes de "Umdoislab" — então o seletor mudava sozinho para tudoé3d mesmo com o umdoislab selecionado antes.
+- Correção: sem ?account= e sem ?space=, o padrão passa a ser o espaço da conta principal (umdoislab). Entrar com ?account= explícito continua respeitando a conta pedida, então trocar para tudoé3d de propósito segue funcionando.
+- Verificado localmente: py_compile OK e 142 testes passando; entrar sem parâmetro (umdoislab), com ?account=umdoislab (umdoislab), com ?account=tudoé3d (tudoé3d) e pelo link da sidebar (umdoislab).
+
+# 0.1.74 — vínculo do agente: aceitar Origin "null" (causa real)
+
+- O diagnóstico da 0.1.73 revelou a causa exata: o navegador envia `Origin: null` (origem opaca) no POST do vínculo, e o servidor rejeitava qualquer Origin diferente do endereço público. Por isso a 0.1.72 (que só tolerava Origin ausente) não resolveu.
+- Origin `"null"` passa a ser aceito, assim como Origin ausente e Origin correto. Origin presente e diferente do endereço público continua sendo rejeitado. A proteção real continua sendo o token CSRF, exigido em todo POST.
+- Verificado localmente: py_compile OK e 142 testes passando; POST com Origin "null" (303), correto (303) e errado (403).
+
+# 0.1.73 — diagnóstico do "Acesso não permitido" ao vincular o agente
+
+- A 0.1.72 (tolerar Origin ausente) não resolveu: o vínculo continua devolvendo "Acesso não permitido" mesmo com sessão nova. A causa não era o Origin.
+- Esta versão só acrescenta diagnóstico: quando um POST é negado, o servidor registra no log qual checagem falhou (origin / csrf / owner / sessão) e o cabeçalho Origin recebido, sem registrar nenhum token ou credencial. Isso identifica a causa exata na próxima tentativa, em vez de adivinhar.
+- Verificado localmente: py_compile OK e 142 testes passando.
+
+# 0.1.72 — vínculo do agente parava de funcionar (Origin ausente)
+
+- O botão "Vincular ou substituir agente" sempre devolvia "Acesso não permitido", mesmo com sessão nova e página fresca: o servidor rejeitava todo POST sem cabeçalho Origin, e o proxy reverso (NGINX) não repassa esse cabeçalho ao add-on.
+- A checagem de Origin passa a tolerar Origin ausente; Origin presente e diferente do endereço público configurado continua sendo rejeitado. A proteção real continua sendo o token CSRF, que todo POST ainda precisa ter e que um site externo não consegue ler.
+- Verificado localmente: py_compile OK e 142 testes passando; POST com Origin correto (303), sem Origin (303) e com Origin errado (403).
+
+# 0.1.71 — corrige o build da 0.1.70 (teste de navegação)
+
+- A 0.1.70 não instalava: o Dockerfile roda a suíte de testes durante o build, e o teste `test_interface_ui.py` esperava o link da sidebar como `/panel/workspace` sem conta. A 0.1.70 passou a carregar a conta no link (`/panel/workspace?account=...`), então o teste falhava e o build do Supervisor abortava.
+- Teste atualizado para esperar o link com a conta (`/panel/workspace?account=ig_...`), que é o comportamento correto da 0.1.70. Nenhuma mudança de comportamento nesta versão, só o teste.
+- Verificado localmente: py_compile OK e 142 testes passando, incluindo interface_ui (4), settings_navigation (10), workspace (11+3+2+3+4), http (50) e server (55).
+
+# 0.1.70 — seletor de conta unificado no planejamento
+
+- O planejamento (/panel/workspace) passa a usar o seletor universal de contas do painel como única fonte de verdade: entrar em "Planejamento e colaboração" mantém a conta selecionada (não volta mais para o primeiro espaço), e trocar a conta no seletor mantém o usuário na mesma página (linha do tempo ou admin) em vez de voltar para a caixa de entrada.
+- As abas de espaço dentro do planejamento foram removidas; a troca de projeto acontece só pelo seletor universal no topo.
+- O link "Gerenciar espaços e acessos" preserva o espaço atual, e a página de admin aceita ?view=admin&account=, então dá para trocar de conta dentro do admin sem sair dele.
+- O link "Planejamento e colaboração" na sidebar carrega a conta atual (?account=), para entrar no planejamento do projeto certo de qualquer página.
+- Backend, rotas, formulários, autenticação, CSRF e nomes de campos não mudam, exceto o novo query param ?account= no planejamento.
+
+# 0.1.69 — linha do tempo vertical no planejamento
+
+- A aba Roadmap da página de planejamento (/panel/workspace) vira uma linha do tempo vertical: agrupa por dia (data e horário em pt-BR), mostra formato, estado e campanha de cada item, e cada peça pode ser aberta para revisão/aprovação/publicação.
+- A página usa o mesmo sistema visual do painel (sidebar, header, tokens de cor e classes do editorial.css); a navegação "Planejamento e colaboração" fica marcada como ativa.
+- Itens de roadmap sem data válida (e peças sem horário) vão para um balde "Sem data"; itens de roadmap que já têm peça não se duplicam.
+- Campanhas, Decisões e Identidade continuam como listas, reestilizadas com as classes do painel; histórico e admin também reestilizados.
+- Backend, rotas, formulários, autenticação, CSRF e nomes de campos não mudam; nenhum query param novo.
+
+# 0.1.66 — agendamento editorial, aprovação única e recuperação de 168 horas
+
+- Aceita agendamento prévio pelo contrato de importação, com RFC 3339 e offset explícito; mantém envios sem horário compatíveis.
+- A aprovação do painel autoriza atomicamente a revisão e o horário exatos. A segunda confirmação de envio agendado deixa de ser necessária.
+- Horário vencido sem aprovação é registrado como `skipped_not_approved`; aprovação tardia não recupera a publicação.
+- Recupera publicações aprovadas antes do horário após reinício/queda de energia, somente até 168 horas depois do horário original. Acima da janela, registra expiração e mantém o conteúdo sem publicar.
+- Recuperações elegíveis seguem ordem cronológica. A janela limita o início da recuperação, não interrompe uma publicação já iniciada dentro dela.
+- Falha definitiva não é repetida. Resultado incerto continua sendo reconciliado por consulta à Meta, sem repetir o POST.
+- Cancelamento/reagendamento pelo painel revoga a aprovação anterior e exige nova aprovação.
+- Recibos expõem horário, aprovação, autorização, publicação e motivo. Nenhuma credencial, permissão Meta, túnel ou serviço novo.
+
 # 0.1.65 — outbox SQLite durável e assinatura HMAC temporária
 
 - Cria um registro de outbox na mesma transação que persiste cada inbound elegível.

@@ -25,7 +25,7 @@ _ADMIN_ACTIONS = frozenset(("check", "subscribe", "routing", "inbox_refresh", "a
 
 def _valid_action(action):
     return (isinstance(action, str) and (action in _ADMIN_ACTIONS or action == 'accounts:create' or
-            re.fullmatch(r'(?:editorial:[a-z][a-z0-9_-]{1,39}:(?:upload|draft|approve|schedule|cancel|check|publish|activate|reset|reconcile|retry|delete_post|delete_remote|delete_media|metrics|history_start|history_cancel|integration_list|integration_create|integration_revoke|integration_multi_list|integration_multi_create|integration_multi_revoke|integration_multi_drive|integration_multi_grants)|meta:[a-z][a-z0-9_-]{1,39}:(?:check|subscribe|routing|inbox_refresh))', action) is not None))
+            re.fullmatch(r'(?:editorial:[a-z][a-z0-9_-]{1,39}:(?:upload|draft|approve|schedule|cancel|check|publish|activate|reset|reconcile|retry|delete_post|delete_remote|delete_media|metrics|history_start|history_cancel|integration_list|integration_create|integration_revoke|integration_multi_list|integration_multi_create|integration_multi_revoke|integration_multi_drive|integration_multi_grants)|meta:[a-z][a-z0-9_-]{1,39}:(?:check|subscribe|routing|inbox_refresh)|insights:(?:credential|refresh):[a-z][a-z0-9_-]{1,39})', action) is not None))
 
 
 def _valid_password(password):
@@ -71,17 +71,21 @@ def cookie_token(cookie_header):
     return token if isinstance(token, str) and TOKEN_PATTERN.fullmatch(token) else None
 
 
-def valid_session(conn, cookie_header, password, now=None):
+def session_expiry(conn, cookie_header, password, now=None):
     if not _valid_password(password):
-        return False
+        return None
     token = cookie_token(cookie_header)
     if token is None:
-        return False
+        return None
     now = int(time.time()) if now is None else int(now)
     prepare(conn)
-    found = conn.execute("""SELECT 1 FROM panel_sessions
+    found = conn.execute("""SELECT expires_at FROM panel_sessions
       WHERE session_digest=? AND expires_at>?""", (_digest(token, password), now)).fetchone()
-    return found is not None
+    return found[0] if found else None
+
+
+def valid_session(conn, cookie_header, password, now=None):
+    return session_expiry(conn, cookie_header, password, now) is not None
 
 
 def revoke_session(conn, cookie_header, password):

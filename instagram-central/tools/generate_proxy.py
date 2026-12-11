@@ -67,6 +67,7 @@ server {{
 '''
     routes = [('/', 'GET'), ('/panel', 'GET'), ('/panel/account-context', 'GET'),
               ('/panel/handoff', 'POST'), ('/panel/automation/policy', 'POST'), ('/panel/meta/check', 'POST'),
+              ('/panel/insights/data', 'GET POST'), ('/panel/insights/credential', 'POST'),
               ('/panel/meta/subscribe', 'POST'), ('/auth/login', 'POST'), ('/auth/logout', 'POST'),
               ('/oauth/meta/status', 'GET'), ('/oauth/meta/start', 'GET'),
               ('/oauth/meta/callback', 'GET'), ('/editorial', 'GET'), ('/editorial/', 'GET'),
@@ -76,22 +77,29 @@ server {{
     def location(selector, methods, extra=''):
         return (f'    location {selector} {{\n        limit_except {methods} {{ deny all; }}\n'
                 + extra + f'        proxy_pass http://{upstream}:8099;\n    }}\n')
+    def request_cap(path):
+        return {'/editorial/api/media': '25m', '/panel/insights/data': '2k',
+                '/panel/insights/credential': '12k'}.get(path)
+
     for path, methods in routes:
-        extra = ''
+        cap = request_cap(path)
+        extra = f'        client_max_body_size {cap};\n' if cap else ''
         if path == '/auth/login':
             extra = ('        client_max_body_size 4k;\n'
                      '        limit_req zone=ig_central_login burst=5 nodelay;\n'
                      '        limit_req_status 429;\n')
-        if path == '/editorial/api/media': extra = '        client_max_body_size 25m;\n'
         if path == '/oauth/meta/callback': extra = '        proxy_read_timeout 60s;\n'
         result += location('= '+path, methods, extra)
+    result += location('= /panel/workspace', 'GET POST', '        client_max_body_size 72k;\n')
+    result += location('= /editorial/api/workspace', 'POST', '        client_max_body_size 72k;\n')
     result += location('= /accounts', 'GET POST', '        client_max_body_size 4k;\n')
     account_id = r'[a-z][a-z0-9_-]{1,39}'
     result += location('~ "^/accounts/' + account_id + '$"', 'GET')
     for path, methods in routes:
         if path in ('/auth/login', '/oauth/meta/callback'):
             continue
-        extra = '        client_max_body_size 25m;\n' if path == '/editorial/api/media' else ''
+        cap = request_cap(path)
+        extra = f'        client_max_body_size {cap};\n' if cap else ''
         result += location('~ "^/accounts/' + account_id + re.escape(path) + '$"', methods, extra)
     for stem in ('', '/accounts/' + account_id):
         result += location('~ "^' + stem + '/editorial/media/[0-9a-f]{32}$"', 'GET')

@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timedelta, timezone
 import unittest
 from unittest.mock import patch
 from urllib.parse import urlsplit
@@ -31,13 +32,32 @@ class PublicationHTTPTests(unittest.TestCase):
                                                    editorial_http.csrf_action(token_action or action, business))
         prefix = '' if business == 'umdoislab' else '/accounts/' + business
         path = prefix+'/editorial/api/'+('drafts' if action == 'check' else 'posts/'+post+'/approve')
-        return self.fixture.request(path, 'POST', json.dumps(data), {
-            'Content-Type': 'application/json', 'X-CSRF-Token': token, 'X-Editorial-Action': action}, cookie=cookie)
+        headers = {'Content-Type': 'application/json', 'X-CSRF-Token': token}
+        if action not in ('approve', 'schedule', 'cancel'):
+            headers['X-Editorial-Action'] = action
+        return self.fixture.request(path, 'POST', json.dumps(data), headers, cookie=cookie)
 
     def approved(self):
         post, media = self.fixture.draft()
         self.assertEqual(self.fixture.post('posts/'+post+'/approve', {'version': self.fixture.state()['posts'][0]['version']}, 'approve')[0], 200)
         return post, media, self.fixture.state()['posts'][0]['version']
+
+    def test_panel_approval_authorizes_a_pre_scheduled_draft_in_one_action(self):
+        post, _, _ = self.approved()
+        store = server.editorial_store_for_business()
+        before = next(p for p in store.snapshot()['posts'] if p['id'] == post)
+        scheduled = datetime.now(timezone.utc) + timedelta(hours=2)
+        store.schedule(post, scheduled, now=datetime.now(timezone.utc), expected_version=before['version'])
+        pending = next(p for p in store.snapshot()['posts'] if p['id'] == post)
+        self.assertEqual(pending['status'], 'draft')
+        self.assertFalse(pending['publishAuthorized'])
+        status, _, raw = self.operation(post, 'approve', {'version': pending['version']})
+        self.assertEqual(status, 200, raw)
+        approved = store.get_post(post)
+        self.assertEqual(approved['state'], 'scheduled')
+        self.assertTrue(approved['publish_authorized'])
+        self.assertEqual(approved['approved_schedule_at'], int(scheduled.timestamp()))
+        self.assertEqual(self.meta.published, [])
 
     def test_existing_proxy_path_supports_publish_but_requires_own_csrf_and_session(self):
         post, _, version = self.approved()

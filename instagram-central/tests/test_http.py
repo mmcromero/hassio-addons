@@ -99,7 +99,7 @@ class HTTPContractTests(unittest.TestCase):
         # Regression: v0.1.2 crashed every GET with UnboundLocalError on urlsplit.
         health_status, _, health_body = self.request("/health")
         self.assertEqual(health_status, 200)
-        self.assertEqual(json.loads(health_body)["version"], "0.1.65")
+        self.assertEqual(json.loads(health_body)["version"], server.APP_VERSION)
         status, headers, body = self.request("/panel")
         self.assertEqual(status, 200)
         self.assertNotIn("WWW-Authenticate", headers)
@@ -281,7 +281,7 @@ class HTTPContractTests(unittest.TestCase):
                 "/oauth/meta/callback?" + probe_query, headers=public_headers)
         self.assertEqual(status, 200)
         self.assertIn(b"Teste aprovado", body)
-        self.assertIn(b"0.1.65", body)
+        self.assertIn(server.APP_VERSION.encode("ascii"), body)
         self.assertNotIn(nonce.encode("ascii"), body)
         # Missing browser cookie fails before any Meta request.
         with self.assertLogs(server.LOGGER, level="ERROR") as captured:
@@ -299,7 +299,7 @@ class HTTPContractTests(unittest.TestCase):
                     "/oauth/meta/callback?" + probe_query,
                     headers={**public_headers, **changes})
             self.assertEqual(status, 400)
-            self.assertIn(b"0.1.65", body)
+            self.assertIn(server.APP_VERSION.encode("ascii"), body)
 
     def test_meta_oauth_link_opens_in_new_tab(self):
         cfg = {
@@ -509,6 +509,74 @@ class HTTPContractTests(unittest.TestCase):
         self.assertEqual(headers["Location"], target + "#history")
         new_cookie = headers["Set-Cookie"].split(";", 1)[0]
         self.assertEqual(self.request(target, headers={"Cookie": new_cookie})[0], 200)
+
+    def test_insights_owner_panel_and_refresh_are_scoped_in_http(self):
+        self.config.update(instagram_account_id="1234567890",
+                           public_base_url="https://instagram.example.test")
+        with server.database() as db:
+            token = server.panel_login.create_session(db, self.config["panel_password"])
+        headers = {"Host":"instagram.example.test", "X-Forwarded-Proto":"https",
+                   "Cookie":server.panel_login.COOKIE_NAME + "=" + token}
+        runtime = server.engagement_app.create(
+            root=server.DATA_DIR, settings=server.settings, accounts=server.engagement_accounts,
+            store=server.editorial_store_for_business, credential=server.engagement_credential)
+        runtime.worker.initialize()
+        with patch.object(server, "ENGAGEMENT", runtime):
+            for prefix in ("", "/accounts/umdoislab"):
+                page = prefix + "/panel?view=engagement"
+                self.assertEqual(self.request(page, headers=headers)[0], 200)
+                status, settings_headers, settings_page = self.request(prefix + "/panel?view=settings", headers=headers)
+                self.assertEqual(status, 200)
+                self.assertEqual(settings_headers["Referrer-Policy"], "same-origin")
+                self.assertEqual(self.request(page, headers=headers)[1]["Referrer-Policy"], "no-referrer")
+                self.assertIn(b'name="mode"', settings_page)
+                self.assertIn(b'Credencial de Insights', settings_page)
+                api = prefix + "/panel/insights/data"
+                status, _, payload = self.request(api, headers=headers)
+                self.assertEqual(status, 200)
+                data = json.loads(payload)
+                self.assertFalse(data["configured"])
+                self.assertEqual(data["metrics"]["reach"]["series"], [])
+                body = urlencode({"reason":"manual","csrf":data["csrf"]}).encode()
+                post_headers = {**headers, "Content-Type":"application/x-www-form-urlencoded"}
+                self.assertEqual(self.request(api, "POST", body, post_headers)[0], 403)
+                status, _, response = self.request(api, "POST", body,
+                    {**post_headers, "Origin": "https://instagram.example.test"})
+                self.assertEqual(status, 202)
+                self.assertEqual(json.loads(response)["request"], "not_configured")
+            self.assertEqual(self.request("/panel/insights/data")[0], 403)
+
+    def test_native_insights_form_policy_and_saved_credentials(self):
+        origin = "https://instagram.example.test"
+        self.config.update(instagram_account_id="1234567890", public_base_url=origin)
+        with server.database() as db:
+            session = server.panel_login.create_session(db, self.config["panel_password"])
+        cookie = server.panel_login.COOKIE_NAME + "=" + session
+        headers = {"Host": "instagram.example.test", "X-Forwarded-Proto": "https", "Cookie": cookie}
+        route = "/panel/insights/credential"
+        page = "/panel?view=settings"
+        status, page_headers, html = self.request(page, headers=headers)
+        self.assertEqual(status, 200)
+        self.assertEqual(page_headers["Referrer-Policy"], "same-origin")
+        self.assertIn(b'action="/panel/insights/credential"', html)
+        self.assertEqual(self.request(page, headers={**headers, "Cookie": ""})[1]["Referrer-Policy"], "no-referrer")
+        csr = server.panel_login.admin_csrf_token(cookie, self.config["panel_password"],
+                                                 server.insights_credential.action("umdoislab"))
+        secret = "synthetic-insights-credential-only"
+        body = urlencode({"csrf": csr, "mode": "facebook", "version": "v27.0", "token": secret}).encode()
+        post = {**headers, "Content-Type": "application/x-www-form-urlencoded"}
+        self.assertEqual(403, self.request(route, "POST", body, {**post, "Origin":"null"})[0])
+        self.assertIsNone(server.insights_credential.load(server.DATA_DIR, "umdoislab", "1234567890"))
+        status, response, _ = self.request(route, "POST", body, {**post, "Origin": origin})
+        self.assertEqual(303, status)
+        self.assertEqual(response["Referrer-Policy"], "no-referrer")
+        self.assertNotIn(secret, response["Location"])
+        status, _, html = self.request(response["Location"], headers=headers)
+        self.assertEqual(status, 200)
+        self.assertIn(b"Credencial cadastrada.", html)
+        self.assertNotIn(secret.encode(), html)
+        self.assertEqual(secret, server.insights_credential.load(
+            server.DATA_DIR, "umdoislab", "1234567890")["access_token"])
 
     def test_expired_session_api_marker_and_no_open_redirect(self):
         status, headers, _ = self.request("/editorial/api/state")

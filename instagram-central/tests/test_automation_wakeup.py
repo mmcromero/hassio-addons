@@ -2,13 +2,13 @@
 import json
 import sqlite3
 import tempfile
-import threading
 import time
 import unittest
-from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
+from contextlib import contextmanager
 from pathlib import Path
 from urllib.error import URLError
+from unittest.mock import patch
 
 from automation_wakeup import AutomationWakeup, N8N_WEBHOOK_URL, enqueue, ensure_schema
 
@@ -132,8 +132,9 @@ class AutomationWakeupTests(unittest.TestCase):
 
     def test_worker_retries_delivery_and_accepts_only_current_completion(self):
         calls = []
-        delivered = threading.Event()
-        holder = {}
+        completions = []
+        waits = []
+        now = datetime.now(timezone.utc) + timedelta(seconds=1)
 
         def opener(request, timeout):
             payload = json.loads(request.data)
@@ -144,8 +145,8 @@ class AutomationWakeupTests(unittest.TestCase):
                 conn.execute("""UPDATE inbound SET processed_at=?
                     WHERE recipient_id='business-1' AND sender_id='12345678' AND message_id='m1'""",
                     ("2026-12-04T10:01:00+00:00",))
-            self.assertTrue(holder["dispatcher"].complete(payload["dispatchId"]))
-            delivered.set()
+            completions.append(dispatcher.complete(payload["dispatchId"]))
+            dispatcher.stop()
             return FakeResponse()
 
         dispatcher = AutomationWakeup(
@@ -156,14 +157,28 @@ class AutomationWakeupTests(unittest.TestCase):
             retry_initial_seconds=0.01,
             retry_max_seconds=0.02,
         )
-        holder["dispatcher"] = dispatcher
-        worker = threading.Thread(target=dispatcher.run, daemon=True)
-        worker.start()
-        dispatcher.notify()
-        self.assertTrue(delivered.wait(1))
-        dispatcher.stop()
-        worker.join(1)
-        self.assertFalse(worker.is_alive())
+        def virtual_wait(seconds):
+            nonlocal now
+            waits.append(seconds)
+            self.assertEqual(len(waits), 1)
+            self.assertIsNotNone(seconds)
+            with self.database() as conn:
+                state, attempts, retry_at = conn.execute("""SELECT state,attempts,next_attempt_at
+                    FROM automation_outbox WHERE dispatch_id=?""", (self.dispatch_id,)).fetchone()
+            retry = datetime.fromisoformat(retry_at)
+            self.assertEqual((state, attempts), ("pending", 1))
+            self.assertAlmostEqual((retry - now).total_seconds(), 0.01)
+            self.assertGreaterEqual(seconds, (retry - now).total_seconds())
+            now += timedelta(seconds=seconds)
+            return False
+
+        # Real worker, outbox and acknowledgment; only the wait and UTC clock
+        # are controlled so ARM64 emulation cannot change the retry timing.
+        with patch("automation_wakeup._utc_now", side_effect=lambda: now), \
+             patch.object(dispatcher._wake, "wait", side_effect=virtual_wait):
+            dispatcher.run()
+        self.assertEqual(completions, [True])
+        self.assertEqual(len(waits), 1)
         self.assertEqual(len(calls), 2)
         self.assertEqual(calls[0], calls[1])
         self.assertTrue(dispatcher.complete(calls[0]))

@@ -45,12 +45,16 @@ def message(error):
     return text + (' Código Meta: ' + number + '.' if number else '')
 
 
+MAX_RECOVERY_SECONDS = 7 * 24 * 60 * 60
+
+
 class PublisherHub:
     def __init__(self, config_for, credential_for, store_for, businesses, media_delivery,
-                 *, api_factory=graph.PublishingAPI, checker=graph.check_connection, clock=time.time):
+                 *, api_factory=graph.PublishingAPI, checker=graph.check_connection, clock=time.time, workspace_guard=None):
         self.config_for, self.credential_for, self.store_for = config_for, credential_for, store_for
         self.businesses, self.delivery = businesses, media_delivery
         self.api_factory, self.checker, self.clock = api_factory, checker, clock
+        self.workspace_guard = workspace_guard
         self._checks = {}
         self._metrics_pending = set()
         self._delete_pending = set()
@@ -258,8 +262,15 @@ class PublisherHub:
                     if not .8 <= ratio <= 1.91:
                         raise core.EditorialError('Imagens de feed e carrossel precisam ter proporção entre 4:5 e 1,91:1. Ajuste a mídia antes de publicar.')
 
-    def queue(self, business, post_id, version, *, when=None, activate=False, import_request=None, expected_account=None):
+    def queue(self, business, post_id, version, *, when=None, activate=False, import_request=None, expected_account=None, workspace_origin=None):
         store = self.store_for(business)
+        origin = store.workspace_origin(post_id)
+        if origin is not None:
+            if workspace_origin != origin or self.workspace_guard is None or activate or import_request is not None:
+                raise core.EditorialError("Use o painel colaborativo para publicar esta peça.")
+            self.workspace_guard(business,origin,self._post(store,post_id),when)
+        elif workspace_origin is not None:
+            raise core.EditorialError("Origem colaborativa não registrada.")
         if import_request is not None:
             with store._db() as db:
                 receipt = db.execute('SELECT * FROM import_receipts WHERE request_id=? AND post_id=?', (import_request,post_id)).fetchone()
@@ -312,8 +323,11 @@ class PublisherHub:
                 scheduled = row['scheduled_at']
             db.execute('''UPDATE posts SET state='scheduled',scheduled_at=?,pending_schedule_at=NULL,
                 publish_authorized=1,publication_account_id=?,publication_phase='',publication_data=?,
-                publication_next=?,publication_started=NULL,publication_error='',lease_token=NULL,lease_until=NULL
-                WHERE id=?''', (scheduled, cfg['instagram_account_id'], json.dumps({'run_id': secrets.token_hex(16)}), scheduled, post_id))
+                publication_next=?,publication_started=NULL,publication_error='',lease_token=NULL,lease_until=NULL,
+                approved_at=COALESCE(approved_at,?),approved_schedule_at=?,
+                schedule_result='',schedule_reason=''
+                WHERE id=?''', (scheduled, cfg['instagram_account_id'],
+                json.dumps({'run_id': secrets.token_hex(16)}), scheduled, clock, scheduled, post_id))
             store._audit(db, post_id, 'publication_authorized')
             if import_request is not None:
                 db.execute('UPDATE import_receipts SET publish_version=?,publication_account=? WHERE request_id=?', (version,cfg['instagram_account_id'],import_request))
@@ -361,17 +375,65 @@ class PublisherHub:
             store._audit(db, post_id, 'publication_recovery_requested')
         self.wake.set()
 
+    def _expire_schedules(self, store, clock):
+        cutoff = clock - MAX_RECOVERY_SECONDS
+        with store._tx() as db:
+            rows = db.execute("""SELECT id,state,scheduled_at,pending_schedule_at,
+                publish_authorized,publication_data,publication_started FROM posts
+                WHERE (state='draft' AND pending_schedule_at IS NOT NULL AND pending_schedule_at<=?)
+                   OR (state='scheduled' AND scheduled_at<=? AND publish_authorized=0)
+                   OR (state='scheduled' AND scheduled_at<? AND publish_authorized=1)
+                   OR (state='publishing' AND scheduled_at<? AND publish_authorized=1
+                       AND publication_started IS NULL)""",
+                (clock, clock, cutoff, cutoff)).fetchall()
+            for row in rows:
+                if row['state'] == 'draft' and row['pending_schedule_at'] is not None:
+                    db.execute("""UPDATE posts SET scheduled_at=pending_schedule_at,pending_schedule_at=NULL,
+                        schedule_result='skipped_not_approved',
+                        schedule_reason='O horário chegou sem aprovação; o agendamento não será recuperado.',
+                        publish_authorized=0,publication_account_id=NULL
+                        WHERE id=? AND state='draft' AND pending_schedule_at<=?""", (row['id'], clock))
+                    store._audit(db, row['id'], 'schedule_skipped_not_approved')
+                    continue
+                if row['state'] == 'scheduled' and not row['publish_authorized']:
+                    db.execute("""UPDATE posts SET state='draft',approved_revision=NULL,approved_at=NULL,
+                        approved_schedule_at=NULL,scheduled_at=COALESCE(scheduled_at,pending_schedule_at),
+                        pending_schedule_at=NULL,schedule_result='skipped_not_approved',
+                        schedule_reason='O horário chegou sem autorização de publicação.',
+                        publication_account_id=NULL,publication_phase='',publication_data='{}',
+                        publication_next=NULL,publication_started=NULL,publication_error='',
+                        lease_token=NULL,lease_until=NULL WHERE id=?""", (row['id'],))
+                    store._audit(db, row['id'], 'schedule_skipped_not_approved')
+                    continue
+                data = json.loads(row['publication_data'] or '{}')
+                # An issued POST is never replayed or discarded: it is reconciled by GET.
+                if data.get('issued'):
+                    continue
+                db.execute("""UPDATE posts SET state='draft',approved_revision=NULL,approved_at=NULL,
+                    approved_schedule_at=NULL,publish_authorized=0,publication_account_id=NULL,
+                    publication_phase='',publication_data='{}',publication_next=NULL,
+                    publication_started=NULL,publication_error='',
+                    schedule_result='expired_recovery_window',
+                    schedule_reason='O agendamento ultrapassou a janela máxima de recuperação de 168 horas.',
+                    lease_token=NULL,lease_until=NULL WHERE id=?""", (row['id'],))
+                store._audit(db, row['id'], 'schedule_expired_recovery_window')
+
     def _claim(self, store, clock):
+        self._expire_schedules(store, clock)
         with store._tx() as db:
             row = db.execute('''SELECT id FROM posts WHERE publish_authorized=1
                 AND ((state='scheduled' AND scheduled_at<=?) OR state='publishing')
-                AND COALESCE(publication_next,0)<=? AND COALESCE(lease_until,0)<=?
-                ORDER BY publication_next,created_at,id LIMIT 1''', (clock, clock, clock)).fetchone()
+                AND (approved_schedule_at IS NULL OR approved_schedule_at=scheduled_at)
+                AND (approved_at IS NULL OR approved_at<=scheduled_at)
+                AND COALESCE(publication_next,scheduled_at,0)<=? AND COALESCE(lease_until,0)<=?
+                ORDER BY COALESCE(publication_next,scheduled_at),created_at,id LIMIT 1''',
+                (clock, clock, clock)).fetchone()
             if row is None:
                 return None
             token = secrets.token_urlsafe(32)
-            db.execute("UPDATE posts SET state='publishing',lease_token=?,lease_until=? WHERE id=?",
-                       (token, clock + 90, row[0]))
+            db.execute("""UPDATE posts SET state='publishing',lease_token=?,lease_until=?,
+                publication_started=COALESCE(publication_started,?) WHERE id=?""",
+                (token, clock + 90, clock, row[0]))
             return row[0], token
 
     @staticmethod
@@ -397,7 +459,12 @@ class PublisherHub:
         post = self._post(store, post_id)
         data = json.loads(post['publication_data'])
         phase = post['publication_phase']
+        origin = store.workspace_origin(post_id)
         try:
+            if origin is not None and phase != 'confirm':
+                if self.workspace_guard is None:
+                    raise core.EditorialError("Validação colaborativa indisponível.")
+                self.workspace_guard(business,origin,post,post['scheduled_at'])
             ready = self._ready(business)
             cfg, credential, _ = self._identity(business)
             if cfg['instagram_account_id'] != post['publication_account_id']:
@@ -446,6 +513,9 @@ class PublisherHub:
                 else:
                     raise graph.PublishingError('processing_failed')
             elif phase == 'ready':
+                # Last active-permission check before the irreversible Meta attempt.
+                if origin is not None:
+                    self.workspace_guard(business,origin,post,post['scheduled_at'])
                 # Commit the irreversible-attempt marker BEFORE the network call.
                 # A crash here resumes with status reads, never another POST.
                 data['issued'] = True

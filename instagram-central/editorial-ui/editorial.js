@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const UI=window.CentralUI;
+  const member=()=>document.body.dataset.editorialMember==='true';
   const MAX_UPLOAD = 25 * 1024 * 1024;
   const FORMATS = {feed:'Publicação',carousel:'Carrossel',story:'Story',reel:'Reel'};
   const STATUS = {draft:'Aguardando aprovação',approved:'Aprovada',scheduled:'Agendada',leased:'Em processamento',publishing:'Publicando',published:'Publicada',failed:'Envio interrompido',needs_review:'Verificar resultado'};
@@ -161,6 +162,7 @@
   }
   function show(view, {fromHistory=false}={}) {
     if (!['overview','library','editor','approval','calendar','history'].includes(view)) return;
+    if(member() && (view==='editor'||view==='approval')) view='overview';
     if(state.view!==view)viewScroll.set(state.view,window.scrollY);
     state.view = view;
     document.body.dataset.editorView=view;
@@ -255,9 +257,12 @@
   function badge(status) { return el('span','chip '+status,STATUS[status] || 'Revisão necessária'); }
   function calendarTime(post) { return post.status==='published' ? post.publishedAt : post.scheduledAt || post.pendingScheduledAt || null; }
   function pendingApproval(post) { return post.status==='draft' && !!post.pendingScheduledAt; }
+  function missedSchedule(post) {
+    return ['skipped_not_approved','expired_recovery_window'].includes(post.scheduleStatus);
+  }
   function expiredReservation(post) {
-    return post.status==='approved' && !!post.pendingScheduledAt &&
-      post.pendingScheduledAt<=Date.now();
+    return missedSchedule(post) || (post.status==='approved' && !!post.pendingScheduledAt &&
+      post.pendingScheduledAt<=Date.now());
   }
   function postText(post) {
     const caption=typeof post.remoteDetails?.caption==='string'?post.remoteDetails.caption:post.caption;
@@ -296,14 +301,20 @@
     content.append(el('small','post-kind',formatLabel(post.format)+(date ? ' · '+friendlyDate(date) : '')));
     if(post.source==='instagram')content.append(el('small','history-origin','Importada do Instagram · somente histórico'));
     (post.remoteDetails?.mediaWarnings || []).forEach(warning=>content.append(el('small','metrics-error',warning)));
-    if(pendingApproval(post)){
-      content.append(el('span','chip awaiting-review','Aguardando nova aprovação'));
+    if(post.scheduleStatus==='skipped_not_approved'){
+      content.append(el('span','chip expired-review','Agendamento perdido · não aprovado'));
+    }else if(post.scheduleStatus==='expired_recovery_window'){
+      content.append(el('span','chip expired-review','Agendamento expirado · passou de 7 dias'));
+    }else if(post.scheduleStatus==='cancelled'){
+      content.append(el('span','chip','Agendamento cancelado'));
+    }else if(pendingApproval(post)){
+      content.append(el('span','chip awaiting-review','Aguardando aprovação'));
     }else if(expiredReservation(post)){
       content.append(el('span','chip expired-review','Horário expirado · Reagende'));
     }else{
-      content.append(post.status==='scheduled' && !post.publishAuthorized
-        ? el('span','chip awaiting-review','Confirme o envio deste agendamento') : badge(post.status));
+      content.append(badge(post.status));
     }
+    if(post.scheduleReason)content.append(el('small','publication-error',post.scheduleReason));
     if(post.publicationMessage)content.append(el('small','publication-error',post.publicationMessage));
     if(post.status==='publishing'){
       const progress=el('span','ui-job-progress');
@@ -314,26 +325,29 @@
     preview.append(thumb,content);
     row.append(preview);
     const actions=el('div','item-actions');
-    const edit=el('button','btn quiet','Editar');edit.type='button';edit.disabled=!['draft','approved','scheduled'].includes(post.status);edit.addEventListener('click',()=>loadDraft(post.id));actions.append(edit);
-    if(options.approval && post.status==='draft'){
+    if(!member()){
+      const edit=el('button','btn quiet','Editar');edit.type='button';edit.disabled=!['draft','approved','scheduled'].includes(post.status);edit.addEventListener('click',()=>loadDraft(post.id));actions.append(edit);
+    }
+    if(!member() && options.approval && post.status==='draft'){
       const approve=el('button','btn primary','Aprovar');approve.type='button';
       approve.addEventListener('click',()=>guard(()=>approvePost(post.id)));actions.append(approve);
     }
-    if(options.approval && post.status==='approved'){
+    if(!member() && options.approval && post.status==='approved'){
       const schedule=el('button','btn primary','Agendar');schedule.type='button';
       schedule.addEventListener('click',()=>schedulePost(post.id));actions.append(schedule);
       const publish=el('button','btn primary','Publicar agora');publish.type='button';
       publish.addEventListener('click',()=>confirmPublication(post,'publish'));actions.append(publish);
     }
-    if(options.approval && post.status==='scheduled'){
+    if(!member() && options.approval && post.status==='scheduled'){
+      const reschedule=el('button','btn quiet','Reagendar');reschedule.type='button';
+      reschedule.addEventListener('click',()=>schedulePost(post.id));actions.append(reschedule);
       const cancel=el('button','btn quiet','Cancelar agenda');cancel.type='button';
       cancel.addEventListener('click',()=>guard(()=>cancelSchedule(post.id)));actions.append(cancel);
+    }else if(!member() && options.approval && pendingApproval(post)){
+      const cancel=el('button','btn quiet','Cancelar horário');cancel.type='button';
+      cancel.addEventListener('click',()=>guard(()=>cancelSchedule(post.id)));actions.append(cancel);
     }
-    if(post.status==='scheduled' && !post.publishAuthorized){
-      const activate=el('button','btn primary','Confirmar envio agendado');activate.type='button';
-      activate.addEventListener('click',()=>confirmPublication(post,'activate'));actions.append(activate);
-    }
-    if(['failed','needs_review'].includes(post.status)){
+    if(!member() && ['failed','needs_review'].includes(post.status)){
       const recover=el('button','btn quiet',post.publicationAttempted?'Verificar resultado':'Voltar ao rascunho');recover.type='button';
       recover.addEventListener('click',()=>guard(()=>recoverPost(post,post.publicationAttempted?'reconcile':'reset')));actions.append(recover);
       if(post.publicationAttempted){
@@ -361,7 +375,7 @@
       row.append(brief);full.append(numbers);
       const update=el('button','btn quiet','Atualizar métricas');update.type='button';update.disabled=!post.remoteId;
       if(update.disabled)update.title='O ID remoto desta publicação ainda não está disponível.';
-      update.addEventListener('click',()=>guard(()=>refreshMetrics(post)));actions.append(update);
+      update.addEventListener('click',()=>guard(()=>refreshMetrics(post)));if(!member())actions.append(update);
       const inCalendar=el('button','btn quiet','No calendário');inCalendar.type='button';inCalendar.disabled=!post.publishedAt;
       inCalendar.addEventListener('click',()=>openCalendarAt(post.publishedAt));actions.append(inCalendar);
       const remote=post.remoteDetails?.permalink || post.permalink;
@@ -378,7 +392,7 @@
         link.target='_blank';link.rel='noopener noreferrer';actions.append(link);
       }
     }
-    if(options.approval){
+    if(!member() && options.approval){
       const remove=el('button','btn quiet danger','Excluir');remove.type='button';
       remove.disabled=!['draft','approved','scheduled','failed','published'].includes(post.status) ||
         (post.publicationAttempted && post.status!=='published') || (post.source==='instagram' && historyActive());
@@ -476,6 +490,7 @@
     if(!state.media.length)return empty(grid,'Sua biblioteca está vazia. Adicione imagens ou vídeos.');
     state.media.forEach(m=>{
       const card=mediaCard(m);card.dataset.mediaId=m.id;
+      if(member()){grid.append(card);return;}
       const remove=el('button','btn quiet danger','Excluir mídia');remove.type='button';
       remove.disabled=m.usageCount>0;
       if(remove.disabled){
@@ -678,9 +693,13 @@
     await api('posts/'+id+'/approve',{action:'approve',data:{version:post.version}});
     await refresh();
     const updated=state.posts.find(p=>p.id===id);
-    if(updated?.status==='scheduled')toast('Aprovada. Agendamento original restaurado. Nenhum envio foi realizado.');
-    else if(updated?.pendingScheduledAt)toast('Aprovada. A data anterior já passou; escolha novo horário.');
-    else toast('Publicação aprovada. Nenhum envio foi realizado.');
+    if(updated?.status==='scheduled' && updated.publishAuthorized)
+      toast('Aprovada. A Central publicará automaticamente no horário marcado.');
+    else if(updated?.scheduleStatus==='skipped_not_approved')
+      toast('Aprovação registrada, mas o horário já passou. Não será publicada. Defina outro horário e aprove novamente.');
+    else if(updated?.pendingScheduledAt)
+      toast('Aprovada. O horário anterior não será recuperado; defina uma nova data.');
+    else toast('Publicação aprovada. Não há agendamento ativo.');
   }
   function renderScheduleSummary(post, targetId='schedule-post-preview') {
     const target=$(targetId);clear(target);
@@ -719,19 +738,20 @@
   }
   function schedulePost(id) {
     const post=state.posts.find(p=>p.id===id);
-    if(!post || post.status!=='approved' || post.revision!==post.approvedRevision)return toast('Aprove a revisão atual primeiro.');
+    if(!post || !['approved','scheduled'].includes(post.status) || post.revision!==post.approvedRevision)
+      return toast('Aprove a revisão atual primeiro.');
     state.pendingSchedule=id;
     renderScheduleSummary(post);
-    scheduleFeedback(post.pendingScheduledAt
-      ? 'O horário anterior ('+friendlyDate(post.pendingScheduledAt)+') já passou. Informe uma nova data.'
-      : '', 'info');
-    $('schedule-at').value='';
+    scheduleFeedback(post.status==='scheduled'
+      ? 'Alterar o horário invalida a aprovação atual. Depois de salvar, aprove novamente.'
+      : 'Defina o horário. A publicação só será autorizada depois de uma nova aprovação.', 'info');
+    $('schedule-at').value=post.scheduledAt ? saoPauloMinute(new Date(post.scheduledAt)) : '';
     UI.dialog.open($('schedule-dialog'));
   }
   async function submitSchedule(event) {
     event.preventDefault();
     const post=state.posts.find(p=>p.id===state.pendingSchedule);
-    if(!post || post.status!=='approved' || post.revision!==post.approvedRevision){
+    if(!post || !['approved','scheduled'].includes(post.status) || post.revision!==post.approvedRevision){
       scheduleFeedback('Esta publicação mudou. Feche esta janela e abra Agendar novamente.');
       return;
     }
@@ -748,7 +768,7 @@
     state.busy=true;
     const submit=$('schedule-form').querySelector('button[type="submit"]');
     const release=UI.hold(submit,'Agendando…');
-    scheduleFeedback('Conferindo o acesso e confirmando o agendamento…','info');
+    scheduleFeedback('Salvando o horário. Uma nova aprovação será necessária…','info');
     try{
       await api('posts/'+post.id+'/schedule',{action:'schedule',data:{version:post.version,localTime:val}});
     }catch(error){
@@ -768,8 +788,8 @@
       state.busy=false;release();
     }
     UI.dialog.close($('schedule-dialog'));state.pendingSchedule=null;
-    await refresh();toast('Agendamento confirmado para @'+state.accountUsername+'.');
-    show('calendar');
+    await refresh();toast('Horário definido. Aprove novamente para autorizar a publicação.');
+    show('approval');
   }
   function confirmPublication(post,action) {
     state.pendingPublish={id:post.id,version:post.version,action};
@@ -875,9 +895,9 @@
   }
   async function cancelSchedule(id) {
     const post=state.posts.find(p=>p.id===id);
-    if(!post || post.status!=='scheduled')return;
+    if(!post || !(post.status==='scheduled' || pendingApproval(post)))return;
     await api('posts/'+id+'/cancel',{action:'cancel',data:{version:post.version}});
-    await refresh();toast('Agendamento cancelado.');
+    await refresh();toast('Agendamento cancelado. A aprovação anterior foi invalidada.');
   }
   function renderCalendar() {
     const start=new Date(Date.UTC(state.month.getUTCFullYear(),state.month.getUTCMonth(),1));
@@ -900,7 +920,10 @@
       events.forEach(post=>{
         const summary=postText(post);
         const needsReview=pendingApproval(post),expired=expiredReservation(post);
-        const prefix=post.status==='published'?'Publicada':needsReview?'Aprovação pendente':expired?'Horário expirado':formatLabel(post.format);
+        const prefix=post.status==='published'?'Publicada':needsReview?'Aprovação pendente':
+          post.scheduleStatus==='skipped_not_approved'?'Agendamento perdido':
+          post.scheduleStatus==='expired_recovery_window'?'Agendamento expirado':
+          expired?'Horário expirado':formatLabel(post.format);
         const text=el('div','calendar-event'+(needsReview?' awaiting-review':expired?' expired-review':''),
           prefix+' · '+(summary.slice(0,15)||'Sem legenda'));
         text.title=prefix+' · '+summary;

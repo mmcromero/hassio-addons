@@ -175,6 +175,80 @@ class PublishingTests(unittest.TestCase):
         self.assertEqual(self.finish(second, 'second')['status'], 'published')
         self.assertEqual({account for account, _ in self.meta.published}, {self.cfg['second']['instagram_account_id']})
 
+    def test_unapproved_schedule_is_skipped_and_late_approval_never_publishes(self):
+        post = self.draft(); store = self.stores['umdoislab']
+        when = self.now + 120
+        store.schedule(post, datetime.fromtimestamp(when, timezone.utc),
+                       now=datetime.fromtimestamp(self.now, timezone.utc))
+        self.now = when + 1
+        self.assertFalse(self.hub.step('umdoislab'))
+        missed = self.snapshot(post)
+        self.assertEqual(missed['status'], 'draft')
+        self.assertEqual(missed['scheduleStatus'], 'skipped_not_approved')
+        self.assertFalse(missed['publishAuthorized'])
+        store.approve(post, now=datetime.fromtimestamp(self.now, timezone.utc),
+                      publication_account_id=self.cfg['umdoislab']['instagram_account_id'])
+        self.assertEqual(self.snapshot(post)['status'], 'approved')
+        self.assertEqual(self.snapshot(post)['scheduleStatus'], 'skipped_not_approved')
+        self.assertFalse(self.hub.step('umdoislab'))
+        self.assertEqual(self.meta.published, [])
+
+    def test_approved_schedule_recovers_after_restart_within_168_hours(self):
+        post = self.draft(); store = self.stores['umdoislab']
+        when = self.now + 120
+        store.schedule(post, datetime.fromtimestamp(when, timezone.utc),
+                       now=datetime.fromtimestamp(self.now, timezone.utc))
+        store.approve(post, now=datetime.fromtimestamp(self.now, timezone.utc),
+                      publication_account_id=self.cfg['umdoislab']['instagram_account_id'])
+        self.now = when + 3 * 24 * 60 * 60
+        recovered = self.finish(post, hub=self.new_hub())
+        self.assertEqual(recovered['status'], 'published')
+        self.assertEqual(len(self.meta.published), 1)
+
+    def test_approved_schedule_expires_after_168_hours_without_publication(self):
+        post = self.draft(); store = self.stores['umdoislab']
+        when = self.now + 120
+        store.schedule(post, datetime.fromtimestamp(when, timezone.utc),
+                       now=datetime.fromtimestamp(self.now, timezone.utc))
+        store.approve(post, now=datetime.fromtimestamp(self.now, timezone.utc),
+                      publication_account_id=self.cfg['umdoislab']['instagram_account_id'])
+        self.now = when + 168 * 60 * 60 + 1
+        self.assertFalse(self.hub.step('umdoislab'))
+        expired = self.snapshot(post)
+        self.assertEqual(expired['status'], 'draft')
+        self.assertEqual(expired['scheduleStatus'], 'expired_recovery_window')
+        self.assertFalse(expired['publishAuthorized'])
+        self.assertEqual(self.meta.published, [])
+
+    def test_started_within_recovery_window_finishes_after_168_hours(self):
+        post = self.draft(); store = self.stores['umdoislab']
+        when = self.now + 120
+        store.schedule(post, datetime.fromtimestamp(when, timezone.utc),
+                       now=datetime.fromtimestamp(self.now, timezone.utc))
+        store.approve(post, now=datetime.fromtimestamp(self.now, timezone.utc),
+                      publication_account_id=self.cfg['umdoislab']['instagram_account_id'])
+        self.now = when
+        self.assertTrue(self.hub.step('umdoislab'))
+        started = self.snapshot(post)
+        self.assertEqual(started['status'], 'publishing')
+        self.assertFalse(started['publicationAttempted'])
+        self.now = when + 168 * 60 * 60 + 1
+        recovered = self.finish(post)
+        self.assertEqual(recovered['status'], 'published')
+        self.assertEqual(len(self.meta.published), 1)
+
+    def test_approved_schedule_at_exact_168_hour_boundary_is_recovered(self):
+        post = self.draft(); store = self.stores['umdoislab']
+        when = self.now + 120
+        store.schedule(post, datetime.fromtimestamp(when, timezone.utc),
+                       now=datetime.fromtimestamp(self.now, timezone.utc))
+        store.approve(post, now=datetime.fromtimestamp(self.now, timezone.utc),
+                      publication_account_id=self.cfg['umdoislab']['instagram_account_id'])
+        self.now = when + 168 * 60 * 60
+        recovered = self.finish(post, hub=self.new_hub())
+        self.assertEqual(recovered['status'], 'published')
+        self.assertEqual(len(self.meta.published), 1)
+
     def test_schedule_survives_restart_and_waits_until_due(self):
         post = self.draft()
         self.queue(post, when=datetime.fromtimestamp(self.now + 120, timezone.utc))
@@ -182,13 +256,15 @@ class PublishingTests(unittest.TestCase):
         self.now += 121
         self.assertEqual(self.finish(post, hub=self.new_hub())['status'], 'published')
 
-    def test_old_inert_schedule_requires_explicit_activation(self):
+    def test_scheduled_approval_authorizes_without_second_confirmation(self):
         post = self.draft(); store = self.stores['umdoislab']
-        store.schedule(post, datetime.fromtimestamp(self.now + 120, timezone.utc),
-                       now=datetime.fromtimestamp(self.now, timezone.utc))
+        when = datetime.fromtimestamp(self.now + 120, timezone.utc)
+        store.schedule(post, when, now=datetime.fromtimestamp(self.now, timezone.utc))
         self.assertFalse(self.snapshot(post)['publishAuthorized'])
         self.assertFalse(self.hub.step('umdoislab'))
-        self.queue(post, activate=True)
+        store.approve(post, now=datetime.fromtimestamp(self.now, timezone.utc),
+                      publication_account_id=self.cfg['umdoislab']['instagram_account_id'])
+        self.assertTrue(self.snapshot(post)['publishAuthorized'])
         self.now += 121
         self.assertEqual(self.finish(post)['status'], 'published')
 
@@ -197,14 +273,21 @@ class PublishingTests(unittest.TestCase):
         self.queue(post, when=datetime.fromtimestamp(self.now + 120, timezone.utc))
         store.cancel_schedule(post)
         self.assertFalse(self.snapshot(post)['publishAuthorized'])
-        self.queue(post, when=datetime.fromtimestamp(self.now + 120, timezone.utc))
+        store.approve(post, now=datetime.fromtimestamp(self.now, timezone.utc))
+        store.schedule(post, datetime.fromtimestamp(self.now + 120, timezone.utc),
+                       now=datetime.fromtimestamp(self.now, timezone.utc))
+        store.approve(post, now=datetime.fromtimestamp(self.now, timezone.utc),
+                      publication_account_id=self.cfg['umdoislab']['instagram_account_id'])
         original = self.snapshot(post)
         store.save_draft('feed', 'Revisão alterada', original['mediaIds'], post_id=post,
                          expected_version=original['version'])
-        store.approve(post, now=datetime.fromtimestamp(self.now, timezone.utc))
+        self.assertFalse(self.snapshot(post)['publishAuthorized'])
+        store.approve(post, now=datetime.fromtimestamp(self.now, timezone.utc),
+                      publication_account_id=self.cfg['umdoislab']['instagram_account_id'])
+        self.assertTrue(self.snapshot(post)['publishAuthorized'])
         self.now += 121
-        self.assertFalse(self.hub.step('umdoislab'))
-        self.assertEqual(self.meta.published, [])
+        self.assertEqual(self.finish(post)['status'], 'published')
+        self.assertEqual(len(self.meta.published), 1)
 
     def test_duplicate_queue_and_concurrent_claim_do_not_duplicate(self):
         post = self.draft(); version = self.snapshot(post)['version']
