@@ -391,7 +391,7 @@ def handle(handler, method, route, runtime, authorize, *, wall=time.time):
             fed = fed_at = None
             try:
                 selected = runtime.selected_post(business, account, post)
-                remote = selected.remote_id if selected is not None else None
+                remote = getattr(selected, 'remote_id', None) if selected is not None else None
             except (sqlite3.Error, ValueError, OSError):
                 remote = None
             if remote:
