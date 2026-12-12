@@ -437,6 +437,43 @@ class PublisherHub:
             return row[0], token
 
     @staticmethod
+    def _recover_remote(api, post):
+        """Recover the Instagram media id for a container already PUBLISHED.
+
+        The 'ready' phase saves the media id right after Meta's publish
+        call; a crash between that call and the save leaves the publication
+        in 'confirm' with no remote_id. Listing the account's recent media
+        and matching the post caption recovers it. Returns None when the
+        media cannot be identified unambiguously; the caller then keeps
+        whatever remote_id the row already has.
+        """
+        caption = post.get('caption')
+        if not isinstance(caption, str) or len(caption) < 10:
+            return None
+        try:
+            page = api.history_page()
+        except (graph.PublishingError, AttributeError, TypeError, ValueError):
+            return None
+        items = page.get('data') if isinstance(page, dict) else None
+        if not isinstance(items, list):
+            return None
+        found = []
+        for item in items:
+            if not isinstance(item, dict) or not isinstance(item.get('id'), str):
+                continue
+            other = item.get('caption')
+            if not isinstance(other, str):
+                continue
+            # The published caption is the post caption; match on the shared
+            # prefix so a trailing difference cannot pick the wrong media.
+            shared = min(len(caption), len(other), 60)
+            if shared >= 10 and caption[:shared] == other[:shared]:
+                found.append(item)
+        if len(found) != 1:
+            return None
+        return found[0]['id']
+
+    @staticmethod
     def _save(store, post, token, *, state='publishing', phase=None, data=None, next_at=None,
               error='', remote=None):
         with store._tx() as db:
@@ -535,7 +572,9 @@ class PublisherHub:
             elif phase == 'confirm':
                 status = api.status(data['container'])
                 if status == 'PUBLISHED':
-                    self._save(store, post_id, lease, state='published', phase='done', data=data)
+                    remote = self._recover_remote(api, post)
+                    self._save(store, post_id, lease, state='published', phase='done',
+                               data=data, remote=remote)
                     return True
                 if status in ('FINISHED', 'IN_PROGRESS'):
                     return self._wait(store, post_id, lease, phase, data, clock)

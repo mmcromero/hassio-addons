@@ -6,7 +6,8 @@ import re
 import sqlite3
 import time
 from contextlib import closing
-from urllib.parse import parse_qs
+from http.client import HTTPSConnection, HTTPException
+from urllib.parse import parse_qs, urlencode
 
 import panel_login
 from editorial_engagement_app import ACCOUNT_TOTAL_METRICS, ACCOUNT_TOTAL_WINDOW_DAYS
@@ -100,6 +101,98 @@ def _overlay_fed_metrics(metrics, fed, fed_at):
         entry.setdefault("source", "live")
 
 
+_GRAPH_HOSTS = {"instagram": "graph.instagram.com",
+                "facebook": "graph.facebook.com"}
+
+
+def _graph_media_info(cred, remote_id):
+    """Fetch one media object's id/caption/timestamp/permalink from Graph API.
+
+    Returns the object dict, or None when the media is not accessible with
+    this credential. Only the media's own fields are read; no insights are
+    needed, so a fresh post verifies even before Meta has insights for it.
+    """
+    if not isinstance(cred, dict):
+        return None
+    host = _GRAPH_HOSTS.get(cred.get("mode"))
+    version = cred.get("version")
+    token = cred.get("access_token")
+    if (not host or not isinstance(version, str)
+            or not re.fullmatch(r"v[1-9][0-9]{0,2}\.[0-9]{1,2}", version)
+            or not isinstance(token, str) or not token
+            or not re.fullmatch(r"[0-9]{1,32}", remote_id or "")):
+        return None
+    query = urlencode({"fields": "id,caption,timestamp,permalink"})
+    try:
+        with closing(HTTPSConnection(host, timeout=12)) as conn:
+            conn.request("GET", "/%s/%s?%s" % (version, remote_id, query),
+                         headers={"Authorization": "Bearer " + token,
+                                  "Accept": "application/json"})
+            with closing(conn.getresponse()) as response:
+                raw = response.read(65536 + 1)
+                status = response.status
+            if len(raw) > 65536 or status != 200:
+                return None
+            data = json.loads(raw)
+    except (OSError, HTTPException, ValueError, UnicodeError):
+        return None
+    if not isinstance(data, dict) or data.get("id") != remote_id or "error" in data:
+        return None
+    return data
+
+
+def _link_feed_target(runtime, business, account, remote_id):
+    """Link an unlinked Central post row to its Instagram media id.
+
+    A publication whose worker crashed between Meta's publish call and the
+    local save ends up state='published', phase='done' with a missing or
+    stale remote_id, so it never appears in published targets and the feed
+    endpoint refuses it. When the Graph API confirms the media belongs to
+    this account, set remote_id on the single published post row whose
+    caption matches the media caption. Returns True only when exactly one
+    row was linked; anything ambiguous or unverifiable returns False and
+    leaves the database untouched.
+    """
+    try:
+        getter = getattr(runtime, "_credential", None)
+        cred = getter(business, account) if callable(getter) else None
+    except (ValueError, sqlite3.Error, OSError):
+        return False
+    media = _graph_media_info(cred, remote_id)
+    if media is None:
+        return False
+    caption = media.get("caption")
+    if not isinstance(caption, str) or len(caption) < 10:
+        return False
+    # A 30-char shared prefix identifies the post without depending on the
+    # caption's full length (the DB caption and the media caption are the
+    # same text, but either side may be the shorter one).
+    prefix = (caption[:30].replace("\\", "\\\\")
+              .replace("%", "\\%").replace("_", "\\_"))
+    store_fn = getattr(runtime, "store", None)
+    if not callable(store_fn):
+        return False
+    try:
+        store = store_fn(business)
+    except (ValueError, sqlite3.Error, OSError):
+        return False
+    try:
+        with store._tx() as db:
+            rows = db.execute(
+                """SELECT id FROM posts WHERE publication_account_id=? AND state='published'
+                   AND publication_phase='done' AND caption LIKE ? ESCAPE '\\'
+                   AND (remote_id IS NULL OR remote_id<>?)""",
+                (account, prefix + "%", remote_id)).fetchall()
+            if len(rows) != 1:
+                return False
+            cur = db.execute(
+                "UPDATE posts SET remote_id=? WHERE id=? AND (remote_id IS NULL OR remote_id<>?)",
+                (remote_id, rows[0]["id"], remote_id))
+            return cur.rowcount == 1
+    except (sqlite3.Error, ValueError, OSError):
+        return False
+
+
 def handle_feed(handler, route, runtime, settings_fn, *, wall=time.time):
     """POST /panel/insights/feed — receive Clit-fed per-post metrics.
 
@@ -148,7 +241,11 @@ def handle_feed(handler, route, runtime, settings_fn, *, wall=time.time):
     except (ValueError, sqlite3.Error, OSError):
         return handler.respond(404, {"error": "Insights target unavailable"})
     if not any(post.remote_id == clean["remote_id"] for post in posts):
-        return handler.respond(404, {"error": "Insights target unavailable"})
+        # The media may be published on Instagram but unlinked in Central
+        # (confirm-phase crash lost the media id). Verify it with Graph API
+        # and repair the linkage; otherwise refuse it as before.
+        if not _link_feed_target(runtime, business, account, clean["remote_id"]):
+            return handler.respond(404, {"error": "Insights target unavailable"})
     fed_at = int(wall())
     try:
         with closing(runtime.open_db()) as db:
