@@ -90,6 +90,7 @@ server {{
                      '        limit_req_status 429;\n')
         if path == '/oauth/meta/callback': extra = '        proxy_read_timeout 60s;\n'
         result += location('= '+path, methods, extra)
+    result += location('= /panel/insights/feed', 'POST', '        client_max_body_size 64k;\n')
     result += location('= /panel/workspace', 'GET POST', '        client_max_body_size 72k;\n')
     result += location('= /editorial/api/workspace', 'POST', '        client_max_body_size 72k;\n')
     result += location('= /accounts', 'GET POST', '        client_max_body_size 4k;\n')

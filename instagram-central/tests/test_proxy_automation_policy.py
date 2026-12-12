@@ -18,6 +18,17 @@ class AutomationPolicyProxyTests(unittest.TestCase):
             "45c28620-umdoislab-instagram",
         )
 
+    def test_feed_is_exact_post_only_at_the_primary_origin(self):
+        marker = "location = /panel/insights/feed {"
+        self.assertEqual(self.config.count(marker), 1)
+        self.assertEqual(self.config.count("/panel/insights/feed"), 1)
+        block = self.config.split(marker, 1)[1].split("\n    }", 1)[0]
+        self.assertIn("limit_except POST { deny all; }", block)
+        self.assertIn("client_max_body_size 64k;", block)
+        self.assertIn("proxy_pass http://45c28620-umdoislab-instagram:8099;", block)
+        self.assertNotIn("proxy_intercept_errors on;", block)
+        self.assertIn("location / { return 404; }", self.config)
+
     def test_primary_policy_form_is_forwarded_as_post_only(self):
         block = self.config.split("location = /panel/automation/policy {", 1)[1].split("\n    }", 1)[0]
         self.assertIn("limit_except POST { deny all;", block)
