@@ -1,3 +1,12 @@
+# 0.1.79-rc.1 — Engajamento: visual igual ao protótipo + Clit como API (Clit, branch local, não publicada)
+
+- Diagnóstico do post de hoje (Capas, Dg0s1skCbp0): o painel já lista o post — a descoberta funciona. Ao selecionar, os dados não carregam porque o coletor (Graph API) ainda não tem amostras para o media_id 18113584300897831: post com poucas horas, e a Meta documenta lag de até 48h. Os dados existem no Instagram (confirmado via instagram-cli: Views 679, espectadores 279, 21 interações) — é exatamente o vão que a ingestão abaixo cobre. Sem mexer no coletor nem na credencial.
+- Visual do painel refeito para igualar o protótipo `acompanhamento-porta-beck`: fundo #0d0d0d, painéis #161616/#1c1c1c, amarelo #FFD400, Barlow Condensed nos títulos e números, ordem das seções igual (cartão do post → números gerais → o que as pessoas fizeram → primeira hora → de onde vieram as views → quem viu → leitura rápida → nota de fonte). Sem inventar valores: sem dado, aparece "Ainda sem dados".
+- "Clit como API": novo endpoint POST /panel/insights/feed, autenticado pela chave `insights_feed_api_key` (opção do add-on, mínimo 32 caracteres; sem chave configurada, o endpoint fica desativado). Recebe um documento validado por post (métricas, primeira hora em 4 buckets de 15 min, quebras seguidor/não-seguidor, origem, idade/sexo/país) e grava na tabela `engagement_feed`. O `remote_id` precisa ser um post publicado da conta.
+- Merge no GET /panel/insights/data: dado ao vivo do Graph API sempre vence; o dado alimentado preenche só o que a API não entrega por post, marcado com `"source": "clit"` e `fedAt`, e a tela mostra a etiqueta "Via Clit" com a data/hora da alimentação. A chave é definida pelo Marco nas opções do add-on; a Clit guarda a cópia no cofre e alimenta via POST.
+- Correção latente registrada (não alterada aqui): o caminho `confirm` da publicação marca o post como publicado sem `remote_id`, o que o deixaria invisível para o painel; fica como acompanhamento.
+- Verificado localmente: suíte Python + Node (ver RELATORIO.md do build). Sem publicação, sem instalação; a decisão de subir/instalar é do Marco.
+
 # 0.1.78-rc.1 — Engajamento igual ao protótipo Porta Beck (Clit, branch local, não publicada)
 
 - Cartão do post com os 5 produtos do carrossel, link "Ver o post no Instagram" (do registro de publicação) e âncora "Ver a primeira hora".

@@ -670,6 +670,7 @@
     const firstHourBox = root.querySelector('[data-engagement-first-hour]');
     const breakdownsBox = root.querySelector('[data-engagement-breakdowns]');
     const demographicsBox = root.querySelector('[data-engagement-demographics]');
+    const sourceBox = root.querySelector('[data-engagement-source]');
     const names = {reach:'Alcance',views:'Visualizações',viewers:'Espectadores',likes:'Curtidas',
       comments:'Comentários',shares:'Compartilhamentos',saved:'Salvamentos',reposts:'Republicações',
       follows:'Novos seguidores',profile_visits:'Visitas ao perfil',profile_views:'Visitas ao perfil',
@@ -690,11 +691,36 @@
     const line = (tag, value) => {
       const el = document.createElement(tag); el.textContent = value; return el;
     };
-    function bar(value, max) {
-      const el = document.createElement('div');
-      el.setAttribute('class', 'engagement-bar');
-      el.setAttribute('style', 'width:' + Math.max(2, Math.round(value/max*100)) + '%');
-      return el;
+    function sectionTitle(text) {
+      const h = document.createElement('h2');
+      const words = String(text).split(' ');
+      const last = words.pop();
+      h.textContent = words.length ? words.join(' ') + ' ' : '';
+      const accent = document.createElement('span');
+      accent.setAttribute('class', 'engagement-title-accent');
+      accent.textContent = last;
+      h.append(accent);
+      return h;
+    }
+    function fedTag(fedAt) {
+      const tag = document.createElement('span');
+      tag.setAttribute('class', 'engagement-fed');
+      tag.textContent = 'Via Clit' + (typeof fedAt === 'number' ? ' · ' + stamp.format(fedAt*1000) : '');
+      return tag;
+    }
+    function trackBar(value, max, fillClass) {
+      const track = document.createElement('div');
+      track.setAttribute('class', 'engagement-track');
+      const fill = document.createElement('div');
+      fill.setAttribute('class', 'engagement-fill' + (fillClass ? ' ' + fillClass : ''));
+      fill.setAttribute('style', 'width:' + Math.max(2, Math.round(value/max*100)) + '%');
+      track.append(fill);
+      return track;
+    }
+    function isToday(epochSeconds) {
+      if (typeof epochSeconds !== 'number') return false;
+      const day = new Intl.DateTimeFormat('pt-BR', {timeZone: 'America/Sao_Paulo'});
+      return day.format(epochSeconds*1000) === day.format(Date.now());
     }
     function renderPost(data) {
       const post = data?.post;
@@ -702,38 +728,85 @@
       const card = document.createElement('article');
       const kind = typeof post.format === 'string' && post.format ?
         post.format[0].toUpperCase() + post.format.slice(1) : 'Publicação';
-      card.append(line('h2', kind + ' · ' + (post.label || '')));
-      if (typeof post.publishedAt === 'number')
-        card.append(line('p', 'Publicado em ' + stamp.format(post.publishedAt*1000)));
-      if (Array.isArray(post.products) && post.products.length) {
-        const list = document.createElement('ol');
-        post.products.forEach(p => {
-          const item = document.createElement('li');
-          item.textContent = p.number + ' ' + p.name + (p.note ? ' — ' + p.note : '');
-          list.append(item);
-        });
-        card.append(list);
+      const title = document.createElement('h2');
+      title.textContent = kind + ' ';
+      const accent = document.createElement('span');
+      accent.setAttribute('class', 'engagement-title-accent');
+      accent.textContent = post.label || '';
+      title.append(accent);
+      card.append(title);
+      if (typeof post.publishedAt === 'number') {
+        const meta = line('p', 'Publicado em ' + stamp.format(post.publishedAt*1000));
+        meta.setAttribute('class', 'engagement-post-meta');
+        card.append(meta);
+        if (isToday(post.publishedAt)) {
+          const today = document.createElement('span');
+          today.setAttribute('class', 'engagement-post-today');
+          today.textContent = 'Hoje';
+          title.append(today);
+        }
       }
+      card.append(document.createElement('hr'));
+      if (Array.isArray(post.products) && post.products.length) {
+        const chips = document.createElement('div');
+        chips.setAttribute('class', 'engagement-chips');
+        post.products.forEach(p => {
+          const chip = document.createElement('span');
+          chip.setAttribute('class', 'engagement-chip');
+          const num = document.createElement('b');
+          num.textContent = p.number;
+          chip.append(num);
+          const name = document.createElement('span');
+          name.textContent = p.name;
+          chip.append(name);
+          if (p.note) {
+            const note = document.createElement('small');
+            note.textContent = ' — ' + p.note;
+            chip.append(note);
+          }
+          chips.append(chip);
+        });
+        card.append(chips);
+      }
+      const actions = document.createElement('div');
+      actions.setAttribute('class', 'engagement-post-actions');
       if (typeof post.permalink === 'string' && post.permalink) {
         const link = document.createElement('a');
-        link.href = post.permalink; link.textContent = 'Ver o post no Instagram';
+        link.href = post.permalink; link.textContent = 'Ver o post no Instagram ↗';
         link.target = '_blank'; link.rel = 'noopener';
-        card.append(link);
+        link.setAttribute('class', 'engagement-btn engagement-btn-primary');
+        actions.append(link);
       }
       const anchor = document.createElement('a');
-      anchor.href = '#primeira-hora'; anchor.textContent = 'Ver a primeira hora';
-      card.append(anchor);
+      anchor.href = '#primeira-hora'; anchor.textContent = 'Ver a primeira hora ↓';
+      anchor.setAttribute('class', 'engagement-btn engagement-btn-ghost');
+      actions.append(anchor);
+      card.append(actions);
       postBox.replaceChildren(card);
     }
     function renderReadings(data) {
       const readings = Array.isArray(data?.readings) ? data.readings : [];
       if (!readings.some(r => r)) { readingsBox.replaceChildren(); return; }
       const box = document.createElement('section');
-      box.append(line('h2', 'Leitura rápida'));
-      readings.forEach(r => {
-        if (r && typeof r.title === 'string')
-          box.append(line('p', r.title + ' — ' + (r.text || '')));
-        else box.append(line('p', 'Ainda sem dados'));
+      box.append(sectionTitle('Leitura rápida'));
+      readings.forEach((r, i) => {
+        const card = document.createElement('div');
+        card.setAttribute('class', 'engagement-reading');
+        const num = document.createElement('span');
+        num.setAttribute('class', 'engagement-reading-num');
+        num.textContent = String(i + 1);
+        card.append(num);
+        const body = document.createElement('div');
+        if (r && typeof r.title === 'string') {
+          const title = document.createElement('b');
+          title.textContent = r.title;
+          body.append(title);
+          body.append(line('p', r.text || ''));
+        } else {
+          body.append(line('p', 'Ainda sem dados'));
+        }
+        card.append(body);
+        box.append(card);
       });
       readingsBox.replaceChildren(box);
     }
@@ -741,106 +814,297 @@
       const first = data?.firstHour;
       if (!first) { firstHourBox.replaceChildren(); return; }
       const box = document.createElement('section');
-      box.append(line('h2', 'A primeira hora'));
+      box.append(sectionTitle('Views na primeira hora'));
       const labels = ['0–15 min', '15–30 min', '30–45 min', '45–60 min'];
       const buckets = Array.isArray(first.buckets) ? first.buckets : [];
       const known = buckets.filter(v => typeof v === 'number');
       const total = known.reduce((a, b) => a + b, 0);
       const max = known.length ? Math.max(...known) : 0;
       buckets.forEach((value, i) => {
-        const text = typeof value === 'number' ?
-          number.format(value) + (total > 0 ? ' (' + pct.format(value/total*100) + '%)' : '') :
-          'Ainda sem dados';
-        box.append(line('p', labels[i] + ': ' + text));
-        if (typeof value === 'number' && max > 0) box.append(bar(value, max));
+        const row = document.createElement('div');
+        row.setAttribute('class', 'engagement-fh-row');
+        const lab = document.createElement('span');
+        lab.setAttribute('class', 'engagement-fh-label');
+        lab.textContent = labels[i];
+        row.append(lab);
+        if (typeof value === 'number' && max > 0) {
+          row.append(trackBar(value, max, i < 2 ? '' : 'is-olive'));
+          const val = document.createElement('span');
+          val.setAttribute('class', 'engagement-fh-value');
+          val.textContent = number.format(value) + (total > 0 ? ' • ' + pct.format(value/total*100) + '%' : '');
+          row.append(val);
+        } else {
+          const empty = document.createElement('span');
+          empty.setAttribute('class', 'engagement-fh-value');
+          empty.textContent = 'Ainda sem dados';
+          row.append(empty);
+          const spacer = document.createElement('span');
+          row.append(spacer);
+        }
+        box.append(row);
       });
+      if (first.source === 'clit' && typeof first.fedAt === 'number')
+        box.append(fedTag(first.fedAt));
       box.append(line('p', 'Base: views acumuladas do post, com amostras a cada 15 minutos. '
         + 'Um quarto sem amostra aparece como ainda sem dados, não como zero.'));
       firstHourBox.replaceChildren(box);
     }
-    function donut(followers, nonFollowers) {
-      const total = followers + nonFollowers;
+    function donut(segments, label) {
+      const total = segments.reduce((a, s) => a + s.value, 0);
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('viewBox', '0 0 120 120');
       svg.setAttribute('role', 'img');
-      svg.setAttribute('aria-label', 'Seguidores e não-seguidores');
-      const radius = 50, circ = 2 * Math.PI * radius;
-      const arc = (value, color, offset) => {
+      svg.setAttribute('aria-label', label);
+      const radius = 52, circ = 2 * Math.PI * radius;
+      const track = document.createElementNS(svg.namespaceURI, 'circle');
+      track.setAttribute('cx', '60'); track.setAttribute('cy', '60');
+      track.setAttribute('r', String(radius)); track.setAttribute('fill', 'none');
+      track.setAttribute('stroke', '#2a2a2a'); track.setAttribute('stroke-width', '16');
+      svg.append(track);
+      if (total <= 0) return svg;
+      let offset = 0;
+      segments.forEach(s => {
+        if (s.value <= 0) return;
         const circle = document.createElementNS(svg.namespaceURI, 'circle');
         circle.setAttribute('cx', '60'); circle.setAttribute('cy', '60');
         circle.setAttribute('r', String(radius)); circle.setAttribute('fill', 'none');
-        circle.setAttribute('stroke', color); circle.setAttribute('stroke-width', '24');
-        circle.setAttribute('stroke-dasharray', (value/total*circ) + ' ' + circ);
+        circle.setAttribute('stroke', s.color); circle.setAttribute('stroke-width', '16');
+        circle.setAttribute('stroke-dasharray', (s.value/total*circ) + ' ' + circ);
         circle.setAttribute('stroke-dashoffset', String(offset));
         circle.setAttribute('transform', 'rotate(-90 60 60)');
-        return circle;
-      };
-      svg.append(arc(followers, '#57dcb2', 0),
-        arc(nonFollowers, '#4a6174', -followers/total*circ));
+        svg.append(circle);
+        offset -= s.value/total*circ;
+      });
       return svg;
+    }
+    function legend(entries, total, isPercent) {
+      const list = document.createElement('ul');
+      list.setAttribute('class', 'engagement-legend');
+      entries.forEach(([label, value, color]) => {
+        const item = document.createElement('li');
+        const dot = document.createElement('span');
+        dot.setAttribute('class', 'engagement-dot');
+        dot.setAttribute('style', 'background:' + color);
+        item.append(dot);
+        const text = document.createElement('span');
+        const share = isPercent ? value : (total > 0 ? value/total*100 : 0);
+        text.textContent = label + ' ';
+        const val = document.createElement('b');
+        val.textContent = number.format(value) + ' • ' + pct.format(share) + '%';
+        text.append(val);
+        item.append(text);
+        list.append(item);
+      });
+      return list;
     }
     function renderBreakdowns(data) {
       const followers = data?.followers, source = data?.source;
       if (!followers && !source) { breakdownsBox.replaceChildren(); return; }
       const box = document.createElement('section');
-      box.append(line('h2', 'Quem viu'));
+      box.append(sectionTitle('De onde vieram as views'));
+      const wrap = document.createElement('div');
+      wrap.setAttribute('class', 'engagement-donuts');
       if (followers?.available) {
+        const card = document.createElement('div');
+        card.setAttribute('class', 'engagement-donut-card');
+        card.append(line('h3', 'Seguidores'));
         const total = followers.followers + followers.nonFollowers;
-        box.append(line('p', 'Seguidores: ' + number.format(followers.followers)
-          + ' (' + pct.format(followers.followers/total*100) + '%) — Não-seguidores: '
-          + number.format(followers.nonFollowers)
-          + ' (' + pct.format(followers.nonFollowers/total*100) + '%)'));
-        box.append(donut(followers.followers, followers.nonFollowers));
-        box.append(line('p', 'Base: ' + number.format(total)
-          + ' views da conta nos últimos 7 dias. É a quebra da conta, não do post: '
-          + 'a API não entrega seguidores × não-seguidores por post.'));
+        card.append(donut([
+          {value: followers.followers, color: '#FFD400'},
+          {value: followers.nonFollowers, color: '#3d3d3d'},
+        ], 'Seguidores e não-seguidores'));
+        card.append(legend([
+          ['Seguidores', followers.followers, '#FFD400'],
+          ['Não-seguidores', followers.nonFollowers, '#3d3d3d'],
+        ], total, followers.unit === 'percent'));
+        if (followers.source === 'clit' && typeof followers.fedAt === 'number')
+          card.append(fedTag(followers.fedAt));
+        else
+          card.append(line('p', 'Base: ' + number.format(total)
+            + ' views da conta nos últimos 7 dias. É a quebra da conta, não do post: '
+            + 'a API não entrega seguidores × não-seguidores por post.'));
+        wrap.append(card);
       } else if (followers?.reason) {
-        box.append(line('p', followers.reason));
+        wrap.append(line('p', followers.reason));
       }
-      box.append(line('h2', 'De onde veio'));
-      if (source?.reason) box.append(line('p', source.reason));
+      if (source?.available) {
+        const card = document.createElement('div');
+        card.setAttribute('class', 'engagement-donut-card');
+        card.append(line('h3', 'Origem'));
+        const values = source.values || {};
+        const names = {feed: 'Feed', stories: 'Stories', profile: 'Perfil', other: 'Outros'};
+        const colors = {feed: '#FFD400', stories: '#bfa100', profile: '#8a7a00', other: '#3d3d3d'};
+        const order = ['feed', 'stories', 'profile', 'other'];
+        const entries = order.filter(k => typeof values[k] === 'number')
+          .map(k => [names[k], values[k], colors[k]]);
+        const base = source.base || entries.reduce((a, e) => a + e[1], 0);
+        card.append(donut(entries.map(e => ({value: e[1], color: e[2]})), 'Origem das views'));
+        card.append(legend(entries, base, source.unit === 'percent'));
+        if (source.source === 'clit' && typeof source.fedAt === 'number')
+          card.append(fedTag(source.fedAt));
+        wrap.append(card);
+      } else if (source?.reason) {
+        wrap.append(line('p', source.reason));
+      }
+      box.append(wrap);
       breakdownsBox.replaceChildren(box);
     }
     function renderDemographics(data) {
       const demo = data?.demographics;
       if (!demo) { demographicsBox.replaceChildren(); return; }
       const box = document.createElement('section');
-      box.append(line('h2', 'Idade, gênero e país'));
+      box.append(sectionTitle('Quem viu'));
       if (!demo.available) {
         box.append(line('p', demo.reason || 'Ainda sem dados'));
         demographicsBox.replaceChildren(box);
         return;
       }
+      const isPct = demo.unit === 'percent';
       const age = demo.age || {}, gender = demo.gender || {}, country = demo.country || {};
       const ageTotal = Object.values(age).reduce((a, b) => a + b, 0);
       const ageMax = Math.max(0, ...Object.values(age));
-      Object.entries(age).sort((a, b) => b[1] - a[1]).forEach(([bucket, value]) => {
-        box.append(line('p', bucket + ' anos: ' + number.format(value)
-          + (ageTotal > 0 ? ' (' + pct.format(value/ageTotal*100) + '%)' : '')));
-        if (ageMax > 0) box.append(bar(value, ageMax));
+      const ageRows = Object.entries(age).sort((a, b) => b[1] - a[1]);
+      ageRows.forEach(([bucket, value], rank) => {
+        const row = document.createElement('div');
+        row.setAttribute('class', 'engagement-age-row');
+        const lab = document.createElement('span');
+        lab.setAttribute('class', 'engagement-row-label');
+        lab.textContent = bucket + ' anos';
+        row.append(lab);
+        const fillClass = rank === 0 ? '' : (bucket === '18-24' ? 'is-white' : 'is-olive');
+        row.append(trackBar(value, isPct ? 100 : ageMax, fillClass));
+        const val = document.createElement('span');
+        val.setAttribute('class', 'engagement-row-value');
+        val.textContent = isPct ? pct.format(value) + '%' :
+          number.format(value) + (ageTotal > 0 ? ' • ' + pct.format(value/ageTotal*100) + '%' : '');
+        row.append(val);
+        box.append(row);
       });
       const genderTotal = Object.values(gender).reduce((a, b) => a + b, 0);
       if (genderTotal > 0) {
-        box.append(line('p', 'Gênero: ' + Object.entries(gender).map(([bucket, value]) =>
-          (genderNames[bucket] || bucket) + ' ' + pct.format(value/genderTotal*100) + '%').join(' · ')));
+        const ordered = Object.entries(gender).sort((a, b) => b[1] - a[1]);
         const split = document.createElement('div');
         split.setAttribute('class', 'engagement-gender');
-        Object.entries(gender).forEach(([bucket, value], i) => {
+        ordered.forEach(([bucket, value], i) => {
           const part = document.createElement('span');
-          part.setAttribute('style', 'width:' + (value/genderTotal*100) + '%;background:' +
-            (i === 0 ? '#57dcb2' : '#4a6174'));
+          const share = isPct ? value : value/genderTotal*100;
+          part.setAttribute('style', 'width:' + share + '%;background:' +
+            (i === 0 ? '#FFD400' : '#3d3d3d'));
           split.append(part);
         });
         box.append(split);
+        const labels = document.createElement('div');
+        labels.setAttribute('class', 'engagement-gender-labels');
+        ordered.forEach(([bucket, value]) => {
+          const lab = document.createElement('span');
+          const share = isPct ? value : value/genderTotal*100;
+          lab.textContent = (genderNames[bucket] || bucket) + ' ' + pct.format(share) + '%';
+          labels.append(lab);
+        });
+        box.append(labels);
       }
       const countryTotal = Object.values(country).reduce((a, b) => a + b, 0);
-      Object.entries(country).sort((a, b) => b[1] - a[1]).forEach(([code, value]) => {
-        box.append(line('p', (countryNames[code] || code) + ': ' + number.format(value)
-          + (countryTotal > 0 ? ' (' + pct.format(value/countryTotal*100) + '%)' : '')));
+      const countryMax = Math.max(0, ...Object.values(country));
+      Object.entries(country).sort((a, b) => b[1] - a[1]).forEach(([code, value], rank) => {
+        const row = document.createElement('div');
+        row.setAttribute('class', 'engagement-country-row');
+        const lab = document.createElement('span');
+        lab.setAttribute('class', 'engagement-row-label');
+        lab.textContent = countryNames[code] || code;
+        row.append(lab);
+        row.append(trackBar(value, isPct ? 100 : countryMax, rank === 0 ? '' : 'is-olive'));
+        const val = document.createElement('span');
+        val.setAttribute('class', 'engagement-row-value');
+        val.textContent = isPct ? pct.format(value) + '%' :
+          number.format(value) + (countryTotal > 0 ? ' • ' + pct.format(value/countryTotal*100) + '%' : '');
+        row.append(val);
+        box.append(row);
       });
-      box.append(line('p', 'Público engajado da conta, este mês — a API não entrega idade, '
-        + 'gênero e país de quem viu um post específico.'));
+      if (demo.source === 'clit' && typeof demo.fedAt === 'number')
+        box.append(fedTag(demo.fedAt));
+      else
+        box.append(line('p', 'Público engajado da conta, este mês — a API não entrega idade, '
+          + 'gênero e país de quem viu um post específico.'));
       demographicsBox.replaceChildren(box);
+    }
+    function metricSeries(metric) {
+      return Array.isArray(metric?.series) ? metric.series.filter(
+        x => Array.isArray(x) && x.length === 2 && x.every(Number.isFinite)) : [];
+    }
+    function kpiCard(label, metric) {
+      const card = document.createElement('article');
+      card.setAttribute('class', 'engagement-kpi');
+      card.append(line('h3', label));
+      const series = metricSeries(metric);
+      if (!series.length) {
+        const empty = line('span', 'Ainda sem dados');
+        empty.setAttribute('class', 'engagement-empty');
+        card.append(empty);
+        if (typeof metric?.note === 'string') card.append(line('p', metric.note));
+        return card;
+      }
+      const last = series.at(-1);
+      const value = line('strong', number.format(last[1]));
+      if (last[1] === 0) value.setAttribute('class', 'is-zero');
+      card.append(value);
+      if (metric?.source === 'clit' && typeof metric?.fedAt === 'number')
+        card.append(fedTag(metric.fedAt));
+      else if (typeof metric?.note === 'string') card.append(line('p', metric.note));
+      return card;
+    }
+    function kpiTotalCard(totals) {
+      const card = document.createElement('article');
+      card.setAttribute('class', 'engagement-kpi');
+      card.append(line('h3', 'Interações'));
+      if (typeof totals?.totalInteractions === 'number') {
+        const value = line('strong', number.format(totals.totalInteractions));
+        if (totals.totalInteractions === 0) value.setAttribute('class', 'is-zero');
+        card.append(value);
+      } else {
+        const empty = line('span', 'Ainda sem dados');
+        empty.setAttribute('class', 'engagement-empty');
+        card.append(empty);
+      }
+      card.append(line('p', 'Soma de curtidas, comentários, compartilhamentos, salvamentos e reposts.'));
+      return card;
+    }
+    function detailCard(label, metric) {
+      const card = document.createElement('article');
+      card.setAttribute('class', 'engagement-detail');
+      card.append(line('h3', label));
+      const series = metricSeries(metric);
+      if (!series.length) {
+        const empty = line('span', 'Ainda sem dados');
+        empty.setAttribute('class', 'engagement-empty');
+        card.append(empty);
+        if (typeof metric?.note === 'string') card.append(line('p', metric.note));
+        return card;
+      }
+      const last = series.at(-1);
+      const value = line('strong', number.format(last[1]));
+      if (last[1] === 0) value.setAttribute('class', 'is-zero');
+      card.append(value);
+      if (metric?.source === 'clit' && typeof metric?.fedAt === 'number')
+        card.append(fedTag(metric.fedAt));
+      else if (typeof metric?.note === 'string') card.append(line('p', metric.note));
+      return card;
+    }
+    function renderSource(data) {
+      if (!sourceBox) return;
+      const fed = [];
+      Object.values(data?.metrics || {}).forEach(m => {
+        if (m?.source === 'clit' && typeof m?.fedAt === 'number') fed.push(m.fedAt);
+      });
+      [data?.firstHour, data?.followers, data?.source, data?.demographics].forEach(s => {
+        if (s?.source === 'clit' && typeof s?.fedAt === 'number') fed.push(s.fedAt);
+      });
+      const note = document.createElement('p');
+      note.setAttribute('class', 'engagement-source-note');
+      note.textContent = 'Fonte: API da Meta (ao vivo) + dados alimentados pela Clit quando a API não entrega '
+        + '(espectadores, contas engajadas, demografia, seguidor × não-seguidor, origem e primeira hora). '
+        + 'Nada aqui é inventado — sem dado alimentado, aparece "Ainda sem dados".'
+        + (fed.length ? ' Última alimentação pela Clit: ' + stamp.format(Math.max(...fed)*1000) + '.' : '');
+      sourceBox.replaceChildren(note);
     }
     function draw(data) {
       button.disabled = manual || ['queued','refreshing'].includes(data?.state);
@@ -850,60 +1114,71 @@
       const key = JSON.stringify([select.value, Boolean(data?.lastSuccessfulCheck), data?.state === 'partial', metrics, data?.post, data?.totals, data?.firstHour, data?.followers, data?.source, data?.demographics, data?.readings]);
       if (key === renderedKey) return;
       renderPost(data);
-      renderReadings(data);
-      const extras = [];
-      if (select.value && data?.totals) {
-        const totalCard = document.createElement('article');
-        totalCard.append(line('h2', 'Interações'));
-        if (typeof data.totals.totalInteractions === 'number')
-          totalCard.append(line('strong', number.format(data.totals.totalInteractions)),
-            line('p', 'Soma de curtidas, comentários, compartilhamentos, salvamentos e reposts.'));
-        else totalCard.append(line('p', 'Ainda sem dados'));
-        extras.push(totalCard);
-        const rateCard = document.createElement('article');
-        rateCard.append(line('h2', 'Taxa de engajamento'));
-        if (typeof data.totals.engagementRate === 'number')
-          rateCard.append(line('strong', pct.format(data.totals.engagementRate) + '%'),
-            line('p', 'Interações por 100 contas alcançadas.'));
-        else rateCard.append(line('p', 'Ainda sem dados — o Instagram não calculou'));
-        extras.push(rateCard);
-      }
-      const cards = Object.entries(metrics).map(([key, metric]) => {
-        const card = document.createElement('article');
-        const label = !select.value && key === 'profile_links_taps' ?
-          'Toques nos contatos do perfil' : names[key] || key;
-        card.append(line('h2', label));
-        const series = Array.isArray(metric.series) ? metric.series.filter(
-          x => Array.isArray(x) && x.length === 2 && x.every(Number.isFinite)) : [];
-        if (!series.length) {
-          card.append(line('p', data.state === 'partial' ? 'Sem dado confirmado' :
-            data.lastSuccessfulCheck ? 'Sem dado disponível' : 'Ainda sem dados'));
-          if (typeof metric.note === 'string') card.append(line('p', metric.note));
+      if (select.value) {
+        const kpis = document.createElement('div');
+        kpis.setAttribute('class', 'engagement-kpis');
+        kpis.append(
+          kpiCard('Visualizações', metrics.views),
+          kpiCard('Espectadores', metrics.viewers),
+          kpiTotalCard(data?.totals),
+          kpiCard('Contas engajadas', metrics.accounts_engaged));
+        const details = document.createElement('div');
+        details.setAttribute('class', 'engagement-details');
+        const kpiKeys = new Set(['reach', 'views', 'viewers', 'accounts_engaged']);
+        Object.entries(metrics).forEach(([mkey, metric]) => {
+          if (kpiKeys.has(mkey)) return;
+          details.append(detailCard(names[mkey] || mkey, metric));
+        });
+        const strip = document.createElement('div');
+        strip.setAttribute('class', 'engagement-rate-strip');
+        if (typeof data?.totals?.engagementRate === 'number')
+          strip.append(line('strong', pct.format(data.totals.engagementRate) + '%'),
+            line('p', 'Taxa de engajamento — interações por 100 contas alcançadas.'));
+        else
+          strip.append(line('p', 'Taxa de engajamento — Ainda sem dados — o Instagram não calculou.'));
+        details.append(strip);
+        grid.replaceChildren(kpis, details);
+      } else {
+        const cards = Object.entries(metrics).map(([mkey, metric]) => {
+          const card = document.createElement('article');
+          const label = !select.value && mkey === 'profile_links_taps' ?
+            'Toques nos contatos do perfil' : names[mkey] || mkey;
+          card.append(line('h2', label));
+          const series = metricSeries(metric);
+          if (!series.length) {
+            card.append(line('p', data.state === 'partial' ? 'Sem dado confirmado' :
+              data.lastSuccessfulCheck ? 'Sem dado disponível' : 'Ainda sem dados'));
+            if (typeof metric.note === 'string') card.append(line('p', metric.note));
+            return card;
+          }
+          const last = series.at(-1);
+          const labelTime = metric.windowDays ?
+            'Até ' + metric.windowDays + ' dias, apurados em ' : select.value ? 'Amostra de ' : 'Referência: ';
+          card.append(line('strong', number.format(last[1])),
+            line('p', labelTime + stamp.format(last[0]*1000)));
+          if (series.length > 1) {
+            const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+            svg.setAttribute('viewBox','0 0 300 76'); svg.setAttribute('role','img');
+            svg.setAttribute('aria-label','Evolução de '+label);
+            const low = Math.min(...series.map(x=>x[1])), high = Math.max(...series.map(x=>x[1]));
+            const dt = series.at(-1)[0]-series[0][0] || 1;
+            const path = document.createElementNS(svg.namespaceURI,'polyline');
+            path.setAttribute('points',series.map(([at,value])=>[4+292*(at-series[0][0])/dt,
+              70-62*(value-low)/(high-low || 1)].join(',')).join(' '));
+            svg.append(path); card.append(svg);
+          }
+          if (metric.source === 'clit' && typeof metric.fedAt === 'number')
+            card.append(fedTag(metric.fedAt));
+          else if (typeof metric.note === 'string') card.append(line('p', metric.note));
           return card;
-        }
-        const last = series.at(-1);
-        const labelTime = metric.windowDays ?
-          'Até ' + metric.windowDays + ' dias, apurados em ' : select.value ? 'Amostra de ' : 'Referência: ';
-        card.append(line('strong', number.format(last[1])),
-          line('p', labelTime + stamp.format(last[0]*1000)));
-        if (series.length > 1) {
-          const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
-          svg.setAttribute('viewBox','0 0 300 76'); svg.setAttribute('role','img');
-          svg.setAttribute('aria-label','Evolução de '+label);
-          const low = Math.min(...series.map(x=>x[1])), high = Math.max(...series.map(x=>x[1]));
-          const dt = series.at(-1)[0]-series[0][0] || 1;
-          const path = document.createElementNS(svg.namespaceURI,'polyline');
-          path.setAttribute('points',series.map(([at,value])=>[4+292*(at-series[0][0])/dt,
-            70-62*(value-low)/(high-low || 1)].join(',')).join(' '));
-          svg.append(path); card.append(svg);
-        }
-        if (typeof metric.note === 'string') card.append(line('p', metric.note));
-        return card;
-      });
-      grid.replaceChildren(...extras, ...cards);
+        });
+        grid.replaceChildren(...cards);
+      }
       renderFirstHour(data);
       renderBreakdowns(data);
       renderDemographics(data);
+      renderReadings(data);
+      renderSource(data);
       renderedKey = key;
     }
     function message(data) {

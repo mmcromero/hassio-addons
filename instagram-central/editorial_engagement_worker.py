@@ -4,6 +4,7 @@ from contextlib import closing
 import time
 
 from editorial_engagement_collect import collect
+from editorial_engagement_feed import prepare_feed
 from editorial_engagement_store import prepare
 
 
@@ -32,6 +33,7 @@ class Worker:
     @staticmethod
     def _prepare(db):
         prepare(db)
+        prepare_feed(db)
         db.execute("""CREATE TABLE IF NOT EXISTS engagement_checks (
             account_id TEXT NOT NULL,
             target_id TEXT NOT NULL,

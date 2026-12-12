@@ -58,6 +58,16 @@ class ComputeTests(unittest.TestCase):
         self.assertEqual(quick_reads(follower_share=None, first_hour=None,
                                      top_age=None), [None, None, None])
 
+    def test_quick_reads_post_scope_names_the_post(self):
+        readings = quick_reads(
+            follower_share={"followers": 629, "non_followers": 50},
+            first_hour={"buckets": [157, 186, 163, 87]},
+            top_age={"bucket": "25-34", "share": 59.6}, scope="post")
+        self.assertEqual(readings[0]["title"], "Ainda é a base")
+        self.assertIn("deste post", readings[0]["text"])
+        self.assertEqual(readings[2]["title"], "Quem viu tem 25-34 anos")
+        self.assertIn("de quem viu este post", readings[2]["text"])
+
 
 if __name__ == "__main__":
     unittest.main()

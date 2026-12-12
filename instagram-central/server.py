@@ -2108,7 +2108,7 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             return False
         allowed = ({'/', '/panel', '/panel/account-context', '/oauth/meta/status', '/oauth/meta/start', engagement_http.PATH} if method == 'GET'
-                   else {'/panel/handoff', '/panel/meta/check', '/panel/meta/subscribe', '/panel/automation/policy', '/auth/logout', insights_credential.PATH, engagement_http.PATH})
+                   else {'/panel/handoff', '/panel/meta/check', '/panel/meta/subscribe', '/panel/automation/policy', '/auth/logout', insights_credential.PATH, engagement_http.PATH, engagement_http.FEED_PATH})
         if suffix not in allowed and suffix != '/editorial' and not suffix.startswith('/editorial/'):
             self.respond(404, {'error': 'account route not found'})
             return False
@@ -2502,6 +2502,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         if route.path == engagement_http.PATH:
             return engagement_http.handle(self, "POST", route, ENGAGEMENT, panel_session_authorized)
+        if route.path == engagement_http.FEED_PATH:
+            return engagement_http.handle_feed(self, route, ENGAGEMENT, settings)
         if self.path == insights_credential.PATH:
             return insights_credential.handle(self, DATA_DIR, panel_session_authorized)
         if self.path in ("/panel/meta/check", "/panel/meta/subscribe"):

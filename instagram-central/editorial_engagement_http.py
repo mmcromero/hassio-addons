@@ -1,18 +1,26 @@
 """Owner-session-only HTTP boundary for the Central Editorial Insights panel."""
+import hashlib
+import hmac
+import json
 import re
 import sqlite3
 import time
+from contextlib import closing
 from urllib.parse import parse_qs
 
 import panel_login
 from editorial_engagement_app import ACCOUNT_TOTAL_METRICS, ACCOUNT_TOTAL_WINDOW_DAYS
 from editorial_engagement_compute import (
     engagement_rate, first_hour_buckets, quick_reads, total_interactions)
+import editorial_engagement_feed as feed_mod
 import editorial_engagement_post_cards as post_cards
 
 PATH = "/panel/insights/data"
+FEED_PATH = "/panel/insights/feed"
 _POST = re.compile(r"[0-9a-f]{32}")
 _MAX_BODY = 2048
+_MAX_FEED_BODY = 65536
+_MIN_FEED_KEY_LEN = 32
 _METRICS = ("reach", "views", "viewers", "likes", "comments", "shares",
             "saved", "reposts", "follows", "profile_visits", "profile_links_taps",
             "accounts_engaged")
@@ -55,7 +63,121 @@ def _latest(metrics, name):
     return series[-1][1] if series else None
 
 
-def _post_sections(runtime, business, account, post, metrics):
+def _read_fed(runtime, account, remote_id):
+    """Latest Clit-fed payload for a post, or None.
+
+    Returns (payload, fed_at, fed_by). Never raises for a missing table or
+    row: a post without fed data simply has none.
+    """
+    try:
+        with closing(runtime.open_db()) as db:
+            return feed_mod.read_feed(db, account, remote_id)
+    except (sqlite3.Error, ValueError, OSError):
+        return None
+
+
+def _overlay_fed_metrics(metrics, fed, fed_at):
+    """Fill metric gaps with Clit-fed values; live Graph API data wins.
+
+    metrics is the live dict built from stored series. A fed metric is used
+    only when the live series is empty. The fed value becomes a one-point
+    series at the feed time, marked with source "clit" and fedAt.
+    """
+    if not fed:
+        for entry in metrics.values():
+            entry.setdefault("source", "live")
+        return
+    for name, value in (fed.get("metrics") or {}).items():
+        entry = metrics.get(name)
+        if entry is None:
+            continue
+        if not entry.get("available"):
+            entry.update({"available": True, "series": [[fed_at, value]],
+                          "source": "clit", "fedAt": fed_at,
+                          "note": "Alimentado pela Clit — a API da Meta não "
+                                  "devolve este dado por post."})
+    for entry in metrics.values():
+        entry.setdefault("source", "live")
+
+
+def handle_feed(handler, route, runtime, settings_fn, *, wall=time.time):
+    """POST /panel/insights/feed — receive Clit-fed per-post metrics.
+
+    Authenticated by the insights_feed_api_key add-on option, sent as the
+    X-API-Key header (constant-time compare). The body is one validated
+    feed document (see editorial_engagement_feed.validate_feed). The
+    remote_id must be a verified published post of the configured account.
+    Returns 200 {"ok": true, "remote_id": ..., "fed_at": ...}.
+    """
+    if runtime is None:
+        return handler.respond(503, {"error": "engagement unavailable"})
+    try:
+        cfg = handler.request_configuration()
+    except (ValueError, sqlite3.Error):
+        return handler.respond(503, {"error": "engagement unavailable"})
+    try:
+        key = settings_fn().get("insights_feed_api_key")
+    except (ValueError, TypeError, AttributeError):
+        key = None
+    presented = handler.headers.get("X-API-Key", "")
+    if (not isinstance(key, str) or len(key) < _MIN_FEED_KEY_LEN
+            or not isinstance(presented, str)
+            or not hmac.compare_digest(presented, key)):
+        return handler.respond(403, {"error": "access denied"})
+    if (handler.headers.get("Content-Type", "").split(";")[0].strip().lower()
+            != "application/json"):
+        return handler.respond(415, {"error": "invalid content type"})
+    try:
+        size = int(handler.headers.get("Content-Length", "0"))
+    except ValueError:
+        return handler.respond(400, {"error": "invalid length"})
+    if size <= 0 or size > _MAX_FEED_BODY:
+        return handler.respond(413, {"error": "size not allowed"})
+    try:
+        raw = handler.rfile.read(size)
+        if len(raw) != size:
+            raise ValueError("Incomplete body")
+        payload = json.loads(raw.decode("utf-8"))
+        clean = feed_mod.validate_feed(payload)
+    except (ValueError, UnicodeError, TypeError):
+        return handler.respond(400, {"error": "invalid feed payload"})
+    business = handler.request_business()
+    account = cfg.get("instagram_account_id")
+    try:
+        posts = runtime.choices(business, account)
+    except (ValueError, sqlite3.Error, OSError):
+        return handler.respond(404, {"error": "Insights target unavailable"})
+    if not any(post.remote_id == clean["remote_id"] for post in posts):
+        return handler.respond(404, {"error": "Insights target unavailable"})
+    fed_at = int(wall())
+    try:
+        with closing(runtime.open_db()) as db:
+            with db:
+                feed_mod.write_feed(db, account, clean["remote_id"], clean,
+                                    fed_at)
+    except (sqlite3.Error, ValueError, OSError):
+        return handler.respond(503, {"error": "engagement unavailable"})
+    return handler.respond(200, {"ok": True, "remote_id": clean["remote_id"],
+                                 "fed_at": fed_at})
+
+
+def _fed_breakdown(fed, name):
+    """One fed breakdown dict, or None when the feed has none."""
+    if not fed:
+        return None
+    found = (fed.get("breakdowns") or {}).get(name)
+    if not isinstance(found, dict) or not isinstance(found.get("values"), dict):
+        return None
+    return found
+
+
+def _post_sections(runtime, business, account, post, metrics, fed=None, fed_at=None):
+    """Post sections; fed Clit data fills what the Graph API cannot serve.
+
+    Live Graph API data always wins where it exists. A fed value is used
+    only for a section the API does not deliver per post, and it is marked
+    with source "clit" and fedAt so the panel shows where it came from.
+    """
     info = runtime.selected_post(business, account, post)
     published_at = (info.published_at if info is not None
                     and type(info.published_at) is int else None)
@@ -71,6 +193,11 @@ def _post_sections(runtime, business, account, post, metrics):
             views_series = []
     buckets = (first_hour_buckets(views_series, published_at)
                if published_at is not None else [None, None, None, None])
+    first_hour_source = "live"
+    if all(value is None for value in buckets) and fed \
+            and isinstance(fed.get("first_hour"), list):
+        buckets = list(fed["first_hour"])
+        first_hour_source = "clit"
     card = None
     if info is not None:
         label = info.label if isinstance(info.label, str) else ""
@@ -81,23 +208,71 @@ def _post_sections(runtime, business, account, post, metrics):
                 "publishedAt": published_at, "permalink": permalink,
                 "products": [{"number": number, "name": name, "note": note}
                              for number, name, note in post_cards.products_for(permalink)]}
+    fed_followers = _fed_breakdown(fed, "follower_type")
+    followers = {"available": False,
+                 "reason": "A API da Meta não entrega a quebra seguidores × "
+                           "não-seguidores por post — só da conta inteira, "
+                           "nos últimos 7 dias."}
+    follower_share = None
+    if fed_followers is not None:
+        values = fed_followers["values"]
+        unit = fed_followers["unit"]
+        got = values.get("FOLLOWER")
+        others = values.get("NON_FOLLOWER")
+        if isinstance(got, (int, float)) and isinstance(others, (int, float)):
+            base = got + others if unit == "count" else 100
+            followers = {"available": True, "followers": got,
+                         "nonFollowers": others, "base": base,
+                         "unit": unit, "source": "clit", "fedAt": fed_at,
+                         "reason": None}
+            if unit == "count" and base > 0:
+                follower_share = {"followers": got, "non_followers": others}
+    fed_source = _fed_breakdown(fed, "source")
+    source = {"available": False,
+              "reason": "A API da Meta não entrega a origem das views "
+                        "(Feed × Perfil), nem por post nem por conta."}
+    if fed_source is not None:
+        values = fed_source["values"]
+        unit = fed_source["unit"]
+        base = (sum(values.values()) if unit == "count"
+                else 100 if unit == "percent" else None)
+        if base:
+            source = {"available": True, "values": dict(values),
+                      "unit": unit, "base": base,
+                      "source": "clit", "fedAt": fed_at, "reason": None}
+    fed_age = _fed_breakdown(fed, "age")
+    fed_gender = _fed_breakdown(fed, "gender")
+    fed_country = _fed_breakdown(fed, "country")
+    demographics = {"available": False,
+                    "reason": "A API da Meta não entrega idade, gênero e país "
+                              "de quem viu um post — só do público da conta."}
+    top_age = None
+    if fed_age is not None or fed_gender is not None or fed_country is not None:
+        unit = (fed_age or fed_gender or fed_country)["unit"]
+        age = (fed_age or {}).get("values", {})
+        gender = (fed_gender or {}).get("values", {})
+        country = (fed_country or {}).get("values", {})
+        demographics = {"available": True, "source": "clit", "fedAt": fed_at,
+                        "origin": "post", "unit": unit,
+                        "age": dict(age), "gender": dict(gender),
+                        "country": dict(country), "reason": None}
+        if age and sum(age.values()) > 0:
+            name = max(age, key=age.get)
+            top_age = {"bucket": name,
+                       "share": age[name] / sum(age.values()) * 100}
     return {
         "post": card,
         "totals": {"totalInteractions": total,
                    "engagementRate": engagement_rate(total, _latest(metrics, "reach"))},
-        "firstHour": {"buckets": buckets, "publishedAt": published_at},
-        "followers": {"available": False,
-                      "reason": "A API da Meta não entrega a quebra seguidores × "
-                                "não-seguidores por post — só da conta inteira, "
-                                "nos últimos 7 dias."},
-        "source": {"available": False,
-                   "reason": "A API da Meta não entrega a origem das views "
-                             "(Feed × Perfil), nem por post nem por conta."},
-        "demographics": {"available": False,
-                         "reason": "A API da Meta não entrega idade, gênero e país "
-                                   "de quem viu um post — só do público da conta."},
-        "readings": quick_reads(follower_share=None,
-                                first_hour={"buckets": buckets}, top_age=None),
+        "firstHour": {"buckets": buckets, "publishedAt": published_at,
+                      "source": first_hour_source,
+                      "fedAt": fed_at if first_hour_source == "clit" else None},
+        "followers": followers,
+        "source": source,
+        "demographics": demographics,
+        "readings": quick_reads(follower_share=follower_share,
+                                first_hour={"buckets": buckets},
+                                top_age=top_age, scope="post"),
     }
 
 
@@ -213,7 +388,19 @@ def handle(handler, method, route, runtime, authorize, *, wall=time.time):
                 metrics[name]["windowDays"] = ACCOUNT_TOTAL_WINDOW_DAYS
         payload = {**state, "csrf": csrf, "metrics": metrics}
         if post:
-            payload.update(_post_sections(runtime, business, account, post, metrics))
+            fed = fed_at = None
+            try:
+                selected = runtime.selected_post(business, account, post)
+                remote = selected.remote_id if selected is not None else None
+            except (sqlite3.Error, ValueError, OSError):
+                remote = None
+            if remote:
+                found = _read_fed(runtime, account, remote)
+                if found is not None:
+                    fed, fed_at, _fed_by = found
+                    _overlay_fed_metrics(metrics, fed, fed_at)
+            payload.update(_post_sections(runtime, business, account, post,
+                                          metrics, fed=fed, fed_at=fed_at))
         else:
             payload.update(_account_sections(runtime, business, account, metrics,
                                             start, end))
