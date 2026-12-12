@@ -1,9 +1,12 @@
 """Collect insights for one selected account; transport and clock are injected."""
 from dataclasses import dataclass
+import logging
 import re
 
 from editorial_engagement_normalize import normalize
 from editorial_engagement_store import write_snapshots
+
+LOGGER = logging.getLogger("instagram-central")
 
 _ID = re.compile(r"[0-9]{1,32}")
 _NAME = re.compile(r"[a-z][a-z0-9_]{0,63}")
@@ -143,12 +146,19 @@ def collect(db, account_id, *, queries, authorized_media, start, slot, get):
                                requested=((m, query.period) for m in query.metrics),
                                sampled_at=slot, not_before=start, breakdown=query.breakdown)
         except RateLimited as limited:
+            # Diagnostic only: metric + retry delay. Never token/URL/body.
+            LOGGER.info("INSIGHTS_COLLECT rate_limited metric=%s retry_after=%s",
+                        ",".join(query.metrics), limited.retry_after)
             failed += 1
             retry_after = limited.retry_after
             break
-        except Exception:
-            # The adapter response/exception can contain a token or raw URL.
-            # Recover per query; never log, persist or echo that object.
+        except Exception as exc:
+            # Diagnostic only: query identity + exception type. The adapter
+            # response/exception can contain a token or raw URL, so neither
+            # the message nor the object is ever logged.
+            LOGGER.info("INSIGHTS_COLLECT fail scope=%s metric=%s period=%s err=%s",
+                        query.scope, ",".join(query.metrics), query.period,
+                        type(exc).__name__)
             failed += 1
             continue
         observed.extend(points)

@@ -1,5 +1,6 @@
 """Compose the native Insights service without dependencies on publishing."""
 from contextlib import closing
+import logging
 import re
 import time
 
@@ -9,6 +10,8 @@ from editorial_engagement_schedule import Schedule
 from editorial_engagement_store import read_latest_breakdowns, read_series
 from editorial_engagement_targets import published_targets
 from editorial_engagement_worker import Plan, Worker
+
+LOGGER = logging.getLogger("instagram-central")
 
 _ACCOUNT = re.compile(r"[0-9]{1,32}")
 
@@ -78,16 +81,22 @@ class Runtime:
         account, remote = target
         business = self._registry().get(account)
         if business is None or self.wall() <= self.start:
+            # Diagnostic only: target identity, never credentials.
+            LOGGER.info("INSIGHTS_RESOLVE none reason=%s target=%s",
+                        "no_business" if business is None else "before_start", target)
             return None
         cred = self._credential(business, account)
         if not cred:
+            LOGGER.info("INSIGHTS_RESOLVE none reason=no_credential target=%s", target)
             return None
         posts = self._posted(business, account, remote_id=remote) if remote else ()
         if remote and not posts:
+            LOGGER.info("INSIGHTS_RESOLVE none reason=no_posts target=%s", target)
             return None
         post = posts[0] if posts else None
         queries = tuple(self.queries(account, post))
         if not queries:
+            LOGGER.info("INSIGHTS_RESOLVE none reason=no_queries target=%s", target)
             return None
         ids = {remote} if remote else {account}
         get = self.make_reader(cred["mode"], cred["version"], cred["access_token"], ids)
