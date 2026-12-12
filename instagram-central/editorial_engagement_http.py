@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import json
+import logging
 import re
 import sqlite3
 import time
@@ -15,6 +16,9 @@ from editorial_engagement_compute import (
     engagement_rate, first_hour_buckets, quick_reads, total_interactions)
 import editorial_engagement_feed as feed_mod
 import editorial_engagement_post_cards as post_cards
+
+LOGGER = logging.getLogger("instagram-central")
+
 
 PATH = "/panel/insights/data"
 FEED_PATH = "/panel/insights/feed"
@@ -157,24 +161,24 @@ def _link_feed_target(runtime, business, account, remote_id):
     row was linked; anything ambiguous or unverifiable returns False and
     leaves the database untouched.
     """
-    print("FEEDLINK link entry remote=%s" % remote_id, flush=True)
+    LOGGER.info("FEEDLINK link entry remote=%s", remote_id)
     try:
         getter = getattr(runtime, "_credential", None)
         cred = getter(business, account) if callable(getter) else None
     except (ValueError, sqlite3.Error, OSError):
-        print("FEEDLINK fail: credential exception", flush=True)
+        LOGGER.info("FEEDLINK fail: credential exception")
         return False
     if cred is None:
-        print("FEEDLINK fail: no credential", flush=True)
+        LOGGER.info("FEEDLINK fail: no credential")
         return False
     media = _graph_media_info(cred, remote_id)
     if media is None:
-        print("FEEDLINK fail: graph media info None", flush=True)
+        LOGGER.info("FEEDLINK fail: graph media info None")
         return False
-    print("FEEDLINK ok: graph media id=%s" % media.get("id"), flush=True)
+    LOGGER.info("FEEDLINK ok: graph media id=%s", media.get("id"))
     caption = media.get("caption")
     if not isinstance(caption, str) or len(caption) < 10:
-        print("FEEDLINK fail: caption short/missing", flush=True)
+        LOGGER.info("FEEDLINK fail: caption short/missing")
         return False
     # A short shared prefix identifies the post. Stop before emoji/newlines
     # (which may be stored differently) so the LIKE match is robust.
@@ -186,19 +190,19 @@ def _link_feed_target(runtime, business, account, remote_id):
             break
     prefix = "".join(safe).strip()
     if len(prefix) < 10:
-        print("FEEDLINK fail: prefix too short", flush=True)
+        LOGGER.info("FEEDLINK fail: prefix too short")
         return False
-    print("FEEDLINK prefix=%r" % prefix, flush=True)
+    LOGGER.info("FEEDLINK prefix=%r", prefix)
     prefix = (prefix.replace("\\", "\\\\")
               .replace("%", "\\%").replace("_", "\\_"))
     store_fn = getattr(runtime, "store", None)
     if not callable(store_fn):
-        print("FEEDLINK fail: no store", flush=True)
+        LOGGER.info("FEEDLINK fail: no store")
         return False
     try:
         store = store_fn(business)
     except (ValueError, sqlite3.Error, OSError):
-        print("FEEDLINK fail: store exception", flush=True)
+        LOGGER.info("FEEDLINK fail: store exception")
         return False
     try:
         with store._tx() as db:
@@ -208,16 +212,16 @@ def _link_feed_target(runtime, business, account, remote_id):
                    AND (remote_id IS NULL OR remote_id<>?)""",
                 (account, prefix + "%", remote_id)).fetchall()
             if len(rows) != 1:
-                print("FEEDLINK fail: backfill rows=%d" % len(rows), flush=True)
+                LOGGER.info("FEEDLINK fail: backfill rows=%d", len(rows))
                 return False
             cur = db.execute(
                 "UPDATE posts SET remote_id=? WHERE id=? AND (remote_id IS NULL OR remote_id<>?)",
                 (remote_id, rows[0]["id"], remote_id))
             ok = cur.rowcount == 1
-            print("FEEDLINK update rowcount=%d ok=%s" % (cur.rowcount, ok), flush=True)
+            LOGGER.info("FEEDLINK update rowcount=%d ok=%s" % (cur.rowcount, ok))
             return ok
     except (sqlite3.Error, ValueError, OSError):
-        print("FEEDLINK fail: db exception", flush=True)
+        LOGGER.info("FEEDLINK fail: db exception")
         return False
 
 
@@ -278,13 +282,13 @@ def handle_feed(handler, route, runtime, settings_fn, *, wall=time.time):
             business = None
     if not isinstance(business, str) or not business:
         business = handler.request_business()
-    print("FEEDLINK business=%r account=%r" % (business, account), flush=True)
+    LOGGER.info("FEEDLINK business=%r account=%r" % (business, account))
     if not isinstance(business, str) or not business:
         return handler.respond(404, {"error": "Insights target unavailable"})
     try:
         posts = runtime.choices(business, account)
     except (ValueError, sqlite3.Error, OSError) as exc:
-        print("FEEDLINK choices fail: %r" % (exc,), flush=True)
+        LOGGER.info("FEEDLINK choices fail: %r" % (exc,))
         return handler.respond(404, {"error": "Insights target unavailable"})
     except (ValueError, sqlite3.Error, OSError):
         return handler.respond(404, {"error": "Insights target unavailable"})
