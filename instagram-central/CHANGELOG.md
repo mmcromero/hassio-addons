@@ -1,3 +1,9 @@
+# 0.1.79-rc.2 — Corrige o vínculo post ↔ media_id (Clit)
+
+- O feed (POST /panel/insights/feed) devolvia 404 "Insights target unavailable" para o post de hoje (Capas, Dg0s1skCbp0, media 18113584300897831): a publicação está no painel, mas o registro no banco não estava vinculado ao media_id do Instagram, então `published_targets` não a incluía. Causa raiz: o caminho `confirm` da publicação (retomada após queda entre o `publish` da Meta e o save local) marcava o post como publicado sem `remote_id`.
+- Correção do vínculo em dois pontos: (1) no `handle_feed`, quando o `remote_id` não está nos alvos publicados, a Central confirma a mídia na Graph API (id/legenda/permalink, sem depender de insights) e, havendo uma única publicação correspondente pela legenda, grava o `remote_id` no registro — só então aceita o feed; nada ambíguo é vinculado e nada é aceito sem a confirmação. (2) no publicador, a fase `confirm` agora recupera o media_id listando as mídias recentes e casando a legenda, em vez de publicar sem ele; se não houver casamento único, mantém o comportamento anterior.
+- Verificado localmente: 27 testes de publicação (inclui novo teste de recuperação por legenda) e 52 de engajamento, todos passando; suíte completa do Dockerfile pendente do build no Supervisor.
+
 # 0.1.79-rc.1 — Engajamento: visual igual ao protótipo + Clit como API (Clit, branch local, não publicada)
 
 - Diagnóstico do post de hoje (Capas, Dg0s1skCbp0): o painel já lista o post — a descoberta funciona. Ao selecionar, os dados não carregam porque o coletor (Graph API) ainda não tem amostras para o media_id 18113584300897831: post com poucas horas, e a Meta documenta lag de até 48h. Os dados existem no Instagram (confirmado via instagram-cli: Views 679, espectadores 279, 21 interações) — é exatamente o vão que a ingestão abaixo cobre. Sem mexer no coletor nem na credencial.

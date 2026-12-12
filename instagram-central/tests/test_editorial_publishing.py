@@ -306,6 +306,22 @@ class PublishingTests(unittest.TestCase):
         self.assertEqual(self.finish(post, hub=self.new_hub())['status'], 'published')
         self.assertEqual(sum(call[0] == 'publish' for call in self.meta.calls), 1)
 
+    def test_recover_remote_matches_unique_caption_prefix(self):
+        class History:
+            def history_page(self):
+                return {"data": [
+                    {"id": "18113584300897831",
+                     "caption": "Escolhe o seu, parte 2. Sete capas para isqueiro."},
+                    {"id": "18124078658081330",
+                     "caption": "Escolhe o seu. Cinco porta-becks."}]}
+        post = {"caption": "Escolhe o seu, parte 2. Sete capas para isqueiro."}
+        self.assertEqual(PublisherHub._recover_remote(History(), post),
+                         "18113584300897831")
+        self.assertIsNone(PublisherHub._recover_remote(
+            History(), {"caption": "Legenda que nao existe em lugar nenhum."}))
+        self.assertIsNone(PublisherHub._recover_remote(History(), {"caption": ""}))
+        self.assertIsNone(PublisherHub._recover_remote(object(), post))
+
     def test_missing_permalink_does_not_invalidate_success(self):
         self.meta.link_failure = True
         post = self.draft(); self.queue(post)
