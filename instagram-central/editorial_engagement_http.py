@@ -101,30 +101,27 @@ def _overlay_fed_metrics(metrics, fed, fed_at):
         entry.setdefault("source", "live")
 
 
-_GRAPH_HOSTS = {"instagram": "graph.instagram.com",
-                "facebook": "graph.facebook.com"}
-
-
 def _graph_media_info(cred, remote_id):
     """Fetch one media object's id/caption/timestamp/permalink from Graph API.
 
     Returns the object dict, or None when the media is not accessible with
     this credential. Only the media's own fields are read; no insights are
     needed, so a fresh post verifies even before Meta has insights for it.
+    Media objects live on the Facebook Graph API host regardless of the
+    credential's login mode (the same host the publisher uses).
     """
     if not isinstance(cred, dict):
         return None
-    host = _GRAPH_HOSTS.get(cred.get("mode"))
     version = cred.get("version")
     token = cred.get("access_token")
-    if (not host or not isinstance(version, str)
+    if (not isinstance(version, str)
             or not re.fullmatch(r"v[1-9][0-9]{0,2}\.[0-9]{1,2}", version)
             or not isinstance(token, str) or not token
             or not re.fullmatch(r"[0-9]{1,32}", remote_id or "")):
         return None
     query = urlencode({"fields": "id,caption,timestamp,permalink"})
     try:
-        with closing(HTTPSConnection(host, timeout=12)) as conn:
+        with closing(HTTPSConnection("graph.facebook.com", timeout=12)) as conn:
             conn.request("GET", "/%s/%s?%s" % (version, remote_id, query),
                          headers={"Authorization": "Bearer " + token,
                                   "Accept": "application/json"})

@@ -1,3 +1,7 @@
+# 0.1.79-rc.3 — Feed: confirma a mídia no host certo da Graph API (Clit)
+
+- A verificação da mídia no `_link_feed_target` usava o host do modo de login (`graph.instagram.com`), que não serve o objeto da mídia; passa a usar `graph.facebook.com`, o mesmo host que o publicador usa para ler mídias. Sem isso, o feed continuava devolvendo 404 mesmo com o vínculo corrigível.
+
 # 0.1.79-rc.2 — Corrige o vínculo post ↔ media_id (Clit)
 
 - O feed (POST /panel/insights/feed) devolvia 404 "Insights target unavailable" para o post de hoje (Capas, Dg0s1skCbp0, media 18113584300897831): a publicação está no painel, mas o registro no banco não estava vinculado ao media_id do Instagram, então `published_targets` não a incluía. Causa raiz: o caminho `confirm` da publicação (retomada após queda entre o `publish` da Meta e o save local) marcava o post como publicado sem `remote_id`.
