@@ -1,3 +1,7 @@
+# 0.1.79-rc.9 — Coletor: diagnóstico da falha de atualização (Clit)
+
+- Versão de diagnóstico: registra no log o motivo exato da falha de refresh — `INSIGHTS_RESOLVE` (sem negócio/credencial/consultas), `INSIGHTS_COLLECT` (métrica e tipo de exceção por consulta), `INSIGHTS_GRAPH` (status HTTP e tipo de erro de transporte) e `INSIGHTS_WORKER` (contagens tried/passed/failed). Nunca registra token, URL ou corpo de resposta. Temporária; o diagnóstico sai na versão final.
+
 # 0.1.79-rc.8 — Feed: diagnóstico via LOGGER (Clit)
 
 - Os prints de diagnóstico da rc.7 não chegam ao log do Supervisor (o servidor só registra via `logging`); passa o diagnóstico para `LOGGER.info` no mesmo logger do servidor. Temporária; sai na próxima versão.

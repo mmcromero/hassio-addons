@@ -1,11 +1,14 @@
 """Worker-side orchestration; no application startup or HTTP routes here."""
 from dataclasses import dataclass
 from contextlib import closing
+import logging
 import time
 
 from editorial_engagement_collect import collect
 from editorial_engagement_feed import prepare_feed
 from editorial_engagement_store import prepare
+
+LOGGER = logging.getLogger("instagram-central")
 
 
 @dataclass(frozen=True)
@@ -64,11 +67,15 @@ class Worker:
             plan = self.resolve_plan(job.target)
             account, media = job.target
             if not isinstance(plan, Plan) or plan.account != account:
+                # Diagnostic only: target identity, never credentials.
+                LOGGER.info("INSIGHTS_WORKER resolve_none target=%s", job.target)
                 return True
             if media is None:
                 if any(q.scope != "account" for q in plan.queries):
+                    LOGGER.info("INSIGHTS_WORKER bad_plan scope target=%s", job.target)
                     return True
             elif any(q.scope != "media" or q.entity_id != media for q in plan.queries):
+                LOGGER.info("INSIGHTS_WORKER bad_plan media target=%s", job.target)
                 return True
             now = int(self.wall())
             with closing(self.open_db()) as db:
@@ -85,8 +92,14 @@ class Worker:
                             (account, media or "", now))
                 success = bool(result.succeeded)
                 partial = success and bool(result.failed)
-        except Exception:
-            # Never serialize a provider transport exception into status/logs.
+                # Diagnostic only: counts, never payloads.
+                LOGGER.info("INSIGHTS_WORKER collect target=%s tried=%s passed=%s failed=%s skipped=%s samples=%s",
+                            job.target, result.attempted, result.succeeded,
+                            result.failed, result.skipped, result.samples)
+        except Exception as exc:
+            # Diagnostic only: exception type. Never serialize a provider
+            # transport exception (it may contain a token or raw URL).
+            LOGGER.info("INSIGHTS_WORKER step err=%s", type(exc).__name__)
             return True
         finally:
             self.refresh.finish(job, success=success, partial=partial, retry_after=retry_after)

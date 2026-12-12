@@ -3,12 +3,15 @@ from contextlib import closing
 from email.utils import parsedate_to_datetime
 from http.client import HTTPSConnection, HTTPException
 import json
+import logging
 import math
 import re
 import time
 from urllib.parse import urlencode
 
 from editorial_engagement_collect import RateLimited
+
+LOGGER = logging.getLogger("instagram-central")
 
 _HOSTS = {"instagram": "graph.instagram.com", "facebook": "graph.facebook.com"}
 _PARAMS = {"metric", "period", "since", "until", "metric_type", "breakdown",
@@ -96,8 +99,13 @@ def reader(mode, version, token, ids, *, connection=HTTPSConnection, now=time.ti
                     if isinstance(error, dict) and error.get("code") in _THROTTLE:
                         raise RateLimited(_backoff(response.getheader("Retry-After"), now))
                     if response.status != 200 or "error" in result:
+                        # Diagnostic only: status + metric name. Never the
+                        # token, URL or body.
+                        LOGGER.info("INSIGHTS_GRAPH status=%s metric=%s",
+                                    response.status, params.get("metric"))
                         raise GraphUnavailable("Meta denied the Insights request")
-        except (OSError, HTTPException, UnicodeError, ValueError, RecursionError):
+        except (OSError, HTTPException, UnicodeError, ValueError, RecursionError) as exc:
+            LOGGER.info("INSIGHTS_GRAPH transport err=%s", type(exc).__name__)
             raise GraphUnavailable("Insights transport unavailable") from None
         return result
 
