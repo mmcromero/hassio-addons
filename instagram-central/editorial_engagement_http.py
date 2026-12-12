@@ -161,19 +161,14 @@ def _link_feed_target(runtime, business, account, remote_id):
         getter = getattr(runtime, "_credential", None)
         cred = getter(business, account) if callable(getter) else None
     except (ValueError, sqlite3.Error, OSError):
-        print("FEEDLINK fail: credential exception", flush=True)
         return False
     if cred is None:
-        print("FEEDLINK fail: no credential", flush=True)
         return False
     media = _graph_media_info(cred, remote_id)
     if media is None:
-        print("FEEDLINK fail: graph media info None", flush=True)
         return False
-    print("FEEDLINK ok: graph media id=%s" % media.get("id"), flush=True)
     caption = media.get("caption")
     if not isinstance(caption, str) or len(caption) < 10:
-        print("FEEDLINK fail: caption short/missing", flush=True)
         return False
     # A short shared prefix identifies the post. Stop before emoji/newlines
     # (which may be stored differently) so the LIKE match is robust.
@@ -185,19 +180,15 @@ def _link_feed_target(runtime, business, account, remote_id):
             break
     prefix = "".join(safe).strip()
     if len(prefix) < 10:
-        print("FEEDLINK fail: prefix too short", flush=True)
         return False
-    print("FEEDLINK prefix=%r" % prefix, flush=True)
     prefix = (prefix.replace("\\", "\\\\")
               .replace("%", "\\%").replace("_", "\\_"))
     store_fn = getattr(runtime, "store", None)
     if not callable(store_fn):
-        print("FEEDLINK fail: no store", flush=True)
         return False
     try:
         store = store_fn(business)
     except (ValueError, sqlite3.Error, OSError):
-        print("FEEDLINK fail: store exception", flush=True)
         return False
     try:
         with store._tx() as db:
@@ -207,16 +198,13 @@ def _link_feed_target(runtime, business, account, remote_id):
                    AND (remote_id IS NULL OR remote_id<>?)""",
                 (account, prefix + "%", remote_id)).fetchall()
             if len(rows) != 1:
-                print("FEEDLINK fail: backfill rows=%d" % len(rows), flush=True)
                 return False
             cur = db.execute(
                 "UPDATE posts SET remote_id=? WHERE id=? AND (remote_id IS NULL OR remote_id<>?)",
                 (remote_id, rows[0]["id"], remote_id))
             ok = cur.rowcount == 1
-            print("FEEDLINK update rowcount=%d ok=%s" % (cur.rowcount, ok), flush=True)
             return ok
     except (sqlite3.Error, ValueError, OSError):
-        print("FEEDLINK fail: db exception", flush=True)
         return False
 
 
@@ -261,8 +249,24 @@ def handle_feed(handler, route, runtime, settings_fn, *, wall=time.time):
         clean = feed_mod.validate_feed(payload)
     except (ValueError, UnicodeError, TypeError):
         return handler.respond(400, {"error": "invalid feed payload"})
-    business = handler.request_business()
     account = cfg.get("instagram_account_id")
+    # Resolve the business that owns this account from the registry. The
+    # feed route has no business in its URL, so request_business() would
+    # return the primary business, which may not own the account; _target
+    # then rejects it before the linkage repair ever runs. Fall back to
+    # the request business when the runtime has no registry (tests).
+    business = None
+    registry_fn = getattr(runtime, "_registry", None)
+    if callable(registry_fn):
+        try:
+            registry = registry_fn()
+            business = registry.get(account) if isinstance(registry, dict) else None
+        except (ValueError, sqlite3.Error, OSError, AttributeError):
+            business = None
+    if not isinstance(business, str) or not business:
+        business = handler.request_business()
+    if not isinstance(business, str) or not business:
+        return handler.respond(404, {"error": "Insights target unavailable"})
     try:
         posts = runtime.choices(business, account)
     except (ValueError, sqlite3.Error, OSError):

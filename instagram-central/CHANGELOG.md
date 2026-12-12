@@ -1,3 +1,7 @@
+# 0.1.79-rc.6 — Feed: resolve o negócio da conta pelo registro (Clit)
+
+- Causa real do 404: a rota do feed não tem negócio na URL, então `request_business()` devolvia o negócio primário, que pode não ser o dono da conta; `_target` rejeitava antes do reparo do vínculo rodar. Agora o feed resolve o negócio que é dono da conta pelo registro e só então chama `choices`/`_link_feed_target`. Remove os prints de diagnóstico da rc.5.
+
 # 0.1.79-rc.5 — Feed: diagnóstico temporário do vínculo (Clit)
 
 - Versão de diagnóstico: registra no log do add-on o passo exato em que `_link_feed_target` falha (credencial, Graph API, legenda, prefixo, linhas do backfill, UPDATE). Os prints são temporários e saem na próxima versão.
