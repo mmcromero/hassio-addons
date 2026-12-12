@@ -208,8 +208,8 @@ test('account view renders the static panel order with live data', async () => {
   ];
   const widths = matching(grid, 'engagement-fill').map(el => el.style.width);
   assert.deepEqual(widths, ['60%', '40%', '100%', '75%', '25%', '75%', '25%',
-    '71%', '29%', '87%', '13%']);
-  assert.deepEqual(matching(grid,'engagement-gender')[0].children.map(el=>el.style.width), ['69%', '31%']);
+    '71%', '29%', '69%', '31%', '87%', '13%']);
+  assert.deepEqual(matching(grid,'engagement-gender-bars')[0].children.map(el=>el.children.map(n=>n.textContent).filter(Boolean).join(' ')), ['Homens 69,0%', 'Mulheres 31,0%']);
 
   assert.match(view,/@\s*umdoislab/);
   assert.match(view,/Painel do Instagram · UmDoisLab/);
@@ -245,7 +245,7 @@ test('account view renders the static panel order with live data', async () => {
   assert.match(view,/não entrega seguidores online/);
   assert.match(view,/Público/);
   assert.match(view,/25-34 anos\s+70,7%/);
-  assert.match(view,/Homens 69,0%/);
+  assert.match(view,/Homens\s+69,0%/);
   assert.match(view,/São Paulo\s+86,7%/);
   assert.match(view,/Brasil\s+99,0%/);
   assert.match(view,/Retomada do\s+Instagram/);
@@ -426,7 +426,7 @@ test('bar width equals the displayed percentage in every post section', async ()
 
   // Idade (unit=percent, denominador 100): 60,4% tem 60% de largura, não 100%;
   // 0,3% e 0,4% ficam no traço mínimo de 2%. País igual: 97,6%→98, resto→2%.
-  assert.deepEqual(fillWidths(demographicsBox),[60,18,16,4,2,2,2,98,2,2,2,2]);
+  assert.deepEqual(fillWidths(demographicsBox),[60,18,16,4,2,2,2,71,29,98,2,2,2,2]);
   // Porta Beck: a faixa 13-17 tem 0,0% e a barra tem de ter largura 0, não 2%.
   cache=porta;
   select.value='b'.repeat(32);
@@ -435,4 +435,9 @@ test('bar width equals the displayed percentage in every post section', async ()
   await flush();
   const ageWidths=fillWidths(demographicsBox).slice(0,7);
   assert.deepEqual(ageWidths,[59,19,18,3,2,2,0]);
+  const gender=descend(demographicsBox).find(n=>n.attrs?.class==='engagement-gender-bars');
+  assert.deepEqual(fillWidths(gender),[65,35]);
+  assert.deepEqual(gender.children.map(n=>n.children[0].textContent),['Homens','Mulheres']);
+  assert(gender.children.every(n=>!n.style.gridTemplateColumns), 'Rótulos alinhados aos de idade e país');
+
 });
