@@ -9,7 +9,7 @@ test('unchanged metrics preserve SVG when cache metadata updates', async () => {
   assert(start >= 0);
   const callbacks=[], loads=[];
   function node() {
-    return { children:[], textContent:'', dataset:{}, draws:0, namespaceURI:'svg',
+    return { style:{}, children:[], textContent:'', dataset:{}, draws:0, namespaceURI:'svg',
       append(...args){this.children.push(...args);}, setAttribute(){}, addEventListener(){},
       replaceChildren(...args){this.children=args; ++this.draws;} };
   }
@@ -56,7 +56,7 @@ test('manual refresh gives visible feedback for account and post without sending
   const start=source.lastIndexOf("(() => {\n  function start() {\n    const root = document.querySelector('[data-engagement]');");
   const calls=[], fixtures=[];
   function node() {
-    return {children:[],textContent:'',dataset:{},events:{},append(...args){this.children.push(...args);},
+    return {style:{},children:[],textContent:'',dataset:{},events:{},append(...args){this.children.push(...args);},
       replaceChildren(...args){this.children=args;},setAttribute(){},
       addEventListener(name,fn){this.events[name]=fn;}};
   }
@@ -117,7 +117,7 @@ test('account view renders the static panel order with live data', async () => {
   const start=source.lastIndexOf("(() => {\n  function start() {\n    const root = document.querySelector('[data-engagement]');");
   assert(start >= 0);
   function node() {
-    return { children:[], textContent:'', dataset:{}, events:{}, namespaceURI:'svg',
+    return { style:{}, children:[], textContent:'', dataset:{}, events:{}, namespaceURI:'svg',
       append(...args){this.children.push(...args);},
       replaceChildren(...args){this.children=args;},
       setAttribute(){}, addEventListener(name,fn){this.events[name]=fn;} };
@@ -260,7 +260,7 @@ test('prototype sections render post card, totals, first hour, donut and demogra
   const start=source.lastIndexOf("(() => {\n  function start() {\n    const root = document.querySelector('[data-engagement]');");
   assert(start >= 0);
   function node() {
-    return { children:[], textContent:'', dataset:{}, events:{}, namespaceURI:'svg',
+    return { style:{}, children:[], textContent:'', dataset:{}, events:{}, namespaceURI:'svg',
       append(...args){this.children.push(...args);},
       replaceChildren(...args){this.children=args;},
       setAttribute(){}, addEventListener(name,fn){this.events[name]=fn;} };
@@ -330,7 +330,7 @@ test('bar width equals the displayed percentage in every post section', async ()
   const start=source.lastIndexOf("(() => {\n  function start() {\n    const root = document.querySelector('[data-engagement]');");
   assert(start >= 0);
   function node() {
-    return { children:[], textContent:'', dataset:{}, events:{}, attrs:{}, namespaceURI:'svg',
+    return { style:{}, children:[], textContent:'', dataset:{}, events:{}, attrs:{}, namespaceURI:'svg',
       append(...args){this.children.push(...args);},
       replaceChildren(...args){this.children=args;},
       setAttribute(k,v){this.attrs[k]=v;},
@@ -390,7 +390,8 @@ test('bar width equals the displayed percentage in every post section', async ()
     const walk=(n)=>{
       if (n.attrs && typeof n.attrs['class']==='string'
           && n.attrs['class'].includes('engagement-fill')) {
-        const m=/width:(\d+)%/.exec(n.attrs['style']||'');
+        assert.equal(n.attrs.style, undefined, 'CSP blocks setting the style attribute');
+        const m=/^(\d+)%$/.exec(n.style.width||'');
         out.push(m?Number(m[1]):null);
       }
       (n.children||[]).forEach(walk);
