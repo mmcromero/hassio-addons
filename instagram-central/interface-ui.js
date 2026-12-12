@@ -718,7 +718,8 @@
       const fill = document.createElement('div');
       fill.setAttribute('class', 'engagement-fill' + (fillClass ? ' ' + fillClass : ''));
       const width = value > 0 && total > 0 ? Math.max(2, Math.round(value/total*100)) : 0;
-      fill.setAttribute('style', 'width:' + width + '%');
+      // Set the CSS property directly; CSP blocks assigning a style attribute.
+      fill.style.width = width + '%';
       track.append(fill);
       return track;
     }
@@ -991,8 +992,8 @@
         ordered.forEach(([bucket, value], i) => {
           const part = document.createElement('span');
           const share = isPct ? value : value/genderTotal*100;
-          part.setAttribute('style', 'width:' + share + '%;background:' +
-            (i === 0 ? '#FFD400' : '#3d3d3d'));
+          part.style.width = share + '%';
+          part.style.backgroundColor = i === 0 ? '#FFD400' : '#3d3d3d';
           split.append(part);
         });
         box.append(split);
@@ -1353,7 +1354,8 @@
           headRow.append(views);
           item.append(headRow);
           const track = trackBar(row.views, sumViews, '');
-          track.setAttribute('style', 'height:8px;margin-top:10px;');
+          track.style.height = '8px';
+          track.style.marginTop = '10px';
           item.append(track);
           topSection.append(item);
         });
@@ -1468,7 +1470,8 @@
           genderEntries.forEach(([bucket, value], i) => {
             const part = document.createElement('span');
             const share = value / genderTotal * 100;
-            part.setAttribute('style', 'width:' + share + '%;background:' + (i === 0 ? '#FFD400' : '#3d3d3d'));
+            part.style.width = share + '%';
+            part.style.backgroundColor = i === 0 ? '#FFD400' : '#3d3d3d';
             split.append(part);
           });
           genderCard.append(split);
