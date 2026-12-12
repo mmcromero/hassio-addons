@@ -1,3 +1,7 @@
+# 0.1.79-rc.8 — Feed: diagnóstico via LOGGER (Clit)
+
+- Os prints de diagnóstico da rc.7 não chegam ao log do Supervisor (o servidor só registra via `logging`); passa o diagnóstico para `LOGGER.info` no mesmo logger do servidor. Temporária; sai na próxima versão.
+
 # 0.1.79-rc.7 — Feed: diagnóstico do negócio e do vínculo (Clit)
 
 - Versão de diagnóstico: registra no log o negócio resolvido, a falha de `choices` e o passo exato em que `_link_feed_target` falha. Temporária; sai na próxima versão.
