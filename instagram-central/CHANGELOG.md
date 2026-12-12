@@ -1,3 +1,7 @@
+# 0.1.79-rc.5 — Feed: diagnóstico temporário do vínculo (Clit)
+
+- Versão de diagnóstico: registra no log do add-on o passo exato em que `_link_feed_target` falha (credencial, Graph API, legenda, prefixo, linhas do backfill, UPDATE). Os prints são temporários e saem na próxima versão.
+
 # 0.1.79-rc.4 — Feed: tenta os dois hosts da Graph API e prefixo seguro (Clit)
 
 - A confirmação da mídia agora tenta `graph.facebook.com` e, se falhar, o host do modo de login; e o casamento da legenda usa só o prefixo seguro (letras/espaços/pontuação, sem emoji/quebra de linha), para o LIKE não depender de como o emoji foi gravado.
