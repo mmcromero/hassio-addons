@@ -1,11 +1,13 @@
 import http.client
+from email.message import Message
+from io import BytesIO
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import tempfile
 import threading
 import unittest
 from urllib.parse import urlencode
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import json
 import server
 
@@ -97,8 +99,32 @@ class WorkspaceHttpTests(unittest.TestCase):
     def test_requires_configured_https_origin_without_touching_legacy(self):
         self.assertEqual(self.call(override={"X-Forwarded-Proto":"http"})[0],421)
         self.assertEqual(self.call(override={"Host":"different.example.test"})[0],421)
-        self.assertEqual(self.call("POST",fields={"action":"login"},override={"Origin":"https://other.example.test"})[0],403)
+        status, _, body = self.call("POST", fields={"action": "login", "note": "a" * 20000},
+                                     override={"Origin": "https://other.example.test"})
+        self.assertEqual(status, 403)
+        self.assertIn("Acesso não permitido", body)
         self.assertIn("Um só acesso",self.call(path="/panel")[2])
+
+    def test_rejected_origin_drains_body_before_reply_without_dispatch(self):
+        form = b"action=login"
+        handler = Mock(path=entry.PATH, headers=Message(), rfile=BytesIO(form))
+        handler.headers["Host"] = "workspace.example.test"
+        handler.headers["Origin"] = "https://other.example.test"
+        handler.headers["Content-Length"] = str(len(form))
+        handler.transport_https.return_value = True
+        handler.connection.gettimeout.return_value = None
+        service = Mock()
+
+        def respond(status, *_):
+            self.assertEqual(status, 403)
+            self.assertEqual(handler.rfile.tell(), len(form))
+
+        handler.respond.side_effect = respond
+        self.assertTrue(entry.handle(handler, "POST", service, {"public_base_url": ORIGIN}))
+        handler.respond.assert_called_once()
+        self.assertEqual(service.mock_calls, [])
+        handler.connection.settimeout.assert_called()
+        self.assertEqual(handler.connection.settimeout.call_args.args, (None,))
 
     def test_first_owner_visit_reuses_verified_existing_accounts_without_setup(self):
         with ids.transaction(self.path,write=True) as conn:
