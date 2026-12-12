@@ -115,6 +115,81 @@ def shares(buckets):
     return out, base
 
 
+def _clean_points(series):
+    """(at, value) pairs with a finite numeric value, in stored order."""
+    return [(at, value) for at, value in series
+            if type(at) is int and isinstance(value, (int, float))
+            and not isinstance(value, bool) and math.isfinite(value)]
+
+
+def window_sum(series, start, end):
+    """(total, days) of daily samples with reference_at in [start, end).
+
+    None total when no sample falls in the window; days counts the samples,
+    so a partial window can say so instead of passing as complete.
+    """
+    points = [(at, value) for at, value in _clean_points(series)
+              if start <= at < end]
+    if not points:
+        return None, 0
+    return sum(value for _, value in points), len(points)
+
+
+def latest_in_window(series, start, end):
+    """Latest sample value with reference_at in [start, end), or None."""
+    found = None
+    for at, value in _clean_points(series):
+        if start <= at < end:
+            found = value
+    return found
+
+
+def delta_pct(current, previous):
+    """Percent change of current vs previous, or None without a base."""
+    if (current is None or previous is None
+            or not isinstance(previous, (int, float)) or previous == 0):
+        return None
+    return (current - previous) / previous * 100
+
+
+def lifetime_gain(series, window_start, window_end, published_at=None):
+    """(gain, span_start) of a lifetime series inside [window_start, window_end).
+
+    The baseline is the last sample before the window, or zero when the media
+    was published inside the window. When neither exists the gain only covers
+    from the first stored sample inside the window, and span_start says so --
+    the caller must declare the shorter span. None when no sample falls
+    inside the window.
+    """
+    points = sorted(_clean_points(series))
+    inside = [(at, value) for at, value in points
+              if window_start <= at < window_end]
+    if not inside:
+        return None
+    before = [value for at, value in points if at < window_start]
+    if before:
+        return inside[-1][1] - before[-1], window_start
+    if type(published_at) is int and window_start <= published_at < window_end:
+        return inside[-1][1], published_at
+    return inside[-1][1] - inside[0][1], inside[0][0]
+
+
+def ranked_shares(values):
+    """[(label, value, share)] sorted by value desc; share of the known total.
+
+    The base is the sum of the known values only, never rescaled. Returns
+    ([], None) when there is nothing known.
+    """
+    known = [(label, value) for label, value in values.items()
+             if isinstance(value, (int, float)) and not isinstance(value, bool)
+             and math.isfinite(value) and value >= 0]
+    if not known:
+        return [], None
+    total = sum(value for _, value in known)
+    return [(label, value, value / total * 100 if total > 0 else 0)
+            for label, value in sorted(known, key=lambda item: -item[1])], total
+
+
 def quick_reads(*, follower_share, first_hour, top_age, scope="account"):
     """The three "Leitura rápida" readings, computed from real numbers.
 

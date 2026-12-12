@@ -16,7 +16,7 @@ ACCOUNT_TOTAL_METRICS = ("views", "total_interactions", "profile_links_taps",
 # those cards stay honest about where their numbers come from.
 ACCOUNT_FOLLOWER_SPLIT = (("views", "follower_type"), ("reach", "follow_type"))
 DEMOGRAPHIC_METRICS = ("follower_demographics", "engaged_audience_demographics")
-DEMOGRAPHIC_BREAKDOWNS = ("age", "gender", "country")
+DEMOGRAPHIC_BREAKDOWNS = ("age", "gender", "country", "city")
 DEMOGRAPHIC_TIMEFRAME = "this_month"
 _MEDIA_COMMON = ("reach", "views", "shares", "reposts")
 _MEDIA_FEED = _MEDIA_COMMON + ("likes", "comments", "saved", "follows", "profile_visits")

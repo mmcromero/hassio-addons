@@ -708,12 +708,17 @@
       tag.textContent = 'Via Clit' + (typeof fedAt === 'number' ? ' · ' + stamp.format(fedAt*1000) : '');
       return tag;
     }
-    function trackBar(value, max, fillClass) {
+    // Barra proporcional ao percentual exibido ao lado dela: `total` é a soma
+    // dos valores do grupo (ou 100 quando o valor já é um percentual). Nunca
+    // o maior valor do grupo. Valor zero não tem barra; valor > 0 tem no
+    // mínimo 2% para continuar visível sem distorcer a proporção.
+    function trackBar(value, total, fillClass) {
       const track = document.createElement('div');
       track.setAttribute('class', 'engagement-track');
       const fill = document.createElement('div');
       fill.setAttribute('class', 'engagement-fill' + (fillClass ? ' ' + fillClass : ''));
-      fill.setAttribute('style', 'width:' + Math.max(2, Math.round(value/max*100)) + '%');
+      const width = value > 0 && total > 0 ? Math.max(2, Math.round(value/total*100)) : 0;
+      fill.setAttribute('style', 'width:' + width + '%');
       track.append(fill);
       return track;
     }
@@ -819,7 +824,6 @@
       const buckets = Array.isArray(first.buckets) ? first.buckets : [];
       const known = buckets.filter(v => typeof v === 'number');
       const total = known.reduce((a, b) => a + b, 0);
-      const max = known.length ? Math.max(...known) : 0;
       buckets.forEach((value, i) => {
         const row = document.createElement('div');
         row.setAttribute('class', 'engagement-fh-row');
@@ -827,8 +831,8 @@
         lab.setAttribute('class', 'engagement-fh-label');
         lab.textContent = labels[i];
         row.append(lab);
-        if (typeof value === 'number' && max > 0) {
-          row.append(trackBar(value, max, i < 2 ? '' : 'is-olive'));
+        if (typeof value === 'number' && total > 0) {
+          row.append(trackBar(value, total, i < 2 ? '' : 'is-olive'));
           const val = document.createElement('span');
           val.setAttribute('class', 'engagement-fh-value');
           val.textContent = number.format(value) + (total > 0 ? ' • ' + pct.format(value/total*100) + '%' : '');
@@ -962,7 +966,6 @@
       const isPct = demo.unit === 'percent';
       const age = demo.age || {}, gender = demo.gender || {}, country = demo.country || {};
       const ageTotal = Object.values(age).reduce((a, b) => a + b, 0);
-      const ageMax = Math.max(0, ...Object.values(age));
       const ageRows = Object.entries(age).sort((a, b) => b[1] - a[1]);
       ageRows.forEach(([bucket, value], rank) => {
         const row = document.createElement('div');
@@ -972,7 +975,7 @@
         lab.textContent = bucket + ' anos';
         row.append(lab);
         const fillClass = rank === 0 ? '' : (bucket === '18-24' ? 'is-white' : 'is-olive');
-        row.append(trackBar(value, isPct ? 100 : ageMax, fillClass));
+        row.append(trackBar(value, isPct ? 100 : ageTotal, fillClass));
         const val = document.createElement('span');
         val.setAttribute('class', 'engagement-row-value');
         val.textContent = isPct ? pct.format(value) + '%' :
@@ -1004,7 +1007,6 @@
         box.append(labels);
       }
       const countryTotal = Object.values(country).reduce((a, b) => a + b, 0);
-      const countryMax = Math.max(0, ...Object.values(country));
       Object.entries(country).sort((a, b) => b[1] - a[1]).forEach(([code, value], rank) => {
         const row = document.createElement('div');
         row.setAttribute('class', 'engagement-country-row');
@@ -1012,7 +1014,7 @@
         lab.setAttribute('class', 'engagement-row-label');
         lab.textContent = countryNames[code] || code;
         row.append(lab);
-        row.append(trackBar(value, isPct ? 100 : countryMax, rank === 0 ? '' : 'is-olive'));
+        row.append(trackBar(value, isPct ? 100 : countryTotal, rank === 0 ? '' : 'is-olive'));
         const val = document.createElement('span');
         val.setAttribute('class', 'engagement-row-value');
         val.textContent = isPct ? pct.format(value) + '%' :
@@ -1089,6 +1091,448 @@
       else if (typeof metric?.note === 'string') card.append(line('p', metric.note));
       return card;
     }
+    const dayFmt = new Intl.DateTimeFormat('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'America/Sao_Paulo'});
+    const formatNames = {feed:'Feed',carousel:'Carrossel',reel:'Reels',story:'Stories'};
+    function accountTitle(text) {
+      const h = sectionTitle(text);
+      h.setAttribute('style', 'font-size:30px;');
+      return h;
+    }
+    function accountSection(title, note) {
+      const article = document.createElement('article');
+      article.append(accountTitle(title));
+      if (typeof note === 'string' && note) article.append(line('p', note));
+      return article;
+    }
+    function deltaPill(delta) {
+      if (typeof delta !== 'number' || !Number.isFinite(delta)) return null;
+      const pill = document.createElement('span');
+      const down = delta < 0, flat = delta === 0;
+      pill.setAttribute('style', 'display:inline-block;font-weight:700;font-size:.82rem;'
+        + 'padding:1px 8px;border-radius:999px;margin-top:8px;'
+        + (down ? 'color:#ffb3ac;background:rgba(255,107,94,.14);border:1px solid rgba(255,107,94,.4);'
+        : flat ? 'color:#d8d8d8;background:rgba(255,255,255,.06);border:1px solid #2b2b2b;'
+        : 'color:#7ce8ab;background:rgba(61,220,132,.15);border:1px solid rgba(61,220,132,.45);'));
+      pill.textContent = (down ? '▼ ' : flat ? '' : '▲ ')
+        + pct.format(Math.abs(delta)) + '% vs. período anterior';
+      return pill;
+    }
+    function splitBarRow(label, valueText, barValue, barTotal, fillClass) {
+      const row = document.createElement('div');
+      row.setAttribute('class', 'engagement-age-row');
+      row.setAttribute('style', 'grid-template-columns:110px minmax(0,1fr) auto;');
+      const lab = document.createElement('span');
+      lab.setAttribute('class', 'engagement-row-label');
+      lab.textContent = label;
+      row.append(lab);
+      row.append(trackBar(barValue, barTotal, fillClass));
+      const val = document.createElement('span');
+      val.setAttribute('class', 'engagement-row-value');
+      val.textContent = valueText;
+      row.append(val);
+      return row;
+    }
+    function splitPanel(title, split) {
+      const card = document.createElement('div');
+      card.setAttribute('class', 'engagement-donut-card');
+      card.append(line('h3', title));
+      if (!split || !split.available) {
+        card.append(line('p', (split && split.reason) || 'Ainda sem dados'));
+        return card;
+      }
+      const rows = Array.isArray(split.rows) ? split.rows : [];
+      // A barra tem de ter a largura do percentual exibido: o denominador
+      // é o total do grupo (split.base), nunca o maior valor. O valor da
+      // barra já é o share em %, por isso o denominador é 100.
+      const total = (typeof split.base === 'number' && split.base > 0) ? split.base
+        : rows.reduce((a, r) => a + (typeof r.value === 'number' ? r.value : 0), 0);
+      rows.forEach((row, i) => {
+        const text = number.format(row.value)
+          + (typeof row.share === 'number' ? ' • ' + pct.format(row.share) + '%' : '');
+        const share = typeof row.share === 'number' ? row.share
+          : (total > 0 && typeof row.value === 'number' ? row.value / total * 100 : 0);
+        card.append(splitBarRow(row.label, text, share, 100, i === 0 ? '' : 'is-olive'));
+      });
+      if (typeof split.note === 'string' && split.note) card.append(line('p', split.note));
+      else if (typeof split.base === 'number')
+        card.append(line('p', 'Base: ' + number.format(split.base)
+          + ' views da conta nos últimos 7 dias.'));
+      return card;
+    }
+    function renderAccount(data) {
+      const out = [];
+      const header = data?.header || {};
+      const head = document.createElement('article');
+      const handle = document.createElement('h2');
+      handle.setAttribute('style', "font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-size:2rem;font-weight:700;line-height:1;text-transform:none;margin:0 0 4px;");
+      if (typeof header.handle === 'string' && header.handle) {
+        const at = document.createElement('span');
+        at.setAttribute('class', 'engagement-title-accent');
+        at.textContent = '@';
+        handle.append(at);
+        const name = document.createElement('span');
+        name.textContent = header.handle.slice(1);
+        handle.append(name);
+      } else {
+        handle.textContent = 'Conta inteira';
+      }
+      head.append(handle);
+      if (typeof header.title === 'string' && header.title)
+        head.append(line('p', header.title));
+      if (typeof header.phrase === 'string' && header.phrase) {
+        const phrase = line('p', header.phrase);
+        phrase.setAttribute('style', "font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-size:clamp(1.25rem,4.6vw,1.9rem);font-weight:700;line-height:1.15;letter-spacing:.03em;color:#FFD400;text-transform:uppercase;");
+        head.append(phrase);
+      }
+      if (typeof header.bio === 'string' && header.bio)
+        head.append(line('p', header.bio));
+      const chips = document.createElement('div');
+      chips.setAttribute('class', 'engagement-chips');
+      function headerChip(label, value) {
+        const chip = document.createElement('span');
+        chip.setAttribute('class', 'engagement-chip');
+        chip.textContent = label + ' ';
+        const val = document.createElement('b');
+        val.textContent = value;
+        chip.append(val);
+        chips.append(chip);
+      }
+      if (typeof header.accountType === 'string' && header.accountType)
+        headerChip('Conta', header.accountType);
+      headerChip('Seguindo', typeof header.following === 'number' ? number.format(header.following) : 'Indisponível');
+      headerChip('Publicações', typeof header.posts === 'number' ? number.format(header.posts) : 'Indisponível');
+      headerChip('Seguidores ativos', typeof header.followers === 'number' ? number.format(header.followers) : 'Indisponível');
+      if (typeof header.website === 'string' && header.website) {
+        const chip = document.createElement('span');
+        chip.setAttribute('class', 'engagement-chip');
+        const link = document.createElement('a');
+        link.href = header.website;
+        link.textContent = header.website.replace(/^https?:\/\//, '');
+        link.target = '_blank'; link.rel = 'noopener';
+        link.setAttribute('style', 'color:#FFD400;text-decoration:none;font-weight:600;');
+        chip.append(link);
+        chips.append(chip);
+      }
+      head.append(chips);
+      out.push(head);
+
+      const kpiSection = document.createElement('div');
+      kpiSection.append(accountTitle('Números de destaque'));
+      kpiSection.append(line('p', 'Últimos 28 dias, salvo indicação contrária'));
+      const kpis = document.createElement('div');
+      kpis.setAttribute('class', 'engagement-kpis');
+      (Array.isArray(data?.kpis) ? data.kpis : []).forEach(kpi => {
+        const card = document.createElement('article');
+        card.setAttribute('class', 'engagement-kpi');
+        card.append(line('h3', kpi.label + (typeof kpi.windowDays === 'number' ? ' · ' + kpi.windowDays + ' dias' : '')));
+        if (typeof kpi.value === 'number') {
+          const value = line('strong', number.format(kpi.value));
+          value.setAttribute('style', 'display:block;font-size:46px;' + (kpi.value < 0 ? 'color:#ff6b5e;' : ''));
+          if (kpi.value === 0) value.setAttribute('class', 'is-zero');
+          card.append(value);
+          const pill = deltaPill(kpi.delta);
+          if (pill) card.append(pill);
+          else card.append(line('p', 'Ainda sem dados do período anterior.'));
+        } else {
+          const empty = line('span', kpi.state === 'unavailable' ? 'Indisponível' : 'Ainda sem dados');
+          empty.setAttribute('class', 'engagement-empty');
+          card.append(empty);
+        }
+        if (typeof kpi.note === 'string' && kpi.note) card.append(line('p', kpi.note));
+        kpis.append(card);
+      });
+      kpiSection.append(kpis);
+      out.push(kpiSection);
+
+      const cmp = accountSection('Comparação com o período anterior');
+      const comparison = data?.comparison || {};
+      const table = document.createElement('div');
+      table.setAttribute('style', 'background:#161616;border:1px solid #2b2b2b;border-radius:10px;overflow:hidden;');
+      const headRow = document.createElement('div');
+      headRow.setAttribute('style', 'display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:10px 16px;background:#1c1c1c;color:#a8a8a8;font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;');
+      headRow.append(line('span', 'Métrica'));
+      const headCur = line('span', 'Atual');
+      headCur.setAttribute('style', 'text-align:right;');
+      headRow.append(headCur);
+      const headPrev = line('span', 'Anterior');
+      headPrev.setAttribute('style', 'text-align:right;');
+      headRow.append(headPrev);
+      table.append(headRow);
+      function cmpRow(label, current, previous, small) {
+        const row = document.createElement('div');
+        row.setAttribute('style', 'display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:13px 16px;border-top:1px solid #2b2b2b;');
+        const name = document.createElement('span');
+        name.setAttribute('style', 'font-weight:600;');
+        name.textContent = label;
+        if (typeof small === 'string' && small) {
+          const sub = document.createElement('small');
+          sub.setAttribute('style', 'display:block;color:#a8a8a8;font-weight:400;font-size:.82rem;');
+          sub.textContent = small;
+          name.append(sub);
+        }
+        row.append(name);
+        let curStyle = 'font-variant-numeric:tabular-nums;font-weight:700;text-align:right;min-width:64px;';
+        const cur = document.createElement('span');
+        if (typeof current === 'number') cur.textContent = number.format(current);
+        else { cur.textContent = 'Indisponível'; curStyle += 'color:#FFD400;'; }
+        cur.setAttribute('style', curStyle);
+        row.append(cur);
+        const prev = document.createElement('span');
+        prev.setAttribute('style', 'font-variant-numeric:tabular-nums;color:#a8a8a8;font-weight:500;text-align:right;min-width:64px;');
+        prev.textContent = typeof previous === 'number' ? number.format(previous) : '—';
+        row.append(prev);
+        table.append(row);
+      }
+      (Array.isArray(comparison.rows) ? comparison.rows : []).forEach(row => {
+        cmpRow(row.label + (row.windowDays === 7 ? ' · 7 dias' : ''),
+          row.current, row.previous);
+      });
+      const rate = comparison.engagementRate || {};
+      cmpRow('Taxa de engajamento da conta', rate.current, rate.previous,
+        typeof rate.current === 'number' ? rate.note : 'O Instagram não retornou esse dado');
+      cmp.append(table);
+      if (typeof comparison.context === 'string' && comparison.context) {
+        const note = document.createElement('div');
+        note.setAttribute('style', 'margin-top:12px;background:rgba(255,212,0,.07);border:1px solid rgba(255,212,0,.35);border-radius:10px;padding:14px 16px;color:#f2e9c8;font-size:.95rem;');
+        note.textContent = 'Contexto: ' + comparison.context;
+        cmp.append(note);
+      }
+      const splits = data?.splits || {};
+      const twoCol = document.createElement('div');
+      twoCol.setAttribute('class', 'engagement-donuts');
+      twoCol.setAttribute('style', 'margin-top:22px;');
+      twoCol.append(splitPanel('Views por tipo de seguidor', splits.followerType));
+      twoCol.append(splitPanel('Interações por tipo de conteúdo', splits.interactionsByContent));
+      cmp.append(twoCol);
+      const wide = splitPanel('Views por tipo de conteúdo', splits.viewsByContent);
+      wide.setAttribute('style', 'margin-top:22px;');
+      cmp.append(wide);
+      out.push(cmp);
+
+      const topSection = accountSection('Top conteúdo por Views', 'Últimos 28 dias');
+      const top = data?.topContent || {};
+      if (!top.available) {
+        topSection.append(line('p', top.reason || 'Ainda sem dados'));
+      } else {
+        const rows = Array.isArray(top.rows) ? top.rows : [];
+        // A barra tem de ter a largura do percentual exibido: o denominador
+        // é a soma das views das linhas, nunca a maior. O % de cada linha
+        // vai no texto, para a barra ser igual ao % exibido.
+        const sumViews = rows.reduce((a, r) => a + (typeof r.views === 'number' ? r.views : 0), 0);
+        rows.forEach((row, i) => {
+          const item = document.createElement('div');
+          item.setAttribute('style', 'background:#161616;border:1px solid #2b2b2b;border-radius:10px;padding:14px 16px;margin:10px 0;');
+          const headRow = document.createElement('div');
+          headRow.setAttribute('style', 'display:flex;align-items:baseline;gap:12px;');
+          const num = document.createElement('span');
+          num.setAttribute('style', "font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-size:1.5rem;font-weight:700;color:#FFD400;min-width:26px;");
+          num.textContent = String(i + 1);
+          headRow.append(num);
+          const name = document.createElement('span');
+          name.setAttribute('style', 'font-weight:600;flex:1;');
+          name.textContent = row.label || '';
+          const small = document.createElement('small');
+          small.setAttribute('style', 'display:block;color:#a8a8a8;font-weight:400;font-size:.85rem;');
+          const bits = [];
+          if (typeof row.publishedAt === 'number') bits.push(dayFmt.format(row.publishedAt * 1000));
+          if (typeof row.format === 'string' && row.format) bits.push(formatNames[row.format] || row.format);
+          small.textContent = bits.join(' · ');
+          name.append(small);
+          headRow.append(name);
+          const views = document.createElement('span');
+          views.setAttribute('style', "font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-size:1.4rem;font-weight:700;font-variant-numeric:tabular-nums;");
+          views.textContent = number.format(row.views);
+          const viewsSmall = document.createElement('small');
+          viewsSmall.setAttribute('style', 'font-size:.8rem;color:#a8a8a8;font-family:Barlow,sans-serif;font-weight:500;');
+          viewsSmall.textContent = ' views';
+          views.append(viewsSmall);
+          const shareSmall = document.createElement('small');
+          shareSmall.setAttribute('style', 'font-size:.8rem;color:#a8a8a8;font-family:Barlow,sans-serif;font-weight:500;');
+          shareSmall.textContent = ' • ' + pct.format(sumViews > 0 ? row.views / sumViews * 100 : 0) + '% do top 5';
+          views.append(shareSmall);
+          headRow.append(views);
+          item.append(headRow);
+          const track = trackBar(row.views, sumViews, '');
+          track.setAttribute('style', 'height:8px;margin-top:10px;');
+          item.append(track);
+          topSection.append(item);
+        });
+        if (typeof top.note === 'string' && top.note) topSection.append(line('p', top.note));
+      }
+      out.push(topSection);
+
+      const bestSection = accountSection('Melhores posts do feed', 'Por Views · vitalício');
+      const best = data?.bestPosts || {};
+      if (!best.available) {
+        bestSection.append(line('p', best.reason || 'Ainda sem dados'));
+      } else {
+        const wrap = document.createElement('div');
+        wrap.setAttribute('class', 'engagement-donuts');
+        (Array.isArray(best.rows) ? best.rows : []).forEach(row => {
+          const card = document.createElement('div');
+          card.setAttribute('class', 'engagement-donut-card');
+          const type = line('p', formatNames[row.format] || 'Post');
+          type.setAttribute('style', 'color:#FFD400;font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;');
+          card.append(type);
+          const title = line('h3', row.label || '');
+          title.setAttribute('style', "font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-size:1.45rem;font-weight:700;line-height:1.1;color:#fff;text-transform:none;letter-spacing:0;");
+          card.append(title);
+          if (typeof row.publishedAt === 'number')
+            card.append(line('p', dayFmt.format(row.publishedAt * 1000)));
+          const views = document.createElement('span');
+          views.setAttribute('style', "font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-size:2rem;font-weight:700;color:#FFD400;line-height:1;font-variant-numeric:tabular-nums;");
+          views.textContent = number.format(row.views);
+          const viewsSmall = document.createElement('small');
+          viewsSmall.setAttribute('style', 'font-size:.85rem;color:#a8a8a8;font-family:Barlow,sans-serif;font-weight:500;');
+          viewsSmall.textContent = ' views';
+          views.append(viewsSmall);
+          card.append(views);
+          const stats = document.createElement('ul');
+          stats.setAttribute('class', 'engagement-legend');
+          function statRow(label, value) {
+            if (typeof value !== 'number') return;
+            const li = document.createElement('li');
+            const lab = document.createElement('span');
+            lab.setAttribute('style', 'flex:1;');
+            lab.textContent = label;
+            li.append(lab);
+            const val = document.createElement('b');
+            val.textContent = number.format(value);
+            li.append(val);
+            stats.append(li);
+          }
+          statRow('Interações', row.interactions);
+          statRow('Curtidas', row.likes);
+          statRow('Comentários', row.comments);
+          statRow('Compartilhamentos', row.shares);
+          statRow('Salvamentos', row.saved);
+          statRow('Reposts', row.reposts);
+          statRow('Visitas ao perfil', row.profileVisits);
+          statRow('Toques no link da bio', row.profileLinksTaps);
+          card.append(stats);
+          if (typeof row.permalink === 'string' && row.permalink) {
+            const actions = document.createElement('div');
+            actions.setAttribute('class', 'engagement-post-actions');
+            const link = document.createElement('a');
+            link.href = row.permalink;
+            link.textContent = 'Ver no Instagram ↗';
+            link.target = '_blank'; link.rel = 'noopener';
+            link.setAttribute('class', 'engagement-btn engagement-btn-primary');
+            actions.append(link);
+            card.append(actions);
+          }
+          wrap.append(card);
+        });
+        bestSection.append(wrap);
+        if (typeof best.note === 'string' && best.note) bestSection.append(line('p', best.note));
+      }
+      out.push(bestSection);
+
+      const timeSection = accountSection('Melhor horário para postar', 'Seguidores online em média · America/Sao_Paulo');
+      const bestTime = data?.bestTime || {};
+      if (!bestTime.available) {
+        const empty = line('span', 'Indisponível');
+        empty.setAttribute('class', 'engagement-empty');
+        timeSection.append(empty);
+        timeSection.append(line('p', bestTime.reason || 'O Instagram não retornou esse dado'));
+      }
+      out.push(timeSection);
+
+      const audSection = accountSection('Público');
+      const audience = data?.audience || {};
+      if (!audience.available) {
+        audSection.append(line('p', audience.reason || 'Ainda sem dados'));
+      } else {
+        const wrap = document.createElement('div');
+        wrap.setAttribute('class', 'engagement-donuts');
+        const ageCard = document.createElement('div');
+        ageCard.setAttribute('class', 'engagement-donut-card');
+        ageCard.append(line('h3', 'Idade'));
+        const ageEntries = Object.entries(audience.age || {}).sort((a, b) => b[1] - a[1]);
+        const ageTotal = ageEntries.reduce((a, e) => a + e[1], 0);
+        ageEntries.forEach(([bucket, value], i) => {
+          const share = ageTotal > 0 ? value / ageTotal * 100 : 0;
+          // O valor da barra já é o share em %: o denominador é 100.
+          ageCard.append(splitBarRow(bucket + ' anos', pct.format(share) + '%', share, 100, i === 0 ? '' : 'is-olive'));
+        });
+        wrap.append(ageCard);
+        const right = document.createElement('div');
+        const genderCard = document.createElement('div');
+        genderCard.setAttribute('class', 'engagement-donut-card');
+        genderCard.append(line('h3', 'Gênero'));
+        const genderEntries = Object.entries(audience.gender || {}).sort((a, b) => b[1] - a[1]);
+        const genderTotal = genderEntries.reduce((a, e) => a + e[1], 0);
+        if (genderTotal > 0) {
+          const split = document.createElement('div');
+          split.setAttribute('class', 'engagement-gender');
+          genderEntries.forEach(([bucket, value], i) => {
+            const part = document.createElement('span');
+            const share = value / genderTotal * 100;
+            part.setAttribute('style', 'width:' + share + '%;background:' + (i === 0 ? '#FFD400' : '#3d3d3d'));
+            split.append(part);
+          });
+          genderCard.append(split);
+          const labels = document.createElement('div');
+          labels.setAttribute('class', 'engagement-gender-labels');
+          genderEntries.forEach(([bucket, value]) => {
+            const lab = document.createElement('span');
+            lab.textContent = (genderNames[bucket] || bucket) + ' ' + pct.format(value / genderTotal * 100) + '%';
+            labels.append(lab);
+          });
+          genderCard.append(labels);
+        }
+        right.append(genderCard);
+        const whereCard = document.createElement('div');
+        whereCard.setAttribute('class', 'engagement-donut-card');
+        whereCard.setAttribute('style', 'margin-top:22px;');
+        whereCard.append(line('h3', 'Onde estão'));
+        const cityEntries = Object.entries(audience.city || {}).sort((a, b) => b[1] - a[1]).slice(0, 5);
+        const cityTotal = Object.values(audience.city || {}).reduce((a, b) => a + b, 0);
+        cityEntries.forEach(([city, value], i) => {
+          const share = cityTotal > 0 ? value / cityTotal * 100 : 0;
+          // O valor da barra já é o share em %: o denominador é 100.
+          whereCard.append(splitBarRow(city, pct.format(share) + '%', share, 100, i === 0 ? '' : 'is-olive'));
+        });
+        const countryChips = document.createElement('div');
+        countryChips.setAttribute('class', 'engagement-chips');
+        const countryEntries = Object.entries(audience.country || {}).sort((a, b) => b[1] - a[1]);
+        const countryTotal = countryEntries.reduce((a, e) => a + e[1], 0);
+        countryEntries.slice(0, 3).forEach(([code, value]) => {
+          const chip = document.createElement('span');
+          chip.setAttribute('class', 'engagement-chip');
+          chip.textContent = (countryNames[code] || code) + ' ';
+          const val = document.createElement('b');
+          val.textContent = pct.format(countryTotal > 0 ? value / countryTotal * 100 : 0) + '%';
+          chip.append(val);
+          countryChips.append(chip);
+        });
+        whereCard.append(countryChips);
+        right.append(whereCard);
+        wrap.append(right);
+        audSection.append(wrap);
+        audSection.append(line('p', 'Seguidores da conta, este mês.'));
+      }
+      out.push(audSection);
+
+      const retSection = accountSection('Retomada do Instagram');
+      const retomada = data?.retomada || {};
+      if (!retomada.available) {
+        const empty = line('span', 'Indisponível');
+        empty.setAttribute('class', 'engagement-empty');
+        retSection.append(empty);
+        retSection.append(line('p', retomada.reason || 'O Instagram não retornou esse dado'));
+      }
+      out.push(retSection);
+
+      const foot = document.createElement('div');
+      const note = document.createElement('p');
+      note.setAttribute('class', 'engagement-source-note');
+      note.textContent = (data?.footer && typeof data.footer.text === 'string' && data.footer.text)
+        || 'Fonte: API da Meta (ao vivo) + dados alimentados pela Clit quando a API não entrega.';
+      foot.append(note);
+      out.push(foot);
+      return out;
+    }
     function renderSource(data) {
       if (!sourceBox) return;
       const fed = [];
@@ -1111,9 +1555,10 @@
       checked.textContent = data?.lastSuccessfulCheck ?
         'Última consulta à Meta: ' + stamp.format(data.lastSuccessfulCheck*1000) : '';
       const metrics = data?.metrics || {};
-      const key = JSON.stringify([select.value, Boolean(data?.lastSuccessfulCheck), data?.state === 'partial', metrics, data?.post, data?.totals, data?.firstHour, data?.followers, data?.source, data?.demographics, data?.readings]);
+      const key = JSON.stringify([select.value, Boolean(data?.lastSuccessfulCheck), data?.state === 'partial', metrics, data?.post, data?.totals, data?.firstHour, data?.followers, data?.source, data?.demographics, data?.readings, data?.header, data?.kpis, data?.comparison, data?.splits, data?.topContent, data?.bestPosts, data?.bestTime, data?.audience, data?.retomada, data?.footer]);
       if (key === renderedKey) return;
       renderPost(data);
+      const hasAccountLayout = Array.isArray(data?.kpis);
       if (select.value) {
         const kpis = document.createElement('div');
         kpis.setAttribute('class', 'engagement-kpis');
@@ -1138,6 +1583,13 @@
           strip.append(line('p', 'Taxa de engajamento — Ainda sem dados — o Instagram não calculou.'));
         details.append(strip);
         grid.replaceChildren(kpis, details);
+      } else if (hasAccountLayout) {
+        firstHourBox.replaceChildren();
+        breakdownsBox.replaceChildren();
+        demographicsBox.replaceChildren();
+        readingsBox.replaceChildren();
+        if (sourceBox) sourceBox.replaceChildren();
+        grid.replaceChildren(...renderAccount(data));
       } else {
         const cards = Object.entries(metrics).map(([mkey, metric]) => {
           const card = document.createElement('article');
@@ -1174,11 +1626,13 @@
         });
         grid.replaceChildren(...cards);
       }
-      renderFirstHour(data);
-      renderBreakdowns(data);
-      renderDemographics(data);
-      renderReadings(data);
-      renderSource(data);
+      if (!hasAccountLayout) {
+        renderFirstHour(data);
+        renderBreakdowns(data);
+        renderDemographics(data);
+        renderReadings(data);
+        renderSource(data);
+      }
       renderedKey = key;
     }
     function message(data) {

@@ -1,3 +1,10 @@
+# 0.1.79-rc.10 — Conta inteira no padrão do estático + escala das barras (Clit)
+
+- Vista "Conta inteira" reconstruída 1:1 no padrão do painel estático (ordem: cabeçalho → 6 KPIs → comparação Atual × Anterior + 3 painéis de barras → Top 5 → melhores posts → melhor horário → público → retomada → rodapé), ligada ao coletor ao vivo; dado indisponível mostra "Indisponível" com "O Instagram não retornou esse dado", nunca 0.
+- Escala das barras corrigida em TODAS as áreas do Engajamento: a largura da barra é igual ao percentual exibido ao lado dela — sem escala relativa ao maior valor do grupo. Primeira hora usa o total (ex.: 87 views = 14,7% do total, barra 15%, não 47%); idade/país usam o total (contagem) ou 100 (percentual); Top conteúdo usa a soma das 5 linhas e mostra o %; valor 0 tem largura 0; valor > 0 tem mínimo de 2%. Donuts (origem/seguidores) já eram proporcionais ao total. Verificado localmente com os dados reais alimentados de Capas e Porta Beck.
+- Logs de diagnóstico FEEDLINK (rc.8) removidos. Os logs `INSIGHTS_*` da rc.9 ficam — a causa da falha de atualização da conta ainda está por diagnosticar e eles são o instrumento; saem na versão final.
+- Verificado localmente: Node `test_engagement_render.cjs` 5 pass; Python `test_editorial_engagement_*` 59 (tests/) + 36 (top-level) pass.
+
 # 0.1.79-rc.9 — Coletor: diagnóstico da falha de atualização (Clit)
 
 - Versão de diagnóstico: registra no log o motivo exato da falha de refresh — `INSIGHTS_RESOLVE` (sem negócio/credencial/consultas), `INSIGHTS_COLLECT` (métrica e tipo de exceção por consulta), `INSIGHTS_GRAPH` (status HTTP e tipo de erro de transporte) e `INSIGHTS_WORKER` (contagens tried/passed/failed). Nunca registra token, URL ou corpo de resposta. Temporária; o diagnóstico sai na versão final.
