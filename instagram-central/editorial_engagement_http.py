@@ -7,13 +7,17 @@ import re
 import sqlite3
 import time
 from contextlib import closing
+from datetime import datetime
 from http.client import HTTPSConnection, HTTPException
 from urllib.parse import parse_qs, urlencode
+from zoneinfo import ZoneInfo
 
 import panel_login
 from editorial_engagement_app import ACCOUNT_TOTAL_METRICS, ACCOUNT_TOTAL_WINDOW_DAYS
 from editorial_engagement_compute import (
-    engagement_rate, first_hour_buckets, quick_reads, total_interactions)
+    PARTS, delta_pct, engagement_rate, first_hour_buckets, latest_in_window,
+    latest_value, lifetime_gain, quick_reads, ranked_shares, total_interactions,
+    window_sum)
 import editorial_engagement_feed as feed_mod
 import editorial_engagement_post_cards as post_cards
 
@@ -161,24 +165,18 @@ def _link_feed_target(runtime, business, account, remote_id):
     row was linked; anything ambiguous or unverifiable returns False and
     leaves the database untouched.
     """
-    LOGGER.info("FEEDLINK link entry remote=%s", remote_id)
     try:
         getter = getattr(runtime, "_credential", None)
         cred = getter(business, account) if callable(getter) else None
     except (ValueError, sqlite3.Error, OSError):
-        LOGGER.info("FEEDLINK fail: credential exception")
         return False
     if cred is None:
-        LOGGER.info("FEEDLINK fail: no credential")
         return False
     media = _graph_media_info(cred, remote_id)
     if media is None:
-        LOGGER.info("FEEDLINK fail: graph media info None")
         return False
-    LOGGER.info("FEEDLINK ok: graph media id=%s", media.get("id"))
     caption = media.get("caption")
     if not isinstance(caption, str) or len(caption) < 10:
-        LOGGER.info("FEEDLINK fail: caption short/missing")
         return False
     # A short shared prefix identifies the post. Stop before emoji/newlines
     # (which may be stored differently) so the LIKE match is robust.
@@ -190,19 +188,15 @@ def _link_feed_target(runtime, business, account, remote_id):
             break
     prefix = "".join(safe).strip()
     if len(prefix) < 10:
-        LOGGER.info("FEEDLINK fail: prefix too short")
         return False
-    LOGGER.info("FEEDLINK prefix=%r", prefix)
     prefix = (prefix.replace("\\", "\\\\")
               .replace("%", "\\%").replace("_", "\\_"))
     store_fn = getattr(runtime, "store", None)
     if not callable(store_fn):
-        LOGGER.info("FEEDLINK fail: no store")
         return False
     try:
         store = store_fn(business)
     except (ValueError, sqlite3.Error, OSError):
-        LOGGER.info("FEEDLINK fail: store exception")
         return False
     try:
         with store._tx() as db:
@@ -212,16 +206,13 @@ def _link_feed_target(runtime, business, account, remote_id):
                    AND (remote_id IS NULL OR remote_id<>?)""",
                 (account, prefix + "%", remote_id)).fetchall()
             if len(rows) != 1:
-                LOGGER.info("FEEDLINK fail: backfill rows=%d", len(rows))
                 return False
             cur = db.execute(
                 "UPDATE posts SET remote_id=? WHERE id=? AND (remote_id IS NULL OR remote_id<>?)",
                 (remote_id, rows[0]["id"], remote_id))
             ok = cur.rowcount == 1
-            LOGGER.info("FEEDLINK update rowcount=%d ok=%s" % (cur.rowcount, ok))
             return ok
     except (sqlite3.Error, ValueError, OSError):
-        LOGGER.info("FEEDLINK fail: db exception")
         return False
 
 
@@ -282,14 +273,10 @@ def handle_feed(handler, route, runtime, settings_fn, *, wall=time.time):
             business = None
     if not isinstance(business, str) or not business:
         business = handler.request_business()
-    LOGGER.info("FEEDLINK business=%r account=%r" % (business, account))
     if not isinstance(business, str) or not business:
         return handler.respond(404, {"error": "Insights target unavailable"})
     try:
         posts = runtime.choices(business, account)
-    except (ValueError, sqlite3.Error, OSError) as exc:
-        LOGGER.info("FEEDLINK choices fail: %r" % (exc,))
-        return handler.respond(404, {"error": "Insights target unavailable"})
     except (ValueError, sqlite3.Error, OSError):
         return handler.respond(404, {"error": "Insights target unavailable"})
     if not any(post.remote_id == clean["remote_id"] for post in posts):
@@ -425,7 +412,253 @@ def _post_sections(runtime, business, account, post, metrics, fed=None, fed_at=N
     }
 
 
-def _account_sections(runtime, business, account, metrics, start, end):
+_DAY = 86400
+_WINDOW_DAYS = 28
+_FORMAT_LABELS = {"feed": "Feed", "carousel": "Carrossel", "reel": "Reels",
+                  "story": "Stories"}
+
+
+def _day(epoch):
+    """dd/mm/yyyy in America/Sao_Paulo, or None without a valid timestamp."""
+    if type(epoch) is not int or epoch < 0:
+        return None
+    return datetime.fromtimestamp(epoch, ZoneInfo("America/Sao_Paulo")).strftime("%d/%m/%Y")
+
+
+def _safe_series(runtime, business, account, post_id, metric, period, start, end,
+                 breakdown=None):
+    """Stored series for one metric, or [] when it cannot be read."""
+    try:
+        found = runtime.series(business, account, post_id, metric, period,
+                               start=start, end=end, breakdown=breakdown)
+        return list(found) if found else []
+    except (sqlite3.Error, ValueError, OSError, TypeError):
+        return []
+
+
+def _safe_breakdowns(runtime, business, account, metric, dimension, start, end):
+    """Latest {bucket: value} for one demographic dimension, or {}."""
+    try:
+        found = runtime.breakdowns(business, account, None, metric, "lifetime",
+                                   dimension, start=start, end=end)
+        if isinstance(found, dict):
+            return {key: value for key, value in found.items()
+                    if isinstance(value, (int, float))}
+    except (sqlite3.Error, ValueError, OSError, TypeError, KeyError):
+        return {}
+    return {}
+
+
+def _safe_posts(runtime, business, account):
+    """Central-published posts of the account, or [] when unreadable."""
+    try:
+        return list(runtime.choices(business, account) or ())
+    except (sqlite3.Error, ValueError, OSError, TypeError):
+        return []
+
+
+def _media_series(runtime, business, account, posts, start, end):
+    """{post_id: (post, {metric: lifetime series})} for posts with samples.
+
+    A post whose series cannot be read is skipped, never zero-filled.
+    """
+    wanted = ("views", "likes", "comments", "shares", "saved", "reposts",
+              "profile_visits", "profile_links_taps")
+    out = {}
+    for post in posts:
+        post_id = getattr(post, "post_id", None)
+        if not isinstance(post_id, str):
+            continue
+        series = {}
+        for metric in wanted:
+            got = _safe_series(runtime, business, account, post_id, metric,
+                               "lifetime", start, end)
+            if got:
+                series[metric] = got
+        if series:
+            out[post_id] = (post, series)
+    return out
+
+
+def _post_label(post):
+    """Caption start of a published post, or its format as a label."""
+    label = getattr(post, "label", None)
+    if isinstance(label, str) and label.strip():
+        return label.strip()
+    fmt = getattr(post, "format", None)
+    return fmt.title() if isinstance(fmt, str) and fmt else "Publicação"
+
+
+def _account_context(posts, start, current_start):
+    """One honest context line: last feed post and history coverage."""
+    stamps = [post.published_at for post in posts
+              if getattr(post, "format", None) in ("feed", "carousel", "reel")
+              and type(getattr(post, "published_at", None)) is int]
+    if stamps:
+        text = "Último post no feed: %s." % _day(max(stamps))
+    else:
+        text = ("Sem publicações no feed registadas pela Central desde %s."
+                % _day(start))
+    if current_start < start:
+        text += (" Histórico de 28 dias incompleto — os dados da conta só "
+                 "existem desde %s; a comparação com o período anterior "
+                 "aparece quando houver histórico." % _day(start))
+    return text
+
+
+def _window_gains(media, window_start, end):
+    """(views gained, interactions gained) per post inside the window.
+
+    view_gains maps post_id to (gain, span_start); inter_gains maps post_id
+    to the total-interactions gain (None parts make the total unknown, so
+    the post is left out rather than summed partially).
+    """
+    view_gains, inter_gains = {}, {}
+    for post_id, (post, series) in media.items():
+        published_at = getattr(post, "published_at", None)
+        found = lifetime_gain(series.get("views", []), window_start, end,
+                              published_at)
+        if found is not None:
+            view_gains[post_id] = found
+        parts = {}
+        for name in PARTS:
+            part = lifetime_gain(series.get(name, []), window_start, end,
+                                 published_at)
+            parts[name] = part[0] if part is not None else None
+        total = total_interactions(parts)
+        if total is not None:
+            inter_gains[post_id] = total
+    return view_gains, inter_gains
+
+
+def _by_format(media, gains):
+    """{content-type label: summed gain} for one gains mapping."""
+    totals = {}
+    for post_id, gain in gains.items():
+        post = media[post_id][0]
+        label = _FORMAT_LABELS.get(getattr(post, "format", ""), "Outros")
+        value = gain[0] if isinstance(gain, tuple) else gain
+        totals[label] = totals.get(label, 0) + value
+    return totals
+
+
+def _split_rows(values, empty_reason, note=None):
+    """Ranked {label, value, share} rows for a split, or its honest gap."""
+    rows, base = ranked_shares(values)
+    return {"available": bool(rows),
+            "rows": [{"label": label, "value": value, "share": share}
+                     for label, value, share in rows],
+            "base": base,
+            "reason": None if rows else empty_reason,
+            "note": note}
+
+
+def _account_sections(runtime, business, account, metrics, start, end,
+                      username=None, display_name=None):
+    # The account view follows the static "Painel do Instagram" order:
+    # header, highlight KPIs (28 days, with deltas), comparison, splits,
+    # top content, best feed posts, best time, audience, retomada, footer.
+    # Every number comes from the stored series; a missing source stays
+    # missing ("Indisponível"/"Ainda sem dados"), never zero or invented.
+    current_start = max(0, end - _WINDOW_DAYS * _DAY)
+    previous_start = max(0, end - 2 * _WINDOW_DAYS * _DAY)
+    week_start = max(0, end - 7 * _DAY)
+    previous_week_start = max(0, current_start - 7 * _DAY)
+    data_start = _day(start)
+    reach = _safe_series(runtime, business, account, None, "reach", "day",
+                         previous_start, end)
+    profile_views = _safe_series(runtime, business, account, None,
+                                 "profile_views", "day", previous_start, end)
+    views = _safe_series(runtime, business, account, None, "views", "day",
+                         previous_start, end)
+    interactions = _safe_series(runtime, business, account, None,
+                                "total_interactions", "day", previous_start, end)
+    viewers_now, viewers_days = window_sum(reach, current_start, end)
+    viewers_prev, _ = window_sum(reach, previous_start, current_start)
+    pv_now, pv_days = window_sum(profile_views, current_start, end)
+    pv_prev, _ = window_sum(profile_views, previous_start, current_start)
+    views_now = latest_in_window(views, current_start, end)
+    views_prev = latest_in_window(views, previous_start, current_start)
+    inter_now = latest_in_window(interactions, current_start, end)
+    inter_prev = latest_in_window(interactions, previous_start, current_start)
+    reach_week, _ = window_sum(reach, week_start, end)
+    reach_week_prev, _ = window_sum(reach, previous_week_start, current_start)
+    rate_now = engagement_rate(inter_now, reach_week)
+    rate_prev = engagement_rate(inter_prev, reach_week_prev)
+    posts = _safe_posts(runtime, business, account)
+    media = _media_series(runtime, business, account, posts, start, end)
+
+    def _partial(days):
+        if days >= _WINDOW_DAYS:
+            return None
+        return ("Parcial: %d de %d dias com dados (desde %s)."
+                % (days, _WINDOW_DAYS, data_start)) if days else None
+
+    header = {
+        "handle": ("@" + username) if isinstance(username, str) and username else None,
+        "displayName": display_name if isinstance(display_name, str) and display_name else None,
+        "title": "Painel do Instagram · UmDoisLab",
+        "phrase": "Da rua para o laboratório. Do laboratório para as suas mãos.",
+        "bio": None,
+        "accountType": None,
+        "following": None,
+        "posts": None,
+        "followers": _latest(metrics, "follower_count"),
+        "website": "https://umdoislab.com.br",
+    }
+    kpis = [
+        {"key": "followers", "label": "Seguidores",
+         "value": _latest(metrics, "follower_count"), "delta": None,
+         "windowDays": None, "state": "unavailable",
+         "note": "O Instagram não retornou esse dado — o coletor não lê "
+                 "follower_count, que não é uma métrica de Insights."},
+        {"key": "views", "label": "Views", "value": views_now,
+         "delta": delta_pct(views_now, views_prev), "windowDays": 7,
+         "state": "ok" if views_now is not None else "empty",
+         "note": "Total dos últimos 7 dias — a API só devolve o total "
+                 "rolante de 7 dias; o total de 28 dias não está disponível."},
+        {"key": "viewers", "label": "Viewers (estimado)", "value": viewers_now,
+         "delta": delta_pct(viewers_now, viewers_prev), "windowDays": 28,
+         "state": "ok" if viewers_now is not None else "empty",
+         "note": _partial(viewers_days) or
+                 "Contas únicas que viram (estimado) — no app do Instagram "
+                 "aparece como Espectadores."},
+        {"key": "interactions", "label": "Interações de conteúdo",
+         "value": inter_now, "delta": delta_pct(inter_now, inter_prev),
+         "windowDays": 7,
+         "state": "ok" if inter_now is not None else "empty",
+         "note": "Total dos últimos 7 dias — a API só devolve o total "
+                 "rolante de 7 dias; o total de 28 dias não está disponível."},
+        {"key": "profileViews", "label": "Visitas ao perfil", "value": pv_now,
+         "delta": delta_pct(pv_now, pv_prev), "windowDays": 28,
+         "state": "ok" if pv_now is not None else "empty",
+         "note": _partial(pv_days)},
+        {"key": "netFollowers", "label": "Seguidores líquidos", "value": None,
+         "delta": None, "windowDays": None, "state": "unavailable",
+         "note": "O Instagram não retornou esse dado — sem follower_count e "
+                 "sem follows_and_unfollows no coletor."},
+    ]
+    comparison = {
+        "rows": [
+            {"key": "views", "label": "Views", "current": views_now,
+             "previous": views_prev, "windowDays": 7},
+            {"key": "viewers", "label": "Viewers (estimado)",
+             "current": viewers_now, "previous": viewers_prev, "windowDays": 28},
+            {"key": "interactions", "label": "Interações de conteúdo",
+             "current": inter_now, "previous": inter_prev, "windowDays": 7},
+            {"key": "profileViews", "label": "Visitas ao perfil",
+             "current": pv_now, "previous": pv_prev, "windowDays": 28},
+            {"key": "netFollowers", "label": "Seguidores líquidos",
+             "current": None, "previous": None, "windowDays": None},
+        ],
+        "engagementRate": {
+            "current": rate_now, "previous": rate_prev,
+            "note": "Interações dos últimos 7 dias ÷ alcance dos últimos "
+                    "7 dias.",
+        },
+        "context": _account_context(posts, start, current_start),
+    }
+
     def bucket(value):
         try:
             series = runtime.series(business, account, None, "views", "day",
@@ -442,9 +675,9 @@ def _account_sections(runtime, business, account, metrics, start, end):
         share = {"followers": followers, "non_followers": non_followers}
     demographics = {"available": False, "source": "engaged_audience",
                     "timeframe": "this_month", "age": {}, "gender": {},
-                    "country": {}, "reason": None}
+                    "country": {}, "city": {}, "reason": None}
     try:
-        for dimension in ("age", "gender", "country"):
+        for dimension in ("age", "gender", "country", "city"):
             found = runtime.breakdowns(business, account, None,
                                        "engaged_audience_demographics", "lifetime",
                                        dimension, start=start, end=end)
@@ -452,11 +685,12 @@ def _account_sections(runtime, business, account, metrics, start, end):
                 demographics[dimension] = {key: value for key, value in found.items()
                                            if isinstance(value, (int, float))}
         demographics["available"] = bool(demographics["age"] or demographics["gender"]
-                                         or demographics["country"])
+                                         or demographics["country"] or demographics["city"])
     except (sqlite3.Error, ValueError, OSError):
         demographics = {"available": False, "source": "engaged_audience",
                         "timeframe": "this_month", "age": {}, "gender": {},
-                        "country": {}, "reason": "Não foi possível ler a demografia."}
+                        "country": {}, "city": {},
+                        "reason": "Não foi possível ler a demografia."}
     if not demographics["available"] and not demographics["reason"]:
         demographics["reason"] = ("Ainda sem dados — a demografia precisa de 100 "
                                   "engajamentos no mês.")
@@ -465,6 +699,81 @@ def _account_sections(runtime, business, account, metrics, start, end):
     if age and sum(age.values()) > 0:
         name = max(age, key=age.get)
         top_age = {"bucket": name, "share": age[name] / sum(age.values()) * 100}
+
+    view_gains, inter_gains = _window_gains(media, current_start, end)
+    content_note = ("Só publicações feitas pela Central desde %s, com "
+                    "amostras guardadas." % data_start)
+    spans = [span for _, span in view_gains.values()]
+    short = [span for span in spans if span > current_start]
+    if short:
+        content_note += " Ganhos a partir de %s." % _day(max(short))
+    splits = {
+        "followerType": _split_rows(
+            {"Seguidores": share["followers"],
+             "Não seguidores": share["non_followers"]} if share else {},
+            "Ainda sem dados de quebra por seguidor."),
+        "viewsByContent": _split_rows(
+            _by_format(media, view_gains),
+            "Ainda sem dados por tipo de conteúdo.", note=content_note),
+        "interactionsByContent": _split_rows(
+            _by_format(media, inter_gains),
+            "Ainda sem dados por tipo de conteúdo.", note=content_note),
+    }
+    splits["followerType"]["base"] = (
+        share["followers"] + share["non_followers"]) if share else None
+    ranked = sorted(view_gains.items(), key=lambda item: -item[1][0])[:5]
+    top_content = {
+        "available": bool(ranked),
+        "rows": [{"label": _post_label(media[post_id][0]),
+                  "format": media[post_id][0].format,
+                  "publishedAt": media[post_id][0].published_at,
+                  "permalink": media[post_id][0].permalink
+                  if isinstance(media[post_id][0].permalink, str) else None,
+                  "views": gain, "since": span}
+                 for post_id, (gain, span) in ranked],
+        "reason": None if ranked else
+            "Ainda sem dados de views por conteúdo nos últimos 28 dias.",
+        "note": content_note,
+    }
+    best = []
+    for post_id, (post, series) in media.items():
+        if getattr(post, "format", None) not in ("feed", "carousel", "reel"):
+            continue
+        views_now_post = latest_value(series.get("views", []))
+        if views_now_post is None:
+            continue
+        parts = {name: latest_value(series.get(name, [])) for name in PARTS}
+        best.append({
+            "label": _post_label(post), "format": post.format,
+            "publishedAt": post.published_at,
+            "permalink": post.permalink if isinstance(post.permalink, str) else None,
+            "views": views_now_post,
+            "interactions": total_interactions(parts),
+            "likes": parts["likes"], "comments": parts["comments"],
+            "shares": parts["shares"], "saved": parts["saved"],
+            "reposts": parts["reposts"],
+            "profileVisits": latest_value(series.get("profile_visits", [])),
+            "profileLinksTaps": latest_value(series.get("profile_links_taps", [])),
+        })
+    best.sort(key=lambda item: -item["views"])
+    best_posts = {
+        "available": bool(best),
+        "rows": best[:3],
+        "reason": None if best else "Ainda sem dados de posts do feed.",
+        "note": "Views vitalícias guardadas pela Central desde %s." % data_start,
+    }
+    audience = {"available": False, "source": "followers",
+                "timeframe": "this_month", "age": {}, "gender": {},
+                "country": {}, "city": {}, "reason": None}
+    for dimension in ("age", "gender", "country", "city"):
+        audience[dimension] = _safe_breakdowns(
+            runtime, business, account, "follower_demographics", dimension,
+            start, end)
+    audience["available"] = bool(audience["age"] or audience["gender"]
+                                 or audience["country"] or audience["city"])
+    if not audience["available"]:
+        audience["reason"] = ("Ainda sem dados — a demografia de seguidores "
+                              "precisa de 100+ seguidores.")
     return {
         "post": None,
         "totals": None,
@@ -479,6 +788,27 @@ def _account_sections(runtime, business, account, metrics, start, end):
                              "(Feed × Perfil), nem por post nem por conta."},
         "demographics": demographics,
         "readings": quick_reads(follower_share=share, first_hour=None, top_age=top_age),
+        "header": header,
+        "kpis": kpis,
+        "comparison": comparison,
+        "splits": splits,
+        "topContent": top_content,
+        "bestPosts": best_posts,
+        "bestTime": {"available": False,
+                     "reason": "O Instagram não retornou esse dado — a API "
+                               "da Meta não entrega seguidores online nem "
+                               "melhor horário para postar, e a Central não "
+                               "tem outra fonte ao vivo para isso."},
+        "audience": audience,
+        "retomada": {"available": False,
+                     "reason": "O plano da retomada vive no workspace da "
+                               "Central (campanhas/roadmap); o backend de "
+                               "Engajamento não tem leitura desse workspace — "
+                               "seria uma integração nova."},
+        "footer": {"text": "Fonte dos dados: API da Meta (ao vivo) + dados "
+                           "alimentados pela Clit quando a API não entrega. "
+                           "Nada aqui é inventado — sem dado, aparece "
+                           "“Ainda sem dados”."},
     }
 
 
@@ -552,7 +882,9 @@ def handle(handler, method, route, runtime, authorize, *, wall=time.time):
                                           metrics, fed=fed, fed_at=fed_at))
         else:
             payload.update(_account_sections(runtime, business, account, metrics,
-                                            start, end))
+                                            start, end,
+                                            username=cfg.get("instagram_expected_username"),
+                                            display_name=cfg.get("account_display_name")))
         return handler.respond(200, payload)
     except sqlite3.Error:
         return handler.respond(503, {"error": "engagement unavailable"})

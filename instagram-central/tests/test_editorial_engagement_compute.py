@@ -1,10 +1,49 @@
 import unittest
 
 from editorial_engagement_compute import (
-    engagement_rate, first_hour_buckets, quick_reads, shares, total_interactions)
+    delta_pct, engagement_rate, first_hour_buckets, latest_in_window,
+    lifetime_gain, quick_reads, ranked_shares, shares, total_interactions,
+    window_sum)
 
 
 class ComputeTests(unittest.TestCase):
+    def test_window_sum_counts_days_and_refuses_an_empty_window(self):
+        self.assertEqual(window_sum([(100, 10), (200, 20), (300, 30)], 150, 350),
+                         (50, 2))
+        self.assertEqual(window_sum([(100, 10)], 200, 300), (None, 0))
+        self.assertEqual(window_sum([], 0, 10), (None, 0))
+
+    def test_latest_in_window_takes_the_last_sample_inside(self):
+        self.assertEqual(latest_in_window([(100, 7), (200, 8), (300, 9)], 150, 250), 8)
+        self.assertIsNone(latest_in_window([(100, 7)], 200, 300))
+
+    def test_delta_pct_needs_a_nonzero_previous(self):
+        self.assertAlmostEqual(delta_pct(150, 100), 50.0)
+        self.assertAlmostEqual(delta_pct(50, 100), -50.0)
+        self.assertIsNone(delta_pct(50, 0))
+        self.assertIsNone(delta_pct(50, None))
+        self.assertIsNone(delta_pct(None, 100))
+
+    def test_lifetime_gain_uses_the_sample_before_the_window(self):
+        series = [(100, 10), (200, 40), (300, 90), (400, 120)]
+        self.assertEqual(lifetime_gain(series, 250, 500, 50), (80, 250))
+
+    def test_lifetime_gain_starts_at_zero_for_media_published_inside(self):
+        series = [(300, 25), (400, 60)]
+        self.assertEqual(lifetime_gain(series, 100, 500, 280), (60, 280))
+
+    def test_lifetime_gain_declares_a_shorter_span_without_baseline(self):
+        series = [(300, 25), (400, 60)]
+        self.assertEqual(lifetime_gain(series, 100, 500, 50), (35, 300))
+        self.assertIsNone(lifetime_gain(series, 500, 600, 50))
+
+    def test_ranked_shares_sort_and_declare_the_known_base(self):
+        rows, base = ranked_shares({"A": 30, "B": 10, "C": 0})
+        self.assertEqual(base, 40)
+        self.assertEqual([row[0] for row in rows], ["A", "B", "C"])
+        self.assertAlmostEqual(rows[0][2], 75.0)
+        self.assertEqual(ranked_shares({}), ([], None))
+
     def test_total_sums_parts_and_refuses_a_missing_part(self):
         parts = {"likes": 17, "comments": 0, "shares": 1, "saved": 1, "reposts": 0}
         self.assertEqual(total_interactions(parts), 19)

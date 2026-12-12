@@ -171,6 +171,9 @@ class FeedMergeTests(unittest.TestCase):
         demo = sections["demographics"]
         self.assertTrue(demo["available"])
         self.assertEqual(demo["origin"], "post")
+        # A unidade "percent" do feed chega à renderização: é ela que faz o
+        # frontend usar 100 como denominador das barras de idade/país.
+        self.assertEqual(demo["unit"], "percent")
         self.assertEqual(demo["age"]["25-34"], 59.6)
         self.assertEqual(demo["gender"]["M"], 73.9)
         self.assertEqual(demo["country"]["BR"], 98.2)

@@ -46,8 +46,8 @@ class AppTests(TestCase):
                       by_metric["reach"])
         # Demographics: lifetime + timeframe, never a since/until range.
         for metric in ("follower_demographics", "engaged_audience_demographics"):
-            self.assertEqual(len(by_metric[metric]), 3)
-            for dimension in ("age", "gender", "country"):
+            self.assertEqual(len(by_metric[metric]), 4)
+            for dimension in ("age", "gender", "country", "city"):
                 self.assertIn({"metric": metric, "period": "lifetime",
                                "metric_type": "total_value", "breakdown": dimension,
                                "timeframe": "this_month"}, by_metric[metric])
