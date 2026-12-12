@@ -1,3 +1,7 @@
+## 0.1.0-dev.139 — 11/12/2026
+- Prioriza o nome completo do projeto nos cards mobile da Visão Geral e do Portfólio.
+- Separa o selo de consulta do título em telas estreitas.
+
 ## 0.1.0-dev.138 — 08/12/2026
 - Dá aos logos uma faixa de destaque acima do título, sem fundo ou moldura adicionados pelo Portal.
 

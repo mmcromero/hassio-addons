@@ -374,3 +374,25 @@ body.portal-initial-loading{overflow:hidden}
 .project-card .project-head:has(.has-project-image) > ds-badge{grid-column:2;grid-row:2}
 .project-logo.has-project-image > span{visibility:hidden}
 .project-logo.has-project-image > img[data-project-logo]{visibility:visible;width:min(100%,18rem);height:100%}
+
+/* Mobile: o nome do projeto tem prioridade sobre o selo de consulta. */
+@media(max-width:650px){
+  .project-card .project-head,
+  .project-card .project-head:has(.has-project-image){
+    display:grid;grid-template-columns:minmax(0,1fr);gap:.55rem;min-width:0
+  }
+  .project-card .project-identity{width:100%;min-width:0;align-items:flex-start}
+  .project-card .project-title{flex:1;min-width:0;max-width:100%}
+  .project-card .project-title h3{
+    font-size:1.0625rem;line-height:1.35;color:#172033;
+    white-space:normal;overflow-wrap:anywhere;word-break:normal;
+    overflow:visible;text-overflow:clip
+  }
+  .project-card .project-head > ds-badge,
+  .project-card .project-head:has(.has-project-image) > ds-badge{
+    grid-column:1;grid-row:auto;justify-self:start;max-width:100%
+  }
+  .project-card .project-head:has(.has-project-image) .project-title{
+    grid-column:1;grid-row:2;width:100%
+  }
+}
