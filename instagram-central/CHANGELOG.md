@@ -1,3 +1,7 @@
+# 0.1.79-rc.4 — Feed: tenta os dois hosts da Graph API e prefixo seguro (Clit)
+
+- A confirmação da mídia agora tenta `graph.facebook.com` e, se falhar, o host do modo de login; e o casamento da legenda usa só o prefixo seguro (letras/espaços/pontuação, sem emoji/quebra de linha), para o LIKE não depender de como o emoji foi gravado.
+
 # 0.1.79-rc.3 — Feed: confirma a mídia no host certo da Graph API (Clit)
 
 - A verificação da mídia no `_link_feed_target` usava o host do modo de login (`graph.instagram.com`), que não serve o objeto da mídia; passa a usar `graph.facebook.com`, o mesmo host que o publicador usa para ler mídias. Sem isso, o feed continuava devolvendo 404 mesmo com o vínculo corrigível.

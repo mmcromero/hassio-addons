@@ -107,8 +107,9 @@ def _graph_media_info(cred, remote_id):
     Returns the object dict, or None when the media is not accessible with
     this credential. Only the media's own fields are read; no insights are
     needed, so a fresh post verifies even before Meta has insights for it.
-    Media objects live on the Facebook Graph API host regardless of the
-    credential's login mode (the same host the publisher uses).
+    Media objects live on the Facebook Graph API host; the Instagram host
+    is tried as a fallback because a credential bound to it may not work
+    on the Facebook host.
     """
     if not isinstance(cred, dict):
         return None
@@ -120,22 +121,28 @@ def _graph_media_info(cred, remote_id):
             or not re.fullmatch(r"[0-9]{1,32}", remote_id or "")):
         return None
     query = urlencode({"fields": "id,caption,timestamp,permalink"})
-    try:
-        with closing(HTTPSConnection("graph.facebook.com", timeout=12)) as conn:
-            conn.request("GET", "/%s/%s?%s" % (version, remote_id, query),
-                         headers={"Authorization": "Bearer " + token,
-                                  "Accept": "application/json"})
-            with closing(conn.getresponse()) as response:
-                raw = response.read(65536 + 1)
-                status = response.status
-            if len(raw) > 65536 or status != 200:
-                return None
-            data = json.loads(raw)
-    except (OSError, HTTPException, ValueError, UnicodeError):
-        return None
-    if not isinstance(data, dict) or data.get("id") != remote_id or "error" in data:
-        return None
-    return data
+    hosts = ["graph.facebook.com"]
+    mode_host = {"instagram": "graph.instagram.com",
+                 "facebook": "graph.facebook.com"}.get(cred.get("mode"))
+    if mode_host and mode_host not in hosts:
+        hosts.append(mode_host)
+    for host in hosts:
+        try:
+            with closing(HTTPSConnection(host, timeout=12)) as conn:
+                conn.request("GET", "/%s/%s?%s" % (version, remote_id, query),
+                             headers={"Authorization": "Bearer " + token,
+                                      "Accept": "application/json"})
+                with closing(conn.getresponse()) as response:
+                    raw = response.read(65536 + 1)
+                    status = response.status
+                if len(raw) > 65536 or status != 200:
+                    continue
+                data = json.loads(raw)
+        except (OSError, HTTPException, ValueError, UnicodeError):
+            continue
+        if isinstance(data, dict) and data.get("id") == remote_id and "error" not in data:
+            return data
+    return None
 
 
 def _link_feed_target(runtime, business, account, remote_id):
@@ -161,10 +168,18 @@ def _link_feed_target(runtime, business, account, remote_id):
     caption = media.get("caption")
     if not isinstance(caption, str) or len(caption) < 10:
         return False
-    # A 30-char shared prefix identifies the post without depending on the
-    # caption's full length (the DB caption and the media caption are the
-    # same text, but either side may be the shorter one).
-    prefix = (caption[:30].replace("\\", "\\\\")
+    # A short shared prefix identifies the post. Stop before emoji/newlines
+    # (which may be stored differently) so the LIKE match is robust.
+    safe = []
+    for char in caption[:30]:
+        if char.isalnum() or char in " ,.!?-":
+            safe.append(char)
+        else:
+            break
+    prefix = "".join(safe).strip()
+    if len(prefix) < 10:
+        return False
+    prefix = (prefix.replace("\\", "\\\\")
               .replace("%", "\\%").replace("_", "\\_"))
     store_fn = getattr(runtime, "store", None)
     if not callable(store_fn):
