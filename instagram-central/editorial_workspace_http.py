@@ -3,6 +3,7 @@ import html
 import logging
 from datetime import datetime
 from pathlib import Path
+from time import monotonic
 from urllib.parse import parse_qs, urlencode, urlsplit
 from zoneinfo import ZoneInfo
 
@@ -168,6 +169,36 @@ def _form_data(handler):
     if any(len(parts) != 1 for key,parts in values.items() if key!="media"):
         raise ValueError("multiple form values")
     return {key:(parts if key=="media" else parts[0]) for key,parts in values.items()}
+
+
+def _discard_rejected_form(handler):
+    """Consume a bounded request body so closing the socket can deliver the 403."""
+    lengths = handler.headers.get_all("Content-Length", [])
+    if handler.headers.get("Transfer-Encoding") is not None or len(lengths) != 1:
+        return
+    value = lengths[0]
+    if not value.isascii() or not value.isdecimal() or len(value) > len(str(_MAX_FORM)):
+        return
+    remaining = int(value)
+    if not 0 < remaining <= _MAX_FORM:
+        return
+    connection = handler.connection
+    previous_timeout = connection.gettimeout()
+    deadline = monotonic() + 0.25
+    try:
+        while remaining:
+            budget = deadline - monotonic()
+            if budget <= 0:
+                break
+            connection.settimeout(budget if previous_timeout is None else min(budget, previous_timeout))
+            chunk = handler.rfile.read1(min(remaining, 8192))
+            if not chunk:
+                break
+            remaining -= len(chunk)
+    except OSError:
+        pass
+    finally:
+        connection.settimeout(previous_timeout)
 
 
 def _redirect(handler, target, cookie=None):
@@ -698,6 +729,7 @@ def handle(handler, method, service, cfg, resolver=None, publisher=None):
             # or redirected contexts. Every POST still requires a valid CSRF
             # token, which is the real protection. A present Origin that does
             # not match the configured public origin is still rejected.
+            _discard_rejected_form(handler)
             raise PermissionError("invalid workspace origin")
         elif method == "GET":
             _show(handler,service,cfg,route,service.browser_token(handler.headers,cfg.get("panel_password")),resolver)
