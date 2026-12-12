@@ -854,8 +854,7 @@
         + 'Um quarto sem amostra aparece como ainda sem dados, não como zero.'));
       firstHourBox.replaceChildren(box);
     }
-    function donut(segments, label) {
-      const total = segments.reduce((a, s) => a + s.value, 0);
+    function donut(segments, label, total) {
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('viewBox', '0 0 120 120');
       svg.setAttribute('role', 'img');
@@ -869,16 +868,18 @@
       if (total <= 0) return svg;
       let offset = 0;
       segments.forEach(s => {
-        if (s.value <= 0) return;
+        // Keep unreported categories as an unfilled part of the same total.
+        const length = Math.min(s.value / total * circ, circ + offset);
+        if (length <= 0) return;
         const circle = document.createElementNS(svg.namespaceURI, 'circle');
         circle.setAttribute('cx', '60'); circle.setAttribute('cy', '60');
         circle.setAttribute('r', String(radius)); circle.setAttribute('fill', 'none');
         circle.setAttribute('stroke', s.color); circle.setAttribute('stroke-width', '16');
-        circle.setAttribute('stroke-dasharray', (s.value/total*circ) + ' ' + circ);
+        circle.setAttribute('stroke-dasharray', length + ' ' + circ);
         circle.setAttribute('stroke-dashoffset', String(offset));
         circle.setAttribute('transform', 'rotate(-90 60 60)');
         svg.append(circle);
-        offset -= s.value/total*circ;
+        offset -= length;
       });
       return svg;
     }
@@ -889,7 +890,7 @@
         const item = document.createElement('li');
         const dot = document.createElement('span');
         dot.setAttribute('class', 'engagement-dot');
-        dot.setAttribute('style', 'background:' + color);
+        dot.style.backgroundColor = color;
         item.append(dot);
         const text = document.createElement('span');
         const share = isPercent ? value : (total > 0 ? value/total*100 : 0);
@@ -913,11 +914,11 @@
         const card = document.createElement('div');
         card.setAttribute('class', 'engagement-donut-card');
         card.append(line('h3', 'Seguidores'));
-        const total = followers.followers + followers.nonFollowers;
+        const total = followers.unit === 'percent' ? 100 : followers.followers + followers.nonFollowers;
         card.append(donut([
           {value: followers.followers, color: '#FFD400'},
           {value: followers.nonFollowers, color: '#3d3d3d'},
-        ], 'Seguidores e não-seguidores'));
+        ], 'Seguidores e não-seguidores', total));
         card.append(legend([
           ['Seguidores', followers.followers, '#FFD400'],
           ['Não-seguidores', followers.nonFollowers, '#3d3d3d'],
@@ -942,8 +943,8 @@
         const order = ['feed', 'stories', 'profile', 'other'];
         const entries = order.filter(k => typeof values[k] === 'number')
           .map(k => [names[k], values[k], colors[k]]);
-        const base = source.base || entries.reduce((a, e) => a + e[1], 0);
-        card.append(donut(entries.map(e => ({value: e[1], color: e[2]})), 'Origem das views'));
+        const base = source.unit === 'percent' ? 100 : source.base || entries.reduce((a, e) => a + e[1], 0);
+        card.append(donut(entries.map(e => ({value: e[1], color: e[2]})), 'Origem das views', base));
         card.append(legend(entries, base, source.unit === 'percent'));
         if (source.source === 'clit' && typeof source.fedAt === 'number')
           card.append(fedTag(source.fedAt));
@@ -1121,7 +1122,7 @@
     function splitBarRow(label, valueText, barValue, barTotal, fillClass) {
       const row = document.createElement('div');
       row.setAttribute('class', 'engagement-age-row');
-      row.setAttribute('style', 'grid-template-columns:110px minmax(0,1fr) auto;');
+      row.style.gridTemplateColumns = '110px minmax(0,1fr) auto';
       const lab = document.createElement('span');
       lab.setAttribute('class', 'engagement-row-label');
       lab.textContent = label;

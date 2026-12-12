@@ -117,10 +117,10 @@ test('account view renders the static panel order with live data', async () => {
   const start=source.lastIndexOf("(() => {\n  function start() {\n    const root = document.querySelector('[data-engagement]');");
   assert(start >= 0);
   function node() {
-    return { style:{}, children:[], textContent:'', dataset:{}, events:{}, namespaceURI:'svg',
+    return { style:{}, attrs:{}, children:[], textContent:'', dataset:{}, events:{}, namespaceURI:'svg',
       append(...args){this.children.push(...args);},
       replaceChildren(...args){this.children=args;},
-      setAttribute(){}, addEventListener(name,fn){this.events[name]=fn;} };
+      setAttribute(k,v){this.attrs[k]=v;}, addEventListener(name,fn){this.events[name]=fn;} };
   }
   const grid=node(), status=node(), checked=node(), button=node(), select=node(),
     postBox=node(), readingsBox=node(), firstHourBox=node(), breakdownsBox=node(),
@@ -202,6 +202,15 @@ test('account view renders the static panel order with live data', async () => {
   await flush();
   const texts=(el)=>[el.textContent||'',...(el.children||[]).flatMap(texts)].join(' ');
   const view=texts(grid);
+  const matching = (el, cls) => [
+    ...(el.attrs?.class?.split(' ').includes(cls) ? [el] : []),
+    ...(el.children || []).flatMap(child => matching(child, cls)),
+  ];
+  const widths = matching(grid, 'engagement-fill').map(el => el.style.width);
+  assert.deepEqual(widths, ['60%', '40%', '100%', '75%', '25%', '75%', '25%',
+    '71%', '29%', '87%', '13%']);
+  assert.deepEqual(matching(grid,'engagement-gender')[0].children.map(el=>el.style.width), ['69%', '31%']);
+
   assert.match(view,/@\s*umdoislab/);
   assert.match(view,/Painel do Instagram · UmDoisLab/);
   assert.match(view,/Da rua para o laboratório/);
@@ -402,6 +411,19 @@ test('bar width equals the displayed percentage in every post section', async ()
   // Primeira hora do Capas, total 593: 157→26,5%, 186→31,4%, 163→27,5%, 87→14,7%.
   // Antes a barra usava o maior (186) como denominador: 87 ficava 47%.
   assert.deepEqual(fillWidths(firstHourBox),[26,31,27,15]);
+  const descend = (el) => [el, ...(el.children || []).flatMap(descend)];
+  const dots=descend(breakdownsBox).filter(n=>n.attrs?.class==='engagement-dot');
+  assert.deepEqual(dots.map(n=>n.style.backgroundColor), ['#FFD400','#3d3d3d','#FFD400','#bfa100','#8a7a00']);
+  assert(dots.every(n=>!n.attrs.style));
+  // If only 60% of the base is reported, the source ring must leave 40% unfilled.
+  cache={...capas,source:{...capas.source,values:{feed:30,stories:20,profile:10},base:100}};
+  select.events.change(); await flush(); await flush();
+  const chart=descend(breakdownsBox).find(n=>n.attrs?.['aria-label']==='Origem das views');
+  assert.deepEqual(chart.children.slice(1).map(n=>{
+    const [length,circ]=n.attrs['stroke-dasharray'].split(' ').map(Number);
+    return Math.round(length/circ*100);
+  }), [30,20,10]);
+
   // Idade (unit=percent, denominador 100): 60,4% tem 60% de largura, não 100%;
   // 0,3% e 0,4% ficam no traço mínimo de 2%. País igual: 97,6%→98, resto→2%.
   assert.deepEqual(fillWidths(demographicsBox),[60,18,16,4,2,2,2,98,2,2,2,2]);
