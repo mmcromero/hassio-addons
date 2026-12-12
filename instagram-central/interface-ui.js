@@ -985,29 +985,8 @@
         row.append(val);
         box.append(row);
       });
-      const genderTotal = Object.values(gender).reduce((a, b) => a + b, 0);
-      if (genderTotal > 0) {
-        const ordered = Object.entries(gender).sort((a, b) => b[1] - a[1]);
-        const split = document.createElement('div');
-        split.setAttribute('class', 'engagement-gender');
-        ordered.forEach(([bucket, value], i) => {
-          const part = document.createElement('span');
-          const share = isPct ? value : value/genderTotal*100;
-          part.style.width = share + '%';
-          part.style.backgroundColor = i === 0 ? '#FFD400' : '#3d3d3d';
-          split.append(part);
-        });
-        box.append(split);
-        const labels = document.createElement('div');
-        labels.setAttribute('class', 'engagement-gender-labels');
-        ordered.forEach(([bucket, value]) => {
-          const lab = document.createElement('span');
-          const share = isPct ? value : value/genderTotal*100;
-          lab.textContent = (genderNames[bucket] || bucket) + ' ' + pct.format(share) + '%';
-          labels.append(lab);
-        });
-        box.append(labels);
-      }
+      const genderRows = genderBars(gender, isPct, true);
+      if (genderRows) box.append(line('h3', 'Gênero'), genderRows);
       const countryTotal = Object.values(country).reduce((a, b) => a + b, 0);
       Object.entries(country).sort((a, b) => b[1] - a[1]).forEach(([code, value], rank) => {
         const row = document.createElement('div');
@@ -1119,10 +1098,11 @@
         + pct.format(Math.abs(delta)) + '% vs. período anterior';
       return pill;
     }
-    function splitBarRow(label, valueText, barValue, barTotal, fillClass) {
+    function splitBarRow(label, valueText, barValue, barTotal, fillClass, layout = 'wide') {
       const row = document.createElement('div');
       row.setAttribute('class', 'engagement-age-row');
-      row.style.gridTemplateColumns = '110px minmax(0,1fr) auto';
+      if (layout !== 'compact') row.style.gridTemplateColumns = layout === 'audience'
+        ? '110px minmax(0,1fr) 64px' : '110px minmax(0,1fr) auto';
       const lab = document.createElement('span');
       lab.setAttribute('class', 'engagement-row-label');
       lab.textContent = label;
@@ -1133,6 +1113,22 @@
       val.textContent = valueText;
       row.append(val);
       return row;
+    }
+    function genderBars(values, isPercent = false, compact = false) {
+      const entries = Object.entries(values || {})
+        .filter(([, value]) => Number.isFinite(value) && value >= 0)
+        .sort((a, b) => b[1] - a[1]);
+      const sum = entries.reduce((acc, [, value]) => acc + value, 0);
+      if (sum <= 0) return null;
+      const total = isPercent ? 100 : sum;
+      const group = document.createElement('div');
+      group.setAttribute('class', 'engagement-gender-bars');
+      entries.forEach(([bucket, value], i) => {
+        const share = value / total * 100;
+        group.append(splitBarRow(genderNames[bucket] || bucket, pct.format(share) + '%',
+          value, total, i === 0 ? '' : 'is-olive', compact ? 'compact' : 'audience'));
+      });
+      return group;
     }
     function splitPanel(title, split) {
       const card = document.createElement('div');
@@ -1456,35 +1452,15 @@
         ageEntries.forEach(([bucket, value], i) => {
           const share = ageTotal > 0 ? value / ageTotal * 100 : 0;
           // O valor da barra já é o share em %: o denominador é 100.
-          ageCard.append(splitBarRow(bucket + ' anos', pct.format(share) + '%', share, 100, i === 0 ? '' : 'is-olive'));
+          ageCard.append(splitBarRow(bucket + ' anos', pct.format(share) + '%', share, 100, i === 0 ? '' : 'is-olive', 'audience'));
         });
         wrap.append(ageCard);
         const right = document.createElement('div');
         const genderCard = document.createElement('div');
         genderCard.setAttribute('class', 'engagement-donut-card');
         genderCard.append(line('h3', 'Gênero'));
-        const genderEntries = Object.entries(audience.gender || {}).sort((a, b) => b[1] - a[1]);
-        const genderTotal = genderEntries.reduce((a, e) => a + e[1], 0);
-        if (genderTotal > 0) {
-          const split = document.createElement('div');
-          split.setAttribute('class', 'engagement-gender');
-          genderEntries.forEach(([bucket, value], i) => {
-            const part = document.createElement('span');
-            const share = value / genderTotal * 100;
-            part.style.width = share + '%';
-            part.style.backgroundColor = i === 0 ? '#FFD400' : '#3d3d3d';
-            split.append(part);
-          });
-          genderCard.append(split);
-          const labels = document.createElement('div');
-          labels.setAttribute('class', 'engagement-gender-labels');
-          genderEntries.forEach(([bucket, value]) => {
-            const lab = document.createElement('span');
-            lab.textContent = (genderNames[bucket] || bucket) + ' ' + pct.format(value / genderTotal * 100) + '%';
-            labels.append(lab);
-          });
-          genderCard.append(labels);
-        }
+        const genderRows = genderBars(audience.gender);
+        if (genderRows) genderCard.append(genderRows);
         right.append(genderCard);
         const whereCard = document.createElement('div');
         whereCard.setAttribute('class', 'engagement-donut-card');
@@ -1495,7 +1471,7 @@
         cityEntries.forEach(([city, value], i) => {
           const share = cityTotal > 0 ? value / cityTotal * 100 : 0;
           // O valor da barra já é o share em %: o denominador é 100.
-          whereCard.append(splitBarRow(city, pct.format(share) + '%', share, 100, i === 0 ? '' : 'is-olive'));
+          whereCard.append(splitBarRow(city, pct.format(share) + '%', share, 100, i === 0 ? '' : 'is-olive', 'audience'));
         });
         const countryChips = document.createElement('div');
         countryChips.setAttribute('class', 'engagement-chips');
