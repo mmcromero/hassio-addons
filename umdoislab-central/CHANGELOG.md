@@ -1,3 +1,9 @@
+## 0.5.0-rc.6 — apresentação do Pinkman em teste restrito
+
+- Reserva por conversa e conta antes do envio; não repete a apresentação após aceite ou resultado incerto.
+- Preserva as regras atuais de teste, credenciais, histórico e saída por provedor.
+- Compatível com o núcleo compartilhado: a apresentação depende de ativação controlada no n8n depois dos dois serviços atualizados. Sem liberação pública.
+
 # Histórico da distribuição — Central WhatsApp Umdoislab
 
 ## 0.5.0-rc.5 — regressões de quarentena (24/11/2026)

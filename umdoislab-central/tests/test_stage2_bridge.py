@@ -175,5 +175,60 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(self.sends,1)
 
 
-if __name__=='__main__':
+
+class IntroBridgeTests(BridgeTests):
+    def new_inbound(self, mid):
+        self.ev['messageId']=mid
+        self.request('inbound')
+    def test_confirmed_attempt_not_announced_again(self):
+        from pinkman_intro_receipt import INTRO, before_send, accept
+        import time
+        def confirmed(data, *, intro_claim=None):
+            self.assertIsNotNone(intro_claim)
+            with self.db:
+                self.assertTrue(before_send(self.db,intro_claim,time.time()))
+            self.assertEqual('dispatching',self.db.execute('SELECT state FROM pinkman_intro_receipts').fetchone()[0])
+            with self.db:
+                self.assertTrue(accept(self.db,intro_claim))
+            return 200, {}
+        self.send=confirmed
+        self.new_inbound('first')
+        x=self.request('context')[1]
+        self.assertTrue(x['pinkmanIntroClaimed'])
+        self.assertIs(x['pinkmanIntroSent'],False)
+        self.assertEqual(200,self.request('send-auto',kind='normal',text=INTRO+' Posso ajudar?')[0])
+        self.new_inbound('second')
+        self.assertNotIn('pinkmanIntroClaimed',self.request('context')[1])
+    def test_ambiguous_attempt_cannot_be_retried(self):
+        from pinkman_intro_receipt import INTRO, before_send
+        import time
+        def uncertain(data, *, intro_claim=None):
+            with self.db: self.assertTrue(before_send(self.db,intro_claim,time.time()))
+            return 502, {}
+        self.send=uncertain
+        self.new_inbound('first')
+        self.request('context')
+        self.assertEqual(502,self.request('send-auto',kind='normal',text=INTRO+' Posso ajudar?')[0])
+        self.new_inbound('next')
+        self.assertNotIn('pinkmanIntroClaimed',self.request('context')[1])
+        self.assertEqual(409,self.request('send-auto',kind='normal',text=INTRO+' Posso ajudar?')[0])
+    def test_handoff_releases_unattempted_intro(self):
+        self.new_inbound('first')
+        self.assertIn('pinkmanIntroClaimed',self.request('context')[1])
+        self.assertEqual(200,self.request('handoff',reason='customer_requested_human')[0])
+        self.assertEqual(0,self.db.execute('SELECT count(*) FROM pinkman_intro_receipts').fetchone()[0])
+
+    def test_stale_prefix_is_stripped_only_from_substantive_answer(self):
+        from pinkman_intro_receipt import INTRO
+        self.new_inbound('first')
+        self.request('context')
+        self.db.execute('UPDATE pinkman_intro_receipts SET reserve_until=0')
+        self.db.commit()
+        def send(data):
+            self.assertEqual('Resposta útil.',data['text'])
+            return 200, {}
+        self.send=send
+        self.assertEqual(200,self.request('send-auto',kind='normal',text=INTRO+'\n\nResposta útil.')[0])
+
+if __name__ == '__main__':
     unittest.main()

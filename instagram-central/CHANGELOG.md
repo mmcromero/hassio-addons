@@ -1,3 +1,9 @@
+## 0.1.79-rc.15 — apresentação do Pinkman em teste restrito
+
+- Reserva por conversa e conta antes do envio; não repete a apresentação após aceite ou resultado incerto.
+- Preserva as regras atuais de teste, credenciais, histórico e saída por provedor.
+- Compatível com o núcleo compartilhado: a apresentação depende de ativação controlada no n8n depois dos dois serviços atualizados. Sem liberação pública.
+
 # 0.1.79-rc.10 — Conta inteira no padrão do estático + escala das barras (Clit)
 
 - Vista "Conta inteira" reconstruída 1:1 no padrão do painel estático (ordem: cabeçalho → 6 KPIs → comparação Atual × Anterior + 3 painéis de barras → Top 5 → melhores posts → melhor horário → público → retomada → rodapé), ligada ao coletor ao vivo; dado indisponível mostra "Indisponível" com "O Instagram não retornou esse dado", nunca 0.

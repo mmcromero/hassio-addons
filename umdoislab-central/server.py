@@ -7,6 +7,7 @@ import os
 import re
 import sqlite3
 import threading
+import time
 import urllib.error
 import urllib.request
 import uuid
@@ -757,7 +758,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(200, {"item": dict(row)}) if row else self.respond(404, {"error": "Não encontrado"})
         return self.respond(404, {"error": "Não encontrado"})
 
-    def send_automated(self, data):
+    def send_automated(self, data, *, intro_claim=None):
         """Safe outbound dispatch: atomic with operator actions, dedupe per inbound ID."""
         if os.environ.get("CENTRAL_LAB_NO_WHATSAPP") == "1":
             return self.respond(403, {"error": "LAB: saída WhatsApp desativada"})
@@ -788,6 +789,11 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(message, str) or not 0 < len(message.strip()) <= 1500:
             return self.respond(422, {"error": "Texto inválido"})
         message = message.strip()
+        is_intro = stage2_bridge.intro.has_intro(message)
+        if is_intro and (kind != "normal" or not intro_claim or
+                (intro_claim.channel, intro_claim.account, intro_claim.conversation, intro_claim.inbound)
+                != ("whatsapp", account.instance, sender, message_id)):
+            return self.respond(409, {"error": "intro_not_authorized"})
         if kind in ("normal", "fallback"):
             normalized_out = normalized(message)
             # Gemini nunca pode confirmar operação que o backend não registrou.
@@ -838,6 +844,8 @@ class Handler(BaseHTTPRequestHandler):
                                               "state": decision["state"] if decision else "invalid"})
                 if db.execute("SELECT 1 FROM replies WHERE request_id=?", (delivery_key,)).fetchone():
                     return self.respond(409, {"error": "Mensagem já solicitada; não reenviar"})
+                if is_intro and not stage2_bridge.intro.before_send(db, intro_claim, time.time()):
+                    return self.respond(409, {"error": "intro_not_authorized"})
                 db.execute("INSERT INTO replies VALUES(?,?,?,?,?)",
                            (delivery_key, sender, now(), "requested", kind))
             url = base + "/message/sendText/" + configured_instance
@@ -855,6 +863,8 @@ class Handler(BaseHTTPRequestHandler):
                     bot_id = None
                 with connect(account) as db:
                     db.execute("UPDATE replies SET outcome='accepted' WHERE request_id=?", (delivery_key,))
+                    if is_intro:
+                        stage2_bridge.intro.accept(db, intro_claim)
                     if bot_id:
                         db.execute("""INSERT OR IGNORE INTO bot_outbound_ids
                             (sender_id,message_id,created_at) VALUES(?,?,?)""",

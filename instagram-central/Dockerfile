@@ -1,7 +1,7 @@
 FROM ghcr.io/home-assistant/base:3.24
 RUN apk add --no-cache python3 py3-cryptography py3-pillow py3-google-auth py3-requests tzdata
 WORKDIR /app
-COPY editorial_insights_credential.py server.py origin_configuration.py panel_actions.py policy.py automation_policy.py automation_wakeup.py oauth_meta.py panel_login.py instagram_connection.py account_avatar.py sender_profiles.py account_registry.py account_management.py editorial_core.py editorial_http.py editorial_import.py editorial_connections.py editorial_multi_api.py editorial_drive.py editorial_graph.py editorial_delivery.py editorial_publishing.py editorial_history.py interface_ui.py interface-ui.js interface-ui.css /app/
+COPY pinkman_intro_receipt.py editorial_insights_credential.py server.py origin_configuration.py panel_actions.py policy.py automation_policy.py automation_wakeup.py oauth_meta.py panel_login.py instagram_connection.py account_avatar.py sender_profiles.py account_registry.py account_management.py editorial_core.py editorial_http.py editorial_import.py editorial_connections.py editorial_multi_api.py editorial_drive.py editorial_graph.py editorial_delivery.py editorial_publishing.py editorial_history.py interface_ui.py interface-ui.js interface-ui.css /app/
 COPY editorial_access.py editorial_identity.py editorial_collaboration.py editorial_workspace.py editorial_workspace_http.py editorial_workspace_admin.py editorial_workspace_pieces.py editorial_workspace_piece_ui.py editorial_workspace_agent.py editorial_workspace_publication.py test_editorial_access.py /app/
 COPY editorial-ui/ /app/editorial-ui/
 COPY tests/ /app/tests/

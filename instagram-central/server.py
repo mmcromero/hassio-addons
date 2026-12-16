@@ -48,6 +48,7 @@ import editorial_publishing
 import editorial_history
 import interface_ui
 import automation_policy
+import pinkman_intro_receipt as intro_receipt
 import automation_wakeup
 import panel_login
 import origin_configuration
@@ -175,6 +176,7 @@ def _open_database():
       token_hash TEXT PRIMARY KEY,business_id TEXT NOT NULL,post_id TEXT NOT NULL,
       media_id TEXT NOT NULL,expires_at INTEGER NOT NULL,revision INTEGER NOT NULL,run_id TEXT NOT NULL)''')
     automation_policy.ensure_schema(conn)
+    conn.execute(intro_receipt.SCHEMA)
     conn.execute("""CREATE TABLE IF NOT EXISTS automation_sends (
       recipient_id TEXT NOT NULL,
       sender_id TEXT NOT NULL,
@@ -386,6 +388,7 @@ def send_automatic_reply(data, cfg, credential, sender=instagram_connection.send
         return {"status": "rejected", "reason": "wrong_account"}
     now = _utc_now()
     now_iso = now.isoformat()
+    intro_claim = None
     with _AUTOMATION_LOCK:
         with database() as conn:
             conn.execute("BEGIN IMMEDIATE")
@@ -409,11 +412,18 @@ def send_automatic_reply(data, cfg, credential, sender=instagram_connection.send
                 WHERE recipient_id=? AND sender_id=? AND message_id=?""",
                 (account, profile, mid)).fetchone():
                 return {"status": "rejected", "reason": "already_attempted"}
+            text, intro_claim = intro_receipt.prepare_text(conn, "instagram", account, profile, mid,
+                                                          text.strip(), _utc_now().timestamp())
+            if text is None:
+                return {"status": "rejected", "reason": "intro_reservation_unavailable"}
             conn.execute("""INSERT INTO automation_sends
                 (recipient_id,sender_id,message_id,status,created_at,updated_at)
                 VALUES(?,?,?,'sending',?,?)""", (account, profile, mid, now_iso, now_iso))
         try:
             result = sender(cfg, credential, profile, text.strip())
+            if intro_claim is not None and (not isinstance(result, dict)
+                    or not isinstance(result.get("message_id"), str) or not result["message_id"].strip()):
+                raise ValueError("provider receipt missing")
         except instagram_connection.GraphError as exc:
             reason = str(exc.details.get("reason") or "provider_error")
             failed = True
@@ -436,6 +446,8 @@ def send_automatic_reply(data, cfg, credential, sender=instagram_connection.send
                     (completed, account, profile, mid, token))
             return {"status": "failed", "reason": reason}
         with database() as conn:
+            if intro_claim is not None:
+                intro_receipt.accept(conn, intro_claim)
             conn.execute("""UPDATE automation_sends SET status='sent',remote_message_id=?,reply_text=?,updated_at=?
                 WHERE recipient_id=? AND sender_id=? AND message_id=? AND status='sending'""",
                 (result["message_id"], text.strip(), completed, account, profile, mid))
@@ -471,6 +483,7 @@ def conversation_context(data):
         return None
     now = _utc_now()
     with database() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         current = conn.execute("""SELECT i.message_at,COALESCE(h.state,'bot'),i.rowid,i.message_text,i.received_at
           FROM inbound i LEFT JOIN handoff h
             ON i.recipient_id=h.recipient_id AND i.sender_id=h.sender_id
@@ -482,6 +495,8 @@ def conversation_context(data):
                 or not automation_policy.allowed_test_send(conn, account, sender)
                 or not within_messaging_window(current[0], now)):
             return None
+        intro_claim = intro_receipt.reserve_or_reuse(conn, "instagram", account, sender, message_id,
+                                                   _utc_now().timestamp())
         inbound_rows = conn.execute("""SELECT message_text,message_at
           FROM inbound WHERE recipient_id=? AND sender_id=? AND source='webhook'
             AND message_at IS NOT NULL AND message_text<>''
@@ -500,6 +515,7 @@ def conversation_context(data):
               for row in reply_rows])
     turns.sort(key=lambda turn: turn["createdAt"])
     return {"accountId": account, "senderId": sender, "messageId": message_id,
+            **({"pinkmanIntroSent": False, "pinkmanIntroClaimed": True} if intro_claim else {}),
             "turns": turns[-7:] + [{"role": "client", "text": current[3],
                                     "createdAt": current[0]}]}
 
@@ -519,6 +535,8 @@ def acknowledge_message(data):
           WHERE recipient_id=? AND sender_id=? AND message_id=?
             AND source='webhook' AND processed_at IS NULL AND claim_token=? AND claim_until > ?""",
           (_utc_now().isoformat(), account, sender, mid, token, _utc_now().isoformat()))
+        if cur.rowcount == 1:
+            intro_receipt.release_for_inbound(conn, "instagram", account, sender, mid)
         return cur.rowcount == 1
 
 
@@ -656,6 +674,8 @@ def set_handoff(data, *, actor="system", reason=None, claim=None, notification=N
         if old_state == state:
             return True
         now = _utc_now().isoformat()
+        if claim is not None:
+            intro_receipt.release_for_inbound(conn, "instagram", account, sender, claim[0])
         if notification is not None:
             # Reserve before any provider call, in the same transaction as pending.
             # Existing attempts never receive a second send, even after a crash.
