@@ -3,6 +3,7 @@ RUN apk add --no-cache python3
 WORKDIR /app
 COPY server.py /app/server.py
 COPY stage2_bridge.py /app/stage2_bridge.py
+COPY pinkman_intro_receipt.py /app/pinkman_intro_receipt.py
 COPY accounts.py /app/accounts.py
 COPY evolution_adapter.py /app/evolution_adapter.py
 COPY n8n_outbox.py /app/n8n_outbox.py

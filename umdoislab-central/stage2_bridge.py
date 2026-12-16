@@ -6,6 +6,7 @@ No second inbound is created by handoff; the stored original turn is reused.
 import hashlib
 import secrets
 import time
+import pinkman_intro_receipt as intro
 
 PREFIX = "/bridge/stage2/"
 KINDS = ("normal", "fallback", "handoff", "choice", "human_offer")
@@ -28,6 +29,15 @@ def revoke(db, sender=None):
         db.execute("DELETE FROM stage2_admissions")
     else:
         db.execute("DELETE FROM stage2_admissions WHERE sender_id=?", (sender,))
+
+
+def current_intro(db, account, sender, mid):
+    db.execute(intro.SCHEMA)
+    row = db.execute("""SELECT claim_id FROM pinkman_intro_receipts
+        WHERE channel='whatsapp' AND account_ref=? AND conversation_ref=?
+          AND inbound_ref=? AND state='reserved' AND reserve_until>?""",
+        (account.instance, sender, mid, time.time())).fetchone()
+    return intro.Claim("whatsapp", account.instance, sender, mid, row["claim_id"]) if row else None
 
 
 def ref_hash(value):
@@ -120,10 +130,31 @@ def handle(handler, payload, *, connect, get_policy, contact_policy,
             if payload["kind"] not in SEND_KINDS.get(admitted_action, ()):
                 return respond(409, {"error": "send_kind_not_authorized"})
             # Consume before any external attempt. Uncertain outcomes are never retried.
+            outbound = {k: v for k, v in payload.items() if k != "admissionRef"}
             with connect(account) as db:
                 revoke(db, sender)
-            # Legacy sender rechecks state and delivery key under the same account lock.
-            return handler.send_automated({k: v for k, v in payload.items() if k != "admissionRef"})
+                claim = current_intro(db, account, sender, mid)
+                text = outbound.get("text")
+                has_intro = isinstance(text, str) and intro.has_intro(text.strip())
+                if claim and not has_intro:
+                    intro.abandon_unsent(db, claim)
+            # No claim secret crosses the bridge; sender checks all legacy safeguards.
+            if has_intro:
+                if payload["kind"] != "normal":
+                    return respond(409, {"error": "intro_not_authorized"})
+                if not claim:
+                    prefix = intro.INTRO + "\n\n"
+                    answer = text.strip().removeprefix(prefix).strip()
+                    if not text.strip().startswith(prefix) or not answer or intro.has_intro(answer):
+                        return respond(409, {"error": "intro_not_authorized"})
+                    outbound["text"] = answer
+                    return handler.send_automated(outbound)
+                try:
+                    return handler.send_automated(outbound, intro_claim=claim)
+                finally:
+                    with connect(account) as db:
+                        intro.abandon_unsent(db, claim)
+            return handler.send_automated(outbound)
 
         decision = routing_decision(account.instance, sender, account)
         if not decision or decision.get("allowAutoReply") is not True:
@@ -134,7 +165,12 @@ def handle(handler, payload, *, connect, get_policy, contact_policy,
                 turns = db.execute("""SELECT role,text FROM conversation_turns
                     WHERE sender_id=? ORDER BY rowid DESC LIMIT 8""",
                     (sender,)).fetchall()
-            return respond(200, dict(identity, authorization={
+                claim = current_intro(db, account, sender, mid)
+                if claim is None:
+                    claim = intro.reserve(db, "whatsapp", account.instance, sender, mid,
+                                          time.time())
+            markers = {"pinkmanIntroSent": False, "pinkmanIntroClaimed": True} if claim else {}
+            return respond(200, dict(identity, **markers, authorization={
                 "allowed": True, "maySend": True, "testSendAuthorized": True,
                 "handoffState": "bot", "mode": "tests"},
                 turns=[dict(t) for t in reversed(turns)]))
@@ -143,6 +179,9 @@ def handle(handler, payload, *, connect, get_policy, contact_policy,
         if not isinstance(reason, str) or reason not in HANDOFF_REASONS:
             return respond(422, {"error": "invalid_handoff_reason"})
         with connect(account) as db:
+            claim = current_intro(db, account, sender, mid)
+            if claim:
+                intro.abandon_unsent(db, claim)
             timestamp = now()
             # Same inbound ID and original text; no process_inbound call or extra turn.
             db.execute("""INSERT INTO conversations
