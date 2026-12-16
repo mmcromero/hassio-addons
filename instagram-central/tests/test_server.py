@@ -301,6 +301,61 @@ class InstagramIngressTests(unittest.TestCase):
             row = conn.execute("SELECT status,reply_text FROM automation_sends").fetchone()
         self.assertEqual(row, ("sent", "Claro! Como posso ajudar?"))
 
+    def _pinkman_claim(self, mid):
+        self.assertEqual(server.persist(json.dumps(self.sample(mid=mid, text="Oi")).encode(),
+                                        'business-1'), 1)
+        item = self.claim_next()
+        return {k: item[k] for k in ("accountId", "senderId", "messageId", "claimToken")}
+
+    def test_pinkman_intro_sends_once_for_accepted_reply(self):
+        claim = self._pinkman_claim("pinkman-first")
+        ctx = server.conversation_context(claim)
+        self.assertIs(ctx["pinkmanIntroSent"], False)
+        self.assertIs(ctx["pinkmanIntroClaimed"], True)
+        self.assertNotIn("claimToken", ctx)
+        intro = server.intro_receipt.INTRO
+        captured = []
+        def provider(cfg, credential, recipient, text):
+            captured.append(text)
+            return {"message_id": "pinkman-confirmed"}
+        args = ({"instagram_account_id": "business-1"}, {})
+        self.assertEqual(server.send_automatic_reply(
+            {**claim, "text": intro}, *args, sender=provider)["status"], "sent")
+        second = self._pinkman_claim("pinkman-second")
+        self.assertNotIn("pinkmanIntroClaimed", server.conversation_context(second))
+        self.assertEqual(server.send_automatic_reply(
+            {**second, "text": intro}, *args, sender=provider)["status"], "rejected")
+        self.assertEqual(captured, [intro])
+
+    def test_pinkman_ambiguous_response_never_retries_intro(self):
+        claim = self._pinkman_claim("unknown-intro")
+        self.assertTrue(server.conversation_context(claim)["pinkmanIntroClaimed"])
+        intro = server.intro_receipt.INTRO
+        args = ({"instagram_account_id": "business-1"}, {})
+        result = server.send_automatic_reply({**claim, "text": intro}, *args,
+                                            sender=lambda *_: {})
+        self.assertEqual(result["status"], "failed")
+        new = self._pinkman_claim("after-unknown")
+        self.assertNotIn("pinkmanIntroClaimed", server.conversation_context(new))
+        captured = []
+        def provider(cfg, credential, recipient, text):
+            captured.append(text)
+            return {"message_id": "answer-not-intro"}
+        result = server.send_automatic_reply(
+            {**new, "text": intro + "\n\nResposta direta."}, *args, sender=provider)
+        self.assertEqual(result["status"], "sent")
+        self.assertEqual(captured, ["Resposta direta."])
+
+    def test_pinkman_acks_only_exact_reserved_inbound(self):
+        claim = self._pinkman_claim("pinkman-ack")
+        self.assertIsNone(server.conversation_context({**claim, "claimToken": "x"*64}))
+        self.assertTrue(server.conversation_context(claim)["pinkmanIntroClaimed"])
+        self.assertFalse(server.acknowledge_message({**claim, "claimToken": "x"*64}))
+        self.assertTrue(server.conversation_context(claim)["pinkmanIntroClaimed"])
+        self.assertTrue(server.acknowledge_message(claim))
+        nxt = self._pinkman_claim("pinkman-after-ack")
+        self.assertTrue(server.conversation_context(nxt)["pinkmanIntroClaimed"])
+
     def test_context_returns_same_conversation_turns_in_order(self):
         self.assertEqual(server.persist(json.dumps(self.sample(text="teste 2")).encode(),
                                         'business-1'), 1)
