@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlparse
 
-VERSION = "0.1.1"
+VERSION = "0.2.0"
 PORT = int(os.environ.get("PORT", "8099"))
 DB_PATH = Path(os.environ.get("MINHA_EVOLUCAO_DB", str(Path(os.environ.get("MINHA_EVOLUCAO_DATA_DIR", "/data")) / "minha-evolucao.db")))
 PROXY_IP = "172.30.32.2"
@@ -88,6 +88,59 @@ def ratio(row):
     waist, hips = row.get("waist_cm"), row.get("hips_cm")
     row["waist_hip_ratio"] = round(waist / hips, 3) if waist is not None and hips not in (None, 0) else None
     return row
+
+
+
+# Biblioteca inicial de movimentos. Não define carga individual; requer avaliação
+# de lesões, limitações e condicionamento antes de prescrição personalizada.
+CURVAS_PLANS = {
+    "A": {
+        "title": "Glúteos e força",
+        "focus": "Projeção dos glúteos",
+        "exercises": [
+            ("Elevação pélvica", "10–12", "Eleve o quadril sem arquear a lombar; desça com controle."),
+            ("Agachamento com apoio", "10–12", "Mantenha os pés estáveis e use uma cadeira se necessário."),
+            ("Ponte de glúteos", "12–15", "Contraia os glúteos no alto, sem forçar as costas."),
+            ("Abdução de quadril com elástico", "12–15", "Afaste as pernas lentamente; mantenha o tronco estável."),
+        ],
+    },
+    "B": {
+        "title": "Quadril e estabilidade",
+        "focus": "Contorno lateral dos quadris",
+        "exercises": [
+            ("Passos laterais com elástico", "10–12", "Dê passos curtos e mantenha os joelhos alinhados."),
+            ("Abdução em pé com apoio", "12–15", "Segure um apoio firme e mova a perna sem inclinar o tronco."),
+            ("Extensão de quadril em quatro apoios", "10–12", "Empurre o pé para trás sem exagerar a curvatura lombar."),
+            ("Sentar e levantar da cadeira", "10–12", "Controle a descida, com peso distribuído nos pés."),
+        ],
+    },
+    "C": {
+        "title": "Coxas e glúteos",
+        "focus": "Força e proporção",
+        "exercises": [
+            ("Agachamento sumô com apoio", "10–12", "Abra os pés de forma confortável; não force a amplitude."),
+            ("Elevação pélvica", "10–12", "Mantenha o abdômen estável e concentre a força nos glúteos."),
+            ("Passada para trás com apoio", "8–10", "Faça uma passada curta e segura, com apoio ao lado."),
+            ("Abdução de quadril com elástico", "12–15", "Mova devagar, sem prender a respiração."),
+        ],
+    },
+}
+
+
+def guided_key(session):
+    match = re.match(r"^Curvas ([ABC]) [|] ", session["title"])
+    return match.group(1) if match else None
+
+
+def program_phase(sessions):
+    guided = [session for session in sessions if guided_key(session)]
+    if not guided:
+        return 1, 1, 2
+    first = min(date.fromisoformat(item["scheduled_for"]) for item in guided)
+    day = max(1, (date.today() - first).days + 1)
+    phase = 1 if day <= 30 else 2 if day <= 60 else 3
+    series = 2 if phase == 1 else 3
+    return day, phase, series
 
 
 class Store:
@@ -169,6 +222,51 @@ class Store:
             cur = con.execute("INSERT INTO workout_sessions(scheduled_for,title,status,completed_at,notes,created_at,updated_at) VALUES(?,?,?,?,?,?,?)", (day,title,status,stamp if status == "completed" else None,notes,stamp,stamp))
             return dict(con.execute("SELECT * FROM workout_sessions WHERE id=?", (cur.lastrowid,)).fetchone())
 
+
+    def start_guided_session(self, plan_key):
+        if plan_key not in CURVAS_PLANS:
+            raise ApiError(400, "invalid_plan", "Escolha um dos treinos A, B ou C.")
+        title = f"Curvas {plan_key} | {CURVAS_PLANS[plan_key]['title']}"
+        today = date.today().isoformat()
+        with self.db() as con:
+            existing = con.execute(
+                "SELECT * FROM workout_sessions WHERE title=? AND scheduled_for=? AND status='planned' ORDER BY id DESC LIMIT 1",
+                (title, today)
+            ).fetchone()
+            if existing:
+                return dict(existing)
+            stamp = now_utc()
+            cur = con.execute(
+                "INSERT INTO workout_sessions(scheduled_for,title,status,completed_at,notes,created_at,updated_at) VALUES(?,?,?,?,?,?,?)",
+                (today, title, "planned", None, "", stamp, stamp)
+            )
+            return dict(con.execute("SELECT * FROM workout_sessions WHERE id=?", (cur.lastrowid,)).fetchone())
+
+    def add_guided_set(self, session_id, exercise_index, data):
+        with self.db() as con:
+            row = con.execute("SELECT * FROM workout_sessions WHERE id=?", (session_id,)).fetchone()
+            if row is None:
+                raise ApiError(404, "not_found", "Sessão não encontrada.")
+            session = dict(row)
+            key = guided_key(session)
+            if key is None or session["status"] != "planned":
+                raise ApiError(409, "invalid_session", "A sessão não está disponível para registro.")
+            exercises = CURVAS_PLANS[key]["exercises"]
+            if exercise_index < 0 or exercise_index >= len(exercises):
+                raise ApiError(400, "invalid_exercise", "Exercício não pertence ao treino.")
+            name = exercises[exercise_index][0]
+            next_number = con.execute(
+                "SELECT COALESCE(MAX(set_number),0)+1 FROM workout_sets WHERE session_id=? AND exercise_name=?",
+                (session_id, name)
+            ).fetchone()[0]
+            _, _, target = program_phase(self.sessions())
+            if next_number > target:
+                raise ApiError(409, "complete_exercise", "Todas as séries desta etapa já foram registradas.")
+        payload = dict(data)
+        payload["exercise_name"] = name
+        payload["set_number"] = next_number
+        return self.add_set(session_id, payload)
+
     def update_session(self, session_id, data):
         with self.db() as con:
             old = con.execute("SELECT * FROM workout_sessions WHERE id=?", (session_id,)).fetchone()
@@ -245,6 +343,58 @@ class Store:
 CSS = """
 :root{color-scheme:light;--ink:#30232b;--muted:#756873;--brand:#89516c;--soft:#f5e8ee;--surface:#fffdfd;--line:#eadde4;--bg:#f7f1f4;font-family:system-ui,-apple-system,'Segoe UI',sans-serif}*{box-sizing:border-box}body{margin:0;min-width:320px;background:var(--bg);color:var(--ink)}.shell{width:min(100% - 24px,960px);margin:auto;padding:22px 0 36px}header{display:flex;align-items:center;gap:12px;margin-bottom:18px}.flower{width:44px;height:44px;border-radius:14px;background:var(--soft);display:grid;place-items:center;color:var(--brand);font-size:26px}h1{font-size:25px;margin:0}h2{font-size:22px;margin:0 0 8px}h3{font-size:16px;margin:0 0 14px}.eyebrow{font-size:10px;letter-spacing:.14em;color:var(--muted);font-weight:800;margin:0 0 5px}.muted,.help{color:var(--muted);font-size:13px;line-height:1.5}.nav{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:5px;border:1px solid var(--line);border-radius:14px;background:white;margin-bottom:18px}.nav a{min-height:44px;display:grid;place-items:center;border-radius:10px;color:var(--muted);font-size:13px;font-weight:700;text-decoration:none}.nav a.active{background:var(--brand);color:white}.subnav{margin-top:-7px;grid-template-columns:repeat(auto-fit,minmax(90px,1fr))}.hero,.card{background:var(--surface);border:1px solid var(--line);border-radius:17px;padding:19px;margin-bottom:14px;box-shadow:0 10px 28px #4a27380b}.hero{background:linear-gradient(125deg,#fffafb,#f5e6ed);display:flex;justify-content:space-between;gap:12px;align-items:center}.hero h2{max-width:560px}.hero p:last-child{margin-bottom:0}.hero-mark{font-size:48px;color:var(--brand)}.grid{display:grid;grid-template-columns:1fr;gap:12px}.form{display:grid;grid-template-columns:1fr;gap:12px}label{display:grid;gap:6px;font-size:13px;font-weight:650}input,select,textarea{width:100%;min-height:44px;border:1px solid #dfd2d9;border-radius:10px;padding:10px 11px;background:white;color:var(--ink);font:inherit}textarea{min-height:70px}input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible,button:focus-visible{outline:3px solid #89516c55;outline-offset:2px}.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 15px;border:0;border-radius:11px;background:var(--brand);color:white;font-size:13px;font-weight:750;text-decoration:none}.btn.secondary{background:var(--soft);color:var(--brand)}.btn.small{min-height:38px;padding:7px 10px}.actions{display:flex;flex-wrap:wrap;gap:8px}.full{grid-column:1/-1}.days{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.days label{display:flex;align-items:center;justify-content:center;gap:5px;min-height:40px;border:1px solid var(--line);border-radius:9px;background:#faf5f7}.days input{width:16px;min-height:16px;accent-color:var(--brand)}.metric-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.metric{padding:10px;border-radius:10px;background:#f8f2f5}.metric small{display:block;color:var(--muted);font-size:10px}.metric strong{font-size:15px}.record{border-top:1px solid var(--line);padding:13px 0}.record:first-child{border-top:0}.record-title{font-weight:750;margin:0 0 4px}.record-meta{font-size:12px;color:var(--muted);margin:0 0 9px}.pill{display:inline-block;border-radius:20px;padding:5px 9px;background:#f5e8ee;color:var(--brand);font-size:11px;font-weight:700}.empty{color:var(--muted);font-size:13px;line-height:1.5}.notice{padding:11px 13px;border-radius:10px;background:#eaf4ed;color:#286847;margin-bottom:14px;font-size:13px}.error{background:#fff0f2;color:#a84454}.footer{text-align:center;color:var(--muted);font-size:11px;padding:15px}.set{padding:8px;background:#f8f2f5;border-radius:8px;font-size:12px;margin:6px 0}.set-form{padding:12px 0;border-top:1px solid var(--line);margin-top:12px}
 @media(min-width:640px){.grid,.form{grid-template-columns:repeat(2,minmax(0,1fr))}.days{grid-template-columns:repeat(7,1fr)}.metric-grid{grid-template-columns:repeat(4,1fr)}}@media(max-width:380px){.shell{width:calc(100% - 18px)}.card,.hero{padding:15px}.nav a{font-size:12px}.days{grid-template-columns:repeat(3,1fr)}}
+
+/* Curvas 0.2.0 — navegação móvel única, posicionamento estável e sessões guiadas. */
+body{background:#f9f5f7}
+.shell{display:flex;flex-direction:column;min-height:100dvh;padding-bottom:calc(102px + env(safe-area-inset-bottom));}
+.shell>header{order:0;padding-top:12px}
+.shell>main{order:1;flex:1;min-width:0}
+.shell>.nav{order:2;position:fixed;z-index:50;left:0;right:0;bottom:0;max-width:100%;margin:0;padding:8px max(12px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));border:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -8px 30px #30232b12;grid-template-columns:repeat(3,1fr);background:#fffefa}
+.shell>.nav a{min-height:54px;font-weight:750;border-radius:14px}
+.shell>.footer{order:3}
+.plan-grid{display:grid;gap:12px;grid-template-columns:1fr}
+.plan-card,.exercise-card{padding:20px;border-radius:18px;border:1px solid var(--line);background:var(--surface);box-shadow:0 8px 24px #4a27380b}
+.plan-top,.exercise-heading,.progress-meta{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.plan-card h3{font-size:20px;margin:12px 0 6px}
+.plan-letter,.exercise-counter{display:inline-grid;place-items:center;width:42px;height:42px;background:var(--soft);color:var(--brand);border-radius:14px;font-weight:800;font-size:19px}
+.section-heading{padding:8px 2px 14px}.section-heading h2{margin:0}
+.stats-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.stats-strip>div{padding:14px 9px;background:white;border:1px solid var(--line);border-radius:13px}
+.stats-strip strong{display:block;font-size:15px;line-height:1.35}
+.stats-strip small{display:block;font-size:10px;color:var(--muted);margin-top:5px}
+.block{display:flex;width:100%}
+.compact{padding:16px}
+.resume-link{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:12px 0;color:var(--brand);text-decoration:none;border-top:1px solid var(--line)}
+.resume-link span{font-size:12px}
+.extra-link{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 26px}
+.extra-link a,.back-link{font-size:13px;font-weight:700;color:var(--brand);text-decoration:none}
+.active-header{padding:12px 2px 22px}
+.active-header h2{font-size:26px;line-height:1.2;margin:8px 0}
+.progress-meta{font-size:12px;margin-top:17px}.progress-track{height:10px;border-radius:8px;background:var(--soft);overflow:hidden;margin-top:8px}
+.progress-track span{display:block;height:100%;background:var(--brand);border-radius:8px}
+.exercise-card{margin-bottom:12px;scroll-margin-top:20px}
+.exercise-heading>div{display:flex;align-items:center;gap:12px}.exercise-heading h3{font-size:17px;line-height:1.3;margin:0}
+.exercise-card>.muted{font-size:13px}
+.logged-set{padding:9px 12px;background:#e9f4eb;color:#235e40;border-radius:10px;margin:6px 0;font-size:13px}
+.quick-set{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.quick-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-bottom:12px}
+.quick-fields label:last-child{grid-column:1/-1}
+.done-label{font-size:13px;color:#286847;font-weight:700}
+.complete-card{margin-bottom:28px}
+.nav.subnav{position:static;border:1px solid var(--line);border-radius:14px;box-shadow:none;max-width:100%;margin-top:0;margin-bottom:14px;padding:4px}
+@media (min-width:760px){
+ .shell{padding-bottom:26px}
+ .shell>.nav{position:static;left:auto;right:auto;bottom:auto;order:0;max-width:100%;padding:5px;border:1px solid var(--line);border-radius:14px;box-shadow:none;margin-bottom:16px}
+ .shell>main{order:1}
+ .plan-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .quick-fields{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .quick-fields label:last-child{grid-column:auto}
+}
+@media(max-width:380px){
+ .stats-strip strong{font-size:13px}
+ .plan-card,.exercise-card{padding:15px}
+ .exercise-heading h3{font-size:15px}
+}
 """
 
 
@@ -258,7 +408,120 @@ def fmt(value, unit=""):
     return f"{value:g}{(' ' + unit) if unit else ''}"
 
 
-def render_page(store, view="home", notice="", section="", form_data=None, csrf_token=""):
+
+def render_today(store, sessions, csrf_token):
+    day, phase, series = program_phase(sessions)
+    completed = sum(1 for s in sessions if guided_key(s) and s["status"] == "completed")
+    planned = [s for s in sessions if guided_key(s) and s["status"] == "planned"]
+    progress = f"Dia {min(day,90)} de 90" if day <= 90 else "Ciclo de 90 dias encerrado"
+    cards = []
+    for key, plan in CURVAS_PLANS.items():
+        descriptions = " · ".join(esc(ex[0]) for ex in plan["exercises"][:2])
+        cards.append(
+            f'<article class="plan-card"><div class="plan-top"><span class="plan-letter">{key}</span>'
+            f'<span class="pill">{esc(plan["focus"])}</span></div>'
+            f'<h3>{esc(plan["title"])}</h3>'
+            f'<p class="muted">{descriptions} e mais dois exercícios.</p>'
+            f'<form method="post" action="?view=workouts&section=today&action=guided_start">'
+            f'<input type="hidden" name="plan_key" value="{key}">'
+            f'<button class="btn block" type="submit">Começar treino {key}</button></form></article>'
+        )
+    resumes = "".join(
+        f'<a class="resume-link" href="?view=workouts&section=active&session_id={s["id"]}">'
+        f'<strong>Continuar {esc(s["title"])}</strong><span>Retomar sessão ›</span></a>'
+        for s in planned[:3]
+    )
+    resume_card = f'<section class="card compact"><h3>Em andamento</h3>{resumes}</section>' if resumes else ""
+    return (
+        '<section class="hero workout-hero"><div><p class="eyebrow">PROJETO CURVAS</p>'
+        '<h2>Hora de cuidar das suas curvas.</h2>'
+        '<p class="muted">Escolha um treino e registre as séries durante o exercício.</p>'
+        '</div><span class="hero-mark" aria-hidden="true">✿</span></section>'
+        f'<div class="stats-strip"><div><strong>{progress}</strong><small>Etapa {phase}/3</small></div>'
+        f'<div><strong>{completed}</strong><small>Treinos concluídos</small></div>'
+        f'<div><strong>{series} séries</strong><small>Por exercício</small></div></div>'
+        f'{resume_card}'
+        '<section class="section-heading"><div><p class="eyebrow">3 DIAS POR SEMANA</p><h2>Escolha seu treino</h2></div></section>'
+        '<div class="plan-grid">' + "".join(cards) + '</div>'
+        '<div class="card compact"><h3>Antes de começar</h3>'
+        '<p class="muted">Modelos iniciais, não personalizados. Comece sem carga ou com resistência leve. '
+        'Não treine com dor. Se houver lesão, limitação ou dúvida sobre a execução, adapte com orientação profissional. '
+        'Reserve cerca de 5 minutos para aquecer e faça pausas conforme sua necessidade. '
+        'Descanse aproximadamente 48 horas entre sessões intensas do mesmo grupo muscular.</p></div>'
+        '<div class="extra-link"><a href="?view=workouts&section=history">Histórico de treinos</a>'
+        '<a href="?view=workouts&section=routine">Minha rotina</a>'
+        '<a href="?view=workouts&section=plan">Planejamento manual</a></div>'
+    )
+
+
+def render_active(store, sessions, session_id, csrf_token):
+    session = next((s for s in sessions if s["id"] == session_id), None)
+    if not session or not guided_key(session):
+        return ('<section class="card"><h2>Treino não encontrado</h2>'
+                '<p class="muted">Abra a lista de treinos para escolher uma sessão.</p>'
+                '<a class="btn" href="?view=workouts&section=today">Ver treinos</a></section>')
+    key = guided_key(session)
+    plan = CURVAS_PLANS[key]
+    _, _, target = program_phase(sessions)
+    sets = store.sets(session["id"])
+    completed = sum(min(target, sum(s["exercise_name"] == ex[0] for s in sets)) for ex in plan["exercises"])
+    total = len(plan["exercises"]) * target
+    pct = int(100 * completed / total)
+    cards = []
+    for idx, (exercise, reps, tip) in enumerate(plan["exercises"]):
+        previous = [s for s in sets if s["exercise_name"] == exercise]
+        count = len(previous)
+        history = "".join(
+            f'<div class="logged-set">✓ Série {s["set_number"]} · {s["reps"]} rep.'
+            f'{" · " + fmt(s["resistance"], s["resistance_unit"]) if s["resistance"] is not None else ""}</div>'
+            for s in previous
+        )
+        if session["status"] != "planned":
+            form = '<p class="help">Sessão encerrada.</p>'
+        elif count >= target:
+            form = '<p class="done-label">✓ Exercício concluído nesta etapa</p>'
+        else:
+            form = (
+                f'<form class="quick-set" method="post" action="?view=workouts&section=active&action=guided_set">'
+                f'<input type="hidden" name="session_id" value="{session["id"]}">'
+                f'<input type="hidden" name="exercise_index" value="{idx}">'
+                f'<div class="quick-fields"><label>Repetições<input name="reps" type="number" inputmode="numeric" min="1" max="100" value="{reps.split("–")[0]}" required></label>'
+                f'<label>Resistência (opcional)<input name="resistance" type="number" inputmode="decimal" min="0" max="1000" step="0.1" placeholder="Sem carga"></label>'
+                f'<label>Tipo<select name="resistance_unit"><option value="kg">kg</option>'
+                f'<option value="elástico">Elástico</option><option value="peso corporal">Peso corporal</option></select></label></div>'
+                f'<button class="btn block" type="submit">Registrar série {count + 1}</button></form>'
+            )
+        cards.append(
+            f'<article class="exercise-card" id="ex{idx}">'
+            f'<div class="exercise-heading"><div><span class="exercise-counter">{idx+1:02d}</span>'
+            f'<h3>{esc(exercise)}</h3></div><span class="pill">{count}/{target} séries</span></div>'
+            f'<p class="muted"><strong>{reps} repetições sugeridas.</strong> {esc(tip)}</p>'
+            f'{history}{form}</article>'
+        )
+    end_form = ""
+    if session["status"] == "planned":
+        end_form = (
+            '<form method="post" action="?view=workouts&section=active&action=guided_complete">'
+            f'<input type="hidden" name="session_id" value="{session["id"]}">'
+            '<button class="btn block" type="submit">Concluir treino</button></form>'
+        )
+    status_note = "<p class='done-label'>Treino concluído. Você pode ver o histórico.</p>" if session["status"] == "completed" else ""
+    return (
+        '<div class="active-header"><a class="back-link" href="?view=workouts&section=today">‹ Todos os treinos</a>'
+        f'<p class="eyebrow">TREINO {key} · {esc(session["scheduled_for"])}</p>'
+        f'<h2>{esc(plan["title"])}</h2><p class="muted">Registre cada série à medida que terminar. '
+        'Faça pausas e pare caso sinta dor.</p>'
+        f'<div class="progress-meta"><strong>{completed} de {total} séries</strong><span>{pct}% registrado</span></div>'
+        f'<div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="{total}" aria-valuenow="{completed}">'
+        f'<span style="width:{pct}%"></span></div></div>'
+        + "".join(cards) + status_note
+        + '<section class="card complete-card"><h3>Terminou por hoje?</h3>'
+        '<p class="muted">Só conclua quando encerrar sua sessão. Se ainda não terminou, ela ficará disponível para continuar.</p>'
+        + end_form + '</section>'
+    )
+
+
+def render_page(store, view="home", notice="", section="", form_data=None, csrf_token="", session_id=None):
     form_data = form_data or {}
     profile = store.profile()
     measurements = store.measurements()
@@ -275,7 +538,7 @@ def render_page(store, view="home", notice="", section="", form_data=None, csrf_
             links.append(f'<a class="{cls}" href="{href}"{current}>{caption}</a>')
         return f'<nav class="nav {"subnav" if local else ""}" aria-label="{label}">{"".join(links)}</nav>'
 
-    nav = nav_links([("home", "Visão geral", "?view=home"), ("body", "Meu corpo", "?view=body"), ("workouts", "Treinos", "?view=workouts")], view, "Navegação principal")
+    nav = nav_links([("home", "Início", "?view=home"), ("body", "Meu corpo", "?view=body"), ("workouts", "Treinar", "?view=workouts&section=today")], view, "Navegação principal")
     parts = []
     if notice:
         notice_class = "notice error" if notice.startswith("Erro:") else "notice"
@@ -286,7 +549,7 @@ def render_page(store, view="home", notice="", section="", form_data=None, csrf_
         latest_html = '<p class="empty">Registre sua primeira avaliação para iniciar o histórico.</p>'
         if latest:
             latest_html = '<div class="metric-grid">' + "".join(f'<div class="metric"><small>{label}</small><strong>{fmt(latest.get(key),unit)}</strong></div>' for key,label,unit in [("weight_kg","Peso","kg"),("waist_cm","Cintura","cm"),("hips_cm","Quadril","cm"),("waist_hip_ratio","RCQ","")]) + '</div>'
-        parts.append(f'<section class="hero"><div><p class="eyebrow">UM PASSO DE CADA VEZ</p><h2>Sua evolução, no seu ritmo.</h2><p class="muted">Um espaço privado para acompanhar treinos, medidas e conquistas reais.</p></div><span class="hero-mark" aria-hidden="true">✿</span></section><div class="grid"><article class="card"><p class="eyebrow">PRÓXIMO TREINO</p>{next_html}<a class="btn secondary" href="?view=workouts&section=history">Abrir treinos</a></article><article class="card"><p class="eyebrow">ÚLTIMA AVALIAÇÃO</p>{latest_html}<a class="btn secondary" href="?view=body&section=history">Ver medidas</a></article></div><article class="card"><h3>Perfil básico</h3><form class="form" method="post" action="?view=home&action=profile"><label>Nome ou apelido<input name="display_name" maxlength="80" value="{esc(form_data.get("display_name", profile["display_name"]))}"></label><label>Idade (anos)<input name="age" type="number" min="13" max="120" value="{esc(form_data.get("age", profile["age"]))}"></label><label>Altura (cm)<input name="height_cm" type="number" min="80" max="250" step="0.1" value="{esc(form_data.get("height_cm", profile["height_cm"]))}"></label><div><button class="btn">Salvar perfil</button></div></form></article>')
+        parts.append(f'<section class="hero"><div><p class="eyebrow">UM PASSO DE CADA VEZ</p><h2>Sua evolução, no seu ritmo.</h2><p class="muted">Um espaço privado para acompanhar treinos, medidas e conquistas reais.</p></div><span class="hero-mark" aria-hidden="true">✿</span></section><div class="grid"><article class="card"><p class="eyebrow">PRÓXIMO TREINO</p>{next_html}<a class="btn secondary" href="?view=workouts&section=today">Começar treino</a></article><article class="card"><p class="eyebrow">ÚLTIMA AVALIAÇÃO</p>{latest_html}<a class="btn secondary" href="?view=body&section=history">Ver medidas</a></article></div><article class="card"><h3>Perfil básico</h3><form class="form" method="post" action="?view=home&action=profile"><label>Nome ou apelido<input name="display_name" maxlength="80" value="{esc(form_data.get("display_name", profile["display_name"]))}"></label><label>Idade (anos)<input name="age" type="number" min="13" max="120" value="{esc(form_data.get("age", profile["age"]))}"></label><label>Altura (cm)<input name="height_cm" type="number" min="80" max="250" step="0.1" value="{esc(form_data.get("height_cm", profile["height_cm"]))}"></label><div><button class="btn">Salvar perfil</button></div></form></article>')
 
     elif view == "body":
         section = section if section in ("register", "history") else "register"
@@ -303,6 +566,12 @@ def render_page(store, view="home", notice="", section="", form_data=None, csrf_
                 records.append(f'<div class="record"><p class="record-title">Avaliação · {esc(item["measured_on"])}</p><div class="metric-grid">{metrics}</div>{note_html}</div>')
             records_html = "".join(records) if records else '<p class="empty">Nenhuma avaliação registrada ainda.</p>'
             parts.append(f'{subnav}<article class="card"><p class="eyebrow">MEU CORPO</p><h2>Histórico de avaliações</h2>{records_html}<a class="btn secondary" href="?view=body&section=register">Nova avaliação</a></article>')
+
+    elif view == "workouts" and section in ("", "today", "active"):
+        if section == "active":
+            parts.append(render_active(store, sessions, session_id, csrf_token))
+        else:
+            parts.append(render_today(store, sessions, csrf_token))
 
     else:
         section = section if section in ("routine", "plan", "history") else "plan"
@@ -339,8 +608,8 @@ def render_page(store, view="home", notice="", section="", form_data=None, csrf_
 </head>
 <body><div class="shell">
 <header><span class="flower" aria-hidden="true">✿</span><div><p class="eyebrow">SEU ESPAÇO PESSOAL</p><h1>Minha Evolução</h1></div></header>
-{nav}
 <main>{"".join(parts)}</main>
+{nav}
 <footer class="footer">Dados armazenados no seu Home Assistant · {VERSION}</footer>
 </div></body></html>"""
     if csrf_token:
@@ -525,7 +794,9 @@ class Handler(BaseHTTPRequestHandler):
         if view not in ("home", "body", "workouts"): view = "home"
         notice = query.get("saved", [""])[0]
         section = query.get("section", [""])[0]
-        return self.send_html(render_page(self.store, view, notice, section, csrf_token=self.csrf_token))
+        sid = query.get("session_id", [""])[0]
+        session_id = int(sid) if sid.isdecimal() and len(sid) < 12 else None
+        return self.send_html(render_page(self.store, view, notice, section, csrf_token=self.csrf_token, session_id=session_id))
 
     def do_POST(self):
         base = self.ingress_base()
@@ -563,13 +834,30 @@ class Handler(BaseHTTPRequestHandler):
                     raise ApiError(400, "invalid_field", "Dias da semana inválidos.")
                 self.store.save_preferences(data)
             elif action == "session": self.store.add_session(data)
+            elif action == "guided_start":
+                created = self.store.start_guided_session(data.get("plan_key"))
+            elif action == "guided_set":
+                sid = integer(data.get("session_id"), "session_id", 1, 2147483647)
+                idx = integer(data.get("exercise_index"), "exercise_index", 0, 10)
+                if sid is None or idx is None:
+                    raise ApiError(400, "invalid_field", "Sessão ou exercício inválido.")
+                self.store.add_guided_set(sid, idx, data)
+            elif action == "guided_complete":
+                sid = integer(data.get("session_id"), "session_id", 1, 2147483647)
+                if sid is None or not any(s["id"] == sid and guided_key(s) for s in self.store.sessions()):
+                    raise ApiError(400, "invalid_session", "Sessão inválida.")
+                self.store.update_session(sid, {"status": "completed"})
             elif action == "status": self.store.update_session(integer(data.get("session_id"), "session_id", 1, 2147483647), data)
             elif action == "set": self.store.add_set(integer(data.get("session_id"), "session_id", 1, 2147483647), data)
             else: raise ApiError(404, "not_found", "Ação não encontrada.")
-            section = {"measurement": "register", "schedule": "routine", "session": "plan", "status": "history", "set": "history"}.get(action)
+            section = {"measurement": "register", "schedule": "routine", "session": "plan", "status": "history", "set": "history", "guided_start":"active", "guided_set":"active", "guided_complete":"today"}.get(action)
             target = {"view": view, "saved": "Registro salvo."}
             if section:
                 target["section"] = section
+            if action == "guided_start":
+                target["session_id"] = created["id"]
+            elif action == "guided_set":
+                target["session_id"] = sid
             location = (base or "") + "/?" + urlencode(target)
             self.send_response(303)
             self.send_header("Location", location)
@@ -577,10 +865,10 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
         except ApiError as exc:
             section = query.get("section", [""])[0]
-            return self.send_html(render_page(self.store, view, f"Erro: {exc.message}", section, data, csrf_token=self.csrf_token))
+            return self.send_html(render_page(self.store, view, f"Erro: {exc.message}", section, data, csrf_token=self.csrf_token, session_id=int(data["session_id"]) if str(data.get("session_id", "")).isdecimal() else None))
         except (ValueError, TypeError):
             section = query.get("section", [""])[0]
-            return self.send_html(render_page(self.store, view, "Erro: valor de formulário inválido.", section, data, csrf_token=self.csrf_token))
+            return self.send_html(render_page(self.store, view, "Erro: valor de formulário inválido.", section, data, csrf_token=self.csrf_token, session_id=int(data["session_id"]) if str(data.get("session_id", "")).isdecimal() else None))
         except sqlite3.Error:
             section = query.get("section", [""])[0]
             return self.send_html(render_page(self.store, view, "Erro: não foi possível salvar os dados.", section, data, csrf_token=self.csrf_token))

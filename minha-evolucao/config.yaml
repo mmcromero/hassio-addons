@@ -1,6 +1,6 @@
 name: "Fábrica de Ideias - Minha Evolução"
 slug: "minha_evolucao"
-version: "0.1.1"
+version: "0.2.0"
 startup: application
 boot: auto
 description: "Plataforma pessoal e privada para acompanhar medidas corporais e treinos."

@@ -1,9 +1,9 @@
 # Fábrica de Ideias - Minha Evolução
 
-Aplicativo pessoal para Home Assistant. A versão 0.1.0 reúne perfil, avaliações corporais e registro de treinos. A arquitetura permite adicionar Nutrição como módulo futuro.
+Aplicativo pessoal para Home Assistant. A versão 0.2.0, disponibilizada para homologação móvel, oferece rotinas guiadas A/B/C para glúteos, quadril e coxas, início, retomada e conclusão de sessões, registro de séries e cargas, histórico corporal e preferências.
 
-O código-fonte e os dados pessoais permanecem separados: o repositório de desenvolvimento não contém medidas reais, registros de treino, backups ou credenciais. O banco de dados é persistido exclusivamente em `/data/minha-evolucao.db`.
+O banco SQLite permanece exclusivamente em `/data/minha-evolucao.db`. O código público não contém medidas pessoais, dados reais de treino, backups ou credenciais. A área web usa apenas Home Assistant Ingress na porta interna 8099, sem portas externas e sem acesso administrativo ao host.
 
-**Estado da entrega:** publicação pública no catálogo concluída. O build OCI multiarch da revisão de código foi aprovado na Forja para linux/amd64 e linux/arm64, com 25 testes no estágio de teste do Dockerfile. A instalação local ARM64 pelo Supervisor também concluiu e o contêiner iniciou. A validação visual/funcional completa do Ingress e dos fluxos de uso ainda está pendente.
+A revisão 0.2.0 passou no build OCI offline da Forja para linux/amd64 e linux/arm64; o Dockerfile executa 33 testes automatizados antes de montar o runtime. **Isso não substitui a homologação da interface no Android**, especialmente navegação inferior, rolagem, teclado, registro de séries e persistência.
 
-O scan Trivy da imagem final não foi executado. Isso não equivale a declarar a imagem livre de vulnerabilidades. O Home Assistant Ingress permanece como única entrada web; não há portas externas nem acesso administrativo ao host.
+O scan Trivy não foi executado; não declarar a imagem livre de vulnerabilidades. Nutrição permanece módulo futuro.

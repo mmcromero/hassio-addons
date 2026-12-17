@@ -167,6 +167,80 @@ class HttpTests(unittest.TestCase):
         self.assertIn("Adicionar sessão", planning)
         self.assertNotIn("Suas sessões", planning)
 
+
+    def test_guided_workouts_have_stable_primary_nav(self):
+        with urlopen(self.base + "/?view=workouts", timeout=3) as response:
+            page = response.read().decode()
+        self.assertIn("Escolha seu treino", page)
+        for key in ("A", "B", "C"):
+            self.assertIn("Começar treino " + key, page)
+        self.assertNotIn('aria-label="Seção Treinos"', page)
+        self.assertIn("position:fixed", page)
+        self.assertLess(page.index("<main>"), page.index('aria-label="Navegação principal"'))
+
+    def test_guided_start_log_set_and_finish_using_forms(self):
+        from urllib.parse import urlencode
+        start = Request(
+            self.base + "/?view=workouts&section=today&action=guided_start",
+            data=urlencode({"plan_key":"A", "_csrf":self.csrf_for("/?view=workouts")}).encode(),
+            method="POST", headers={"Content-Type":"application/x-www-form-urlencoded"},
+        )
+        with urlopen(start, timeout=3) as response:
+            page = response.read().decode()
+        self.assertIn("Glúteos e força", page)
+        self.assertIn("Registrar série 1", page)
+        session = self.store.sessions()[0]
+        self.assertTrue(session["title"].startswith("Curvas A | "))
+        sid = session["id"]
+        record = Request(
+            self.base + "/?view=workouts&section=active&action=guided_set",
+            data=urlencode({
+                "session_id":str(sid), "exercise_index":"0", "reps":"10",
+                "resistance":"2", "resistance_unit":"kg",
+                "_csrf":self.csrf_for(f"/?view=workouts&section=active&session_id={sid}"),
+            }).encode(),
+            method="POST", headers={"Content-Type":"application/x-www-form-urlencoded"},
+        )
+        with urlopen(record, timeout=3) as response:
+            self.assertIn("1 de 8 séries", response.read().decode())
+        self.assertEqual(self.store.sets(sid)[0]["exercise_name"], "Elevação pélvica")
+        finish = Request(
+            self.base + "/?view=workouts&section=active&action=guided_complete",
+            data=urlencode({
+                "session_id":str(sid),
+                "_csrf":self.csrf_for(f"/?view=workouts&section=active&session_id={sid}"),
+            }).encode(),
+            method="POST", headers={"Content-Type":"application/x-www-form-urlencoded"},
+        )
+        with urlopen(finish, timeout=3) as response:
+            self.assertIn("Treinos concluídos", response.read().decode())
+        self.assertEqual(self.store.sessions()[0]["status"], "completed")
+
+    def test_guided_start_reuses_existing_open_session(self):
+        a = self.store.start_guided_session("B")
+        b = self.store.start_guided_session("B")
+        self.assertEqual(a["id"], b["id"])
+        self.assertEqual(len(self.store.sessions()), 1)
+
+    def test_guided_set_enforces_known_exercise_and_session_state(self):
+        sid = self.store.start_guided_session("C")["id"]
+        with self.assertRaises(ApiError) as err:
+            self.store.add_guided_set(sid, 99, {"reps":12})
+        self.assertEqual(err.exception.status, 400)
+        self.assertEqual(self.store.sets(sid), [])
+        self.store.update_session(sid, {"status":"completed"})
+        with self.assertRaises(ApiError) as err:
+            self.store.add_guided_set(sid, 0, {"reps":12})
+        self.assertEqual(err.exception.status, 409)
+
+    def test_guided_series_are_limited_for_first_phase(self):
+        sid = self.store.start_guided_session("A")["id"]
+        self.store.add_guided_set(sid, 0, {"reps":10})
+        self.store.add_guided_set(sid, 0, {"reps":10})
+        with self.assertRaises(ApiError) as err:
+            self.store.add_guided_set(sid, 0, {"reps":10})
+        self.assertEqual(err.exception.status, 409)
+
     def test_measurement_sections_are_separate(self):
         with urlopen(self.base + "/?view=body&section=history", timeout=3) as response:
             history = response.read().decode()
