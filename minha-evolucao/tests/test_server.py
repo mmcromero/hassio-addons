@@ -1,4 +1,5 @@
 import json
+import re
 import tempfile
 import threading
 import unittest
@@ -172,9 +173,16 @@ class HttpTests(unittest.TestCase):
         self.assertIn("Histórico de avaliações", history)
         self.assertNotIn('name="waist_cm"', history)
 
+    def csrf_for(self, path="/?view=body&section=register"):
+        with urlopen(self.base + path, timeout=3) as response:
+            page = response.read().decode()
+        match = re.search(r'name="_csrf" value="([^"]+)"', page)
+        self.assertIsNotNone(match)
+        return match.group(1)
+
     def test_form_post_saves_measurement(self):
         from urllib.parse import urlencode
-        payload = {"measured_on":"2026-12-16", "waist_cm":"68", "hips_cm":"98"}
+        payload = {"measured_on":"2026-12-16", "waist_cm":"68", "hips_cm":"98", "_csrf":self.csrf_for()}
         req = Request(self.base + "/?view=body&section=register&action=measurement", data=urlencode(payload).encode(), method="POST", headers={"Content-Type":"application/x-www-form-urlencoded", "Origin": self.base})
         with urlopen(req, timeout=3) as response:
             self.assertEqual(response.status, 200)
@@ -185,7 +193,7 @@ class HttpTests(unittest.TestCase):
 
     def test_invalid_form_preserves_entered_measurements(self):
         from urllib.parse import urlencode
-        payload = {"measured_on":"2026-12-16", "waist_cm":"-1", "hips_cm":"98"}
+        payload = {"measured_on":"2026-12-16", "waist_cm":"-1", "hips_cm":"98", "_csrf":self.csrf_for()}
         req = Request(self.base + "/?view=body&section=register&action=measurement", data=urlencode(payload).encode(), method="POST", headers={"Content-Type":"application/x-www-form-urlencoded", "Origin": self.base})
         with urlopen(req, timeout=3) as response:
             page = response.read().decode()
@@ -193,6 +201,49 @@ class HttpTests(unittest.TestCase):
         self.assertIn('value="-1"', page)
         self.assertIn('value="98"', page)
         self.assertIn('class="notice error"', page)
+
+    def test_profile_form_without_origin_header_is_accepted(self):
+        from urllib.parse import urlencode
+        payload = {"display_name":"Teste HA", "_csrf":self.csrf_for("/?view=home")}
+        req = Request(
+            self.base + "/?view=home&action=profile",
+            data=urlencode(payload).encode(),
+            method="POST",
+            headers={"Content-Type":"application/x-www-form-urlencoded"},
+        )
+        with urlopen(req, timeout=3) as response:
+            self.assertEqual(response.status, 200)
+            self.assertIn("Registro salvo.", response.read().decode())
+        self.assertEqual(self.store.profile()["display_name"], "Teste HA")
+
+    def test_ingress_rewritten_host_does_not_reject_valid_form_token(self):
+        from urllib.parse import urlencode
+        payload = {"measured_on":"2026-12-17", "waist_cm":"68", "hips_cm":"98", "_csrf":self.csrf_for()}
+        req = Request(
+            self.base + "/?view=body&section=register&action=measurement",
+            data=urlencode(payload).encode(),
+            method="POST",
+            headers={"Content-Type":"application/x-www-form-urlencoded", "Origin":"https://ha.example.test"},
+        )
+        with urlopen(req, timeout=3) as response:
+            self.assertEqual(response.status, 200)
+        self.assertEqual(len(self.store.measurements()), 1)
+
+    def test_form_without_valid_csrf_token_is_rejected(self):
+        from urllib.parse import urlencode
+        for token in ("", "invalid-token"):
+            with self.subTest(token=token):
+                payload = {"measured_on":"2026-12-17", "waist_cm":"68", "_csrf":token}
+                req = Request(
+                    self.base + "/?view=body&section=register&action=measurement",
+                    data=urlencode(payload).encode(),
+                    method="POST",
+                    headers={"Content-Type":"application/x-www-form-urlencoded"},
+                )
+                with self.assertRaises(HTTPError) as error:
+                    urlopen(req, timeout=3)
+                self.assertEqual(error.exception.code, 403)
+        self.assertEqual(self.store.measurements(), [])
 
     def test_cross_origin_form_post_is_rejected(self):
         from urllib.parse import urlencode

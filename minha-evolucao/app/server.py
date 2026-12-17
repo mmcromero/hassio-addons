@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import html
+import hmac
 import json
 import math
 import os
 import pwd
 import re
+import secrets
 import sqlite3
 from contextlib import contextmanager
 from datetime import date, datetime, timezone
@@ -14,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlparse
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 PORT = int(os.environ.get("PORT", "8099"))
 DB_PATH = Path(os.environ.get("MINHA_EVOLUCAO_DB", str(Path(os.environ.get("MINHA_EVOLUCAO_DATA_DIR", "/data")) / "minha-evolucao.db")))
 PROXY_IP = "172.30.32.2"
@@ -256,7 +258,7 @@ def fmt(value, unit=""):
     return f"{value:g}{(' ' + unit) if unit else ''}"
 
 
-def render_page(store, view="home", notice="", section="", form_data=None):
+def render_page(store, view="home", notice="", section="", form_data=None, csrf_token=""):
     form_data = form_data or {}
     profile = store.profile()
     measurements = store.measurements()
@@ -341,6 +343,9 @@ def render_page(store, view="home", notice="", section="", form_data=None):
 <main>{"".join(parts)}</main>
 <footer class="footer">Dados armazenados no seu Home Assistant · {VERSION}</footer>
 </div></body></html>"""
+    if csrf_token:
+        hidden = f'<input type="hidden" name="_csrf" value="{esc(csrf_token)}">'
+        page = re.sub(r'(<form\b[^>]*\bmethod="post"[^>]*>)', lambda match: match.group(1) + hidden, page)
     return page
 
 def normalize_peer_address(value):
@@ -381,6 +386,7 @@ def strip_ingress_path(pathname, base_path):
 class Handler(BaseHTTPRequestHandler):
     store = None
     allow_localhost = False
+    csrf_token = ""
 
     def ingress_base(self):
         ip = normalize_peer_address(self.client_address[0])
@@ -519,7 +525,7 @@ class Handler(BaseHTTPRequestHandler):
         if view not in ("home", "body", "workouts"): view = "home"
         notice = query.get("saved", [""])[0]
         section = query.get("section", [""])[0]
-        return self.send_html(render_page(self.store, view, notice, section))
+        return self.send_html(render_page(self.store, view, notice, section, csrf_token=self.csrf_token))
 
     def do_POST(self):
         base = self.ingress_base()
@@ -539,14 +545,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(500, {"error":{"code":"storage_error","message":"Não foi possível salvar os dados."}})
             except Exception:
                 return self.send_json(500, {"error":{"code":"internal_error","message":"Falha interna ao salvar os dados."}})
-        if not self.same_origin():
-            return self.send_json(403, {"error":{"code":"forbidden","message":"Formulários exigem origem da mesma sessão."}})
         query = parse_qs(parsed.query)
         view = query.get("view", ["home"])[0]
         action = query.get("action", [""])[0]
         data = {}
         try:
             data = self.body()
+            submitted = data.pop("_csrf", "")
+            if not isinstance(submitted, str) or len(submitted) > 256 or not hmac.compare_digest(submitted, self.csrf_token):
+                return self.send_json(403, {"error":{"code":"forbidden","message":"Sessão do formulário inválida. Reabra a página e tente novamente."}})
             if action == "profile": self.store.save_profile(data)
             elif action == "measurement": self.store.add_measurement(data)
             elif action == "schedule":
@@ -570,13 +577,13 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
         except ApiError as exc:
             section = query.get("section", [""])[0]
-            return self.send_html(render_page(self.store, view, f"Erro: {exc.message}", section, data))
+            return self.send_html(render_page(self.store, view, f"Erro: {exc.message}", section, data, csrf_token=self.csrf_token))
         except (ValueError, TypeError):
             section = query.get("section", [""])[0]
-            return self.send_html(render_page(self.store, view, "Erro: valor de formulário inválido.", section, data))
+            return self.send_html(render_page(self.store, view, "Erro: valor de formulário inválido.", section, data, csrf_token=self.csrf_token))
         except sqlite3.Error:
             section = query.get("section", [""])[0]
-            return self.send_html(render_page(self.store, view, "Erro: não foi possível salvar os dados.", section, data))
+            return self.send_html(render_page(self.store, view, "Erro: não foi possível salvar os dados.", section, data, csrf_token=self.csrf_token))
 
     def do_PUT(self): self._api_write("PUT")
     def do_PATCH(self): self._api_write("PATCH")
@@ -602,6 +609,7 @@ class Handler(BaseHTTPRequestHandler):
 def make_handler(store, allow_localhost=False):
     class BoundHandler(Handler): pass
     BoundHandler.store, BoundHandler.allow_localhost = store, allow_localhost
+    BoundHandler.csrf_token = secrets.token_urlsafe(32)
     return BoundHandler
 
 

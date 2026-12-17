@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1 — 2026-12-17
+
+- Corrige a recusa indevida de formulários no Ingress móvel do Home Assistant.
+- Introduz token CSRF aleatório nos formulários e verificação no servidor, sem depender do Host e Origin reescritos pelo proxy.
+- Rejeita formulários sem token válido antes de qualquer gravação e adiciona testes de regressão.
+- A atualização do App preserva o volume persistente /data.
+
 ## 0.1.0 — 2026-12-17
 
 - Primeira versão distribuída do aplicativo Minha Evolução.
