@@ -11,6 +11,22 @@ from pathlib import Path
 import re
 import uuid
 
+# Penteadeira delicada da princesinha (espelho, laço, frasquinhos).
+VANITY_SVG = (
+    '<svg viewBox="0 0 96 96" aria-hidden="true" focusable="false">'
+    '<ellipse cx="48" cy="38" rx="24" ry="29" fill="#FFF9FC" stroke="#C9A24B" stroke-width="3.5"/>'
+    '<ellipse cx="48" cy="38" rx="17" ry="22" fill="#FFE0EE"/>'
+    '<path d="M40 26 C44 20 52 20 55 27" stroke="#FFF" stroke-width="4" fill="none" stroke-linecap="round"/>'
+    '<path d="M48 12 C41 4 32 6 33 12 C34 18 43 17 48 14 C53 17 62 18 63 12 C64 6 55 4 48 12 Z" fill="#FF4F9A"/>'
+    '<circle cx="48" cy="13" r="3.4" fill="#A4135C"/>'
+    '<path d="M14 74 H82" stroke="#A4135C" stroke-width="4" stroke-linecap="round"/>'
+    '<path d="M22 74 L19 90 M74 74 L77 90" stroke="#77204B" stroke-width="4" stroke-linecap="round"/>'
+    '<rect x="24" y="60" width="8" height="14" rx="3" fill="#E9DEF7" stroke="#9B7EDE" stroke-width="1.6"/>'
+    '<rect x="64" y="57" width="7" height="17" rx="3" fill="#FFD9E9" stroke="#FF4F9A" stroke-width="1.6"/>'
+    '<path d="M48 62 C44 57 39 59 40 63 C41 67 45 66 48 69 C51 66 55 67 56 63 C57 59 52 57 48 62 Z" fill="#FF4F9A"/>'
+    '</svg>'
+)
+
 # chave -> (período, rótulo, pontos)
 TASKS = {
     "pele_manha": ("manhã", "Cuidados com a pele da manhã", 10),
@@ -516,7 +532,6 @@ def render_hoje(store, day=None):
             f'<p>Recompensa: {_esc(reward)}</p></article>'
         )
 
-    from .server import VANITY_SVG
     return (
         '<section class="hero portal-hero"><div><p class="eyebrow">Sissy Me · meu portal</p>'
         f'<h2>{greeting()}</h2>'

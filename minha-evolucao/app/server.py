@@ -23,7 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlparse
 
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 PORT = int(os.environ.get("PORT", "8099"))
 DB_PATH = Path(os.environ.get("MINHA_EVOLUCAO_DB", str(Path(os.environ.get("MINHA_EVOLUCAO_DATA_DIR", "/data")) / "minha-evolucao.db")))
 PROXY_IP = "172.30.32.2"
@@ -634,21 +634,7 @@ BRAND_SVG = (
     '<path d="M32 52 C26 45 20 47 21 52 C22 57 28 56 32 59 C36 56 42 57 43 52 C44 47 38 45 32 52 Z" fill="#A4135C"/>'
     '</svg>'
 )
-# Penteadeira delicada da princesinha (espelho, laço, frasquinhos).
-VANITY_SVG = (
-    '<svg viewBox="0 0 96 96" aria-hidden="true" focusable="false">'
-    '<ellipse cx="48" cy="38" rx="24" ry="29" fill="#FFF9FC" stroke="#C9A24B" stroke-width="3.5"/>'
-    '<ellipse cx="48" cy="38" rx="17" ry="22" fill="#FFE0EE"/>'
-    '<path d="M40 26 C44 20 52 20 55 27" stroke="#FFF" stroke-width="4" fill="none" stroke-linecap="round"/>'
-    '<path d="M48 12 C41 4 32 6 33 12 C34 18 43 17 48 14 C53 17 62 18 63 12 C64 6 55 4 48 12 Z" fill="#FF4F9A"/>'
-    '<circle cx="48" cy="13" r="3.4" fill="#A4135C"/>'
-    '<path d="M14 74 H82" stroke="#A4135C" stroke-width="4" stroke-linecap="round"/>'
-    '<path d="M22 74 L19 90 M74 74 L77 90" stroke="#77204B" stroke-width="4" stroke-linecap="round"/>'
-    '<rect x="24" y="60" width="8" height="14" rx="3" fill="#E9DEF7" stroke="#9B7EDE" stroke-width="1.6"/>'
-    '<rect x="64" y="57" width="7" height="17" rx="3" fill="#FFD9E9" stroke="#FF4F9A" stroke-width="1.6"/>'
-    '<path d="M48 62 C44 57 39 59 40 63 C41 67 45 66 48 69 C51 66 55 67 56 63 C57 59 52 57 48 62 Z" fill="#FF4F9A"/>'
-    '</svg>'
-)
+VANITY_SVG = portal.VANITY_SVG
 NAV_ICONS = {
     "home": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5 C6 16 3.5 12.6 3.5 9.3 C3.5 6.4 5.7 4.5 8.2 4.5 C9.8 4.5 11.2 5.3 12 6.5 C12.8 5.3 14.2 4.5 15.8 4.5 C18.3 4.5 20.5 6.4 20.5 9.3 C20.5 12.6 18 16 12 20.5 Z"/></svg>',
     "workouts": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11"/></svg>',

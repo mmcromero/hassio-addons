@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1 — 2026-12-17
+
+- Corrige o Bad Gateway ao abrir a tela Hoje quando o servidor é iniciado diretamente pelo Supervisor. O SVG da penteadeira e o layout da 0.3.0 permanecem iguais.
+- Acrescenta teste HTTP no modo de importação do contêiner, com banco temporário.
+
 ## 0.3.0 — desenvolvimento
 
 - Identidade visual “01 · Princesa submissa” aplicada ao app real em todas as telas (Hoje, Treinar, sessão ativa, Agenda, Diário, Cuidados, Meu Corpo e Nutrição): fundo rosa véu com gradiente, símbolo laço + coração + coroa e penteadeira em SVG local, saudação conforme o horário, ritual da gaiolinha dourado como primeiro cartão de Hoje, janelinhas muito arredondadas, botões cápsula rosa batom, navegação inferior flutuante em cápsula com ícones, portinhas em arco, calendário com dia atual em destaque e capas estáticas nas cores do tema. Sem fonte ou recurso externo (offline no Home Assistant); foco visível, alvos de toque ≥44px e `prefers-reduced-motion` mantidos.

@@ -5,6 +5,8 @@ Somente dados sintéticos em bancos temporários.
 import os
 import sqlite3
 import stat
+import subprocess
+import sys
 import tempfile
 import unittest
 from datetime import date, timedelta
@@ -347,6 +349,39 @@ class PortalStoreTests(unittest.TestCase):
         self.assertNotIn("✿", page)  # flor genérica saiu
         self.assertNotIn("http://", page.replace("http://www.w3.org", ""))
         self.assertNotIn("https://", page)  # sem dependência externa (offline)
+
+
+class ScriptModeIngressSmokeTests(unittest.TestCase):
+    def test_home_serves_hero_when_loaded_as_top_level_module(self):
+        # Runtime uses python /app/server.py rather than importing app.server.
+        app_dir = Path(__file__).resolve().parents[1] / "app"
+        code = """
+import sys, threading, urllib.request
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import server
+
+assert not server.__package__
+with TemporaryDirectory() as directory:
+    store = server.Store(Path(directory) / "smoke.db")
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(store, True))
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    try:
+        url = f"http://127.0.0.1:{httpd.server_port}/"
+        with urllib.request.urlopen(url, timeout=5) as response:
+            assert response.status == 200
+            html = response.read().decode()
+            assert 'class="hero-mark"' in html and server.VANITY_SVG in html
+    finally:
+        httpd.shutdown()
+        thread.join(timeout=5)
+        httpd.server_close()
+"""
+        result = subprocess.run([sys.executable, "-c", code], cwd=app_dir,
+                                capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 if __name__ == "__main__":
