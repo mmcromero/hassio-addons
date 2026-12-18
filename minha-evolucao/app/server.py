@@ -10,18 +10,26 @@ import pwd
 import re
 import secrets
 import sqlite3
+
+if __package__:
+    from . import personal, coach, portal
+else:
+    import personal
+    import coach
+    import portal
 from contextlib import contextmanager
 from datetime import date, datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlparse
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 PORT = int(os.environ.get("PORT", "8099"))
 DB_PATH = Path(os.environ.get("MINHA_EVOLUCAO_DB", str(Path(os.environ.get("MINHA_EVOLUCAO_DATA_DIR", "/data")) / "minha-evolucao.db")))
 PROXY_IP = "172.30.32.2"
 INGRESS_PREFIX = "/api/hassio_ingress/"
 MAX_BODY = 64 * 1024
+MAX_PHOTO_BODY = 4 * 1024 * 1024
 MEASURES = {"weight_kg": (0.1, 500), "bust_cm": (1, 300), "waist_cm": (1, 300), "abdomen_cm": (1, 300), "hips_cm": (1, 300), "thigh_right_cm": (1, 200), "thigh_left_cm": (1, 200), "shoulders_cm": (1, 300)}
 STATUSES = {"planned", "completed", "skipped", "rescheduled"}
 UNITS = {"kg", "lb", "elástico", "peso corporal", "outro"}
@@ -159,6 +167,8 @@ class Store:
             INSERT OR IGNORE INTO training_preferences(id, updated_at) VALUES(1, CURRENT_TIMESTAMP);
             PRAGMA user_version=1;
             """)
+        personal.initialize(self)
+        portal.initialize(self)
 
     @contextmanager
     def db(self):
@@ -341,61 +351,311 @@ class Store:
         return {"profile": self.profile(), "latest_measurement": measurements[0] if measurements else None, "measurement_count": count, "next_session": dict(next_row) if next_row else None, "recent_sessions": self.sessions()[:5], "training_preferences": self.preferences()}
 
 CSS = """
-:root{color-scheme:light;--ink:#30232b;--muted:#756873;--brand:#89516c;--soft:#f5e8ee;--surface:#fffdfd;--line:#eadde4;--bg:#f7f1f4;font-family:system-ui,-apple-system,'Segoe UI',sans-serif}*{box-sizing:border-box}body{margin:0;min-width:320px;background:var(--bg);color:var(--ink)}.shell{width:min(100% - 24px,960px);margin:auto;padding:22px 0 36px}header{display:flex;align-items:center;gap:12px;margin-bottom:18px}.flower{width:44px;height:44px;border-radius:14px;background:var(--soft);display:grid;place-items:center;color:var(--brand);font-size:26px}h1{font-size:25px;margin:0}h2{font-size:22px;margin:0 0 8px}h3{font-size:16px;margin:0 0 14px}.eyebrow{font-size:10px;letter-spacing:.14em;color:var(--muted);font-weight:800;margin:0 0 5px}.muted,.help{color:var(--muted);font-size:13px;line-height:1.5}.nav{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:5px;border:1px solid var(--line);border-radius:14px;background:white;margin-bottom:18px}.nav a{min-height:44px;display:grid;place-items:center;border-radius:10px;color:var(--muted);font-size:13px;font-weight:700;text-decoration:none}.nav a.active{background:var(--brand);color:white}.subnav{margin-top:-7px;grid-template-columns:repeat(auto-fit,minmax(90px,1fr))}.hero,.card{background:var(--surface);border:1px solid var(--line);border-radius:17px;padding:19px;margin-bottom:14px;box-shadow:0 10px 28px #4a27380b}.hero{background:linear-gradient(125deg,#fffafb,#f5e6ed);display:flex;justify-content:space-between;gap:12px;align-items:center}.hero h2{max-width:560px}.hero p:last-child{margin-bottom:0}.hero-mark{font-size:48px;color:var(--brand)}.grid{display:grid;grid-template-columns:1fr;gap:12px}.form{display:grid;grid-template-columns:1fr;gap:12px}label{display:grid;gap:6px;font-size:13px;font-weight:650}input,select,textarea{width:100%;min-height:44px;border:1px solid #dfd2d9;border-radius:10px;padding:10px 11px;background:white;color:var(--ink);font:inherit}textarea{min-height:70px}input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible,button:focus-visible{outline:3px solid #89516c55;outline-offset:2px}.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 15px;border:0;border-radius:11px;background:var(--brand);color:white;font-size:13px;font-weight:750;text-decoration:none}.btn.secondary{background:var(--soft);color:var(--brand)}.btn.small{min-height:38px;padding:7px 10px}.actions{display:flex;flex-wrap:wrap;gap:8px}.full{grid-column:1/-1}.days{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.days label{display:flex;align-items:center;justify-content:center;gap:5px;min-height:40px;border:1px solid var(--line);border-radius:9px;background:#faf5f7}.days input{width:16px;min-height:16px;accent-color:var(--brand)}.metric-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.metric{padding:10px;border-radius:10px;background:#f8f2f5}.metric small{display:block;color:var(--muted);font-size:10px}.metric strong{font-size:15px}.record{border-top:1px solid var(--line);padding:13px 0}.record:first-child{border-top:0}.record-title{font-weight:750;margin:0 0 4px}.record-meta{font-size:12px;color:var(--muted);margin:0 0 9px}.pill{display:inline-block;border-radius:20px;padding:5px 9px;background:#f5e8ee;color:var(--brand);font-size:11px;font-weight:700}.empty{color:var(--muted);font-size:13px;line-height:1.5}.notice{padding:11px 13px;border-radius:10px;background:#eaf4ed;color:#286847;margin-bottom:14px;font-size:13px}.error{background:#fff0f2;color:#a84454}.footer{text-align:center;color:var(--muted);font-size:11px;padding:15px}.set{padding:8px;background:#f8f2f5;border-radius:8px;font-size:12px;margin:6px 0}.set-form{padding:12px 0;border-top:1px solid var(--line);margin-top:12px}
-@media(min-width:640px){.grid,.form{grid-template-columns:repeat(2,minmax(0,1fr))}.days{grid-template-columns:repeat(7,1fr)}.metric-grid{grid-template-columns:repeat(4,1fr)}}@media(max-width:380px){.shell{width:calc(100% - 18px)}.card,.hero{padding:15px}.nav a{font-size:12px}.days{grid-template-columns:repeat(3,1fr)}}
-
-/* Curvas 0.2.0 — navegação móvel única, posicionamento estável e sessões guiadas. */
-body{background:#f9f5f7}
-.shell{display:flex;flex-direction:column;min-height:100dvh;padding-bottom:calc(102px + env(safe-area-inset-bottom));}
-.shell>header{order:0;padding-top:12px}
+/* ============================================================
+   Sissy Me — identidade "01 · Princesa submissa" (adulta, delicada)
+   Rosa véu #FFF0F6 · rosa renda #FFD9E9 · rosa batom #FF4F9A
+   Magenta #A4135C · lilás cetim #E9DEF7 · vinho #77204B
+   Dourado #C9A24B (conquistas e ritual da gaiolinha)
+   Fontes só do sistema (app offline no Home Assistant).
+   ============================================================ */
+:root{
+  color-scheme:light;
+  --veu:#FFF0F6; --renda:#FFD9E9; --batom:#FF4F9A; --magenta:#A4135C;
+  --lilas:#E9DEF7; --vinho:#77204B; --dourado:#C9A24B;
+  --ink:#77204B; --muted:#9A5B7C; --brand:#A4135C; --soft:#FFD9E9;
+  --surface:#FFF9FC; --line:#F6C9DD; --bg:#FFF0F6;
+  --serif:Georgia,'Iowan Old Style','Palatino Linotype','Book Antiqua',serif;
+  --sans:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  font-family:var(--sans);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;min-width:320px;color:var(--vinho);
+  background:
+    radial-gradient(560px 320px at 110% -60px,#FFD9E9 0%,transparent 62%),
+    radial-gradient(480px 300px at -120px 240px,#E9DEF7 0%,transparent 60%),
+    radial-gradient(420px 260px at 115% 72%,#FFE3EF 0%,transparent 62%),
+    linear-gradient(180deg,#FFF0F6 0%,#FFEAF3 46%,#F7EAF8 100%);
+  background-attachment:fixed;
+}
+.shell{width:min(100% - 28px,960px);margin:auto;padding:20px 0 36px;display:flex;flex-direction:column;min-height:100dvh;padding-bottom:calc(118px + env(safe-area-inset-bottom))}
+.shell>header{order:0}
 .shell>main{order:1;flex:1;min-width:0}
-.shell>.nav{order:2;position:fixed;z-index:50;left:0;right:0;bottom:0;max-width:100%;margin:0;padding:8px max(12px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));border:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -8px 30px #30232b12;grid-template-columns:repeat(3,1fr);background:#fffefa}
-.shell>.nav a{min-height:54px;font-weight:750;border-radius:14px}
 .shell>.footer{order:3}
-.plan-grid{display:grid;gap:12px;grid-template-columns:1fr}
-.plan-card,.exercise-card{padding:20px;border-radius:18px;border:1px solid var(--line);background:var(--surface);box-shadow:0 8px 24px #4a27380b}
+
+/* Cabeçalho com símbolo laço + coração + coroa */
+header.app-header{display:flex;align-items:center;gap:14px;margin:6px 2px 18px}
+.brand-mark{width:58px;height:58px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;
+  background:radial-gradient(circle at 32% 28%,#FFF9FC,#FFD9E9 68%,#FFB9D6);
+  border:2px solid #FFB9D6;box-shadow:0 8px 22px #FF4F9A38,inset 0 0 0 3px #FFF0F6}
+.brand-mark svg{width:42px;height:42px;display:block}
+header.app-header h1{font-family:var(--serif);font-size:31px;font-weight:700;letter-spacing:.01em;margin:0;color:var(--vinho);line-height:1.05}
+header.app-header .eyebrow{color:var(--magenta)}
+.flower{display:none}
+h1{font-size:25px;margin:0}
+h2{font-family:var(--serif);font-size:25px;line-height:1.18;margin:0 0 8px;color:var(--vinho)}
+h3{font-family:var(--serif);font-size:19px;margin:0 0 12px;color:var(--vinho)}
+h4{font-family:var(--serif);font-size:16px;margin:18px 0 8px;color:var(--magenta)}
+.eyebrow{font-size:10px;letter-spacing:.18em;color:var(--magenta);font-weight:800;margin:0 0 6px;text-transform:uppercase}
+.muted,.help{color:var(--muted);font-size:13.5px;line-height:1.55}
+.help{font-size:12.5px}
+
+/* Navegação inferior em cápsula flutuante */
+.shell>.nav{order:2;position:fixed;z-index:50;left:50%;transform:translateX(-50%);
+  bottom:calc(12px + env(safe-area-inset-bottom));width:min(calc(100% - 24px),560px);
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;padding:6px;
+  border-radius:999px;background:#FFF9FCF2;border:1.5px solid #FFC7DE;
+  box-shadow:0 14px 34px #A4135C33,0 3px 10px #FF4F9A26;backdrop-filter:blur(8px)}
+.shell>.nav a{min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  border-radius:999px;color:var(--muted);font-size:11px;font-weight:750;text-decoration:none;padding:5px 2px;min-width:0}
+.shell>.nav a svg{width:20px;height:20px;display:block}
+.shell>.nav a.active{background:linear-gradient(135deg,var(--batom),#D81B74 58%,var(--magenta));color:#FFF;box-shadow:0 6px 16px #FF4F9A55}
+.nav{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:5px;border:1.5px solid var(--line);border-radius:999px;background:#FFF9FC;margin-bottom:16px}
+.nav a{min-height:44px;display:grid;place-items:center;border-radius:999px;color:var(--muted);font-size:13px;font-weight:750;text-decoration:none;padding:6px 8px;text-align:center}
+.nav a.active{background:linear-gradient(135deg,var(--batom),var(--magenta));color:#FFF}
+.nav.subnav{position:static;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));box-shadow:0 6px 18px #FF4F9A1F}
+
+/* Janelinhas arredondadas com sombra rosada */
+.hero,.card,.plan-card,.exercise-card{
+  background:linear-gradient(165deg,#FFFDFE,#FFF4F9 70%,#FFEAF3);
+  border:1.5px solid #FFC7DE;border-radius:28px;padding:21px;margin-bottom:15px;
+  box-shadow:0 14px 32px #FF4F9A1F,0 3px 10px #A4135C14}
+.hero{position:relative;overflow:hidden;
+  background:radial-gradient(340px 200px at 108% -40px,#FFD9E9,transparent 65%),
+             linear-gradient(135deg,#FFF9FC,#FFE0EE 58%,#EFE3FA);
+  display:flex;justify-content:space-between;gap:12px;align-items:center}
+.hero::after{content:"";position:absolute;inset:auto -30px -52px auto;width:150px;height:150px;border-radius:50%;
+  border:14px solid #FFD9E966;pointer-events:none}
+.hero h2{max-width:560px;font-size:28px}
+.hero p:last-child{margin-bottom:0}
+.hero-mark{flex:0 0 auto;width:86px;height:86px;display:grid;place-items:center}
+.hero-mark svg{width:86px;height:86px;display:block}
+.portal-hero h2{font-size:31px}
+.grid{display:grid;grid-template-columns:1fr;gap:0}
+
+/* Botões cápsula rosa batom */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:48px;padding:11px 20px;border:0;border-radius:999px;
+  background:linear-gradient(135deg,var(--batom),#D81B74 58%,var(--magenta));color:#FFF;
+  font-size:14px;font-weight:800;text-decoration:none;cursor:pointer;
+  box-shadow:0 9px 20px #FF4F9A47,inset 0 1px 0 #FFFFFF55;font-family:var(--sans)}
+.btn:active{transform:translateY(1px)}
+.btn.secondary{background:#FFE0EE;color:var(--magenta);box-shadow:inset 0 0 0 1.5px #FFB9D6}
+.btn.small{min-height:44px;padding:8px 15px;font-size:12.5px}
+.btn.block{display:flex;width:100%}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.extra-link{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 26px}
+.extra-link a,.back-link{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:999px;
+  background:#FFF9FC;border:1.5px solid #FFC7DE;font-size:13px;font-weight:800;color:var(--magenta);text-decoration:none}
+.back-link{margin-bottom:12px}
+
+/* Formulários */
+.form{display:grid;grid-template-columns:1fr;gap:13px}
+label{display:grid;gap:6px;font-size:13px;font-weight:700;color:var(--vinho)}
+input,select,textarea{width:100%;min-height:48px;border:1.5px solid #F2B8D2;border-radius:16px;padding:11px 14px;
+  background:#FFFDFE;color:var(--vinho);font:inherit;font-size:15px}
+textarea{min-height:76px;border-radius:18px}
+input[type=file]{padding:9px 12px;font-size:13px}
+input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible,button:focus-visible,summary:focus-visible{
+  outline:3px solid #FF4F9A88;outline-offset:2px}
+.full{grid-column:1/-1}
+.days{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.days label{display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;border:1.5px solid var(--line);border-radius:999px;background:#FFF4F9;cursor:pointer}
+.days input{width:16px;min-height:16px;accent-color:var(--magenta)}
+.days label:has(input:checked){background:var(--renda);border-color:var(--batom);color:var(--magenta)}
+
+/* Métricas, registros, pills/chips */
+.metric-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin-bottom:12px}
+.metric{padding:12px 13px;border-radius:18px;background:linear-gradient(150deg,#FFF0F6,#FFE0EE);border:1px solid #FFC7DE}
+.metric small{display:block;color:var(--muted);font-size:10px;letter-spacing:.08em;text-transform:uppercase;font-weight:800}
+.metric strong{font-size:16px;color:var(--vinho)}
+.record{border-top:1.5px dashed #F6C9DD;padding:14px 0}
+.record:first-child{border-top:0}
+.record-title{font-weight:800;margin:0 0 4px;color:var(--vinho)}
+.record-meta{font-size:12px;color:var(--muted);margin:0 0 9px}
+.pill{display:inline-flex;align-items:center;border-radius:999px;padding:5px 11px;background:var(--lilas);color:#5E3A8C;font-size:11px;font-weight:800;white-space:nowrap}
+.pill.pts-pill{background:#FFF3D6;color:#7A5A12;box-shadow:inset 0 0 0 1px #E7C877}
+.empty{color:var(--muted);font-size:13.5px;line-height:1.55;background:#FFF4F9;border:1.5px dashed #F2B8D2;border-radius:18px;padding:14px}
+.notice{padding:13px 16px;border-radius:20px;background:#EAF7EE;color:#1E6B45;margin-bottom:15px;font-size:13.5px;font-weight:700;
+  border:1.5px solid #BFE6CC;box-shadow:0 8px 20px #2E9E5B1A}
+.notice.error{background:#FFE9EE;color:#9C1C40;border-color:#FFB9C9}
+.footer{text-align:center;color:var(--muted);font-size:11px;padding:16px 10px 6px}
+.set{padding:9px 12px;background:#FFF0F6;border:1px solid #FFC7DE;border-radius:14px;font-size:12.5px;margin:6px 0}
+.set-form{padding:14px 0 4px;border-top:1.5px dashed #F6C9DD;margin-top:12px}
+
+/* Hoje / Portal da Princesinha */
+.level-card{background:linear-gradient(150deg,#FFF9FC,#F1E7FB 75%);border-color:#DCCBF2}
+.level-card h3{color:#5E3A8C}
+.cage-card{position:relative;overflow:hidden;border:2px solid var(--dourado);
+  background:radial-gradient(320px 190px at 108% -50px,#FFE9B8,transparent 62%),
+             linear-gradient(160deg,#FFFDF4,#FFF3F8 72%);
+  box-shadow:0 16px 36px #C9A24B33,0 3px 10px #A4135C14}
+.cage-card h3{font-size:22px}
+.cage-crown{display:inline-grid;place-items:center;width:40px;height:40px;vertical-align:-11px;margin-right:8px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#FFF6D8,#F3D98B);border:1.5px solid var(--dourado)}
+.cage-crown svg{width:26px;height:26px;display:block}
+.cage-options{display:grid;gap:9px;grid-template-columns:repeat(2,minmax(0,1fr));margin:14px 0}
+.cage-option{margin:0}
+.cage-options .btn{width:100%;min-height:54px;text-align:center;line-height:1.3;padding:10px 12px}
+.cage-options .btn[aria-pressed="true"]{background:linear-gradient(135deg,#E3BC5E,var(--dourado) 60%,#9A7A2A);color:#FFFDF4;
+  box-shadow:0 9px 20px #C9A24B55,inset 0 1px 0 #FFFFFF66}
+.streak-badge{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:8px 14px;margin:4px 0 10px;
+  background:#FFF3D6;color:#7A5A12;font-weight:800;font-size:13px;box-shadow:inset 0 0 0 1.5px #E7C877}
+.task{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;margin:0 0 9px;
+  border:1.5px solid #FFC7DE;border-radius:20px;background:#FFFDFE}
+.task.done{background:linear-gradient(150deg,#F0FAF2,#E4F5EA);border-color:#BFE6CC}
+.task-label{display:flex;flex-wrap:wrap;align-items:center;gap:7px;font-size:14px;font-weight:700;color:var(--vinho);min-width:0}
+.task-state{font-size:11.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.task.done .task-state{color:#1E6B45}
+.task .btn{flex:0 0 auto}
+.challenge{font-family:var(--serif);font-style:italic;font-size:16px;line-height:1.5;color:var(--magenta);
+  background:linear-gradient(150deg,#FFF0F6,#EFE3FA);border:1.5px dashed #E3A8CC;border-radius:20px;padding:15px 17px;margin:0 0 11px}
+.doors{display:grid;gap:12px;grid-template-columns:1fr;margin-bottom:15px}
+.door{margin-bottom:0;border-radius:110px 110px 26px 26px;padding:34px 22px 20px;text-align:center;position:relative}
+.door::before{content:"";position:absolute;top:14px;left:50%;transform:translateX(-50%);width:13px;height:13px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#FFF6D8,var(--dourado));box-shadow:0 2px 6px #C9A24B66}
+.door h4{margin-top:6px;font-size:17px}
+.door-open{border-color:var(--dourado);background:radial-gradient(260px 150px at 50% -40px,#FFE9B8,transparent 65%),linear-gradient(165deg,#FFFDF4,#FFF0F6)}
+.door-closed{background:linear-gradient(165deg,#FBF3FA,#F1E7FB);border-color:#DCCBF2;color:#6B5583}
+.door-closed h4{color:#5E3A8C}
+.nutrition-card{background:linear-gradient(150deg,#FFF9FC,#E9DEF7 80%);border-color:#DCCBF2}
+.album-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:11px;margin-top:12px}
+.album-item{border:1.5px solid #E7C877;border-radius:20px;padding:9px;background:#FFFDF4;margin:0;text-align:center}
+.album-photo{width:100%;aspect-ratio:1;object-fit:cover;border-radius:14px;filter:blur(14px);transition:filter .25s}
+.album-item:focus-within .album-photo,.album-item:hover .album-photo{filter:none}
+.album-item figcaption{font-size:12px;color:var(--muted);margin:7px 0}
+.album-item .btn{width:100%}
+
+/* Treinar */
+.plan-grid{display:grid;gap:0;grid-template-columns:1fr}
 .plan-top,.exercise-heading,.progress-meta{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.plan-card h3{font-size:20px;margin:12px 0 6px}
-.plan-letter,.exercise-counter{display:inline-grid;place-items:center;width:42px;height:42px;background:var(--soft);color:var(--brand);border-radius:14px;font-weight:800;font-size:19px}
-.section-heading{padding:8px 2px 14px}.section-heading h2{margin:0}
-.stats-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:16px}
-.stats-strip>div{padding:14px 9px;background:white;border:1px solid var(--line);border-radius:13px}
-.stats-strip strong{display:block;font-size:15px;line-height:1.35}
-.stats-strip small{display:block;font-size:10px;color:var(--muted);margin-top:5px}
-.block{display:flex;width:100%}
-.compact{padding:16px}
-.resume-link{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:12px 0;color:var(--brand);text-decoration:none;border-top:1px solid var(--line)}
-.resume-link span{font-size:12px}
-.extra-link{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 26px}
-.extra-link a,.back-link{font-size:13px;font-weight:700;color:var(--brand);text-decoration:none}
-.active-header{padding:12px 2px 22px}
-.active-header h2{font-size:26px;line-height:1.2;margin:8px 0}
-.progress-meta{font-size:12px;margin-top:17px}.progress-track{height:10px;border-radius:8px;background:var(--soft);overflow:hidden;margin-top:8px}
-.progress-track span{display:block;height:100%;background:var(--brand);border-radius:8px}
-.exercise-card{margin-bottom:12px;scroll-margin-top:20px}
-.exercise-heading>div{display:flex;align-items:center;gap:12px}.exercise-heading h3{font-size:17px;line-height:1.3;margin:0}
-.exercise-card>.muted{font-size:13px}
-.logged-set{padding:9px 12px;background:#e9f4eb;color:#235e40;border-radius:10px;margin:6px 0;font-size:13px}
-.quick-set{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
-.quick-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-bottom:12px}
+.plan-card h3{font-size:21px;margin:13px 0 6px}
+.plan-letter,.exercise-counter{display:inline-grid;place-items:center;width:46px;height:46px;flex:0 0 auto;
+  background:radial-gradient(circle at 32% 28%,#FFF9FC,var(--renda));color:var(--magenta);
+  border:1.5px solid #FFB9D6;border-radius:50%;font-family:var(--serif);font-weight:800;font-size:20px}
+.section-heading{padding:8px 4px 14px}.section-heading h2{margin:0}
+.stats-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-bottom:15px}
+.stats-strip>div{padding:15px 10px;background:linear-gradient(155deg,#FFFDFE,#FFEAF3);border:1.5px solid #FFC7DE;border-radius:22px;text-align:center}
+.stats-strip strong{display:block;font-family:var(--serif);font-size:16px;line-height:1.3;color:var(--vinho)}
+.stats-strip small{display:block;font-size:10px;color:var(--muted);margin-top:5px;letter-spacing:.05em;text-transform:uppercase;font-weight:750}
+.compact{padding:18px}
+.resume-link{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:13px 4px;color:var(--magenta);text-decoration:none;border-top:1.5px dashed #F6C9DD;min-height:48px}
+.resume-link span{font-size:12px;font-weight:800;white-space:nowrap}
+.active-header{padding:6px 4px 20px}
+.active-header h2{font-size:29px;margin:8px 0}
+.progress-meta{font-size:12.5px;margin-top:17px;color:var(--muted)}
+.progress-track{height:13px;border-radius:999px;background:var(--renda);overflow:hidden;margin-top:8px;box-shadow:inset 0 1px 3px #A4135C26}
+.progress-track span{display:block;height:100%;background:linear-gradient(90deg,var(--batom),var(--magenta));border-radius:999px}
+.exercise-card{scroll-margin-top:20px}
+.exercise-heading>div{display:flex;align-items:center;gap:12px;min-width:0}
+.exercise-heading h3{font-size:18px;line-height:1.3;margin:0}
+.logged-set{padding:10px 13px;background:#EAF7EE;color:#1E6B45;border:1px solid #BFE6CC;border-radius:14px;margin:6px 0;font-size:13px;font-weight:700}
+.quick-set{border-top:1.5px dashed #F6C9DD;padding-top:14px;margin-top:14px}
+.quick-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:13px}
 .quick-fields label:last-child{grid-column:1/-1}
-.done-label{font-size:13px;color:#286847;font-weight:700}
+.done-label{font-size:13.5px;color:#1E6B45;font-weight:800}
 .complete-card{margin-bottom:28px}
-.nav.subnav{position:static;border:1px solid var(--line);border-radius:14px;box-shadow:none;max-width:100%;margin-top:0;margin-bottom:14px;padding:4px}
-@media (min-width:760px){
- .shell{padding-bottom:26px}
- .shell>.nav{position:static;left:auto;right:auto;bottom:auto;order:0;max-width:100%;padding:5px;border:1px solid var(--line);border-radius:14px;box-shadow:none;margin-bottom:16px}
- .shell>main{order:1}
- .plan-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
- .quick-fields{grid-template-columns:repeat(3,minmax(0,1fr))}
- .quick-fields label:last-child{grid-column:auto}
+
+/* Capa estática do exercício + temporizador */
+.coach-illustration,.movement{background:linear-gradient(160deg,#FFEAF3,#EFE3FA);padding:12px;border:1.5px solid #FFC7DE;border-radius:22px;text-align:center;margin:13px 0}
+.coach-illustration svg,.movement svg{display:block;width:100%;max-height:185px}
+.coach-caption,.movement-caption{font-size:11.5px;color:var(--muted);margin-top:5px;font-weight:700}
+.coach-instructions{background:#FFF4F9;padding:14px 16px;border:1.5px solid #FFC7DE;border-radius:20px;margin-bottom:14px;font-size:13.5px;line-height:1.55}
+.coach-instructions summary{font-weight:800;cursor:pointer;padding:6px 0;color:var(--magenta);min-height:32px}
+.coach-instructions ol{padding-left:20px;margin:8px 0}
+.coach-warning{border-left:4px solid var(--batom);padding:8px 11px;background:#FFEAF3;border-radius:0 14px 14px 0}
+.coach-timer{border:1.5px solid #E3A8CC;border-radius:22px;padding:16px;margin:14px 0;background:linear-gradient(160deg,#FFFDFE,#FFEAF3)}
+.timer-title{font-size:12px;font-weight:800;color:var(--magenta);text-align:center;letter-spacing:.08em;text-transform:uppercase}
+.timer-display{font-family:var(--serif);font-size:48px;line-height:1.2;letter-spacing:2px;font-variant-numeric:tabular-nums;text-align:center;margin:8px 0;color:var(--magenta);font-weight:800}
+.coach-timer progress{width:100%;height:11px;accent-color:var(--batom)}
+.timer-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:7px;margin-top:10px}
+.timer-actions .btn{font-size:12.5px}
+
+/* Diário, agenda e cuidados */
+.diary-checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.diary-check{display:flex;gap:10px;align-items:center;padding:13px 14px;background:#FFF4F9;border:1.5px solid #FFC7DE;border-radius:18px;font-size:13.5px;cursor:pointer;min-height:52px}
+.diary-check input{width:21px;min-height:21px;flex:0 0 auto;accent-color:var(--magenta)}
+.diary-check:has(input:checked){background:var(--renda);border-color:var(--batom);color:var(--magenta)}
+.calendar-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.calendar-head h3{margin:0;text-transform:capitalize}
+.calendar-head a{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#FFE0EE;color:var(--magenta);font-size:26px;text-decoration:none;font-weight:800}
+.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.calendar-week{text-align:center;color:var(--magenta);font-size:12px;font-weight:800;padding:7px 0}
+.calendar-day{min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-decoration:none;color:var(--vinho);border-radius:16px;border:1.5px solid #F6C9DD;background:#FFFDFE}
+.calendar-day strong{font-size:13.5px}
+.calendar-day.today{background:linear-gradient(150deg,var(--batom),var(--magenta));color:#FFF;border-color:var(--magenta);box-shadow:0 7px 16px #FF4F9A55}
+.cal-dots{display:flex;gap:3px;flex-wrap:wrap;justify-content:center;padding-top:3px;min-height:6px}
+.cal-dot{display:inline-block;width:7px;height:7px;border-radius:50%}
+.cal-training{background:#2E9E7B}.cal-feminine{background:var(--batom)}.cal-skin{background:#7B9FE0}.cal-hair{background:#9B7EDE}.cal-private{background:var(--dourado)}
+.calendar-day.today .cal-dot{box-shadow:0 0 0 1.5px #FFF}
+.cal-legend{display:flex;flex-wrap:wrap;gap:11px;font-size:11.5px;color:var(--muted);padding:15px 0 4px;font-weight:700}
+
+@media(min-width:640px){
+  .grid,.form{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .grid{gap:14px}.grid>.card{margin-bottom:0}
+  .days{grid-template-columns:repeat(7,1fr)}
+  .metric-grid{grid-template-columns:repeat(4,1fr)}
+  .doors{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+  .cage-options{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(min-width:760px){
+  .shell{padding-bottom:36px}
+  .shell>.nav{bottom:calc(16px + env(safe-area-inset-bottom))}
+  .plan-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  .quick-fields{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .quick-fields label:last-child{grid-column:auto}
 }
 @media(max-width:380px){
- .stats-strip strong{font-size:13px}
- .plan-card,.exercise-card{padding:15px}
- .exercise-heading h3{font-size:15px}
+  .shell{width:calc(100% - 20px)}
+  .card,.hero,.plan-card,.exercise-card{padding:17px;border-radius:24px}
+  .hero h2{font-size:24px}.portal-hero h2{font-size:27px}
+  .hero-mark,.hero-mark svg{width:62px;height:62px}
+  .stats-strip strong{font-size:13.5px}
+  .exercise-heading h3{font-size:16px}
+  .shell>.nav a{font-size:10px}
+  .diary-checks{grid-template-columns:1fr}
+  .task{flex-direction:column;align-items:stretch}
+  .task .btn{width:100%}
+  .days{grid-template-columns:repeat(3,1fr)}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
 """
+
+# Símbolo da identidade Princesa submissa: coroa dourada, laço rosa e coração.
+BRAND_SVG = (
+    '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">'
+    '<path d="M18 20 L24 9 L32 17 L40 9 L46 20 L44 26 L20 26 Z" fill="#C9A24B"/>'
+    '<circle cx="24" cy="8" r="3" fill="#E3BC5E"/><circle cx="40" cy="8" r="3" fill="#E3BC5E"/>'
+    '<circle cx="32" cy="15" r="3" fill="#FF4F9A"/>'
+    '<path d="M32 34 C20 24 8 27 9 37 C10 46 24 44 32 38 C40 44 54 46 55 37 C56 27 44 24 32 34 Z" fill="#FF4F9A"/>'
+    '<circle cx="32" cy="36" r="5" fill="#A4135C"/>'
+    '<path d="M32 52 C26 45 20 47 21 52 C22 57 28 56 32 59 C36 56 42 57 43 52 C44 47 38 45 32 52 Z" fill="#A4135C"/>'
+    '</svg>'
+)
+# Penteadeira delicada da princesinha (espelho, laço, frasquinhos).
+VANITY_SVG = (
+    '<svg viewBox="0 0 96 96" aria-hidden="true" focusable="false">'
+    '<ellipse cx="48" cy="38" rx="24" ry="29" fill="#FFF9FC" stroke="#C9A24B" stroke-width="3.5"/>'
+    '<ellipse cx="48" cy="38" rx="17" ry="22" fill="#FFE0EE"/>'
+    '<path d="M40 26 C44 20 52 20 55 27" stroke="#FFF" stroke-width="4" fill="none" stroke-linecap="round"/>'
+    '<path d="M48 12 C41 4 32 6 33 12 C34 18 43 17 48 14 C53 17 62 18 63 12 C64 6 55 4 48 12 Z" fill="#FF4F9A"/>'
+    '<circle cx="48" cy="13" r="3.4" fill="#A4135C"/>'
+    '<path d="M14 74 H82" stroke="#A4135C" stroke-width="4" stroke-linecap="round"/>'
+    '<path d="M22 74 L19 90 M74 74 L77 90" stroke="#77204B" stroke-width="4" stroke-linecap="round"/>'
+    '<rect x="24" y="60" width="8" height="14" rx="3" fill="#E9DEF7" stroke="#9B7EDE" stroke-width="1.6"/>'
+    '<rect x="64" y="57" width="7" height="17" rx="3" fill="#FFD9E9" stroke="#FF4F9A" stroke-width="1.6"/>'
+    '<path d="M48 62 C44 57 39 59 40 63 C41 67 45 66 48 69 C51 66 55 67 56 63 C57 59 52 57 48 62 Z" fill="#FF4F9A"/>'
+    '</svg>'
+)
+NAV_ICONS = {
+    "home": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5 C6 16 3.5 12.6 3.5 9.3 C3.5 6.4 5.7 4.5 8.2 4.5 C9.8 4.5 11.2 5.3 12 6.5 C12.8 5.3 14.2 4.5 15.8 4.5 C18.3 4.5 20.5 6.4 20.5 9.3 C20.5 12.6 18 16 12 20.5 Z"/></svg>',
+    "workouts": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11"/></svg>',
+    "calendar": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+    "diary": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h12.5v17H6z"/><path d="M6 3.5v17M10 8.5h5M10 12.5h5"/></svg>',
+    "care": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.8 5.2 5.2 1.8-5.2 1.8L12 17.5l-1.8-5.2L5 10.5l5.2-1.8z"/><path d="M18.5 16.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg>',
+}
 
 
 def esc(value):
@@ -436,7 +696,7 @@ def render_today(store, sessions, csrf_token):
         '<section class="hero workout-hero"><div><p class="eyebrow">PROJETO CURVAS</p>'
         '<h2>Hora de cuidar das suas curvas.</h2>'
         '<p class="muted">Escolha um treino e registre as séries durante o exercício.</p>'
-        '</div><span class="hero-mark" aria-hidden="true">✿</span></section>'
+        f'</div><span class="hero-mark" aria-hidden="true">{VANITY_SVG}</span></section>'
         f'<div class="stats-strip"><div><strong>{progress}</strong><small>Etapa {phase}/3</small></div>'
         f'<div><strong>{completed}</strong><small>Treinos concluídos</small></div>'
         f'<div><strong>{series} séries</strong><small>Por exercício</small></div></div>'
@@ -495,6 +755,7 @@ def render_active(store, sessions, session_id, csrf_token):
             f'<article class="exercise-card" id="ex{idx}">'
             f'<div class="exercise-heading"><div><span class="exercise-counter">{idx+1:02d}</span>'
             f'<h3>{esc(exercise)}</h3></div><span class="pill">{count}/{target} séries</span></div>'
+            f'{coach.exercise_guide(exercise)}'
             f'<p class="muted"><strong>{reps} repetições sugeridas.</strong> {esc(tip)}</p>'
             f'{history}{form}</article>'
         )
@@ -535,22 +796,44 @@ def render_page(store, view="home", notice="", section="", form_data=None, csrf_
         for key, caption, href in items:
             cls = "active" if key == active else ""
             current = ' aria-current="page"' if key == active else ""
-            links.append(f'<a class="{cls}" href="{href}"{current}>{caption}</a>')
+            icon = NAV_ICONS.get(key, "") if not local else ""
+            links.append(f'<a class="{cls}" href="{href}"{current}>{icon}<span>{caption}</span></a>')
         return f'<nav class="nav {"subnav" if local else ""}" aria-label="{label}">{"".join(links)}</nav>'
 
-    nav = nav_links([("home", "Início", "?view=home"), ("body", "Meu corpo", "?view=body"), ("workouts", "Treinar", "?view=workouts&section=today")], view, "Navegação principal")
+    nav = nav_links([("home", "Hoje", "?view=home"), ("workouts", "Treinar", "?view=workouts&section=today"), ("calendar", "Agenda", "?view=calendar"), ("diary", "Diário", "?view=diary"), ("care", "Cuidados", "?view=care")], view, "Navegação principal")
     parts = []
     if notice:
         notice_class = "notice error" if notice.startswith("Erro:") else "notice"
         parts.append(f'<div class="{notice_class}" role="status">{esc(notice)}</div>')
 
-    if view == "home":
+    if view == "diary":
+        chosen = form_data.get("day") or date.today().isoformat()
+        try:
+            chosen = personal._day(chosen)
+        except ValueError:
+            chosen = date.today().isoformat()
+        parts.append(personal.render_diary(store, chosen))
+    elif view == "care":
+        parts.append(personal.render_care(store))
+    elif view == "calendar":
+        raw_month = section if re.fullmatch(r"\d{4}-\d{2}", section or "") else date.today().strftime("%Y-%m")
+        year, month = (int(p) for p in raw_month.split("-"))
+        if not 2020 <= year <= 2100 or not 1 <= month <= 12:
+            year, month = date.today().year, date.today().month
+        parts.append(personal.render_calendar(store, year, month, form_data.get("private") == "1"))
+    elif view == "home":
         next_html = f'<p class="record-title">{esc(next_session["title"])}</p><p class="record-meta">{esc(next_session["scheduled_for"])}</p>' if next_session else '<p class="empty">Nenhuma sessão programada ainda.</p>'
         latest_html = '<p class="empty">Registre sua primeira avaliação para iniciar o histórico.</p>'
         if latest:
             latest_html = '<div class="metric-grid">' + "".join(f'<div class="metric"><small>{label}</small><strong>{fmt(latest.get(key),unit)}</strong></div>' for key,label,unit in [("weight_kg","Peso","kg"),("waist_cm","Cintura","cm"),("hips_cm","Quadril","cm"),("waist_hip_ratio","RCQ","")]) + '</div>'
-        parts.append(f'<section class="hero"><div><p class="eyebrow">UM PASSO DE CADA VEZ</p><h2>Sua evolução, no seu ritmo.</h2><p class="muted">Um espaço privado para acompanhar treinos, medidas e conquistas reais.</p></div><span class="hero-mark" aria-hidden="true">✿</span></section><div class="grid"><article class="card"><p class="eyebrow">PRÓXIMO TREINO</p>{next_html}<a class="btn secondary" href="?view=workouts&section=today">Começar treino</a></article><article class="card"><p class="eyebrow">ÚLTIMA AVALIAÇÃO</p>{latest_html}<a class="btn secondary" href="?view=body&section=history">Ver medidas</a></article></div><article class="card"><h3>Perfil básico</h3><form class="form" method="post" action="?view=home&action=profile"><label>Nome ou apelido<input name="display_name" maxlength="80" value="{esc(form_data.get("display_name", profile["display_name"]))}"></label><label>Idade (anos)<input name="age" type="number" min="13" max="120" value="{esc(form_data.get("age", profile["age"]))}"></label><label>Altura (cm)<input name="height_cm" type="number" min="80" max="250" step="0.1" value="{esc(form_data.get("height_cm", profile["height_cm"]))}"></label><div><button class="btn">Salvar perfil</button></div></form></article>')
+        parts.append(portal.render_hoje(store))
+        parts.append(f'<div class="grid"><article class="card"><p class="eyebrow">MEU CORPO</p><p class="muted">Medidas, histórico e evolução.</p><a class="btn secondary" href="?view=body&section=history">Abrir Meu Corpo</a></article><article class="card"><p class="eyebrow">NUTRIÇÃO</p><p class="muted">Cardápiozinho planejado, sem prescrição.</p><a class="btn secondary" href="?view=nutrition">Ver nutrição</a></article></div>')
+        parts.append(f'<section class="hero"><div><p class="eyebrow">UM PASSO DE CADA VEZ</p><h2>Sua evolução, no seu ritmo.</h2><p class="muted">Um espaço privado para acompanhar treinos, medidas e conquistas reais.</p></div><span class="hero-mark" aria-hidden="true">{VANITY_SVG}</span></section><div class="grid"><article class="card"><p class="eyebrow">PRÓXIMO TREINO</p>{next_html}<a class="btn secondary" href="?view=workouts&section=today">Começar treino</a></article><article class="card"><p class="eyebrow">ÚLTIMA AVALIAÇÃO</p>{latest_html}<a class="btn secondary" href="?view=body&section=history">Ver medidas</a></article></div><article class="card"><h3>Perfil básico</h3><form class="form" method="post" action="?view=home&action=profile"><label>Nome ou apelido<input name="display_name" maxlength="80" value="{esc(form_data.get("display_name", profile["display_name"]))}"></label><label>Idade (anos)<input name="age" type="number" min="13" max="120" value="{esc(form_data.get("age", profile["age"]))}"></label><label>Altura (cm)<input name="height_cm" type="number" min="80" max="250" step="0.1" value="{esc(form_data.get("height_cm", profile["height_cm"]))}"></label><div><button class="btn">Salvar perfil</button></div></form></article>')
 
+    elif view == "nutrition":
+        info = portal.level_info(store)
+        unlocked = info["level"] >= 3
+        parts.append(f'<section class="hero"><div><p class="eyebrow">NUTRIÇÃO · PLANEJADO</p><h2>Cardápiozinho da princesinha</h2><p class="muted">Módulo em breve, compartilhando perfil e medidas já existentes, sem cadastro duplicado e sem prescrição médica.</p></div><span class="hero-mark" aria-hidden="true">{VANITY_SVG}</span></section><article class="card"><h3>'+("Desbloqueado no nível 3" if unlocked else "Desbloqueia no nível 3 · Princesa em treino")+'</h3><p class="muted">Quando entrar, o cardápio da semana aparece aqui e no roteirinho de Hoje. Por enquanto é somente o espaço reservado e planejado.</p><a class="btn secondary" href="?view=home">Voltar para Hoje</a></article>')
     elif view == "body":
         section = section if section in ("register", "history") else "register"
         subnav = nav_links([("register", "Registrar", "?view=body&section=register"), ("history", "Histórico", "?view=body&section=history")], section, "Seção Meu corpo", True)
@@ -603,15 +886,15 @@ def render_page(store, view="home", notice="", section="", form_data=None, csrf_
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Minha Evolução</title>
+<title>Sissy Me</title>
 <style>{CSS}</style>
 </head>
 <body><div class="shell">
-<header><span class="flower" aria-hidden="true">✿</span><div><p class="eyebrow">SEU ESPAÇO PESSOAL</p><h1>Minha Evolução</h1></div></header>
+<header class="app-header"><span class="brand-mark" role="img" aria-label="Laço, coração e coroa da princesinha">{BRAND_SVG}</span><div><p class="eyebrow">Princesa submissa · seu espaço</p><h1>Sissy Me</h1></div></header>
 <main>{"".join(parts)}</main>
 {nav}
 <footer class="footer">Dados armazenados no seu Home Assistant · {VERSION}</footer>
-</div></body></html>"""
+</div><script defer src="./assets/coach.js"></script></body></html>"""
     if csrf_token:
         hidden = f'<input type="hidden" name="_csrf" value="{esc(csrf_token)}">'
         page = re.sub(r'(<form\b[^>]*\bmethod="post"[^>]*>)', lambda match: match.group(1) + hidden, page)
@@ -715,6 +998,16 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def send_js(self, script):
+        body = script.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/javascript; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
+
     def send_html(self, body):
         data = body.encode()
         self.send_response(200)
@@ -723,7 +1016,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'self'; frame-ancestors 'self'")
+        self.send_header("Content-Security-Policy", "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'self'; form-action 'self'; base-uri 'self'; frame-ancestors 'self'")
         self.end_headers()
         self.wfile.write(data)
 
@@ -748,6 +1041,36 @@ class Handler(BaseHTTPRequestHandler):
         except UnicodeDecodeError:
             raise ApiError(400, "invalid_body", "Formulário deve usar UTF-8.")
         return {key: values[-1] for key, values in form.items()} | {"days": form.get("days", [])}
+
+    def body_multipart(self):
+        """Lê formulário com fotinho. Limite próprio; conteúdo nunca vai para log."""
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            raise ApiError(400, "invalid_body", "Content-Length inválido.")
+        if length <= 0 or length > MAX_PHOTO_BODY:
+            raise ApiError(413, "invalid_body", "Fotinho acima do limite de 4 MiB.")
+        ctype = self.headers.get("Content-Type", "")
+        match = re.search(r"boundary=([^;]+)", ctype)
+        if "multipart/form-data" not in ctype or not match:
+            raise ApiError(400, "invalid_body", "Envie a fotinho pelo formulário do álbum.")
+        boundary = match.group(1).strip().strip('"').encode()
+        raw = self.rfile.read(length)
+        data = {}
+        for part in raw.split(b"--" + boundary):
+            if b"\r\n\r\n" not in part:
+                continue
+            head, payload = part.split(b"\r\n\r\n", 1)
+            payload = payload.rstrip(b"\r\n")
+            name_match = re.search(rb'name="([^"]+)"', head)
+            if not name_match:
+                continue
+            name = name_match.group(1).decode("utf-8", "ignore")
+            if b"filename=" in head:
+                data[name] = payload
+            else:
+                data[name] = payload.decode("utf-8", "ignore")
+        return data
 
     def dispatch_api(self, method, path, data=None):
         if method == "GET" and path == "/api/v1/health":
@@ -775,10 +1098,27 @@ class Handler(BaseHTTPRequestHandler):
             if method == "POST": return 201, self.store.add_set(sid, data)
         raise ApiError(404, "not_found", "Rota não encontrada.")
 
+    def send_photo(self, photo_id):
+        found = portal.photo_path(self.store, photo_id)
+        if not found:
+            return self.send_json(404, {"error":{"code":"not_found","message":"Fotinho não encontrada."}})
+        file_path, mime = found
+        data = file_path.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.end_headers()
+        self.wfile.write(data)
+
     def do_GET(self):
         path = self.route_path()
         if path is None:
             return self.send_json(403, {"error":{"code":"forbidden","message":"Acesso permitido somente pelo Ingress válido."}})
+        if path == "/assets/coach.js":
+            return self.send_js(coach_script())
         if path.startswith("/api/"):
             try:
                 status, data = self.dispatch_api("GET", path)
@@ -790,13 +1130,16 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 return self.send_json(500, {"error":{"code":"internal_error","message":"Falha interna ao consultar os dados."}})
         query = parse_qs(urlparse(self.path).query)
+        if query.get("view", [""])[0] == "album_photo":
+            raw_id = query.get("id", [""])[0]
+            return self.send_photo(int(raw_id) if raw_id.isdecimal() and len(raw_id) < 12 else -1)
         view = query.get("view", ["home"])[0]
-        if view not in ("home", "body", "workouts"): view = "home"
+        if view not in ("home", "body", "workouts", "calendar", "diary", "care", "nutrition"): view = "home"
         notice = query.get("saved", [""])[0]
-        section = query.get("section", [""])[0]
+        section = query.get("month", [""])[0] if view == "calendar" else query.get("section", [""])[0]
         sid = query.get("session_id", [""])[0]
         session_id = int(sid) if sid.isdecimal() and len(sid) < 12 else None
-        return self.send_html(render_page(self.store, view, notice, section, csrf_token=self.csrf_token, session_id=session_id))
+        return self.send_html(render_page(self.store, view, notice, section, form_data={"day":query.get("day", [date.today().isoformat()])[0], "private":query.get("private", ["0"])[0]}, csrf_token=self.csrf_token, session_id=session_id))
 
     def do_POST(self):
         base = self.ingress_base()
@@ -821,11 +1164,28 @@ class Handler(BaseHTTPRequestHandler):
         action = query.get("action", [""])[0]
         data = {}
         try:
-            data = self.body()
+            data = self.body_multipart() if action == "cage_photo" else self.body()
             submitted = data.pop("_csrf", "")
             if not isinstance(submitted, str) or len(submitted) > 256 or not hmac.compare_digest(submitted, self.csrf_token):
                 return self.send_json(403, {"error":{"code":"forbidden","message":"Sessão do formulário inválida. Reabra a página e tente novamente."}})
-            if action == "profile": self.store.save_profile(data)
+            if action == "task_toggle":
+                portal.toggle_task(self.store, data.get("day") or date.today().isoformat(), data.get("task_key", ""))
+            elif action == "cage_set":
+                portal.set_cage(self.store, data.get("day") or date.today().isoformat(), data.get("mode", "none"))
+                # Diário e gaiolinha contam a mesma história, sem duplicar a marcação.
+                day = data.get("day") or date.today().isoformat()
+                row = personal.day_record(self.store, day)
+                row["chastity"] = 1 if data.get("mode", "none") != "none" else 0
+                personal.save_day(self.store, {"day": day, **row})
+            elif action == "cage_photo":
+                portal.save_photo(self.store, data.get("day") or date.today().isoformat(), data.get("photo", b""))
+            elif action == "photo_delete":
+                portal.delete_photo(self.store, integer(data.get("photo_id"), "photo_id", 1, 2147483647))
+            elif action == "diary_save":
+                personal.save_day(self.store, data)
+            elif action == "hair_save":
+                personal.save_hair(self.store, data)
+            elif action == "profile": self.store.save_profile(data)
             elif action == "measurement": self.store.add_measurement(data)
             elif action == "schedule":
                 try:
@@ -854,6 +1214,8 @@ class Handler(BaseHTTPRequestHandler):
             target = {"view": view, "saved": "Registro salvo."}
             if section:
                 target["section"] = section
+            if action == "diary_save":
+                target["day"] = data["day"]
             if action == "guided_start":
                 target["session_id"] = created["id"]
             elif action == "guided_set":
@@ -892,6 +1254,11 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             self.send_json(500, {"error":{"code":"internal_error","message":"Falha interna ao salvar os dados."}})
 
+
+
+def coach_script():
+    from pathlib import Path
+    return (Path(__file__).resolve().parent / "coach.js").read_text(encoding="utf-8")
 
 
 def make_handler(store, allow_localhost=False):
