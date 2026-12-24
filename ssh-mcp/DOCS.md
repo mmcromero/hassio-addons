@@ -1,5 +1,11 @@
 # SSH MCP Forja — configuração e operação
 
+## 0.1.1-rc.1: modo Universal
+
+Migração do complemento existente, slug inalterado. Preserve `/data/ssh-home/.ssh/id_ed25519` e `/config/known_hosts`, destino e conta restrita. Arquivo `/config/universal-http-token`: token aleatório 43 caracteres, root:root 0600, sem valores no Git/logs/chat. Configure `mode=universal`; não use `active` para o Universal. Não mapeie porta 8791 no host. O gateway autenticado é o único ponto externo. O schema de catálogo não expõe opção admin; a modalidade native rejeita admin. Valide catálogo quatro ferramentas, `hostname`, `id`, desconexão e negações. `publisher-upgrade` nunca é usado para teste. Legacy `active` e instruções históricas a seguir ficam apenas para rollback, não criar outro túnel.
+
+# SSH MCP Forja — configuração e operação
+
 ## Finalidade e fronteira
 
 O add-on roda no Home Assistant/Raspberry Pi como cliente de túnel de saída, mas seu destino SSH é exclusivamente a **Forja 01**.

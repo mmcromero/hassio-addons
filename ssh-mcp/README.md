@@ -1,5 +1,11 @@
 # Fábrica de Ideias - SSH MCP Forja
 
+## Candidata operacional 0.1.1-rc.1 — transporte MCP Universal
+
+Modo `universal`: HTTP MCP nativo na rede bridge privada do HA, porta interna 8791, sem mapeamento público. Autenticação MCP_SSH_HTTP_TOKEN por arquivo root-only `/config/universal-http-token`; fornecido localmente pelo operador de implantação. Chave SSH e known_hosts existentes são preservados. Mantém quatro ferramentas e allowlist anteriores, sem modo administrativo. O modo `active` e o túnel legado são mantidos apenas para rollback; nenhuma credencial OpenAI é lida no modo universal. O build ainda inclui o binário legado até retirada após paridade. Ver [Issue #18](https://github.com/mmcromero/portal-governanca/issues/18). A seção abaixo documenta a versão histórica test.6, não a configuração atual do Universal.
+
+# Fábrica de Ideias - SSH MCP Forja
+
 Candidata ARM64: **0.1.0-test.6**. Cliente MCP SSH dedicado à Forja 01.
 
 ## Fronteira de uso

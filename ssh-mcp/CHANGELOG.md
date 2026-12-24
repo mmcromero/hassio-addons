@@ -1,3 +1,9 @@
+# 0.1.1-rc.1 — 23/12/2026
+
+- Transporte MCP HTTP nativo privado dentro da rede bridge do Home Assistant, com autenticação bearer local e perfil estritamente restrito. Nenhuma porta publicada, nenhum novo túnel.
+- Reutiliza chave SSH dedicada, known_hosts e destino Forja existentes. `mode: universal` não usa a chave de túnel OpenAI e não admite perfil administrativo. Nenhuma opção de admin adicionada ao catálogo; modo active continua legado para rollback.
+- Build ARM64 real aprovado: 14 testes e NATIVE_HTTP_SMOKE PASS, catálogo quatro ferramentas e chave real confirmada por hostname forja-01. Validação operacional posterior ao upgrade é obrigatória. Issue portal-governanca #18.
+
 ## Documentação — 07/12/2026
 
 - Corrige o estado do túnel OpenAI: o objeto existente já foi renomeado para **SSH MCP Forja** em 06/12/2026, preservando o mesmo Tunnel ID.
