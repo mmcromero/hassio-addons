@@ -1,6 +1,6 @@
 {
   "name": "Fábrica de Ideias - SSH MCP Forja",
-  "version": "0.1.0-test.7",
+  "version": "0.1.1-dev.1",
   "slug": "ssh_mcp",
   "description": "MCP SSH para acesso restrito ou administrativo temporário à Forja 01; não administra o Home Assistant ou o Raspberry Pi.",
   "url": "https://github.com/n0madic/ssh-mcp",
@@ -26,7 +26,7 @@
     "admin_access_duration": 30
   },
   "schema": {
-    "mode": "list(qualification|active)",
+    "mode": "list(qualification|active|universal)",
     "host": "str",
     "ssh_user": "str",
     "ssh_port": "port",

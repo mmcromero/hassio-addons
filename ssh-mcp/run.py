@@ -23,6 +23,7 @@ from admin_access import (
     write_local_state,
 )
 from ssh_start import HOME
+from universal_http import launch_http, read_token
 
 DATA = Path("/data")
 CFG = Path("/config")
@@ -204,13 +205,15 @@ def handle_signal(signum, _frame):
     _stop_requested = True
 
 
-def setup_ssh(opts):
+def setup_ssh(opts, *, universal=False):
     own_directory(HOME)
     own_directory(SSH)
     key = SSH / "id_ed25519"
     if key.is_symlink():
         fail("Invalid private key")
     if not key.exists():
+        if universal:
+            fail("Existing dedicated SSH key required; do not generate another")
         run_checked([
             "/sbin/su-exec", "10001:10001", "ssh-keygen", "-q", "-t", "ed25519",
             "-N", "", "-C", "ha-ssh-mcp", "-f", str(key),
@@ -230,17 +233,18 @@ def setup_ssh(opts):
     tunnel_id = opts["tunnel_id"]
     if not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", user) or user == "root" or not 1 <= port <= 65535:
         fail("Dedicated non-root account and valid port required")
-    if not re.fullmatch(r"tunnel_[a-zA-Z0-9]+", tunnel_id):
+    if not universal and not re.fullmatch(r"tunnel_[a-zA-Z0-9]+", tunnel_id):
         fail("Dedicated tunnel ID required")
     trusted = CFG / "known_hosts"
     secret = CFG / "tunnel-api-key"
     if not trusted.is_file() or trusted.is_symlink():
         fail("Verified SSH host key file required")
-    if not secret.is_file() or secret.is_symlink():
-        fail("Dedicated tunnel runtime credential file required")
-    info = secret.stat()
-    if info.st_uid != 0 or stat.S_IMODE(info.st_mode) & 0o077 or info.st_size == 0:
-        fail("Runtime credential must be root-owned and mode 0600 (or stricter)")
+    if not universal:
+        if not secret.is_file() or secret.is_symlink():
+            fail("Dedicated tunnel runtime credential file required")
+        info = secret.stat()
+        if info.st_uid != 0 or stat.S_IMODE(info.st_mode) & 0o077 or info.st_size == 0:
+            fail("Runtime credential must be root-owned and mode 0600 (or stricter)")
     target = str(ip) if port == 22 else f"[{ip}]:{port}"
     run_checked(
         ["ssh-keygen", "-F", target, "-f", str(trusted)],
@@ -268,6 +272,22 @@ def main():
         signal.signal(signal.SIGINT, handle_signal)
         while not _stop_requested:
             signal.pause()
+        return 0
+    if opts.get("mode") == "universal":
+        if opts.get("admin_access", False):
+            fail("Universal mode allows only the restricted profile")
+        token = read_token(CFG / "universal-http-token")
+        host, _ = setup_ssh(opts, universal=True)
+        signal.signal(signal.SIGTERM, handle_signal)
+        signal.signal(signal.SIGINT, handle_signal)
+        proc = launch_http(host, token)
+        try:
+            while not _stop_requested:
+                if proc.poll() is not None:
+                    return int(proc.returncode or 0)
+                time.sleep(0.5)
+        finally:
+            stop_tunnel(proc)
         return 0
     if opts.get("mode") != "active":
         fail("Unknown mode")
@@ -373,3 +393,4 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
