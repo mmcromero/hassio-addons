@@ -1,3 +1,8 @@
+## 0.1.0-dev.140 — 24/12/2026
+- Hidratação focal dos repositórios cadastrados, recuperação automática de snapshots não consultados e atualização dos cards sem redescoberta global após cadastro.
+- Validador/gerador determinístico da identidade de portfólio no primeiro commit, inclusão desativada por padrão e logo opcional pendente.
+- Integra o atalho Iniciar conversa com o Claude da branch feat/iniciar-conversa-claude, preservando a memória compartilhada e conferência de checkpoints Git.
+
 ## 0.1.0-dev.139 — 11/12/2026
 - Prioriza o nome completo do projeto nos cards mobile da Visão Geral e do Portfólio.
 - Separa o selo de consulta do título em telas estreitas.

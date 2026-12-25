@@ -396,3 +396,4 @@ body.portal-initial-loading{overflow:hidden}
     grid-column:1;grid-row:2;width:100%
   }
 }
+a.project-chat-link.claude-chat-header{margin-left:.4rem;min-height:3.25rem;padding:.8rem 1.25rem;border:1px solid var(--ds-color-primary,#2457a7);border-radius:.65rem;font-size:1rem;font-weight:750}

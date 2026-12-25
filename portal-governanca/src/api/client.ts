@@ -47,6 +47,9 @@ async function apiRequest<T>(url:string,init?:RequestInit):Promise<T>{
  if(!response.ok)throw Object.assign(new Error(data.error?.message||"HTTP "+response.status),{code:data.error?.code,status:response.status});
  return data as T;
 }
+export function getRepositorySnapshot(repositoryFullName:string):Promise<RepoSnapshot>{
+ return apiRequest<RepoSnapshot>("api/v1/portfolio/repository-snapshot?repository="+encodeURIComponent(repositoryFullName));
+}
 export function getRepositoryCatalog(refresh=false):Promise<RepositoryCatalog>{return apiRequest<RepositoryCatalog>("api/v1/repositories"+(refresh?"?refresh=1":""));}
 export function registerProject(input:{repositoryFullName:string;project:{id:string;name:string;domain:string;description:string}}):Promise<RepositoryActionResult>{
  return apiRequest<RepositoryActionResult>("api/v1/projects/register",{method:"POST",body:JSON.stringify(input)});

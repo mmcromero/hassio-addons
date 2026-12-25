@@ -2,7 +2,7 @@ const LOGO_PATH=".github/portal-logo.png";
 const TTL=5*60_000, RETRY=30_000, MAX_BYTES=128*1024;
 const PNG_SIGNATURE=Buffer.from([137,80,78,71,13,10,26,10]);
 
-function decodeLogo(data){
+export function decodeLogo(data){
  if(data?.type!=="file"||data.encoding!=="base64"||!Number.isSafeInteger(data.size)||data.size<45||data.size>MAX_BYTES||typeof data.content!=="string"||data.content.length>Math.ceil(MAX_BYTES/3)*4+4096)return null;
  const encoded=data.content.replace(/\r?\n/g,"");
  if(encoded.length>Math.ceil(MAX_BYTES/3)*4||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))return null;

@@ -1,14 +1,14 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.139",
+  "addon_version": "0.1.0-dev.140",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "9068524ed7e1571024321b4effd5d6851b5a99a5",
+  "source_commit": "2d4d65029b2dfdcd48433a06480ef03f8caf2f8f",
   "source_worktree": {
     "state": "catalog_overlay",
     "status_entries": [
-      "Preserved installed DEV.138 outside the authorized mobile card presentation change; excluded unrelated Kanban changes in source."
+      "Preservado DEV.139 publicado fora da correção de hidratação, bootstrap e integração do link Claude; alterações Kanban pendentes da fonte não incorporadas. components/mcp-universal excluído do pacote independente."
     ],
-    "fingerprint_sha256": "a9ee0140cfc3a94866154accec39df306cf44dc0763c67758ce1ba81acf7c936"
+    "fingerprint_sha256": "06ab57dabe7703d882246f8297ad9f33775bc8e2f95681229a44a5ddeeb538cd"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -19,16 +19,16 @@
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
   "npm_lockfile_sha256": "f6308c4e3e68b536fba3faa64fde27f3a0aa6cf41c86c28dfcc5f7591b9cd843",
-  "package_manifest_sha256": "cce7ace83aa6448f2944dde5484dd98cd78c1d3a34737c1a6bb145bdbfbf6327",
+  "package_manifest_sha256": "7d0d0d6bfc1dfdf83ca86939168e45ef491936a79205fd81d86884bf4305deb0",
   "build_strategy": "Supervisor Docker multi-stage build; npm ci + npm test + npm run build on target architecture",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "2457b7e6dca6eebc7188c1c96c9e0c34cdddecb59f2796aced0c60a7faaa3807"
+      "sha256": "760e4b2ed2d1c7647b681987edd8ff6a0a5c6577ae229a358b35b11210b5fe08"
     },
     {
       "path": "config.yaml",
-      "sha256": "986052ef53f7085cead58d15a3c9c44de9569f6bc1f0053903e7567739f37511"
+      "sha256": "faba2f27c2d0bed7d6e67a3f6d2a8782a82e53cf39e8851c400ffa73d10ce0bf"
     },
     {
       "path": "config/design-system.lock.json",
@@ -85,6 +85,10 @@
     {
       "path": "scripts/package-addon.mjs",
       "sha256": "bd725e0c28028de6e1e864cc5e1d9ce544750c11d"
+    },
+    {
+      "path": "scripts/portfolio-bootstrap.mjs",
+      "sha256": "abf3ab725f0722aa952f78cdc3ce0836dbe31e95edac4116aae75ca1aa5a971b"
     },
     {
       "path": "scripts/qa-forja-monitor-live.mjs",
@@ -204,11 +208,11 @@
     },
     {
       "path": "server/github.mjs",
-      "sha256": "c0bb104a23b99993645ed130021c933479e5bff9a1913d9697525ea9c6ef19f5"
+      "sha256": "e73271628b7ef9442cf98f403b0ad0e528d33a2c0b9853188ce686ca9c1eb132"
     },
     {
       "path": "server/index.mjs",
-      "sha256": "b98096189778eec1f32891e50e4a39242722b8ac0e9cb427f24df44f1da5ea9c"
+      "sha256": "2224fe49ac0475d5daea6fafff88691bc58d34b3ccf81fe6cd97059f003e410a"
     },
     {
       "path": "server/ingress.mjs",
@@ -272,7 +276,7 @@
     },
     {
       "path": "server/project-logo.mjs",
-      "sha256": "a7100f5a50aedc2a0030e6b36d33cceecf55bd8c99a685ebe1491452f69f07e2"
+      "sha256": "e0a614dfe7754b4b044777249aed3b78f1cb5fe032940bfe00fb5efcd5666174"
     },
     {
       "path": "server/qa-channel-probe.mjs",
@@ -300,7 +304,7 @@
     },
     {
       "path": "src/api/client.ts",
-      "sha256": "75b6f0a7b3c7c691d1f4a04d31234f28ae387643f3c74b0214ace7cb546d7fb6"
+      "sha256": "8d65fe8bf5633ab4154108aff85b52cdd9a3971b4962f9b227c45c74c2767c5c"
     },
     {
       "path": "src/credential-catalog.ts",
@@ -344,7 +348,7 @@
     },
     {
       "path": "src/main.ts",
-      "sha256": "9669d849366a12aa912c4ab636529bfdc39793406c006c4327e9b3573c1cdae4"
+      "sha256": "ff1acf270b3f036c2c9906657c4a7ee67784d6b3eabb50b66d6016a7b630b6e5"
     },
     {
       "path": "src/project-age.ts",
@@ -352,7 +356,7 @@
     },
     {
       "path": "src/project-chat-link.ts",
-      "sha256": "c638837541094ec0ccebffa19f7b5e2f94d703e1dd7bef846a2d4e165c8e2c89"
+      "sha256": "f5b43acd86c82fa9533b5c65633a99261af8662b9327691b5a30ac24e29a8a01"
     },
     {
       "path": "src/project-kanban.css",
@@ -384,7 +388,7 @@
     },
     {
       "path": "src/styles.css",
-      "sha256": "37fc6018be6ab62cc6ae1c33f6959c5008643faf68f9e32666fe0d43ab41f870"
+      "sha256": "6fe7705a3d6e4b31a80dc95017b71568e62284e131fcf8e0e47d35dbc110ced4"
     },
     {
       "path": "src/tools-view.ts",
@@ -409,6 +413,10 @@
     {
       "path": "tests/build-evidence.test.mjs",
       "sha256": "7b36a5dd3b917c9233e25dc37cdae5c51acafa4873e5e3118b0fadf48acee2c2"
+    },
+    {
+      "path": "tests/claude-chat-link.test.mjs",
+      "sha256": "d61a1d0422aa6a66624c5a709128d4ae4602379f7de6be459e904411a5e11661"
     },
     {
       "path": "tests/credential-catalog-view.test.mjs",
@@ -551,6 +559,10 @@
       "sha256": "3ce04c358baa2ee3c0c8f2c15f8875de9a31fd965eaea5602b83bba177fa89cb"
     },
     {
+      "path": "tests/portfolio-bootstrap.test.mjs",
+      "sha256": "11f1b41879e6a8ed425907873251c66302d2589fdaa3f0f7ad2ce1c957c2ad91"
+    },
+    {
       "path": "tests/portfolio-cache.test.mjs",
       "sha256": "ee57a18ba7374ca1cb2d5152a2e15c9bc6abfbb260690ba88a5b7b656abef7da"
     },
@@ -620,7 +632,7 @@
     },
     {
       "path": "tests/repository-catalog-workflow.test.mjs",
-      "sha256": "c9e1e2e5dc137b7e2fd07edf71c837753dbe4d7855bf8d5b8b0a7006eb241e59"
+      "sha256": "40f4e07e4b3f59e77e83b2c673507a7d83b0158a596b91419490f078699b39b8"
     },
     {
       "path": "tests/run-sh-env.test.mjs",
@@ -755,13 +767,22 @@
       "sha256": "5004a1cfd3bad6346e04979f8ffc58cb8e769283dba4705edf32e3438a9e3ae3"
     }
   ],
-  "generated_by": "GitHub Git Data API — verified overlay on the installed DEV.138 artifact; npm run package:addon was not used.",
-  "baseline_catalog_commit": "c44274d459a3101b8e1b60da1de578e0d9a1d853",
-  "baseline_addon_version": "0.1.0-dev.138",
+  "generated_by": "GitHub Git Data API — overlay verificado sobre DEV.139 instalado; npm run package:addon não foi executado.",
+  "baseline_catalog_commit": "7ede448e7839f962caf2db753c9801d1f633d2fe",
+  "baseline_addon_version": "0.1.0-dev.139",
   "source_changed_files": [
     "CHANGELOG.md",
     "config.yaml",
+    "scripts/portfolio-bootstrap.mjs",
+    "server/github.mjs",
+    "server/index.mjs",
+    "server/project-logo.mjs",
+    "src/api/client.ts",
+    "src/main.ts",
+    "src/project-chat-link.ts",
     "src/styles.css",
-    "tests/project-card-mobile.test.mjs"
+    "tests/claude-chat-link.test.mjs",
+    "tests/portfolio-bootstrap.test.mjs",
+    "tests/repository-catalog-workflow.test.mjs"
   ]
 }

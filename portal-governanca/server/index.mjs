@@ -785,6 +785,11 @@ const server=http.createServer(async(req,res)=>{
  if(pathname==="/api/health"){
   json(res,200,{status:"ok",checkedAt:new Date().toISOString(),github:{configured:Boolean(process.env.GITHUB_TOKEN),access:"read-only",registrationConfigured:Boolean(process.env.GITHUB_WRITE_TOKEN)},homeAssistant:{bridgeConfigured:Boolean(haBridgeUrl),access:"read-only-default-role"},mode:ingressMode?"home-assistant-ingress":production?"production":"development"});return;
  }
+ if(pathname==="/api/v1/portfolio/repository-snapshot"&&req.method==="GET"){
+  try{json(res,200,await github.getRepositorySnapshot(requestUrl.searchParams.get("repository")||""));}
+  catch(error){json(res,error.status||502,{error:{code:error.code||"REPOSITORY_SNAPSHOT_FAILED",message:error.message}});}
+  return;
+ }
  if(pathname==="/api/v1/projects/open-issues"&&req.method==="GET"){
   const projectId=requestUrl.searchParams.get("project")||"";
   if(!projectId.trim()||projectId.length>120||Array.from(projectId).some(character=>character.charCodeAt(0)<32)){

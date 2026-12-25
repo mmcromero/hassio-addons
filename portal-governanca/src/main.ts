@@ -7,6 +7,7 @@ import {
   getPortfolio,
   getProjectOpenIssues,
   getRepositoryCatalog,
+  getRepositorySnapshot,
   registerProject,
   quickRegisterProject,
   unregisterProject,
@@ -56,7 +57,7 @@ import { mountExternalProfiles } from './external-profiles';
 import { mountKanbanCredentialIntake } from './kanban-credential-intake';
 import { getProjectAge } from './project-age';
 import { getProjectStatus } from './project-status';
-import { buildProjectChatUrl } from './project-chat-link';
+import { buildClaudeProjectChatUrl, buildProjectChatUrl } from './project-chat-link';
 import { orderRegisteredRepositories } from './repository-catalog-order';
 import { applyRepositoryActionToCatalog, applyRepositoryCatalogToPortfolioSnapshot } from './repository-catalog-state';
 import { recordsForArea, recordSourceLabel } from './record-views';
@@ -113,6 +114,7 @@ let registering = false;
 let registerMessage: string | null = null;
 let registerError: string | null = null;
 const repositoryActionsInFlight = new Set<string>();
+const repositoryHydrationRevision = new Map<string,number>();
 let repositoryActionMessage: string | null = null;
 let repositoryActionError: string | null = null;
 
@@ -511,6 +513,11 @@ function startProjectChat(button: HTMLElement): void {
 }
 
 
+function claudeChatLinkMarkup(p: Project, extraClass = ''): string {
+  const href = buildClaudeProjectChatUrl({ id: p.id, name: p.name, repositories: p.repositories });
+  return '<a class="project-chat-link' + extraClass + '" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" aria-label="Iniciar conversa com o Claude sobre ' + esc(p.name) + '">Iniciar conversa com o Claude ↗</a>';
+}
+
 function projectCard(p: Project) {
   const timeline = projectTimelineCards.get(p.id);
   const now = new Date(Date.now() + timelineServerOffset).toISOString();
@@ -518,8 +525,8 @@ function projectCard(p: Project) {
   const lifecycle = getProjectStatus(p.id, p.repositories.map(ref => repoFor(ref.fullName)).filter((repo): repo is RepoSnapshot => Boolean(repo)), projectStatusRecords, timeline?.events ?? [], now);
   const ageMarkup = '<span class="project-age-inline">' + (!timeline ? (projectTimelineCardsLoading ? 'Carregando resumo…' : 'Abra o projeto para carregar o histórico') : age.days === null ? 'Idade não identificada' : (age.confidence === 'estimated' ? '≈ ' : '') + age.days.toLocaleString('pt-BR') + ' dias') + '</span>';
   const states = p.repositories.map(r => repoFor(r.fullName)?.status);
-  const s = states.length && states.every(x => x === 'ok') ? 'ok' : states.some(x => x === 'ok' || x === 'partial') ? 'partial' : snapshot ? 'unavailable' : 'not_queried';
-  return ('<ds-card class="project-card"><div class="project-head"><div class="project-identity">' + projectLogoMarkup(p) + '<div class="project-title"><p class="eyebrow">' + esc(p.domain) + '</p><h3>' + esc(p.name) + '</h3></div></div><ds-badge variant="' + variant(s) + '">' + (snapshot ? label(s) : 'Aguardando consulta') + '</ds-badge></div><p class="project-summary">' + esc(p.summary) + '</p><div class="project-status-row" title="' + esc(lifecycle.reason) + '"><ds-badge variant="' + lifecycle.variant + '">' + lifecycle.label + '</ds-badge></div><div class="project-meta">' + ageMarkup + '<span class="project-repo-count">' + p.repositories.length + (p.repositories.length === 1 ? ' repositório' : ' repositórios') + '</span></div><div class="actions"><ds-button variant="primary" size="sm" data-project="' + p.id + '">Abrir projeto <span aria-hidden="true">↗</span></ds-button>' + (p.repositories[0] ? '<a class="project-chat-link" href="' + esc(repoFor(p.repositories[0].fullName)?.htmlUrl || ('https://github.com/' + p.repositories[0].fullName)) + '" target="_blank" rel="noopener noreferrer">GitHub ↗</a>' : '') + '<ds-button variant="secondary" size="sm" class="project-chat-link" data-project-chat data-project-id="' + esc(p.id) + '" data-chat-aria-label="Iniciar conversa no ChatGPT sobre ' + esc(p.name) + '" aria-label="Iniciar conversa no ChatGPT sobre ' + esc(p.name) + '"><span class="project-chat-label">Iniciar conversa</span><span class="project-chat-arrow" aria-hidden="true">↗</span></ds-button><span class="project-chat-feedback" data-chat-feedback role="status" aria-live="polite" hidden></span></div></ds-card>');
+  const s = states.length && states.every(x => x === 'ok') ? 'ok' : states.some(x => x === 'ok' || x === 'partial') ? 'partial' : states.some(x => x === 'not_queried') || !snapshot ? 'not_queried' : 'unavailable';
+  return ('<ds-card class="project-card"><div class="project-head"><div class="project-identity">' + projectLogoMarkup(p) + '<div class="project-title"><p class="eyebrow">' + esc(p.domain) + '</p><h3>' + esc(p.name) + '</h3></div></div><ds-badge variant="' + variant(s) + '">' + (snapshot ? label(s) : 'Aguardando consulta') + '</ds-badge></div><p class="project-summary">' + esc(p.summary) + '</p><div class="project-status-row" title="' + esc(lifecycle.reason) + '"><ds-badge variant="' + lifecycle.variant + '">' + lifecycle.label + '</ds-badge></div><div class="project-meta">' + ageMarkup + '<span class="project-repo-count">' + p.repositories.length + (p.repositories.length === 1 ? ' repositório' : ' repositórios') + '</span></div><div class="actions"><ds-button variant="primary" size="sm" data-project="' + p.id + '">Abrir projeto <span aria-hidden="true">↗</span></ds-button>' + (p.repositories[0] ? '<a class="project-chat-link" href="' + esc(repoFor(p.repositories[0].fullName)?.htmlUrl || ('https://github.com/' + p.repositories[0].fullName)) + '" target="_blank" rel="noopener noreferrer">GitHub ↗</a>' : '') + '<ds-button variant="secondary" size="sm" class="project-chat-link" data-project-chat data-project-id="' + esc(p.id) + '" data-chat-aria-label="Iniciar conversa no ChatGPT sobre ' + esc(p.name) + '" aria-label="Iniciar conversa no ChatGPT sobre ' + esc(p.name) + '"><span class="project-chat-label">Iniciar conversa</span><span class="project-chat-arrow" aria-hidden="true">↗</span></ds-button><span class="project-chat-feedback" data-chat-feedback role="status" aria-live="polite" hidden></span>' + claudeChatLinkMarkup(p) + '</div></ds-card>');
 }
 function timelineDate(value:string):string{return new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeStyle:"short",timeZone:"America/Sao_Paulo"}).format(new Date(value))+" BRT";}
 function elapsedLabel(start:string,end:string):string{
@@ -599,7 +606,7 @@ function projectDetail(p: Project) {
     : '<section>' + projectTimelineMarkup(p) + '<div class="section-head"><div><h3>Repositórios vinculados</h3><p>' + p.repositories.length + ' repositório(s) identificados.</p></div></div><div class="repo-list">' + p.repositories.map(repoMarkup).join('') + '</div></section>';
   const primaryRepo = p.repositories[0]?.fullName;
   const primaryUrl = primaryRepo ? (repoFor(primaryRepo)?.htmlUrl || 'https://github.com/' + primaryRepo) : null;
-  return '<section><button class="back" data-back>← Voltar ao portfólio</button><div class="intro project-intro"><div class="project-intro-main">' + projectLogoMarkup(p,true) + '<div class="project-intro-copy"><p class="eyebrow">' + esc(p.domain) + '</p><div class="project-intro-title-row"><h2>' + esc(p.name) + '</h2><ds-button variant="primary" size="lg" class="project-chat-action" data-project-chat data-project-id="' + esc(p.id) + '" data-chat-aria-label="Iniciar conversa no ChatGPT sobre ' + esc(p.name) + '" aria-label="Iniciar conversa no ChatGPT sobre ' + esc(p.name) + '">' + uiIcon('bot') + '<span class="project-chat-label">Iniciar conversa</span><span class="project-chat-arrow" aria-hidden="true">↗</span></ds-button><span class="project-chat-feedback" data-chat-feedback role="status" aria-live="polite" hidden></span></div><p>' + esc(p.summary) + '</p></div></div><div class="header-meta"><ds-badge variant="info">Projeto selecionado</ds-badge>' + (primaryUrl ? '<a href="' + esc(primaryUrl) + '" target="_blank" rel="noopener noreferrer">Abrir GitHub ↗</a>' : '') + '</div></div><nav class="project-tabs" aria-label="Áreas do projeto">' + sections.map(item => '<button type="button" data-project-section="' + item.id + '" ' + (projectSection === item.id ? 'aria-current="page"' : '') + '>' + item.label + '</button>').join('') + '</nav><div class="project-section-content">' + section + '</div></section>';
+  return '<section><button class="back" data-back>← Voltar ao portfólio</button><div class="intro project-intro"><div class="project-intro-main">' + projectLogoMarkup(p,true) + '<div class="project-intro-copy"><p class="eyebrow">' + esc(p.domain) + '</p><div class="project-intro-title-row"><h2>' + esc(p.name) + '</h2><ds-button variant="primary" size="lg" class="project-chat-action" data-project-chat data-project-id="' + esc(p.id) + '" data-chat-aria-label="Iniciar conversa no ChatGPT sobre ' + esc(p.name) + '" aria-label="Iniciar conversa no ChatGPT sobre ' + esc(p.name) + '">' + uiIcon('bot') + '<span class="project-chat-label">Iniciar conversa</span><span class="project-chat-arrow" aria-hidden="true">↗</span></ds-button><span class="project-chat-feedback" data-chat-feedback role="status" aria-live="polite" hidden></span>' + claudeChatLinkMarkup(p, ' claude-chat-header') + '</div><p>' + esc(p.summary) + '</p></div></div><div class="header-meta"><ds-badge variant="info">Projeto selecionado</ds-badge>' + (primaryUrl ? '<a href="' + esc(primaryUrl) + '" target="_blank" rel="noopener noreferrer">Abrir GitHub ↗</a>' : '') + '</div></div><nav class="project-tabs" aria-label="Áreas do projeto">' + sections.map(item => '<button type="button" data-project-section="' + item.id + '" ' + (projectSection === item.id ? 'aria-current="page"' : '') + '>' + item.label + '</button>').join('') + '</nav><div class="project-section-content">' + section + '</div></section>';
 }
 function integrationsPanel() {
   const gh = statusSnapshot?.github;
@@ -809,6 +816,36 @@ function syncPortfolioProjectionFromCatalog() {
   selected = contextProjectId ? updated.projects.find(project => project.id === contextProjectId) || null : null;
 }
 
+function renderPortfolioProjectCardsOnly() {
+  if (view !== 'projects' || activeProject()) return;
+  const grid = app?.querySelector<HTMLElement>('main[data-ds-region="main"] .projects');
+  if (!grid) return;
+  grid.innerHTML = projects().length ? projects().map(projectCard).join('') : '<ds-card><h3>Nenhum projeto identificado</h3><p>Adicione .portal-governanca.json à raiz de um repositório ou use Cadastrar projeto.</p></ds-card>';
+  bindProjectCardEvents(grid);
+}
+async function hydratePortfolioRepository(fullName: string, revision: number) {
+  try {
+    const details = await getRepositorySnapshot(fullName);
+    if (repositoryHydrationRevision.get(fullName) !== revision || details.fullName !== fullName || !snapshot) return;
+    if (!catalog?.repositories.some(repo => repo.fullName === fullName && repo.markerStatus === 'registered')) return;
+    snapshot = {...snapshot, projects: snapshot.projects.map(project => ({...project, repositories: project.repositories.map(repo => {
+      if (repo.fullName !== fullName || (repo.snapshot?.status === 'ok' && details.status !== 'ok')) return repo;
+      return {...repo, snapshot: details};
+    })}))};
+    selected = contextProjectId ? projects().find(project => project.id === contextProjectId) || null : null;
+    renderPortfolioProjectCardsOnly();
+    if (view === 'overview') render();
+  } catch {
+    // O cadastro foi confirmado; ausência de evidência não se transforma em falha de escrita.
+    // Uma nova abertura do portfólio tenta consultar as referências sem snapshot automaticamente.
+  }
+}
+function schedulePortfolioHydration(fullName: string, registered: boolean) {
+  const revision = (repositoryHydrationRevision.get(fullName) ?? 0) + 1;
+  repositoryHydrationRevision.set(fullName, revision);
+  renderPortfolioProjectCardsOnly();
+  if (registered) void hydratePortfolioRepository(fullName, revision);
+}
 function renderCatalogView() {
   if (view === 'projects' && !selected && renderPortfolioRepositoryCatalogOnly()) return;
   render();
@@ -822,6 +859,8 @@ async function loadCatalog(force = false) {
   try {
     catalog = await getRepositoryCatalog(force);
     syncPortfolioProjectionFromCatalog();
+    renderPortfolioProjectCardsOnly();
+    for(const project of projects())for(const repo of project.repositories)if(repo.snapshot?.status === "not_queried")schedulePortfolioHydration(repo.fullName,true);
   } catch (error) {
     catalogError = error instanceof Error ? error.message : 'Falha ao consultar repositórios.';
     // A última lista válida permanece visível durante e após falhas.
@@ -1009,6 +1048,7 @@ async function runRepositoryAction(action: "register" | "unregister", repository
       : repositoryFullName + (result.action === "reactivated" ? ' foi reativado no portfólio.' : ' foi cadastrado no portfólio com os dados do GitHub.');
     catalog = applyRepositoryActionToCatalog(catalog, result);
     syncPortfolioProjectionFromCatalog();
+    schedulePortfolioHydration(repositoryFullName, action === "register");
   } catch (error) {
     repositoryActionError = error instanceof Error ? error.message : 'Falha desconhecida ao alterar o cadastro.';
   } finally {
@@ -1028,6 +1068,7 @@ async function submitRegistration(input: { repositoryFullName: string; project: 
     registerMessage = result.repository + ' cadastrado na branch ' + result.branch + '. O marcador ' + result.marker + ' foi criado.';
     catalog = applyRepositoryActionToCatalog(catalog, result);
     syncPortfolioProjectionFromCatalog();
+    schedulePortfolioHydration(result.repository, true);
   } catch (error) {
     registerError = error instanceof Error ? error.message : 'Falha desconhecida ao cadastrar.';
   } finally {
@@ -1689,6 +1730,28 @@ function syncInitialLoadingOverlay(shell: HTMLElement) {
   app!.append(overlay);
 }
 
+function bindProjectCardEvents(root: ParentNode) {
+  root.querySelectorAll<HTMLElement>('[data-project-chat]').forEach(button =>
+    button.addEventListener('click', event => {
+      event.preventDefault();
+      event.stopPropagation();
+      startProjectChat(button);
+    })
+  );
+  root.querySelectorAll<HTMLElement>('[data-project]').forEach(b =>
+    b.addEventListener('click', () => {
+      selected = projects().find(p => p.id === b.dataset.project) || null;
+      contextProjectId = selected?.id || null;
+      projectSection = 'overview';
+      view = 'projects';
+      syncRoute();
+      render();
+      document.querySelector<HTMLElement>('#main-content')?.focus({preventScroll:true});
+      if(selected)void loadTimeline(selected.id);
+    })
+  );
+}
+
 function render() {
   const projectFocused = view === 'projects' && !!activeProject();
   const status = lastError
@@ -1777,13 +1840,7 @@ function render() {
     forjaMonitorDispose?.();forjaMonitorDispose=null;forjaMonitorKey=monitorKey;
     if(monitorRoot)forjaMonitorDispose=mountForjaMonitor(monitorRoot,monitorProject);
   }
-  if (!reuseKanban) main.querySelectorAll<HTMLElement>('[data-project-chat]').forEach(button =>
-    button.addEventListener('click', event => {
-      event.preventDefault();
-      event.stopPropagation();
-      startProjectChat(button);
-    })
-  );
+  if (!reuseKanban) bindProjectCardEvents(main);
   if (!reuseKanban) main.querySelectorAll<HTMLElement>('[data-view]').forEach(button => {
     button.addEventListener('click', () => {
       view = button.dataset.view as View;
@@ -1802,18 +1859,7 @@ function render() {
   });
   header.querySelector<HTMLElement>('[data-refresh]')?.addEventListener('click', () => void refresh(true));
 
-  if (!reuseKanban) main.querySelectorAll<HTMLElement>('[data-project]').forEach(b =>
-    b.addEventListener('click', () => {
-      selected = projects().find(p => p.id === b.dataset.project) || null;
-      contextProjectId = selected?.id || null;
-      projectSection = 'overview';
-      view = 'projects';
-      syncRoute();
-      render();
-      document.querySelector<HTMLElement>('#main-content')?.focus({preventScroll:true});
-      if(selected)void loadTimeline(selected.id);
-    })
-  );
+
 
   if (!reuseKanban) main.querySelectorAll<HTMLButtonElement>('[data-project-section]').forEach(b =>
     b.addEventListener('click', () => {

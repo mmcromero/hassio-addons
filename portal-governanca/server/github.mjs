@@ -14,6 +14,7 @@ export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=
   const repositoryCatalogCache=createRepositoryCatalogCache({filePath:repositoryCatalogCacheFilePath});
   let repositoryCatalogState=null,repositoryCatalogLoadPromise=null,repositoryCatalogRefreshPromise=null,repositoryCatalogMutationRevision=0,repositoryCatalogPersistPromise=Promise.resolve();
   const repositoryCatalogMutations=new Map();
+  const focalSnapshots=new Map(),focalPending=new Map(),focalRevisions=new Map();
  function logCache(event,details={}){
   try{logImpl({component:"github-cache",event,at:now().toISOString(),...details});}catch{}
  }
@@ -294,7 +295,7 @@ export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=
   if(!catalog)return snapshot;
   const previous=new Map();for(const project of snapshot.projects||[])for(const repository of project.repositories||[])previous.set(repository.fullName,repository);
   const discovery=discoveryFromRepositoryCatalog(catalog);
-  const projects=discovery.projects.map(project=>({...project,repositories:project.repositories.map(repository=>{const old=previous.get(repository.fullName);return{...repository,snapshot:old?.snapshot||{fullName:repository.fullName,status:"not_queried",errors:[]}};})}));
+  const projects=discovery.projects.map(project=>({...project,repositories:project.repositories.map(repository=>{const old=previous.get(repository.fullName)?.snapshot;const local=focalSnapshot(repository.fullName);return{...repository,snapshot:local&&(local.status==="ok"||!old||old.status==="not_queried")?local:old||{fullName:repository.fullName,status:"not_queried",errors:[]}};})}));
   return{...snapshot,discovery:{...snapshot.discovery,scannedRepositories:discovery.scannedRepositories,projectsFound:projects.length,warnings:discovery.warnings},projects};
  }
  async function getRepositoryCatalog({force=false}={}){
@@ -338,7 +339,8 @@ export function createGitHubClient({token,writeToken="",fetchImpl=fetch,cacheMs=
   repositories.sort((a,b)=>a.fullName.localeCompare(b.fullName,"en"));
   const payload={...repositoryCatalogState.payload,updatedAt:now().toISOString(),repositories};
   const revision=++repositoryCatalogMutationRevision;repositoryCatalogMutations.set(fullName,{item,revision});
-  repositoryCatalogState={cachedAt:Date.now(),payload};if(cached)cached.cachedAt=Date.now();
+  repositoryCatalogState={cachedAt:Date.now(),payload};
+  focalRevisions.set(fullName,(focalRevisions.get(fullName)||0)+1);focalSnapshots.delete(fullName);
   await persistRepositoryCatalog(payload,"mutation");
  }
 async function registerProject(input){
@@ -428,6 +430,42 @@ async function registerProject(input){
   await updateRepositoryCatalogAfterMutation(repo,projectRecord,"disabled");
   return{success:true,action:"disabled",repository:fullName,branch:repo.default_branch,marker:MARKER,projectId:projectRecord.id,projectName:projectRecord.name,projectDomain:projectRecord.domain,projectSummary:projectRecord.summary,role:projectRecord.role};
  }
+ function focalKey(fullName){
+  const row=repositoryCatalogState?.payload.repositories.find(item=>item.fullName===fullName);
+  return row?.markerStatus==="registered"?JSON.stringify([fullName,row.defaultBranch,row.projectId,focalRevisions.get(fullName)||0]):null;
+ }
+ function focalSnapshot(fullName){
+  const record=focalSnapshots.get(fullName);
+  return record&&record.key===focalKey(fullName)?record.snapshot:null;
+ }
+ async function getRepositorySnapshot(fullName){
+  if(!token)throw new GitHubApiError("Integração GitHub ainda não configurada no servidor.",503,"GITHUB_NOT_CONFIGURED");
+  if(typeof fullName!=="string"||!/^mmcromero\/[A-Za-z0-9_.-]{1,100}$/.test(fullName))throw new GitHubApiError("Repositório inválido.",400,"GITHUB_INVALID_PROJECT_REPOSITORIES");
+  await loadRepositoryCatalogCache();
+  const key=focalKey(fullName);
+  if(!key)throw new GitHubApiError("Repositório não cadastrado no portfólio.",404,"GITHUB_REPOSITORY_NOT_IN_PORTFOLIO");
+  const old=focalSnapshots.get(fullName);
+  if(old?.key===key&&clock()-old.at<cacheMs)return old.snapshot;
+  if(!focalPending.has(key)){
+   focalPending.set(key,(async()=>{
+    const snapshot=await fetchRepository(fullName);
+    if(focalKey(fullName)!==key)throw new GitHubApiError("Cadastro alterado durante a consulta; o resultado não será aplicado.",409,"GITHUB_PORTFOLIO_CHANGED");
+    if(snapshot.status==="ok"||old?.key!==key||old?.snapshot?.status!=="ok"){
+     focalSnapshots.delete(fullName);
+     while(focalSnapshots.size>=256)focalSnapshots.delete(focalSnapshots.keys().next().value);
+     focalSnapshots.set(fullName,{key,at:clock(),snapshot});
+    }
+    logCache("focal_snapshot",{repository:fullName,status:snapshot.status});
+    return snapshot;
+   })().finally(()=>focalPending.delete(key)));
+  }
+  return focalPending.get(key);
+ }
+ async function hydrateMissingRepositories(payload){
+  const missing=payload.projects.flatMap(project=>project.repositories).filter(repo=>repo.snapshot?.status==="not_queried");
+  if(missing.length)await Promise.allSettled(missing.map(repo=>getRepositorySnapshot(repo.fullName)));
+ }
+
  async function fetchRepository(fullName){
   let metadata;try{metadata=(await request("/repos/"+fullName)).data;}catch(error){return{fullName,status:error.status===404?"not_found_or_no_access":"unavailable",htmlUrl:"https://github.com/"+fullName,errors:[{code:error.code||"GITHUB_REQUEST_FAILED",message:error.message}]};}
   const prefix="/repos/"+fullName;
@@ -618,7 +656,7 @@ async function registerProject(input){
    if(quality.usable){
     try{persistence=await portfolioCache.write(payload);}
     catch(error){persistence={written:false,reason:"write_error",quality:quality.quality,errorCode:error.code||"CACHE_WRITE_FAILED"};}
-    if(!previous||quality.complete||!previousQuality?.complete)cached={cachedAt:Date.now(),payload};
+    if(!previous||quality.complete||!previousQuality?.complete){cached={cachedAt:Date.now(),payload};if(quality.complete)for(const fullName of unique)focalSnapshots.delete(fullName);}
    }
    const retainedPrevious=Boolean(previous&&(!quality.usable||(previousQuality?.complete&&!quality.complete)));
    const result=retainedPrevious
@@ -649,7 +687,8 @@ async function registerProject(input){
   if(!force&&cached){
    const effectiveCachedAt=Math.max(cached.cachedAt,repositoryCatalogState?.cachedAt||0);
    const ageMs=Math.max(0,Date.now()-effectiveCachedAt),outcome=ageMs<cacheMs?"HIT":"STALE";
-   const payload=repositoryCatalogState?reconcilePortfolioSnapshot(cached.payload,repositoryCatalogState.payload):cached.payload;
+   let payload=repositoryCatalogState?reconcilePortfolioSnapshot(cached.payload,repositoryCatalogState.payload):cached.payload;
+   if(repositoryCatalogState){await hydrateMissingRepositories(payload);payload=reconcilePortfolioSnapshot(cached.payload,repositoryCatalogState.payload);}
    const quality=assessPortfolioSnapshot(payload);
    logCache("serve",{
     outcome,durationMs:Date.now()-started,ageMs,projects:quality.projects,
@@ -681,5 +720,5 @@ async function registerProject(input){
   if(!project)return null;
   return lookupProjectLogo({...project,repositories:project.repositories.map(repo=>({...repo,defaultBranch:repo.defaultBranch||repo.snapshot?.defaultBranch}))});
  }
- return{getPortfolio,getProjectLogo,discoverProjects,getAuthorizedProjects,getRepositoryCatalog,registerProject,quickRegisterProject,unregisterProject,getLatestIssues,getProjectOpenIssues,getRecentAgentComments,getProjectHistory};
+ return{getPortfolio,getRepositorySnapshot,getProjectLogo,discoverProjects,getAuthorizedProjects,getRepositoryCatalog,registerProject,quickRegisterProject,unregisterProject,getLatestIssues,getProjectOpenIssues,getRecentAgentComments,getProjectHistory};
 }
