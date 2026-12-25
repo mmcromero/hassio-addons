@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-dev.4
+
+- Rota privada Tailscale explícita, mantendo hostname, TLS validado, token e capability; sem DNS público ou proxy.
+
 ## 0.1.0-dev.3
 
 - Aceita a porta 10001 autorizada da Forja no source_url, mantendo HTTPS,
@@ -15,3 +19,4 @@
 
 - Catálogo independente e download binário direto de artefatos retidos no
   Factory Runner Agent, via Ingress, somente leitura.
+

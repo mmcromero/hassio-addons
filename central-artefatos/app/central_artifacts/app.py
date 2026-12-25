@@ -8,17 +8,20 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import hashlib
+import http.client
 import ipaddress
 import json
 import logging
 import os
 from pathlib import Path
 import re
+import socket
+import ssl
 import stat
 import threading
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urlsplit
-from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+from urllib.request import HTTPSHandler, HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 logger = logging.getLogger("central_artifacts")
 
@@ -60,6 +63,7 @@ class AppConfig:
     source_url: str
     source_token: str = field(repr=False)
     admin_user_ids: frozenset[str] = frozenset()
+    source_ip: str = ""
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -67,9 +71,44 @@ class _NoRedirect(HTTPRedirectHandler):
         return None
 
 
-# Do not inherit HTTP(S)_PROXY environment settings: the bearer token must
-# travel directly through the private Tailscale Serve path.
-_UPSTREAM_OPENER = build_opener(ProxyHandler({}), _NoRedirect())
+# Connect by explicitly provisioned private Tailnet IP, retaining the logical
+# hostname for HTTP Host, SNI and certificate verification. Never use public
+# DNS for the source and never inherit HTTP(S)_PROXY environment settings.
+_TAILNET_IPV4 = ipaddress.ip_network("100.64.0.0/10")
+
+
+def _private_ip(value) -> str:
+    if not isinstance(value, str):
+        raise AppConfigError("source_ip_invalid")
+    try:
+        address = ipaddress.ip_address(value.strip())
+    except ValueError as exc:
+        raise AppConfigError("source_ip_invalid") from exc
+    if not isinstance(address, ipaddress.IPv4Address) or address not in _TAILNET_IPV4:
+        raise AppConfigError("source_ip_invalid")
+    return str(address)
+
+
+class _PrivateHTTPSConnection(http.client.HTTPSConnection):
+    def __init__(self, host, *, private_ip, **kwargs):
+        super().__init__(host, **kwargs)
+        self._private_ip = _private_ip(private_ip)
+        self._create_connection = self._connect_private
+
+    def _connect_private(self, address, timeout, source_address):
+        return socket.create_connection((self._private_ip, address[1]), timeout, source_address)
+
+
+class _PrivateHTTPSHandler(HTTPSHandler):
+    def __init__(self, private_ip):
+        super().__init__(context=ssl.create_default_context())
+        self._private_ip = _private_ip(private_ip)
+
+    def https_open(self, request):
+        def connection(host, **kwargs):
+            return _PrivateHTTPSConnection(host, private_ip=self._private_ip, **kwargs)
+        return self.do_open(connection, request, context=self._context)
+
 _DOWNLOAD_SLOT = threading.BoundedSemaphore(1)
 
 
@@ -186,6 +225,7 @@ def load_config(path: Path | None = None) -> AppConfig:
         source_url=source_url.strip().rstrip("/"),
         source_token=token,
         admin_user_ids=load_admin_user_ids(path),
+        source_ip=_private_ip(values.get("source_ip")),
     )
 
 
@@ -257,12 +297,13 @@ def _open_upstream(config: AppConfig, path: str, *, query: str = "", method: str
         method=method,
     )
     try:
-        return _UPSTREAM_OPENER.open(request, timeout=SOURCE_TIMEOUT_SECONDS)
+        opener = build_opener(ProxyHandler({}), _NoRedirect(), _PrivateHTTPSHandler(config.source_ip))
+        return opener.open(request, timeout=SOURCE_TIMEOUT_SECONDS)
     except HTTPError as exc:
         status = exc.code
         exc.close()
         raise UpstreamError(status) from None
-    except (URLError, TimeoutError, OSError):
+    except (URLError, TimeoutError, OSError, AppConfigError):
         raise UpstreamError(503) from None
 
 
@@ -780,3 +821,4 @@ def serve() -> None:
 
 if __name__ == "__main__":
     serve()
+

@@ -7,6 +7,7 @@ As opções são mantidas pelo Supervisor em `/data/options.json`; não devem se
 | Opção | Uso |
 |---|---|
 | `source_url` | URL HTTPS privada do Tailscale Serve do Factory Runner Agent, no domínio `.ts.net`, sem caminho ou query |
+| `source_ip` | IPv4 Tailscale privado da origem (100.64.0.0/10), obrigatório; não usa DNS público |
 | `source_token` | Token exclusivo servidor-a-servidor, com pelo menos 32 caracteres |
 | `admin_user_ids` | IDs de usuários administradores do Home Assistant, separados por vírgula |
 
@@ -25,6 +26,7 @@ A Central não gera nem cria credenciais. O valor real de `source_token` só ser
 
 - A Central envia `Authorization: Bearer <token>` somente no backend.
 - O cabeçalho `Tailscale-App-Capabilities` é fornecido pelo Tailscale Serve; a Central não o fabrica nem o encaminha a partir do navegador.
+- O TCP usa apenas o IPv4 Tailscale explícito; o hostname HTTPS original é mantido em Host/SNI e validado pelo certificado TLS. Sem fallback público.
 - Redirecionamentos HTTP são recusados.
 - O destino precisa ser HTTPS em domínio `.ts.net`; proxies HTTP(S) herdados do ambiente são desabilitados.
 - O proxy valida status, `Content-Length`, `Content-Type`, `ETag`, `Accept-Ranges` e `Content-Range`.
@@ -57,3 +59,4 @@ O add-on não declara:
 - portas publicadas no host.
 
 A instalação, publicação, configuração real de Tailscale, criação de token e homologação no HA permanecem fora da implementação de código e exigem autorização operacional separada.
+

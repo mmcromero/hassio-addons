@@ -1,5 +1,5 @@
 name: "Fábrica de Ideias - Central de Artefatos"
-version: "0.1.0-dev.3"
+version: "0.1.0-dev.4"
 slug: "central-artifacts"
 description: "Catálogo independente e download binário direto de artefatos retidos no Factory Runner Agent."
 url: "https://github.com/mmcromero/central-de-artefatos"
@@ -10,9 +10,8 @@ boot: auto
 init: false
 ingress: true
 ingress_port: 8099
-ingress_entry: /
 panel_admin: true
-panel_title: "Central de Artefatos"
+panel_title: "Fábrica de Ideias - Central de Artefatos"
 panel_icon: mdi:archive-arrow-down
 ports: {}
 ports_description: {}
@@ -35,9 +34,12 @@ full_access: false
 privileged: []
 options:
   source_url: ""
+  source_ip: ""
   source_token: ""
   admin_user_ids: ""
 schema:
   source_url: str?
+  source_ip: str?
   source_token: password?
   admin_user_ids: str?
+
