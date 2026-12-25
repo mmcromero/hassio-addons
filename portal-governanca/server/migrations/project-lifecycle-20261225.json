@@ -74,5 +74,65 @@
     "responsible": "Marco Romero / Governança",
     "sourceUrl": "https://github.com/mmcromero/factory-runner/blob/desenvolvimento/docs/poc-fr-supervisor-002/CONTINUIDADE-V6.md",
     "observedAt": "2026-12-25T07:15:00.000Z"
+  },
+  {
+    "projectId": "artesao-digital",
+    "productStatus": "development",
+    "deliveryPhase": "homologation",
+    "title": "Artesão Digital em desenvolvimento",
+    "summary": "Projeto antigo do portfólio, 58 dias no card em 25/12/2026. Catálogo e orçamento existentes; candidata 0.2.0-dev.33 com homologação pendente, sem prova de produção.",
+    "repository": "mmcromero/fabricacao_e_orcamentos",
+    "environment": "Home Assistant / Raspberry Pi",
+    "responsible": "Marco Romero / Governança",
+    "sourceUrl": "https://github.com/mmcromero/fabricacao_e_orcamentos",
+    "observedAt": "2026-12-25T23:30:00.000Z"
+  },
+  {
+    "projectId": "avisaqui",
+    "productStatus": "homologation",
+    "deliveryPhase": "homologation",
+    "title": "Avisaqui em homologação",
+    "summary": "Captura Windows existente; RC instalada no Pi de homologação com divergências abertas e homologação atual a conferir.",
+    "repository": "mmcromero/pager-virtual",
+    "environment": "Home Assistant / Raspberry Pi",
+    "responsible": "Marco Romero / Governança",
+    "sourceUrl": "https://github.com/mmcromero/pager-virtual/issues/42",
+    "observedAt": "2026-12-25T23:30:00.000Z"
+  },
+  {
+    "projectId": "design-system",
+    "productStatus": "development",
+    "deliveryPhase": "development",
+    "title": "Design System em desenvolvimento",
+    "summary": "Fase 1 fundação e arquitetura aberta; pacotes 0.1.0 já consumidos pelo Portal via vendor, sem fechar a fase.",
+    "repository": "mmcromero/design-system",
+    "responsible": "Marco Romero / Governança",
+    "sourceUrl": "https://github.com/mmcromero/design-system/issues/1",
+    "observedAt": "2026-12-25T23:30:00.000Z"
+  },
+  {
+    "projectId": "portal-governanca",
+    "productStatus": "operation",
+    "deliveryPhase": "development",
+    "title": "Portal de Governança em operação",
+    "summary": "Instalado e rodando no Home Assistant; dev.144 testada e aprovada pelo proprietário em 25/12/2026, evolução contínua.",
+    "repository": "mmcromero/portal-governanca",
+    "version": "0.1.0-dev.144",
+    "environment": "Home Assistant / Raspberry Pi",
+    "responsible": "Marco Romero / Governança",
+    "sourceUrl": "https://github.com/mmcromero/portal-governanca/issues/18",
+    "observedAt": "2026-12-25T23:30:00.000Z"
+  },
+  {
+    "projectId": "hassio-addons",
+    "productStatus": "operation",
+    "deliveryPhase": "maintenance",
+    "title": "Catálogo hassio-addons em operação",
+    "summary": "Catálogo de publicação dos add-ons no Home Assistant em uso contínuo; não é repositório de desenvolvimento de aplicação.",
+    "repository": "mmcromero/hassio-addons",
+    "environment": "Home Assistant / Raspberry Pi",
+    "responsible": "Marco Romero / Governança",
+    "sourceUrl": "https://github.com/mmcromero/hassio-addons",
+    "observedAt": "2026-12-25T23:30:00.000Z"
   }
 ]

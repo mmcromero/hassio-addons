@@ -1,3 +1,7 @@
+## 0.1.0-dev.145
+
+- Identificação de ciclo de vida de Artesão Digital, Avisaqui, design-system, Portal de Governança e hassio-addons, acabando com o selo não identificado nesses projetos.
+
 ## 0.1.0-dev.144
 
 - Cards de projeto (Visão geral e Portfólio): área de logo fixa e grande, iniciais só sem logo, tag Consultado mantida, botões ChatGPT/Claude/Muse padronizados com logo de cada IA.
