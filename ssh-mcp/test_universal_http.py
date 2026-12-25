@@ -22,3 +22,13 @@ class NativeHTTPTests(unittest.TestCase):
             with self.assertRaises(ValueError): profile("100.91.192.102",k)
     def test_reject_bad_host(self):
         with self.assertRaises(ValueError): profile("0.0.0.0/0", "k"*43)
+
+    def test_admin_http_no_openai_transport(self):
+        key="k"*43
+        args, env=profile("100.91.192.102",key,True)
+        self.assertIn("--enable-http",args)
+        self.assertIn("--disable-stdio",args)
+        self.assertIn("--enable-sudo",args)
+        self.assertEqual(args[args.index("--command-allowlist")+1],"(?s).*")
+        self.assertNotIn(key,args)
+        self.assertNotIn("tunnel-client"," ".join(args))

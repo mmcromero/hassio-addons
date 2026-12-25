@@ -84,6 +84,7 @@ def _ssh_args(host: str, ssh_config: Path, command: str) -> list[str]:
         "-o", "BatchMode=yes",
         "-o", "IdentitiesOnly=yes",
         "-o", "StrictHostKeyChecking=yes",
+        "-o", "UserKnownHostsFile="+str(ssh_config.parent/"known_hosts"),
         "-o", "ConnectTimeout=8",
         "-o", "ServerAliveInterval=5",
         "-o", "ServerAliveCountMax=2",
