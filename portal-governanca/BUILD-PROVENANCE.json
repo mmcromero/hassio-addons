@@ -787,5 +787,7 @@
     }
   ],
   "generated_by": "GitHub Git Data API scoped overlay; actual source and preserved catalogue blobs verified",
-  "package_manifest_sha256": "40fb360c643cbc8da58b536e7e971dc3ea10e16cfc533842501a793a5398442e"
+  "package_manifest_sha256": "40fb360c643cbc8da58b536e7e971dc3ea10e16cfc533842501a793a5398442e",
+  "sourceCommit": "51defae057834a4f4646676d49dae679aade8ee9",
+  "version": "0.1.0-dev.144"
 }

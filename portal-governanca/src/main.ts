@@ -513,14 +513,21 @@ function startProjectChat(button: HTMLElement): void {
 }
 
 
+const aiBrandIcons: Record<string, string> = {
+  chatgpt: '<svg viewBox="0 0 24 24" fill="none" stroke="#10a37f" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/></svg>',
+  claude: '<svg viewBox="0 0 24 24" fill="#d97757" aria-hidden="true"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg>',
+  muse: '<svg viewBox="0 0 24 24" fill="none" stroke="#7c3aed" stroke-width="2.4" aria-hidden="true"><path d="M4 20V6l8 8 8-8v14"/></svg>'
+};
+
 function claudeChatLinkMarkup(p: Project, extraClass = ''): string {
   const href = buildClaudeProjectChatUrl({ id: p.id, name: p.name, repositories: p.repositories });
-  return '<a class="project-chat-link' + extraClass + '" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" aria-label="Iniciar conversa com o Claude sobre ' + esc(p.name) + '">Iniciar conversa com o Claude ↗</a>';
+  const label = extraClass ? 'Iniciar conversa com o Claude ↗' : aiBrandIcons.claude + '<span>Claude</span>';
+  return '<a class="project-chat-link ai-chat-link' + extraClass + '" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" aria-label="Iniciar conversa com o Claude sobre ' + esc(p.name) + '">' + label + '</a>';
 }
 
 function museChatLinkMarkup(p: Project): string {
   const href = buildMuseProjectChatUrl({ id: p.id, name: p.name, repositories: p.repositories });
-  return '<a class="project-chat-link" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" aria-label="Iniciar conversa com o Muse sobre ' + esc(p.name) + '">Iniciar conversa com o Muse ↗</a>';
+  return '<a class="project-chat-link ai-chat-link" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" aria-label="Iniciar conversa com o Muse sobre ' + esc(p.name) + '">' + aiBrandIcons.muse + '<span>Muse</span></a>';
 }
 
 function projectLifecycleFor(p: Project) {
@@ -576,7 +583,7 @@ function projectCard(p: Project) {
   const ageMarkup = '<span class="project-age-inline">' + (!timeline ? (projectTimelineCardsLoading ? 'Carregando resumo…' : 'Abra o projeto para carregar o histórico') : age.days === null ? 'Idade não identificada' : (age.confidence === 'estimated' ? '≈ ' : '') + age.days.toLocaleString('pt-BR') + ' dias') + '</span>';
   const states = p.repositories.map(r => repoFor(r.fullName)?.status);
   const s = states.length && states.every(x => x === 'ok') ? 'ok' : states.some(x => x === 'ok' || x === 'partial') ? 'partial' : states.some(x => x === 'not_queried') || !snapshot ? 'not_queried' : 'unavailable';
-  return ('<ds-card class="project-card"><div class="project-head"><div class="project-identity">' + projectLogoMarkup(p) + '<div class="project-title"><p class="eyebrow">' + esc(p.domain) + '</p><h3>' + esc(p.name) + '</h3></div></div><ds-badge variant="' + variant(s) + '">' + (snapshot ? label(s) : 'Aguardando consulta') + '</ds-badge></div><p class="project-summary">' + esc(p.summary) + '</p>' + projectLifecycleBadges(lifecycle) + '<div class="project-meta">' + ageMarkup + '<span class="project-repo-count">' + p.repositories.length + (p.repositories.length === 1 ? ' repositório' : ' repositórios') + '</span></div><div class="actions"><ds-button variant="primary" size="sm" data-project="' + p.id + '">Abrir projeto <span aria-hidden="true">↗</span></ds-button>' + (p.repositories[0] ? '<a class="project-chat-link" href="' + esc(repoFor(p.repositories[0].fullName)?.htmlUrl || ('https://github.com/' + p.repositories[0].fullName)) + '" target="_blank" rel="noopener noreferrer">GitHub ↗</a>' : '') + '<ds-button variant="secondary" size="sm" class="project-chat-link" data-project-chat data-project-id="' + esc(p.id) + '" data-chat-aria-label="Iniciar conversa no ChatGPT sobre ' + esc(p.name) + '" aria-label="Iniciar conversa no ChatGPT sobre ' + esc(p.name) + '"><span class="project-chat-label">Iniciar conversa</span><span class="project-chat-arrow" aria-hidden="true">↗</span></ds-button><span class="project-chat-feedback" data-chat-feedback role="status" aria-live="polite" hidden></span>' + claudeChatLinkMarkup(p) + museChatLinkMarkup(p) + '</div></ds-card>');
+  return ('<ds-card class="project-card"><div class="project-logo-area">' + projectLogoMarkup(p) + '<ds-badge class="project-consulted" variant="' + variant(s) + '">' + (snapshot ? label(s) : 'Aguardando consulta') + '</ds-badge></div><div class="project-card-body"><div class="project-title"><p class="eyebrow">' + esc(p.domain) + '</p><h3>' + esc(p.name) + '</h3></div><p class="project-summary">' + esc(p.summary) + '</p>' + projectLifecycleBadges(lifecycle) + '<div class="project-meta">' + ageMarkup + '<span class="project-repo-count">' + p.repositories.length + (p.repositories.length === 1 ? ' repositório' : ' repositórios') + '</span></div><div class="actions"><ds-button variant="primary" size="sm" class="project-open" data-project="' + p.id + '">Abrir projeto <span aria-hidden="true">↗</span></ds-button><ds-button variant="secondary" size="sm" class="project-chat-link ai-chat-link" data-project-chat data-project-id="' + esc(p.id) + '" data-chat-aria-label="Iniciar conversa no ChatGPT sobre ' + esc(p.name) + '" aria-label="Iniciar conversa no ChatGPT sobre ' + esc(p.name) + '">' + aiBrandIcons.chatgpt + '<span class="project-chat-label">ChatGPT</span></ds-button>' + claudeChatLinkMarkup(p) + museChatLinkMarkup(p) + (p.repositories[0] ? '<a class="project-github-link" href="' + esc(repoFor(p.repositories[0].fullName)?.htmlUrl || ('https://github.com/' + p.repositories[0].fullName)) + '" target="_blank" rel="noopener noreferrer">GitHub ↗</a>' : '') + '<span class="project-chat-feedback" data-chat-feedback role="status" aria-live="polite" hidden></span></div></div></ds-card>');
 }
 function timelineDate(value:string):string{return new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeStyle:"short",timeZone:"America/Sao_Paulo"}).format(new Date(value))+" BRT";}
 function elapsedLabel(start:string,end:string):string{

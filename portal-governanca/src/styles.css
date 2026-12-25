@@ -400,3 +400,21 @@ a.project-chat-link.claude-chat-header{margin-left:.4rem;min-height:3.25rem;padd
 
 /* Separação de maturidade e entrega: cartões podem quebrar linha sem truncar rótulos. */
 .project-status-row{flex-wrap:wrap;align-items:flex-start;gap:.45rem .7rem}.project-status-dimension{display:flex;min-width:0;max-width:100%;flex-direction:column;align-items:flex-start;gap:.2rem}.project-status-dimension small{font-size:.7rem;font-weight:600;line-height:1.25}.project-status-dimension ds-badge{max-width:100%;white-space:normal;overflow-wrap:break-word}.project-lifecycle-detail .project-status-row{margin:.5rem 0}.project-lifecycle-detail{margin-bottom:.75rem}
+
+/* Cards de projeto v2: area de logo fixa, acoes em grade, IAs padronizadas */
+.project-logo-area{position:relative;height:8.25rem;display:flex;align-items:center;justify-content:center;background:#f7fafc;border-bottom:1px solid var(--line);border-radius:.65rem .65rem 0 0;padding:.8rem}
+.project-logo-area .project-logo{width:auto;height:auto;flex:none;border:0;background:transparent;font-size:1.6rem}
+.project-logo-area .project-logo>span{width:5.25rem;height:5.25rem;border-radius:1.1rem;border:1px solid #d7e1ef;background:#edf3fc}
+.project-logo-area .project-logo.has-project-image>span{display:none}
+.project-logo-area .project-logo>img[data-project-logo]{position:static;visibility:visible;width:auto;height:auto;max-width:88%;max-height:6.5rem;object-fit:contain}
+.project-consulted{position:absolute;top:.7rem;right:.7rem}
+.project-card-body{display:flex;flex-direction:column;gap:.55rem;padding:.85rem}
+.project-card-body .project-summary{margin:0;min-height:2.6em}
+.project-card .actions{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;border-top:0;padding-top:0;margin-top:auto}
+.project-card .actions .project-open{grid-column:1/-1}
+.project-card .actions .project-open .ds-btn{width:100%;min-height:2.75rem;font-size:.92rem;font-weight:700}
+.project-card .actions .ai-chat-link{display:flex;align-items:center;justify-content:center;gap:.4rem;height:2.625rem;border:1px solid #cbd7e7;border-radius:.55rem;background:#fff;font-size:.82rem;font-weight:650;color:#172033;text-decoration:none;padding:0 .3rem}
+.project-card .actions .ai-chat-link svg{width:1.05rem;height:1.05rem;flex:none}
+.project-card .actions ds-button.ai-chat-link{padding:0}
+.project-card .actions ds-button.ai-chat-link .ds-btn{display:flex;align-items:center;justify-content:center;gap:.4rem;width:100%;height:2.625rem;min-height:2.625rem;border:1px solid #cbd7e7;border-radius:.55rem;background:#fff;font-size:.82rem;font-weight:650}
+.project-card .actions .project-github-link{grid-column:1/-1;text-align:center;font-size:.82rem;font-weight:600;color:var(--muted);text-decoration:none;padding:.3rem}

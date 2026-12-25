@@ -1,3 +1,7 @@
+## 0.1.0-dev.144
+
+- Cards de projeto (Visão geral e Portfólio): área de logo fixa e grande, iniciais só sem logo, tag Consultado mantida, botões ChatGPT/Claude/Muse padronizados com logo de cada IA.
+
 ## 0.1.0-dev.143 — 25/12/2026
 - Separa estado durável do produto e fase da entrega atual em cartões e detalhes, com fonte de evidência e decisão registradas no ledger imutável.
 - Adiciona registro do proprietário em Decisões e histórico e migração inicial idempotente de seis projetos auditados; não rebaixa operação por commits/PRs e não infere maturidade dos demais projetos.
