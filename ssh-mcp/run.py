@@ -14,7 +14,7 @@ import sys
 import time
 from pathlib import Path
 
-from admin_access import (AdminAccessError,matches_local_lease,read_local_state,remote_disable,remote_enable,remote_status,remove_local_state,supervisor_set_admin_access,validate_duration,write_local_state)
+from admin_access import (AdminAccessError,matches_local_lease,read_local_state,remote_disable,remote_enable,remote_status,remove_local_state,supervisor_read_options,supervisor_set_admin_access,validate_duration,write_local_state)
 from ssh_start import HOME
 from universal_http import launch_http, read_token
 
@@ -60,6 +60,9 @@ def read_options():
 def supervisor_disable_admin():
     try:
         supervisor_set_admin_access(False)
+        # A confirmed persisted off state permits a later explicit owner toggle.
+        # A stale local options file cannot regrant: prepare_profile checks Supervisor.
+        remove_local_state(STATE)
         print("SSH MCP ADMIN_ACCESS_OPTION=DISABLED", flush=True)
         return True
     except AdminAccessError as exc:
@@ -80,6 +83,19 @@ def revoke_remote(host):
 def prepare_profile(opts, host):
     """Return (admin_enabled, blocked_until_user_toggles_off)."""
     requested = bool(opts.get("admin_access", False))
+    if requested:
+        try:
+            live = supervisor_read_options()
+            if not live["admin_access"]:
+                requested = False
+            elif any(live[k] != opts.get(k) for k in ("mode", "host", "ssh_user", "ssh_port")) or validate_duration(live["admin_access_duration"]) != validate_duration(opts.get("admin_access_duration",30)):
+                raise AdminAccessError("owner_options_changed")
+        except AdminAccessError as exc:
+            try: remote_disable(host, SSH / "config")
+            except AdminAccessError: pass
+            mark_state("expired")
+            print("SSH MCP ADMIN_LEASE=FAIL_CLOSED code=" + str(exc), flush=True)
+            return False, True
     try:
         local = read_local_state(STATE)
     except AdminAccessError as exc:
@@ -342,4 +358,5 @@ if __name__=="__main__":
     except (KeyError,ValueError,OSError,AdminAccessError,subprocess.CalledProcessError) as exc:
         # Do not include arguments, file contents or credentials.
         fail("Configuration or transport check failed: "+type(exc).__name__)
+
 

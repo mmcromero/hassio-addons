@@ -1,3 +1,9 @@
+# 0.1.1-dev.4 — 25/12/2026
+
+- Desliga o indicador de administração via Supervisor usando o próprio socket já disponível; sem nova permissão ou elevação.
+- Preserva as opções existentes, confirma leitura após escrita e nunca ativa acesso por API. Recibo expirado só é limpo após desligamento comprovado, e nova ativação exige opção real do proprietário no Supervisor.
+- Testes de regressão de leitura, atualização preservando outros campos, falha de confirmação e bloqueio de opção local obsoleta.
+
 # 0.1.1-dev.2 — 25/12/2026 (candidata, não instalada)
 
 - Retira origem/cópia/licença de executável de túnel OpenAI do build, credenciais/ramo legado do startup e opção de modo active. Preserva perfil restrito operacional rc.1, quatro ferramentas, porta e chave dedicada.
@@ -53,3 +59,4 @@
 - Modo qualification como padrão; geração de chave dedicada e testes MCP locais.
 - Ativação condicionada à configuração segura de host, conta e túnel dedicados.
 - Candidata: build e homologação reais pendentes até evidência do Supervisor.
+
