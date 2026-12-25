@@ -1,3 +1,9 @@
+# 0.1.1-rc.3 — 25/12/2026
+
+- Desliga o indicador de administração via Supervisor usando o próprio socket já disponível; sem nova permissão ou elevação.
+- Preserva as opções existentes, confirma leitura após escrita e nunca ativa acesso por API. Recibo expirado só é limpo após desligamento comprovado, e nova ativação exige opção real do proprietário no Supervisor.
+- Testes de regressão de leitura, atualização preservando outros campos, falha de confirmação e bloqueio de opção local obsoleta.
+
 # 0.1.1-rc.1 — 23/12/2026
 
 - Transporte MCP HTTP nativo privado dentro da rede bridge do Home Assistant, com autenticação bearer local e perfil estritamente restrito. Nenhuma porta publicada, nenhum novo túnel.
