@@ -57,7 +57,7 @@ import { mountExternalProfiles } from './external-profiles';
 import { mountKanbanCredentialIntake } from './kanban-credential-intake';
 import { getProjectAge } from './project-age';
 import { getProjectStatus } from './project-status';
-import { buildClaudeProjectChatUrl, buildProjectChatUrl } from './project-chat-link';
+import { buildClaudeProjectChatUrl, buildMuseProjectChatUrl, buildProjectChatUrl } from './project-chat-link';
 import { orderRegisteredRepositories } from './repository-catalog-order';
 import { applyRepositoryActionToCatalog, applyRepositoryCatalogToPortfolioSnapshot } from './repository-catalog-state';
 import { recordsForArea, recordSourceLabel } from './record-views';
@@ -518,6 +518,11 @@ function claudeChatLinkMarkup(p: Project, extraClass = ''): string {
   return '<a class="project-chat-link' + extraClass + '" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" aria-label="Iniciar conversa com o Claude sobre ' + esc(p.name) + '">Iniciar conversa com o Claude ↗</a>';
 }
 
+function museChatLinkMarkup(p: Project): string {
+  const href = buildMuseProjectChatUrl({ id: p.id, name: p.name, repositories: p.repositories });
+  return '<a class="project-chat-link" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" aria-label="Iniciar conversa com o Muse sobre ' + esc(p.name) + '">Iniciar conversa com o Muse ↗</a>';
+}
+
 function projectCard(p: Project) {
   const timeline = projectTimelineCards.get(p.id);
   const now = new Date(Date.now() + timelineServerOffset).toISOString();
@@ -526,7 +531,7 @@ function projectCard(p: Project) {
   const ageMarkup = '<span class="project-age-inline">' + (!timeline ? (projectTimelineCardsLoading ? 'Carregando resumo…' : 'Abra o projeto para carregar o histórico') : age.days === null ? 'Idade não identificada' : (age.confidence === 'estimated' ? '≈ ' : '') + age.days.toLocaleString('pt-BR') + ' dias') + '</span>';
   const states = p.repositories.map(r => repoFor(r.fullName)?.status);
   const s = states.length && states.every(x => x === 'ok') ? 'ok' : states.some(x => x === 'ok' || x === 'partial') ? 'partial' : states.some(x => x === 'not_queried') || !snapshot ? 'not_queried' : 'unavailable';
-  return ('<ds-card class="project-card"><div class="project-head"><div class="project-identity">' + projectLogoMarkup(p) + '<div class="project-title"><p class="eyebrow">' + esc(p.domain) + '</p><h3>' + esc(p.name) + '</h3></div></div><ds-badge variant="' + variant(s) + '">' + (snapshot ? label(s) : 'Aguardando consulta') + '</ds-badge></div><p class="project-summary">' + esc(p.summary) + '</p><div class="project-status-row" title="' + esc(lifecycle.reason) + '"><ds-badge variant="' + lifecycle.variant + '">' + lifecycle.label + '</ds-badge></div><div class="project-meta">' + ageMarkup + '<span class="project-repo-count">' + p.repositories.length + (p.repositories.length === 1 ? ' repositório' : ' repositórios') + '</span></div><div class="actions"><ds-button variant="primary" size="sm" data-project="' + p.id + '">Abrir projeto <span aria-hidden="true">↗</span></ds-button>' + (p.repositories[0] ? '<a class="project-chat-link" href="' + esc(repoFor(p.repositories[0].fullName)?.htmlUrl || ('https://github.com/' + p.repositories[0].fullName)) + '" target="_blank" rel="noopener noreferrer">GitHub ↗</a>' : '') + '<ds-button variant="secondary" size="sm" class="project-chat-link" data-project-chat data-project-id="' + esc(p.id) + '" data-chat-aria-label="Iniciar conversa no ChatGPT sobre ' + esc(p.name) + '" aria-label="Iniciar conversa no ChatGPT sobre ' + esc(p.name) + '"><span class="project-chat-label">Iniciar conversa</span><span class="project-chat-arrow" aria-hidden="true">↗</span></ds-button><span class="project-chat-feedback" data-chat-feedback role="status" aria-live="polite" hidden></span>' + claudeChatLinkMarkup(p) + '</div></ds-card>');
+  return ('<ds-card class="project-card"><div class="project-head"><div class="project-identity">' + projectLogoMarkup(p) + '<div class="project-title"><p class="eyebrow">' + esc(p.domain) + '</p><h3>' + esc(p.name) + '</h3></div></div><ds-badge variant="' + variant(s) + '">' + (snapshot ? label(s) : 'Aguardando consulta') + '</ds-badge></div><p class="project-summary">' + esc(p.summary) + '</p><div class="project-status-row" title="' + esc(lifecycle.reason) + '"><ds-badge variant="' + lifecycle.variant + '">' + lifecycle.label + '</ds-badge></div><div class="project-meta">' + ageMarkup + '<span class="project-repo-count">' + p.repositories.length + (p.repositories.length === 1 ? ' repositório' : ' repositórios') + '</span></div><div class="actions"><ds-button variant="primary" size="sm" data-project="' + p.id + '">Abrir projeto <span aria-hidden="true">↗</span></ds-button>' + (p.repositories[0] ? '<a class="project-chat-link" href="' + esc(repoFor(p.repositories[0].fullName)?.htmlUrl || ('https://github.com/' + p.repositories[0].fullName)) + '" target="_blank" rel="noopener noreferrer">GitHub ↗</a>' : '') + '<ds-button variant="secondary" size="sm" class="project-chat-link" data-project-chat data-project-id="' + esc(p.id) + '" data-chat-aria-label="Iniciar conversa no ChatGPT sobre ' + esc(p.name) + '" aria-label="Iniciar conversa no ChatGPT sobre ' + esc(p.name) + '"><span class="project-chat-label">Iniciar conversa</span><span class="project-chat-arrow" aria-hidden="true">↗</span></ds-button><span class="project-chat-feedback" data-chat-feedback role="status" aria-live="polite" hidden></span>' + claudeChatLinkMarkup(p) + museChatLinkMarkup(p) + '</div></ds-card>');
 }
 function timelineDate(value:string):string{return new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeStyle:"short",timeZone:"America/Sao_Paulo"}).format(new Date(value))+" BRT";}
 function elapsedLabel(start:string,end:string):string{

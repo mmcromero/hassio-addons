@@ -126,3 +126,26 @@ export function buildClaudeProjectChatUrl(context: ClaudeProjectChatContext): st
 
   return "https://claude.ai/new?q=" + encodeURIComponent(prompt);
 }
+
+/**
+ * Creates a muse.ai new-chat URL with the same continuity brief used for Claude.
+ * The continuity is read by Muse from the shared Obsidian vault, so no note
+ * content, Issue text or credential travels in the URL.
+ */
+export function buildMuseProjectChatUrl(context: ClaudeProjectChatContext): string {
+  const repositories = context.repositories.slice(0, 6).map(repository => repository.fullName);
+  const prompt = [
+    "Quero continuar o trabalho neste projeto.",
+    `Projeto: ${bounded(context.name, 120)} (ID no Portal: ${bounded(context.id, 60)})`,
+    `Repositórios: ${repositories.join(", ") || "nenhum cadastrado"}`,
+    "",
+    "Traga a continuidade do Obsidian (conector Fábrica de Ideias) como memória compartilhada:",
+    "1. Leia 40-Agentes/Dot/AGENTS.md.",
+    "2. Busque pelo nome do projeto e leia a nota oficial em 20-Projetos e as notas de continuidade mais recentes dos agentes.",
+    "3. Resuma estado atual, pendências e próximo passo, com a data de cada informação. Confira o checkpoint versionado no Git antes de retomar desenvolvimento.",
+    "4. Pergunte qual assunto quero continuar, antes de alterar qualquer coisa.",
+    "Se não conseguir acessar o cofre, avise e não invente a continuidade."
+  ].join("\n");
+
+  return "https://muse.ai/?prompt=" + encodeURIComponent(prompt);
+}

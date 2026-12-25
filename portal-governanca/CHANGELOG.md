@@ -1,3 +1,6 @@
+## 0.1.0-dev.141 — 24/12/2026
+- Adiciona o botão Iniciar conversa com o Muse nos cartões da Visão geral e do Portfólio, com o mesmo roteiro de continuidade pelo Obsidian do botão do Claude.
+
 ## 0.1.0-dev.140 — 24/12/2026
 - Hidratação focal dos repositórios cadastrados, recuperação automática de snapshots não consultados e atualização dos cards sem redescoberta global após cadastro.
 - Validador/gerador determinístico da identidade de portfólio no primeiro commit, inclusão desativada por padrão e logo opcional pendente.

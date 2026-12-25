@@ -1,14 +1,14 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.140",
+  "addon_version": "0.1.0-dev.141",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "2d4d65029b2dfdcd48433a06480ef03f8caf2f8f",
+  "source_commit": "2a7db6f7342dc6491c9bd1c0a8ad0188f4b3d26c",
   "source_worktree": {
     "state": "catalog_overlay",
     "status_entries": [
-      "Preservado DEV.139 publicado fora da correção de hidratação, bootstrap e integração do link Claude; alterações Kanban pendentes da fonte não incorporadas. components/mcp-universal excluído do pacote independente."
+      "Overlay DEV.141 sobre DEV.140 publicado: somente botão Iniciar conversa com o Muse nos cartões, teste, versão e changelog. Alterações posteriores da fonte fora deste escopo não incorporadas."
     ],
-    "fingerprint_sha256": "06ab57dabe7703d882246f8297ad9f33775bc8e2f95681229a44a5ddeeb538cd"
+    "fingerprint_sha256": "86fb39e4f8a98b61e27fdccaf048f31f574eaaf98d709954a1928780166465d1"
   },
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
@@ -19,16 +19,24 @@
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
   "npm_lockfile_sha256": "f6308c4e3e68b536fba3faa64fde27f3a0aa6cf41c86c28dfcc5f7591b9cd843",
-  "package_manifest_sha256": "7d0d0d6bfc1dfdf83ca86939168e45ef491936a79205fd81d86884bf4305deb0",
+  "package_manifest_sha256": "0895b92df2cc336fb9e1b8c6e919decb31290759b01b76aed87b5be646832b98",
   "build_strategy": "Supervisor Docker multi-stage build; npm ci + npm test + npm run build on target architecture",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "760e4b2ed2d1c7647b681987edd8ff6a0a5c6577ae229a358b35b11210b5fe08"
+      "sha256": "c72f4934d9233294ff9e6315cf98b4f17bc042bd5f8ed28b8f401ccb8abf92dc"
+    },
+    {
+      "path": "Dockerfile",
+      "sha256": "8904729dbfd0f8f05441ba9d9316404079656f2478a7791add77de3705e27adb"
+    },
+    {
+      "path": "README.md",
+      "sha256": "0a2ad4a1cff59d604f8796093df391395efb8b325d68e256c15c69d51eca2926"
     },
     {
       "path": "config.yaml",
-      "sha256": "faba2f27c2d0bed7d6e67a3f6d2a8782a82e53cf39e8851c400ffa73d10ce0bf"
+      "sha256": "923ddcf1c0c545ea2dca23fc9f316e268162961642f3c99d0e7ac03b855c8fb8"
     },
     {
       "path": "config/design-system.lock.json",
@@ -41,10 +49,6 @@
     {
       "path": "config/portfolio.json",
       "sha256": "aed23311f3b84916e26eb0be9fe52457e94de605285e43753596f955f54a9fce"
-    },
-    {
-      "path": "Dockerfile",
-      "sha256": "8904729dbfd0f8f05441ba9d9316404079656f2478a7791add77de3705e27adb"
     },
     {
       "path": "icon.png",
@@ -69,10 +73,6 @@
     {
       "path": "public/brand-icon.png",
       "sha256": "b49cea4a7963b2a131fde1725a8140d0aaaea06cd60de3427e809d271144eddc"
-    },
-    {
-      "path": "README.md",
-      "sha256": "0a2ad4a1cff59d604f8796093df391395efb8b325d68e256c15c69d51eca2926"
     },
     {
       "path": "run.sh",
@@ -348,7 +348,7 @@
     },
     {
       "path": "src/main.ts",
-      "sha256": "ff1acf270b3f036c2c9906657c4a7ee67784d6b3eabb50b66d6016a7b630b6e5"
+      "sha256": "f250506ca2c226ce4640badf987f01e3bd9cfb57020711de2ff4ecc798487f9b"
     },
     {
       "path": "src/project-age.ts",
@@ -356,7 +356,7 @@
     },
     {
       "path": "src/project-chat-link.ts",
-      "sha256": "f5b43acd86c82fa9533b5c65633a99261af8662b9327691b5a30ac24e29a8a01"
+      "sha256": "fc54509cc9506149c5f3d1b0968e50188f2ffc6b8551c5a4719938f2e9ddf37f"
     },
     {
       "path": "src/project-kanban.css",
@@ -551,6 +551,10 @@
       "sha256": "b6b2b49c05f96aa8549d89c1b148a378976dc1ea05e6493cad8df8c676699d14"
     },
     {
+      "path": "tests/muse-chat-link.test.mjs",
+      "sha256": "5368cb12285cd10727b3cbb7a5469bac1b8ce4557158ab0bee84bc79b81925d2"
+    },
+    {
       "path": "tests/n8n.test.mjs",
       "sha256": "0f9999db5df50bd6106daca15e81c321a582a728e49f749ef738de8e930b3c8d"
     },
@@ -663,6 +667,10 @@
       "sha256": "b395bc44c5278869cf61d952a30d02e6f7a87e15a1f7ddb94ce2d54ec407e7da"
     },
     {
+      "path": "vendor/design-system/PROVENANCE.json",
+      "sha256": "872882f0c492acf07c4b0666d2edc4b57c2caa96a8f92000a81aecf0767b4d27"
+    },
+    {
       "path": "vendor/design-system/docs/design-system/API-COMPONENTES.md",
       "sha256": "0ee36a9c408b2a1481e7cbd6307ca668045831f2f25af2a84b314c434086107a"
     },
@@ -759,30 +767,18 @@
       "sha256": "9a13d712026fc27d431cd59e671508280d68fee85aba7c3262b6ff5751178ebc"
     },
     {
-      "path": "vendor/design-system/PROVENANCE.json",
-      "sha256": "872882f0c492acf07c4b0666d2edc4b57c2caa96a8f92000a81aecf0767b4d27"
-    },
-    {
       "path": "vite.config.ts",
       "sha256": "5004a1cfd3bad6346e04979f8ffc58cb8e769283dba4705edf32e3438a9e3ae3"
     }
   ],
-  "generated_by": "GitHub Git Data API — overlay verificado sobre DEV.139 instalado; npm run package:addon não foi executado.",
-  "baseline_catalog_commit": "7ede448e7839f962caf2db753c9801d1f633d2fe",
-  "baseline_addon_version": "0.1.0-dev.139",
+  "generated_by": "GitHub API — overlay verificado sobre DEV.140; npm run package:addon não foi executado.",
+  "baseline_catalog_commit": "a076a2710e",
+  "baseline_addon_version": "0.1.0-dev.140",
   "source_changed_files": [
     "CHANGELOG.md",
     "config.yaml",
-    "scripts/portfolio-bootstrap.mjs",
-    "server/github.mjs",
-    "server/index.mjs",
-    "server/project-logo.mjs",
-    "src/api/client.ts",
     "src/main.ts",
     "src/project-chat-link.ts",
-    "src/styles.css",
-    "tests/claude-chat-link.test.mjs",
-    "tests/portfolio-bootstrap.test.mjs",
-    "tests/repository-catalog-workflow.test.mjs"
+    "tests/muse-chat-link.test.mjs"
   ]
 }
