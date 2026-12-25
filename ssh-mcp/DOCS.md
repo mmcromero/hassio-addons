@@ -1,3 +1,17 @@
+# Fábrica de Ideias - SSH MCP Forja — candidata 0.1.1-dev.2
+
+**Desenvolvimento; não publicada nem instalada.** Componente ARM64 de transporte nativo privado da Forja 01 para o MCP Universal. Baseline operacional 0.1.1-rc.1. O build agora usa somente as imagens Go/Alpine, código upstream pinado e dependências do próprio SSH; não carrega executável ou imagem de túnel OpenAI. Não solicita credencial de túnel. O rollback é a versão rc.1 anterior, preservada no Git e na instalação até homologação.
+
+- Modo universal: HTTP interno na bridge do HA, porta 8791, sem publicação de portas; token local em /config/universal-http-token, dedicado root-only. Chave SSH existente, conta não-root, known_hosts e verificação do host preservados. Sem gerar chave substituta automaticamente.
+- Modo qualification: nenhum acesso SSH remoto ou listener persistente; em instalação nova, cria uma chave dedicada somente se ausente. A chave pública pode ser obtida localmente pelo operador, nunca a privada.
+- Exatamente quatro ferramentas: ssh_connect, ssh_execute, ssh_disconnect e ssh_list_sessions. Allowlist do rc.1: hostname, id, uname -m, publisher-inspect, publisher-upgrade; sem shell/sudo genérico, terminal, arquivos, forwarding ou túneis. publisher-upgrade requer autorização específica de Marco.
+- O modo administrativo temporário histórico da dev.1/test.7 não era autorizado no rc.1 operacional Universal e não é exposto pela candidata. Não remover helpers/receipts históricos da Forja; antes da ativação, verificar lease inativo. Administração ampla, se ainda necessária, requer decisão e homologação específica em rota independente; não habilitar por implicação.
+- Alteração controlada: confirmar opções atuais (sem valores de credencial), build ARM64 + NATIVE_HTTP_SMOKE (nega anônimo/token incorreto, catálogo quatro); backup/receipt; confirmar modo universal, configuração migrada e destino preservado; homologar pela identidade Dot no Universal com hostname/id, disconnect, revogação/isolation e restart. Não revogar legado antes de H1/H3. Em falha, restaurar versão e opções anteriores, sem alterar chaves SSH.
+
+Referências: [Issue #18](https://github.com/mmcromero/portal-governanca/issues/18) e [documentação rc.1 congelada](https://github.com/mmcromero/hassio-addons/blob/d67d2a14e21e17ea172414aeecbbdb1ad0bb6d90/ssh-mcp/README.md). A seção seguinte é **histórico do desenvolvimento legado**, não instruções para esta versão.
+
+---
+
 # SSH MCP Forja — configuração e operação
 
 ## Finalidade e fronteira

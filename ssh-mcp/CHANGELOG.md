@@ -1,3 +1,10 @@
+# 0.1.1-dev.2 — 25/12/2026 (candidata, não instalada)
+
+- Retira origem/cópia/licença de executável de túnel OpenAI do build, credenciais/ramo legado do startup e opção de modo active. Preserva perfil restrito operacional rc.1, quatro ferramentas, porta e chave dedicada.
+- Qualification local prepara chave apenas se ausente. Falha do listener sem stop solicitado retorna erro; sem fallback automático.
+- 8 testes unitários locais aprovados; build ARM64 e smoke HTTP real pendentes. Versão rc.1 é rollback; não retirar túneis prematuramente.
+- Mantém documentação histórica da dev.1/test.7, não habilita acesso administrativo no transporte Universal. 
+
 # Changelog
 
 ## 0.1.0-test.7 — 08/12/2026
