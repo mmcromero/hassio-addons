@@ -19,15 +19,15 @@ def read_token(path):
             raise ValueError("Invalid Universal HTTP credential")
         return token
 
-def profile(host, token):
+def profile(host, token, admin=False):
     if not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
         raise ValueError("Invalid Universal HTTP credential")
-    cmd = ["/sbin/su-exec", "10001:10001", *arguments(host+"/32", HOME/".ssh", "restricted"),
+    cmd = ["/sbin/su-exec", "10001:10001", *arguments(host+"/32", HOME/".ssh", "admin" if admin else "restricted"),
            "--enable-http", "--disable-stdio", "--http-port", str(PORT)]
     env = {"HOME": str(HOME), "USER": "sshmcp", "PATH": "/usr/local/bin:/usr/bin:/bin:/sbin",
            "MCP_SSH_HTTP_TOKEN": token}
     return cmd, env
 
-def launch_http(host, token):
-    cmd, env = profile(host, token)
+def launch_http(host, token, admin=False):
+    cmd, env = profile(host, token, admin)
     return subprocess.Popen(cmd, env=env, stdin=subprocess.DEVNULL, start_new_session=True)

@@ -1,8 +1,8 @@
 {
   "name": "Fábrica de Ideias - SSH MCP Forja",
-  "version": "0.1.1-dev.2",
+  "version": "0.1.1-dev.3",
   "slug": "ssh_mcp",
-  "description": "MCP SSH restrito nativo HTTP para acesso autorizado à Forja 01, independente de túneis de IA.",
+  "description": "MCP SSH nativo HTTP com perfil administrativo habilitado exclusivamente pelo proprietário; sem túnel de IA.",
   "url": "https://github.com/n0madic/ssh-mcp",
   "arch": [
     "aarch64"
@@ -20,12 +20,16 @@
     "mode": "qualification",
     "host": "",
     "ssh_user": "",
-    "ssh_port": 22
+    "ssh_port": 22,
+    "admin_access": false,
+    "admin_access_duration": 30
   },
   "schema": {
     "mode": "list(qualification|universal)",
     "host": "str",
     "ssh_user": "str",
-    "ssh_port": "port"
+    "ssh_port": "port",
+    "admin_access": "bool",
+    "admin_access_duration": "list(15|30|60)"
   }
 }
