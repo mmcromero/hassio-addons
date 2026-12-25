@@ -1,0 +1,43 @@
+name: "Fábrica de Ideias - Central de Artefatos"
+version: "0.1.0-dev.2"
+slug: "central-artifacts"
+description: "Catálogo independente e download binário direto de artefatos retidos no Factory Runner Agent."
+url: "https://github.com/mmcromero/central-de-artefatos"
+arch:
+  - aarch64
+startup: application
+boot: auto
+init: false
+ingress: true
+ingress_port: 8099
+ingress_entry: /
+panel_admin: true
+panel_title: "Central de Artefatos"
+panel_icon: mdi:archive-arrow-down
+ports: {}
+ports_description: {}
+map: []
+host_network: false
+hassio_api: false
+homeassistant_api: false
+auth_api: false
+docker_api: false
+host_dbus: false
+host_ipc: false
+host_pid: false
+host_uts: false
+udev: false
+usb: false
+uart: false
+gpio: false
+devicetree: false
+full_access: false
+privileged: []
+options:
+  source_url: ""
+  source_token: ""
+  admin_user_ids: ""
+schema:
+  source_url: str?
+  source_token: password?
+  admin_user_ids: str?

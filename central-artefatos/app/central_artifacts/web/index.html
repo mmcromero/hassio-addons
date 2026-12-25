@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Central de Artefatos</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">CA</div>
+      <div>
+        <p class="eyebrow">Fábrica de Ideias</p>
+        <h1>Central de Artefatos</h1>
+      </div>
+    </div>
+    <div id="connection" class="connection" role="status">Verificando conexão…</div>
+  </header>
+
+  <main>
+    <section id="setup" class="panel setup" hidden>
+      <h2>Configuração de acesso</h2>
+      <p id="setup-message">A lista de administradores ainda não foi configurada.</p>
+      <div class="user-id-row">
+        <code id="user-id"></code>
+        <button id="copy-user-id" class="button secondary" type="button">Copiar ID</button>
+      </div>
+      <p class="hint">Adicione este ID à opção <code>admin_user_ids</code> do add-on. O acesso aos artefatos permanece bloqueado até essa configuração.</p>
+    </section>
+
+    <section id="global-error" class="panel notice" hidden>
+      <h2>Central indisponível</h2>
+      <p id="global-error-message"></p>
+    </section>
+
+    <section id="access-denied" class="panel notice" hidden>
+      <h2>Acesso não autorizado</h2>
+      <p>Esta aplicação está restrita aos administradores configurados no add-on.</p>
+    </section>
+
+    <section id="workspace" hidden>
+      <section class="panel filters">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Catálogo</p>
+            <h2>Artefatos disponíveis</h2>
+          </div>
+          <button id="refresh" class="button secondary" type="button">Atualizar</button>
+        </div>
+
+        <form id="filter-form">
+          <label class="search-field">
+            <span>Buscar nesta página</span>
+            <input id="search" type="search" placeholder="Nome, projeto, commit ou job">
+          </label>
+          <div class="filter-grid">
+            <label>
+              <span>Projeto / alias</span>
+              <input id="project" type="text" placeholder="Todos os projetos">
+            </label>
+            <label>
+              <span>Branch</span>
+              <input id="branch" type="text" placeholder="Todas as branches">
+            </label>
+            <label>
+              <span>Commit</span>
+              <input id="commit" type="text" placeholder="SHA do commit">
+            </label>
+            <label>
+              <span>ID do job</span>
+              <input id="job-id" type="text" placeholder="ID completo do job">
+            </label>
+            <label>
+              <span>Nome do artefato</span>
+              <input id="name" type="text" placeholder="Nome do arquivo">
+            </label>
+            <label>
+              <span>Receita</span>
+              <input id="recipe" type="text" placeholder="Todas as receitas">
+            </label>
+            <label>
+              <span>De</span>
+              <input id="from" type="date">
+            </label>
+            <label>
+              <span>Até</span>
+              <input id="to" type="date">
+            </label>
+          </div>
+          <div class="filter-actions">
+            <button class="button primary" type="submit">Aplicar filtros</button>
+            <button id="clear-filters" class="button secondary" type="button">Limpar</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="catalog-section">
+        <div class="catalog-heading">
+          <p id="catalog-count" class="muted">Carregando catálogo…</p>
+          <p class="muted">Mais recentes primeiro</p>
+        </div>
+        <div id="items" class="items" aria-live="polite"></div>
+        <p id="empty" class="empty" hidden>Nenhum artefato encontrado com esses filtros.</p>
+        <p id="error" class="error" role="alert" hidden></p>
+        <div class="load-more-wrap">
+          <button id="load-more" class="button secondary" type="button" hidden>Carregar mais</button>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <footer>
+    <p>Ferramenta independente e opcional. Os fluxos atuais de build e distribuição dos produtos permanecem inalterados.</p>
+  </footer>
+</body>
+</html>
