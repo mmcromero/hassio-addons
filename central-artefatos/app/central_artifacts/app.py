@@ -170,7 +170,7 @@ def load_config(path: Path | None = None) -> AppConfig:
         or not parsed.netloc
         or not parsed.hostname
         or not parsed.hostname.lower().endswith(".ts.net")
-        or source_port not in {None, 443}
+        or source_port not in {None, 443, 10001}
         or parsed.username
         or parsed.password
         or parsed.path not in {"", "/"}

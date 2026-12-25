@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-dev.3
+
+- Aceita a porta 10001 autorizada da Forja no source_url, mantendo HTTPS,
+  hostname Tailscale, token e capability obrigatórios.
+
 ## 0.1.0-dev.2
 
 - Imagem-base fixada por digest ARM64 verificado.

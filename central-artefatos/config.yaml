@@ -1,5 +1,5 @@
 name: "Fábrica de Ideias - Central de Artefatos"
-version: "0.1.0-dev.2"
+version: "0.1.0-dev.3"
 slug: "central-artifacts"
 description: "Catálogo independente e download binário direto de artefatos retidos no Factory Runner Agent."
 url: "https://github.com/mmcromero/central-de-artefatos"
