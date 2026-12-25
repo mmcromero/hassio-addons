@@ -9,7 +9,7 @@ describe("Iniciar conversa com o Muse", () => {
   const prompt = url.searchParams.get("prompt") || "";
 
   it("abre uma conversa nova no Muse com o projeto preenchido", () => {
-    expect(url.origin + url.pathname).toBe("https://muse.ai/");
+    expect(url.origin + url.pathname).toBe("https://muse.ai/chat");
     expect(prompt).toContain("Projeto de demonstração");
     expect(prompt).toContain("mmcromero/demo");
   });
@@ -18,6 +18,6 @@ describe("Iniciar conversa com o Muse", () => {
     expect(prompt).toContain("Obsidian");
     expect(prompt).toContain("40-Agentes/Dot/AGENTS.md");
     expect(prompt).not.toContain("Issue");
-    expect(prompt.length).toBeLessThan(1000);
+    expect(prompt.length).toBeLessThanOrEqual(512);
   });
 });

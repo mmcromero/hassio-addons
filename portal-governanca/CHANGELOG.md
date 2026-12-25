@@ -1,3 +1,6 @@
+## 0.1.0-dev.142 — 24/12/2026
+- Corrige o botão Iniciar conversa com o Muse para abrir o aplicativo no celular (muse.ai/chat) com prompt compacto dentro do limite de preenchimento.
+
 ## 0.1.0-dev.141 — 24/12/2026
 - Adiciona o botão Iniciar conversa com o Muse nos cartões da Visão geral e do Portfólio, com o mesmo roteiro de continuidade pelo Obsidian do botão do Claude.
 
