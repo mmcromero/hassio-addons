@@ -1,0 +1,78 @@
+[
+  {
+    "projectId": "factory-runner-agent",
+    "productStatus": "operation",
+    "deliveryPhase": "development",
+    "title": "Operação homologada do Factory Runner Agent",
+    "summary": "Perfil operacional 0.1.30 aceito e liberado pelo proprietário em 03/12; evolução OCI-SECURITY-SCAN-001 também aceita em 23/12. A integração Universal segue em desenvolvimento sem revogar a homologação do perfil operacional.",
+    "repository": "mmcromero/factory-runner-agent",
+    "version": "0.1.30",
+    "environment": "Forja 01",
+    "responsible": "Marco Romero / Governança",
+    "sourceUrl": "https://github.com/mmcromero/factory-runner-agent/issues/6#issuecomment-7395077628",
+    "observedAt": "2026-12-23T20:23:30.000Z"
+  },
+  {
+    "projectId": "forja-01",
+    "productStatus": "operation",
+    "deliveryPhase": "maintenance",
+    "title": "Forja 01 em operação",
+    "summary": "Host Debian de engenharia em uso real, com Factory Runner Agent e execuções físicas, por exemplo build e scans aceitos na Issue #16. O repositório Forja 01 documenta infraestrutura; não representa um software em desenvolvimento.",
+    "repository": "mmcromero/forja-01",
+    "environment": "Forja 01 / Debian",
+    "responsible": "Marco Romero / Governança",
+    "sourceUrl": "https://github.com/mmcromero/factory-runner-agent/issues/16#issuecomment-8007549816",
+    "observedAt": "2026-12-23T20:23:30.000Z"
+  },
+  {
+    "projectId": "gerenciador-de-midias",
+    "productStatus": "operation",
+    "deliveryPhase": "maintenance",
+    "title": "Gerenciador de Mídias 0.1.41 estável",
+    "summary": "Versão estável instalada e iniciada; código em RC/main, suíte 67/67 e originais Bender e Cartucho 12 validados por transferência privada e SHA-256. O recorte entregue não encerra todas as frentes da Issue #1.",
+    "repository": "mmcromero/gerenciador-de-midias",
+    "version": "0.1.41",
+    "environment": "Home Assistant / Raspberry Pi 4",
+    "responsible": "Marco Romero / Governança",
+    "sourceUrl": "https://github.com/mmcromero/gerenciador-de-midias/issues/1#issuecomment-7590295338",
+    "observedAt": "2026-12-10T15:01:46.000Z"
+  },
+  {
+    "projectId": "umdoislab-wallet",
+    "productStatus": "operation",
+    "deliveryPhase": "maintenance",
+    "title": "Cartão UmDoisLab em uso real",
+    "summary": "Emissão individual pública ativa e verificada na Issue #1; Marco confirmou em 25/12/2026 que emissão, avisos e cerca virtual funcionam em uso real, com notificações recorrentes de proximidade. Texto da cerca controlado pelo Google. Fidelidade futura é evolução separada; este estado não abrange o produto comercial.",
+    "repository": "mmcromero/umdoislab-wallet",
+    "version": "0.1.0-dev.9",
+    "environment": "Google Wallet Android / Home Assistant",
+    "responsible": "Marco Romero / Governança",
+    "sourceUrl": "https://github.com/mmcromero/umdoislab-wallet/issues/1#issuecomment-8018361268",
+    "observedAt": "2026-12-25T07:15:00.000Z"
+  },
+  {
+    "projectId": "central-de-artefatos",
+    "productStatus": "homologation",
+    "deliveryPhase": "homologation",
+    "title": "Central de Artefatos funcional em homologação",
+    "summary": "Dev.4 instalada e iniciada; catálogo de 50 artefatos e download direto desktop comprovado, 275 bytes e SHA-256 idêntico. Faltam provas complementares Range/celular, critérios remanescentes e aceite/promoção da fonte; integração ao Portal é posterior e opcional.",
+    "repository": "mmcromero/central-de-artefatos",
+    "version": "0.1.0-dev.4",
+    "environment": "Home Assistant / Forja 01 / Chrome desktop",
+    "responsible": "Marco Romero / Governança",
+    "sourceUrl": "https://github.com/mmcromero/central-de-artefatos/issues/1#issuecomment-8058977974",
+    "observedAt": "2026-12-25T06:53:00.000Z"
+  },
+  {
+    "projectId": "factory-runner",
+    "productStatus": "paused",
+    "deliveryPhase": "paused",
+    "title": "Factory Runner HA não é executor operacional",
+    "summary": "Factory Runner (add-on HA) distinto do Agent na Forja. Categoria B aprovada em staging AMD64 e candidata ARM64 documentada; executor de produção não homologado para substituição do Plano A. Retomada fora da prioridade atual do proprietário.",
+    "repository": "mmcromero/factory-runner",
+    "environment": "Home Assistant / Raspberry Pi",
+    "responsible": "Marco Romero / Governança",
+    "sourceUrl": "https://github.com/mmcromero/factory-runner/blob/desenvolvimento/docs/poc-fr-supervisor-002/CONTINUIDADE-V6.md",
+    "observedAt": "2026-12-25T07:15:00.000Z"
+  }
+]

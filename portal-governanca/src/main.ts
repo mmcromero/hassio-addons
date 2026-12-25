@@ -56,7 +56,7 @@ import { applyExternalProfileOperation } from './api/client';
 import { mountExternalProfiles } from './external-profiles';
 import { mountKanbanCredentialIntake } from './kanban-credential-intake';
 import { getProjectAge } from './project-age';
-import { getProjectStatus } from './project-status';
+import { getProjectStatus, productStatusLabels, deliveryPhaseLabels, type ProjectLifecycleStatus, type DeliveryPhase } from './project-status';
 import { buildClaudeProjectChatUrl, buildMuseProjectChatUrl, buildProjectChatUrl } from './project-chat-link';
 import { orderRegisteredRepositories } from './repository-catalog-order';
 import { applyRepositoryActionToCatalog, applyRepositoryCatalogToPortfolioSnapshot } from './repository-catalog-state';
@@ -349,7 +349,7 @@ async function loadProjectCardSummaries(force = false) {
         serverNow: data.serverNow, timeZone: data.timeZone
       });
     }
-    projectStatusRecords = data.records;
+    projectStatusRecords = [...(data.lifecycleRecords ?? []), ...data.records];
     if (data.serverNow) timelineServerOffset = Date.parse(data.serverNow) - Date.now();
     projectCardSummariesLoaded = true;
   } catch {
@@ -411,7 +411,7 @@ function projectChatUrl(p: Project, lifecycle: ReturnType<typeof getProjectStatu
   const totalOpenIssues = issueLookup.repositories.reduce((sum, item) => sum + item.totalOpenIssues, 0);
   return buildProjectChatUrl({
     id: p.id, name: p.name, domain: p.domain, summary: p.summary,
-    status: lifecycle.label, statusReason: lifecycle.reason, age: ageLabel,
+    status: lifecycle.label, statusReason: lifecycle.reason + ' Fase atual: ' + lifecycle.phaseLabel + '. ' + lifecycle.phaseReason, age: ageLabel,
     issueCheckedAt: issueLookup.checkedAt,
     repositories: relevantRepositories,
     totalRepositories: p.repositories.length,
@@ -523,6 +523,51 @@ function museChatLinkMarkup(p: Project): string {
   return '<a class="project-chat-link" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" aria-label="Iniciar conversa com o Muse sobre ' + esc(p.name) + '">Iniciar conversa com o Muse ↗</a>';
 }
 
+function projectLifecycleFor(p: Project) {
+  const timeline = projectTimelineCards.get(p.id);
+  return getProjectStatus(p.id, p.repositories.map(ref => repoFor(ref.fullName)).filter((repo): repo is RepoSnapshot => Boolean(repo)),
+    projectStatusRecords, timeline?.events ?? [], new Date(Date.now() + timelineServerOffset).toISOString());
+}
+
+function projectLifecycleBadges(lifecycle: ReturnType<typeof getProjectStatus>) {
+  return '<div class="project-status-row" aria-label="Estado do produto e fase da entrega">' +
+    '<div class="project-status-dimension" title="' + esc(lifecycle.reason) + '"><small>Produto</small><ds-badge variant="' + lifecycle.variant + '">' + esc(lifecycle.label) + '</ds-badge></div>' +
+    '<div class="project-status-dimension" title="' + esc(lifecycle.phaseReason) + '"><small>Entrega atual</small><ds-badge variant="' + lifecycle.phaseVariant + '">' + esc(lifecycle.phaseLabel) + '</ds-badge></div></div>';
+}
+function projectLifecycleDetail(p: Project) {
+  const lifecycle=projectLifecycleFor(p);
+  return '<ds-card class="project-lifecycle-detail"><h3>Estado do produto e entrega atual</h3>' +
+    projectLifecycleBadges(lifecycle) + '<p>' + esc(lifecycle.reason) + '</p>' +
+    (lifecycle.evidenceAt ? '<small class="repo-detail">Evidência observada em ' + esc(date(lifecycle.evidenceAt)) +
+      (lifecycle.version ? ' · Versão de referência ' + esc(lifecycle.version) : '') + '</small>' : '') +
+    (lifecycle.sourceUrl ? '<p><a href="' + esc(lifecycle.sourceUrl) + '" target="_blank" rel="noopener noreferrer">Abrir fonte da evidência ↗</a></p>' : '') +
+    (lifecycle.phaseReason !== lifecycle.reason ? '<p class="repo-detail">Entrega atual: ' + esc(lifecycle.phaseReason) + '</p>' : '') +
+    (lifecycle.phaseEvidenceAt && lifecycle.phaseEvidenceAt !== lifecycle.evidenceAt ? '<small class="repo-detail">Fase observada em ' + esc(date(lifecycle.phaseEvidenceAt)) + '</small>' : '') +
+    (lifecycle.phaseSourceUrl && lifecycle.phaseSourceUrl !== lifecycle.sourceUrl ? '<p><a href="' + esc(lifecycle.phaseSourceUrl) + '" target="_blank" rel="noopener noreferrer">Abrir evidência da entrega atual ↗</a></p>' : '') +
+    '<p class="repo-detail">Commits, pull requests e workflows são atividades do repositório. Não alteram automaticamente o estado do produto.</p></ds-card>';
+}
+
+function projectLifecycleForm(p: Project) {
+  const lifecycle=projectLifecycleFor(p);
+  if (lifecycle.status==='cancelled'||lifecycle.status==='finished') return '<ds-card><p>Projeto encerrado ou cancelado por decisão registrada. O histórico terminal permanece preservado.</p></ds-card>';
+  const statuses: ProjectLifecycleStatus[] = ['development','homologation','operation','paused','discontinued','unknown'];
+  const phases: DeliveryPhase[] = ['development','testing','homologation','maintenance','paused','complete','unknown'];
+  const option=(key:string,label:string,current:string)=>'<option value="'+key+'" '+(current===key?'selected':'')+'>'+esc(label)+'</option>';
+  return '<ds-card><h3>Registrar estado e fase</h3><form class="registration-form" data-lifecycle-form>' +
+    '<input name="projectId" type="hidden" value="'+esc(p.id)+'">' +
+    '<p class="repo-detail">Decisão do proprietário baseada em evidência. Um produto pode estar em operação enquanto uma melhoria é desenvolvida ou testada. Operação exige evidência real do ambiente, não apenas um build.</p>' +
+     '<label for="lifecycle-status">Estado do produto</label><select id="lifecycle-status" name="productStatus"><option value="">Manter estado atual</option>'+statuses.map(key=>option(key,productStatusLabels[key],'')).join('')+'</select>' +
+     '<label for="lifecycle-phase">Fase da entrega atual</label><select id="lifecycle-phase" name="deliveryPhase"><option value="">Manter fase atual</option>'+phases.map(key=>option(key,deliveryPhaseLabels[key],'')).join('')+'</select>' +
+    '<label for="lifecycle-summary">Justificativa e escopo comprovado</label><textarea id="lifecycle-summary" name="summary" rows="4" maxlength="2000" required placeholder="O que está comprovado e o que falta?"></textarea>' +
+    '<label for="lifecycle-source">URL da fonte da evidência ou decisão (HTTPS)</label><input id="lifecycle-source" type="url" name="sourceUrl" maxlength="500" required placeholder="https://...">' +
+    '<label for="lifecycle-observed">Data e hora da observação (horário local)</label><input id="lifecycle-observed" type="datetime-local" name="observedAt" required>' +
+    '<label for="lifecycle-environment">Ambiente (obrigatório para operação)</label><input id="lifecycle-environment" name="environment" maxlength="80">' +
+    '<label for="lifecycle-version">Versão ou referência (opcional)</label><input id="lifecycle-version" name="version" maxlength="64">' +
+    '<label for="lifecycle-responsible">Responsável humano</label><input id="lifecycle-responsible" name="responsible" maxlength="80" required>' +
+    '<div class="registration-actions"><button type="submit" class="primary-action" '+(ledgerSaving?'disabled':'')+'>'+(ledgerSaving?'Registrando…':'Registrar estado e fase')+'</button></div>' +
+    '<small>A decisão anterior continuará preservada no histórico imutável.</small></form></ds-card>';
+}
+
 function projectCard(p: Project) {
   const timeline = projectTimelineCards.get(p.id);
   const now = new Date(Date.now() + timelineServerOffset).toISOString();
@@ -531,7 +576,7 @@ function projectCard(p: Project) {
   const ageMarkup = '<span class="project-age-inline">' + (!timeline ? (projectTimelineCardsLoading ? 'Carregando resumo…' : 'Abra o projeto para carregar o histórico') : age.days === null ? 'Idade não identificada' : (age.confidence === 'estimated' ? '≈ ' : '') + age.days.toLocaleString('pt-BR') + ' dias') + '</span>';
   const states = p.repositories.map(r => repoFor(r.fullName)?.status);
   const s = states.length && states.every(x => x === 'ok') ? 'ok' : states.some(x => x === 'ok' || x === 'partial') ? 'partial' : states.some(x => x === 'not_queried') || !snapshot ? 'not_queried' : 'unavailable';
-  return ('<ds-card class="project-card"><div class="project-head"><div class="project-identity">' + projectLogoMarkup(p) + '<div class="project-title"><p class="eyebrow">' + esc(p.domain) + '</p><h3>' + esc(p.name) + '</h3></div></div><ds-badge variant="' + variant(s) + '">' + (snapshot ? label(s) : 'Aguardando consulta') + '</ds-badge></div><p class="project-summary">' + esc(p.summary) + '</p><div class="project-status-row" title="' + esc(lifecycle.reason) + '"><ds-badge variant="' + lifecycle.variant + '">' + lifecycle.label + '</ds-badge></div><div class="project-meta">' + ageMarkup + '<span class="project-repo-count">' + p.repositories.length + (p.repositories.length === 1 ? ' repositório' : ' repositórios') + '</span></div><div class="actions"><ds-button variant="primary" size="sm" data-project="' + p.id + '">Abrir projeto <span aria-hidden="true">↗</span></ds-button>' + (p.repositories[0] ? '<a class="project-chat-link" href="' + esc(repoFor(p.repositories[0].fullName)?.htmlUrl || ('https://github.com/' + p.repositories[0].fullName)) + '" target="_blank" rel="noopener noreferrer">GitHub ↗</a>' : '') + '<ds-button variant="secondary" size="sm" class="project-chat-link" data-project-chat data-project-id="' + esc(p.id) + '" data-chat-aria-label="Iniciar conversa no ChatGPT sobre ' + esc(p.name) + '" aria-label="Iniciar conversa no ChatGPT sobre ' + esc(p.name) + '"><span class="project-chat-label">Iniciar conversa</span><span class="project-chat-arrow" aria-hidden="true">↗</span></ds-button><span class="project-chat-feedback" data-chat-feedback role="status" aria-live="polite" hidden></span>' + claudeChatLinkMarkup(p) + museChatLinkMarkup(p) + '</div></ds-card>');
+  return ('<ds-card class="project-card"><div class="project-head"><div class="project-identity">' + projectLogoMarkup(p) + '<div class="project-title"><p class="eyebrow">' + esc(p.domain) + '</p><h3>' + esc(p.name) + '</h3></div></div><ds-badge variant="' + variant(s) + '">' + (snapshot ? label(s) : 'Aguardando consulta') + '</ds-badge></div><p class="project-summary">' + esc(p.summary) + '</p>' + projectLifecycleBadges(lifecycle) + '<div class="project-meta">' + ageMarkup + '<span class="project-repo-count">' + p.repositories.length + (p.repositories.length === 1 ? ' repositório' : ' repositórios') + '</span></div><div class="actions"><ds-button variant="primary" size="sm" data-project="' + p.id + '">Abrir projeto <span aria-hidden="true">↗</span></ds-button>' + (p.repositories[0] ? '<a class="project-chat-link" href="' + esc(repoFor(p.repositories[0].fullName)?.htmlUrl || ('https://github.com/' + p.repositories[0].fullName)) + '" target="_blank" rel="noopener noreferrer">GitHub ↗</a>' : '') + '<ds-button variant="secondary" size="sm" class="project-chat-link" data-project-chat data-project-id="' + esc(p.id) + '" data-chat-aria-label="Iniciar conversa no ChatGPT sobre ' + esc(p.name) + '" aria-label="Iniciar conversa no ChatGPT sobre ' + esc(p.name) + '"><span class="project-chat-label">Iniciar conversa</span><span class="project-chat-arrow" aria-hidden="true">↗</span></ds-button><span class="project-chat-feedback" data-chat-feedback role="status" aria-live="polite" hidden></span>' + claudeChatLinkMarkup(p) + museChatLinkMarkup(p) + '</div></ds-card>');
 }
 function timelineDate(value:string):string{return new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeStyle:"short",timeZone:"America/Sao_Paulo"}).format(new Date(value))+" BRT";}
 function elapsedLabel(start:string,end:string):string{
@@ -601,14 +646,14 @@ function projectDetail(p: Project) {
   ];
   const section = projectSection === 'homologation' ? recordsPage('homologation',p.id)
     : projectSection === 'evidence' ? recordsPage('evidence',p.id)
-    : projectSection === 'decisions' ? recordsPage('decision',p.id)
+    : projectSection === 'decisions' ? projectLifecycleDetail(p) + projectLifecycleForm(p) + recordsPage('decision',p.id)
     : projectSection === 'agents' ? agentsPage(p.id)
     : projectSection === 'environments' ? environments(p.id)
     : projectSection === 'resources' ? projectResourcesPanel(p)
     : projectSection === 'development' ? '<section><div class="section-head"><div><h3>Repositórios e desenvolvimento</h3><p>Branches, commits, Issues, Pull Requests, workflows e releases identificados.</p></div></div><div class="repo-list">' + (p.repositories.length ? p.repositories.map(repoMarkup).join('') : '<ds-card><p>Nenhum repositório vinculado a este projeto.</p></ds-card>') + '</div></section>'
     : projectSection === 'executions' ? '<div data-forja-monitor></div>'
     : projectSection === 'kanban' ? '<div class="tools-page project-kanban-host" data-project-kanban></div>'
-    : '<section>' + projectTimelineMarkup(p) + '<div class="section-head"><div><h3>Repositórios vinculados</h3><p>' + p.repositories.length + ' repositório(s) identificados.</p></div></div><div class="repo-list">' + p.repositories.map(repoMarkup).join('') + '</div></section>';
+    : '<section>' + projectLifecycleDetail(p) + projectTimelineMarkup(p) + '<div class="section-head"><div><h3>Repositórios vinculados</h3><p>' + p.repositories.length + ' repositório(s) identificados.</p></div></div><div class="repo-list">' + p.repositories.map(repoMarkup).join('') + '</div></section>';
   const primaryRepo = p.repositories[0]?.fullName;
   const primaryUrl = primaryRepo ? (repoFor(primaryRepo)?.htmlUrl || 'https://github.com/' + primaryRepo) : null;
   return '<section><button class="back" data-back>← Voltar ao portfólio</button><div class="intro project-intro"><div class="project-intro-main">' + projectLogoMarkup(p,true) + '<div class="project-intro-copy"><p class="eyebrow">' + esc(p.domain) + '</p><div class="project-intro-title-row"><h2>' + esc(p.name) + '</h2><ds-button variant="primary" size="lg" class="project-chat-action" data-project-chat data-project-id="' + esc(p.id) + '" data-chat-aria-label="Iniciar conversa no ChatGPT sobre ' + esc(p.name) + '" aria-label="Iniciar conversa no ChatGPT sobre ' + esc(p.name) + '">' + uiIcon('bot') + '<span class="project-chat-label">Iniciar conversa</span><span class="project-chat-arrow" aria-hidden="true">↗</span></ds-button><span class="project-chat-feedback" data-chat-feedback role="status" aria-live="polite" hidden></span>' + claudeChatLinkMarkup(p, ' claude-chat-header') + '</div><p>' + esc(p.summary) + '</p></div></div><div class="header-meta"><ds-badge variant="info">Projeto selecionado</ds-badge>' + (primaryUrl ? '<a href="' + esc(primaryUrl) + '" target="_blank" rel="noopener noreferrer">Abrir GitHub ↗</a>' : '') + '</div></div><nav class="project-tabs" aria-label="Áreas do projeto">' + sections.map(item => '<button type="button" data-project-section="' + item.id + '" ' + (projectSection === item.id ? 'aria-current="page"' : '') + '>' + item.label + '</button>').join('') + '</nav><div class="project-section-content">' + section + '</div></section>';
@@ -1502,6 +1547,26 @@ async function loadSystemStatus() {
   }
 }
 
+async function saveLifecycle(form: HTMLFormElement) {
+  if (ledgerSaving) return;
+  const d = new FormData(form);
+  const observed = new Date(String(d.get('observedAt') || ''));
+  ledgerSaving=true; ledgerError=null; ledgerMessage=null; render();
+  try {
+    if (!Number.isFinite(observed.getTime())) throw new Error('Informe a data da evidência.');
+    const projectId=String(d.get('projectId') || '');
+    const saved=await appendPortalRecord({type:'project_lifecycle',title:'Estado do produto e fase da entrega',
+      projectId,productStatus:String(d.get('productStatus') || ''),deliveryPhase:String(d.get('deliveryPhase') || ''),
+      summary:String(d.get('summary') || ''),sourceUrl:String(d.get('sourceUrl') || ''),observedAt:observed.toISOString(),
+      environment:String(d.get('environment') || ''),version:String(d.get('version') || ''),responsible:String(d.get('responsible') || '')});
+    projectStatusRecords=[saved.record,...projectStatusRecords];
+    ledgerMessage='Estado e fase registrados no histórico com integridade SHA-256.';
+    await loadRecords(projectId);
+    await loadProjectCardSummaries(true);
+  } catch(e) { ledgerError=e instanceof Error ? e.message : 'Falha ao registrar estado e fase'; }
+  finally {ledgerSaving=false;render();}
+}
+
 async function saveRecord(form: HTMLFormElement) {
   if (ledgerSaving) return;
   ledgerSaving = true;
@@ -1611,7 +1676,7 @@ function recordsPage(type: 'homologation' | 'evidence' | 'decision', projectId: 
         '</small></div><ds-badge variant="' +
         (r.status === 'PASS' ? 'success' : r.status === 'FAIL' ? 'error' : 'neutral') +
         '">' +
-        esc((r.status || r.type).replaceAll('_', ' ')) +
+        esc(r.type === 'project_lifecycle' ? [r.productStatus ? 'Produto: '+(productStatusLabels[r.productStatus as ProjectLifecycleStatus]||r.productStatus) : '',r.deliveryPhase ? 'Entrega: '+(deliveryPhaseLabels[r.deliveryPhase as DeliveryPhase]||r.deliveryPhase) : ''].filter(Boolean).join(' · ') : (r.status || r.type).replaceAll('_', ' ')) +
         '</ds-badge></div><p>' +
         esc(r.summary) +
         '</p><div class="repo-facts"><span>Projeto: <b>' +
@@ -1925,14 +1990,14 @@ function render() {
   main.querySelector<HTMLElement>('[data-timeline-cancel]')?.addEventListener('click', async () => {
     if(!selected||!window.confirm('Registrar o CANCELAMENTO deste projeto? A decisão será permanente no histórico e encerrará o contador de existência.'))return;
     timelineLoading=true;timelineError=null;render();
-    try{timelineSnapshot=await cancelProjectTimeline(selected.id);if(timelineSnapshot.serverNow)timelineServerOffset=Date.parse(timelineSnapshot.serverNow)-Date.now();}
+    try{timelineSnapshot=await cancelProjectTimeline(selected.id);projectTimelineCards.set(selected.id,timelineSnapshot);if(timelineSnapshot.serverNow)timelineServerOffset=Date.parse(timelineSnapshot.serverNow)-Date.now();}
     catch(error){timelineError=error instanceof Error?error.message:'Não foi possível registrar o cancelamento.';}
     finally{timelineLoading=false;render();}
   });
   main.querySelector<HTMLElement>('[data-timeline-end]')?.addEventListener('click', async () => {
     if(!selected||!window.confirm('Registrar o encerramento deste projeto? O evento será permanente no histórico e congelará o contador de existência.'))return;
     timelineLoading=true;timelineError=null;render();
-    try{timelineSnapshot=await endProjectTimeline(selected.id);if(timelineSnapshot.serverNow)timelineServerOffset=Date.parse(timelineSnapshot.serverNow)-Date.now();}
+    try{timelineSnapshot=await endProjectTimeline(selected.id);projectTimelineCards.set(selected.id,timelineSnapshot);if(timelineSnapshot.serverNow)timelineServerOffset=Date.parse(timelineSnapshot.serverNow)-Date.now();}
     catch(error){timelineError=error instanceof Error?error.message:'Não foi possível registrar o encerramento.';}
     finally{timelineLoading=false;render();}
   });
@@ -1944,6 +2009,9 @@ function render() {
     event.preventDefault();
     void submitMission(missionForm);
   });
+
+  const lifecycleForm = main.querySelector<HTMLFormElement>('[data-lifecycle-form]');
+  lifecycleForm?.addEventListener('submit', event => { event.preventDefault(); void saveLifecycle(lifecycleForm); });
 
   const ledgerForm = main.querySelector<HTMLFormElement>('[data-ledger-form]');
   ledgerForm?.addEventListener('submit', event => {

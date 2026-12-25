@@ -179,6 +179,14 @@ await runLiveDirectQa(process.env,projectKanban,readJson,json).catch(()=>console
 const n8n=createN8nClient({baseUrl:process.env.N8N_BASE_URL||"",apiKey:process.env.N8N_API_KEY||""});
 const forjaMonitor=await createConfiguredPortalMonitor({getPortfolio:()=>github.getPortfolio(registry.projects||[],{force:false})});
 const ledger=createLedger({filePath:process.env.PORTAL_LEDGER_PATH||"/data/portal-ledger.ndjson"});
+// One-time evidence migration. The durable ledger is the sole status source;
+// this input cannot reapply over any later owner decision or terminal event.
+try{
+ const baseline=JSON.parse(await readFile(path.join(ROOT,"server/migrations/project-lifecycle-20261225.json"),"utf8"));
+ const imported=await ledger.importLifecycleBaseline(baseline);
+ if(imported.length)console.log("PORTAL_LIFECYCLE_BASELINE_IMPORTED="+imported.length);
+}catch{console.warn("PORTAL_LIFECYCLE_BASELINE_UNAVAILABLE");}
+
 const agentEventProcessor=createAgentEventProcessor({ledger,kanbanEventSync});
 const agentEventPoller=kanbanEventSync&&kanbanEventSyncTargets.length
  ?createAgentEventPoller({
@@ -699,7 +707,18 @@ const server=http.createServer(async(req,res)=>{
  }
  if(pathname==="/api/v1/records"&&req.method==="POST"){
   if(!sameOrigin(req)){json(res,403,{error:{code:"ORIGIN_NOT_ALLOWED",message:"Origem não autorizada."}});return;}
-  try{const row=await ledger.append(await readJson(req));json(res,201,{record:row});}
+  try{
+   const input=await readJson(req);
+   if(input?.type==="project_lifecycle"){
+    // Only actual, opted-in projects in the current discovery may receive an
+    // owner lifecycle decision. Use the existing authenticated ingress/origin.
+    const portfolio=await github.getPortfolio(registry.projects||[],{force:false});
+    const project=portfolio.projects?.find(p=>p.id===input.projectId);
+    if(!project)throw Object.assign(new Error("Projeto não identificado no Portfólio."),{status:400,code:"INVALID_PROJECT_ID"});
+    input.origin="OwnerLifecycleAction";
+   }
+   const row=await ledger.append(input);json(res,201,{record:row});
+  }
   catch(error){json(res,error.status||503,{error:{code:error.code||"LEDGER_WRITE_FAILED",message:error.message}});}return;
  }
  if(pathname==="/api/v1/internal-agent-comments"&&req.method==="GET"){

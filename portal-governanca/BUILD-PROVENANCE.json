@@ -1,15 +1,19 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.142",
+  "addon_version": "0.1.0-dev.143",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "270349c6ced02b29a5af75c39ba276ce23486a64",
+  "source_commit": "bfa9bd0d8ef4ad1f92d8d94971a84312ee36f8bb",
   "source_worktree": {
     "state": "catalog_overlay",
     "status_entries": [
-      "Overlay DEV.142 sobre DEV.141: somente correção do link Muse para o app no celular."
+      "Sobreposição exclusiva dev.143 (ciclo de vida) sobre dev.142; método GitHub Git Data API.",
+      "Preservado catálogo dev.142: server/agent-event-poller.mjs 91f4c6e9e012f01a8a2020df69beae59f3d631de, evolução não autorizada 7c61e0b5fecad773f6ed434627459884c5029b10 excluída.",
+      "Preservado catálogo dev.142: server/chatgpt-kanban-gateway.mjs 7827f7e16acb815ea461c4d8d23c31511a10324e, evolução não autorizada f748dc96d3a8e715cf1088724dd8ec67a14d6106 excluída.",
+      "Preservado catálogo dev.142: tests/agent-event-automation.test.mjs 6a9883dfb28a8cbaa7fa93d46967632e3fdc37a4, evolução não autorizada 72015ccfcfc7b6b3558526482a94e23595dd9da3 excluída."
     ],
-    "fingerprint_sha256": "549eea5efd4b1efc16bc2e03914fd4e6ad7a95f879033ee3c4e3a2bd37291a97"
+    "fingerprint_sha256": "18d457f0eca8d0a2e868f0ecd24d72bab9c1fb33e6d378c6827c58e3a315e509"
   },
+  "base_catalog_commit": "6872d9debe3682bd99a38e78d2df1a7d456ae63e",
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
   "design_system_packages": {
@@ -19,24 +23,15 @@
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
   "npm_lockfile_sha256": "f6308c4e3e68b536fba3faa64fde27f3a0aa6cf41c86c28dfcc5f7591b9cd843",
-  "package_manifest_sha256": "bbf709c6d8f109a01bd2c0d527f6b4e17210c36563e02c71eb45649f2422de52",
   "build_strategy": "Supervisor Docker multi-stage build; npm ci + npm test + npm run build on target architecture",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "8f42a7d33190779423518a6f2397177bd28c9a6262107cc541eccb036ad19650"
-    },
-    {
-      "path": "Dockerfile",
-      "sha256": "8904729dbfd0f8f05441ba9d9316404079656f2478a7791add77de3705e27adb"
-    },
-    {
-      "path": "README.md",
-      "sha256": "0a2ad4a1cff59d604f8796093df391395efb8b325d68e256c15c69d51eca2926"
+      "sha256": "df150254dd32e8697f8a1f3b1531da0e0563086c087a82214b7de19a76117160"
     },
     {
       "path": "config.yaml",
-      "sha256": "dbde3f06bd51e0488dbbafa2298b0805f9ec8e30c0c18bcc4cf8e6e6bcefcb71"
+      "sha256": "0da7f29ae7e432f8104065075a4763d5c9e116f139a7b3224339761e6841afdf"
     },
     {
       "path": "config/design-system.lock.json",
@@ -49,6 +44,10 @@
     {
       "path": "config/portfolio.json",
       "sha256": "aed23311f3b84916e26eb0be9fe52457e94de605285e43753596f955f54a9fce"
+    },
+    {
+      "path": "Dockerfile",
+      "sha256": "8904729dbfd0f8f05441ba9d9316404079656f2478a7791add77de3705e27adb"
     },
     {
       "path": "icon.png",
@@ -75,16 +74,20 @@
       "sha256": "b49cea4a7963b2a131fde1725a8140d0aaaea06cd60de3427e809d271144eddc"
     },
     {
+      "path": "README.md",
+      "sha256": "0a2ad4a1cff59d604f8796093df391395efb8b325d68e256c15c69d51eca2926"
+    },
+    {
       "path": "run.sh",
       "sha256": "c30d20fbdecada1d905a39df2676a705a5d81c3a19537f8e604308e3829dbaf8"
     },
     {
       "path": "scripts/direct-kanban-stdio.mjs",
-      "sha256": "b4777d2dc79e18241088db43978f32dd977f8bd7af5ec17613c074a20b11cbbc"
+      "sha256": "23d0206e5bb736bac16dda9e26279677e9ba21ca2f3c98af4805d8d415324c96"
     },
     {
       "path": "scripts/package-addon.mjs",
-      "sha256": "bd725e0c28028de6e1e864cc5e1d9ce544750c11d"
+      "sha256": "bd725e0c28028de6e1e864cc5e1d9ce544750d08bfe97f3215feebb80550c11d"
     },
     {
       "path": "scripts/portfolio-bootstrap.mjs",
@@ -92,7 +95,7 @@
     },
     {
       "path": "scripts/qa-forja-monitor-live.mjs",
-      "sha256": "41068f8f578646597e79b90c1a37bc7a1f0e5433e63a6ef6f3e9259bfc9cd4f0"
+      "sha256": "f4563ccb2094ea43825929dc12a7ad910c6decb04fdbb121a01e3be5a6f2d9e8"
     },
     {
       "path": "scripts/qa-forja-monitor.mjs",
@@ -100,7 +103,7 @@
     },
     {
       "path": "scripts/qa-forja-workflows.mjs",
-      "sha256": "7741135c0dc2debd669dcc976357493ee83f9611af32f31b26974ac8226a9c3d"
+      "sha256": "1d2c56c69e95c1e7b046800b4900b728f37e9d8962c1c0ef18979fe843e34265"
     },
     {
       "path": "scripts/update-design-system.mjs",
@@ -128,7 +131,7 @@
     },
     {
       "path": "server/chatgpt-kanban-gateway.mjs",
-      "sha256": "7a650b69bdfd6a62f86af28b3c64b674e1ebbc87dab3b148b7b4ef302faa3437"
+      "sha256": "ba2d29276caeb106a786d79fa1681c7e6c2144bad9f30229a6b28bf0b8e6ed7a"
     },
     {
       "path": "server/credential-admin.mjs",
@@ -136,11 +139,11 @@
     },
     {
       "path": "server/credential-catalog.mjs",
-      "sha256": "51c77807ba3e1a707dbadaa32f3512f43931a410c0e25bd30f21ba3240c03f66"
+      "sha256": "315b45ad9b893b7b948665a352780c8c87963249b23e027d560df74a2536399a"
     },
     {
       "path": "server/credential-http-client.mjs",
-      "sha256": "44544681025e5d43f9807558a31d5bb99f00d3f3be8e418a56450ace9730d6a6"
+      "sha256": "b25db5e6999a4fdbebefbe2f627126620c153b91096c6512d1c084fc00541aa6"
     },
     {
       "path": "server/credential-identity-prepare.sh",
@@ -148,7 +151,7 @@
     },
     {
       "path": "server/credential-inventory.mjs",
-      "sha256": "d5e4d031a7356750054a15ab6d825131a9aafca9533190dc664f4215cc23679f"
+      "sha256": "d64219c5c4ae68d804056a747ad1d8aa53304b8b534b3615d0770f9b636ffa8e"
     },
     {
       "path": "server/credential-proof.mjs",
@@ -156,7 +159,7 @@
     },
     {
       "path": "server/direct-consumer-launcher.mjs",
-      "sha256": "84d2fea9f62453728099fcea94232e42bcb537bd1237b5e67f988e50be430eea"
+      "sha256": "7f5eec60d89b6bccbf7979c56279ad8a189dcc59074e2a5b141ff489b47b0cd1"
     },
     {
       "path": "server/direct-consumer-service.mjs",
@@ -172,7 +175,7 @@
     },
     {
       "path": "server/external-credential-client.mjs",
-      "sha256": "e19f7f5b591db7b1a702e28b759cd041987891d0ea5cddabfec01c8f192209b1"
+      "sha256": "8ff078896029f1dec2d308f2cbff3145ad59f3ea5f92764ebae45fd59cf45f62"
     },
     {
       "path": "server/external-profile-admin.mjs",
@@ -180,11 +183,11 @@
     },
     {
       "path": "server/forja-monitor-live.mjs",
-      "sha256": "b259b36293f57a3897a421ea7067d25f735ba095b1ca4a1b1a22765f6f413c77"
+      "sha256": "02b667cc54197f3e0f058121a7b565f677cbce52e1c2bff04636b3161e40da22"
     },
     {
       "path": "server/forja-monitor-tailscale-http-client.mjs",
-      "sha256": "7aa0de4d61de66e47c46878c50564f0af854b74f7132aa5a90c8f3ce63ae66af"
+      "sha256": "b2ede92a42397509759c6b11bb0df0a3c6fa10d4f32c7a148b169c234a205d5b"
     },
     {
       "path": "server/forja-monitor.fixtures.json",
@@ -212,7 +215,7 @@
     },
     {
       "path": "server/index.mjs",
-      "sha256": "2224fe49ac0475d5daea6fafff88691bc58d34b3ccf81fe6cd97059f003e410a"
+      "sha256": "43bf737696f5800b829eb13b85cee0c1c1c289f38ec58f9f1ed447dff2eeb7c1"
     },
     {
       "path": "server/ingress.mjs",
@@ -256,11 +259,15 @@
     },
     {
       "path": "server/ledger.mjs",
-      "sha256": "bfb4040fcafffb0e34fe102e6eed600a3c836ee9693022b1ea16648404f116ea"
+      "sha256": "48e44750b5f7c5effbb007b4b756688d3043ddee5a4622bceeabdfcf0f5d4aaa"
     },
     {
       "path": "server/live-direct-qa.mjs",
       "sha256": "05cdf82cbc671ab06ce8dbc83d4acad3ddfd8529c39cea9212b24045ec49c7b3"
+    },
+    {
+      "path": "server/migrations/project-lifecycle-20261225.json",
+      "sha256": "5667699155c0158afc514a29c3554fb2d657151704b7d71b730dccf9b1d1000b"
     },
     {
       "path": "server/n8n.mjs",
@@ -304,7 +311,7 @@
     },
     {
       "path": "src/api/client.ts",
-      "sha256": "8d65fe8bf5633ab4154108aff85b52cdd9a3971b4962f9b227c45c74c2767c5c"
+      "sha256": "dd0c4ab9af21983494e58ba8d180a1ff9b6adf3b9a149c002c8eb3e7596f12ac"
     },
     {
       "path": "src/credential-catalog.ts",
@@ -312,7 +319,7 @@
     },
     {
       "path": "src/credential-operations.ts",
-      "sha256": "d535fc0b8cc34ea414cc51c9c74181ff0583b0766cf96666ba196a3c7232f438"
+      "sha256": "6fd9bc1b700beffd45cbcb706dd4dc127cecc263eb7319a8e9ebf361bbf96bec"
     },
     {
       "path": "src/data/project-resources.ts",
@@ -324,15 +331,15 @@
     },
     {
       "path": "src/external-profiles.ts",
-      "sha256": "cde1c660193de776aba6ef83f8d63455088c31e293f85ad5776b807654b361b4"
+      "sha256": "4763d8b76218f8d2b7ecc064869200b6d162a3a173f5adbb040f98f86fb1882e"
     },
     {
       "path": "src/forja-monitor.css",
-      "sha256": "8cfdc79590f3b78fdd51ca0dc42a58761ce8d5388eca73088d1df0e039ab346e"
+      "sha256": "b124688c7349b2e3674f048b975d7ddd9a76b1e242a66c4ad9bced359b54d286"
     },
     {
       "path": "src/forja-monitor.ts",
-      "sha256": "29688af2379a61aa3a8b093389b291daae6d374105091ed5518dcda5c5325033"
+      "sha256": "8bcaeec4d9b97097ff9dd803262ecbd19173063092db514c8dce5e9f29cf0857"
     },
     {
       "path": "src/kanban-api.ts",
@@ -344,11 +351,11 @@
     },
     {
       "path": "src/kanban-order.ts",
-      "sha256": "5deeee49aa147c0e364b0f48c65bf7dc64553d646a4d81c4072d45aa2d38c7f8"
+      "sha256": "e99df9eaa2240d2eb8e3f30183eb232ec06f100fa367db23774b6d93f99d22b4"
     },
     {
       "path": "src/main.ts",
-      "sha256": "f250506ca2c226ce4640badf987f01e3bd9cfb57020711de2ff4ecc798487f9b"
+      "sha256": "ca8524f79b1932856991002c110048f951f168e3e62691984292269537341eac"
     },
     {
       "path": "src/project-age.ts",
@@ -368,15 +375,15 @@
     },
     {
       "path": "src/project-navigation.ts",
-      "sha256": "588c0731e7fa39e2f9914f43fae7a5214831a3b1488878dcabdcfb1ebd0a2122"
+      "sha256": "828460a75b037ce2b352d893774b0c43df1e9f151ba4fbaab167bb2e512e2da6"
     },
     {
       "path": "src/project-status.ts",
-      "sha256": "d286aa7a33e8846b3d07efc9b0ed7bf6cefc1efed90e298a4933d25feab49eee"
+      "sha256": "37abfac4312d0de7f4a9794123f1928f93044fb43c5d08a2d6b5156bd00a378f"
     },
     {
       "path": "src/record-views.ts",
-      "sha256": "bc0505674a417914279407df97106c42b4d433ba98dc3f21f755f11866a5d5f4"
+      "sha256": "6a3bbf9ad0efb9209219dc65702dc2cb3386cddc64cec4420d5cd77bbb156983"
     },
     {
       "path": "src/repository-catalog-order.ts",
@@ -384,15 +391,15 @@
     },
     {
       "path": "src/repository-catalog-state.ts",
-      "sha256": "31a1f24ceae24300de8d4a3d8ea38ea66741da1a4e3b1d131ad0bede069801cc"
+      "sha256": "810f2d9f7f2b7208e18c68b7f41c4e31786101d5bfb6fc3adcda5d26cff10e85"
     },
     {
       "path": "src/styles.css",
-      "sha256": "6fe7705a3d6e4b31a80dc95017b71568e62284e131fcf8e0e47d35dbc110ced4"
+      "sha256": "004a61052b467f4214afe55f94a03ff423b44f584cc744e7c55e81d245ca841e"
     },
     {
       "path": "src/tools-view.ts",
-      "sha256": "08a2a3c98319310aee69ae33a2e162ef9a716326e04fe4ebd3eb5bd56345f810"
+      "sha256": "d272791d53f0dc0d3c60cb3b18263ba1278bbd9b2860308e594600317c8076cb"
     },
     {
       "path": "tests/agent-event-automation.test.mjs",
@@ -424,15 +431,15 @@
     },
     {
       "path": "tests/credential-catalog.test.mjs",
-      "sha256": "eb003612a8d53b5d3841747213073d3b727f80d9d3532375ad26a8db7b1c73c6"
+      "sha256": "1642a74d7cbbf4e1feb61aea4d4526e25b0b3b2a745cbadf97a5fcb71aef159a"
     },
     {
       "path": "tests/credential-inventory.test.mjs",
-      "sha256": "34c60f89d482af9995f5d8c1cd70e6d9aa4766dd5789b6a80da9a8e8727f9807"
+      "sha256": "474ae94eff9831eca578af63bb66fc7be4399065babe8166e0af5d1c862d959f"
     },
     {
       "path": "tests/credential-operations.test.ts",
-      "sha256": "468a993aab06d44e4185e37dce6d80a10f46a75623654e98875f5c5a04d69350"
+      "sha256": "89ac6fcf34cf817b9142b6047a92206e4838f203f7ef7110399b307fa16a72e3"
     },
     {
       "path": "tests/credential-proof.test.mjs",
@@ -444,7 +451,7 @@
     },
     {
       "path": "tests/direct-consumer.test.mjs",
-      "sha256": "a40b1b057da431a8dadc80a37e906317ae151a116c3e98114a8a9fd53b34715d"
+      "sha256": "8c4cd4eadeb8f52c54ee1db55f2f25a81ebf55e9f702e48dd19ae51491fcb1cc"
     },
     {
       "path": "tests/direct-pilot.test.mjs",
@@ -456,19 +463,19 @@
     },
     {
       "path": "tests/external-profiles-view.test.ts",
-      "sha256": "8c6c938aacb53f724217a939d994141b4c85ca126b036fda4ce19ac40f1dc4b4"
+      "sha256": "10cf82c39d50b7819b77dccda812ab60bfbd43227ba87d6250e420ec03153b42"
     },
     {
       "path": "tests/forja-monitor-native.test.mjs",
-      "sha256": "f4f3c7489f449ffefd46bab2cab0f6d0ab4935a1543cfd8f8e59c7e8e41212b5"
+      "sha256": "7ea6385d311d297414e0cb6c724d7ab5aec442fb2189094b0c303774e0f65cc8"
     },
     {
       "path": "tests/forja-monitor-tailscale-client.test.mjs",
-      "sha256": "ad2d080ecd535a8fe69adc30fe62028b4cdca131651b77008a1f244da0db92e5"
+      "sha256": "55bce92d3fa4e095452bdd8e74e83771246cb1503e418e9b763e0cc635a4a58c"
     },
     {
       "path": "tests/forja-monitor.test.mjs",
-      "sha256": "302a642c01e266a3b4936f5bf0d05e4ce8ac27bf868d08ab8fb9d8d2efb8bbdb"
+      "sha256": "f8ff4874ee3d959029712c4f19a053c0fcac0b08a707d3b58fa6f916cf662949"
     },
     {
       "path": "tests/github-timeline.test.mjs",
@@ -488,11 +495,11 @@
     },
     {
       "path": "tests/isolated-kanban-mcp.test.mjs",
-      "sha256": "3e077f32a571b83d4beca6e5cead548f879327fc378cfda4ce79984b5f6c57f6"
+      "sha256": "8a4caf29304e8ebf1f5fdce4ba73b4140cf3cb5e62c3d84794844cd2d0a66944"
     },
     {
       "path": "tests/isolated-kanban.test.mjs",
-      "sha256": "9e65e9502d77f8d850834a912819b23cc317b216544faaa3db79de235be6ea49"
+      "sha256": "3d5e5edc67a91274197000449aacf442afd2f31e8a705b0dd9ae8799712e22cb"
     },
     {
       "path": "tests/kanban-agent-adapter.test.mjs",
@@ -500,7 +507,7 @@
     },
     {
       "path": "tests/kanban-agent-restart.test.mjs",
-      "sha256": "cdca5ff36004d2da5b8c51bf441274356a91d5d20b8c07af26ffc7ba8825c72a"
+      "sha256": "d7211e42eccac797295b93097c346c674a6691e1e93aa4ca817499ce35a83172"
     },
     {
       "path": "tests/kanban-agent.test.mjs",
@@ -528,7 +535,7 @@
     },
     {
       "path": "tests/kanban-order.test.mjs",
-      "sha256": "81d412c3a3283024c0b36987f150bfbc68be8c22f06877ca0b0dabfd3011e256"
+      "sha256": "807f1cb2fc017268617925dda22022549822c019314522949ce78122ccf98ee4"
     },
     {
       "path": "tests/kanban-portal-context.test.mjs",
@@ -536,7 +543,7 @@
     },
     {
       "path": "tests/kanban-qualification.test.mjs",
-      "sha256": "5d851b304a5ee8fd10a2a4aec84e68f354cbcd7707d795dfc4d0dda00d64e17d"
+      "sha256": "6e84bf583d03a7642218991d593ccbaec93e5eb615767bfb8c055dec3c5f9c4f"
     },
     {
       "path": "tests/kanban.test.mjs",
@@ -544,7 +551,7 @@
     },
     {
       "path": "tests/layout.test.mjs",
-      "sha256": "50e69b650f39974041b602f89091957faa77b5c95be261993f9750608f41338c"
+      "sha256": "675414b0ea997e0bc5dab50cf0b227e6b36bc8f651a90fec4c5a62f2b9065c36"
     },
     {
       "path": "tests/ledger.test.mjs",
@@ -591,6 +598,14 @@
       "sha256": "8bcc6dec1fe1fdbf7d3b291ab05447def813384ef50ab6e85cf8d5a34e694e72"
     },
     {
+      "path": "tests/project-lifecycle-ledger.test.mjs",
+      "sha256": "e8a670d7f3c85807301a3a1cdeaeb03c65fd41480fa78270c4fa855461813090"
+    },
+    {
+      "path": "tests/project-lifecycle-ui.test.mjs",
+      "sha256": "e859528145713441276dfa5209e12be8a9cbfc002486c4f6fd3d90f199371c10"
+    },
+    {
       "path": "tests/project-logo-presentation.test.mjs",
       "sha256": "e25fa739fb157dce08996bc95ef959996454b0eb1a6b43f37e83f93ead3dd7b4"
     },
@@ -600,15 +615,15 @@
     },
     {
       "path": "tests/project-navigation.test.mjs",
-      "sha256": "446fa56b36e33c74febf45b1acc435275b4d61fada223aad124b44e5a9299217"
+      "sha256": "a9602233d567027c0390780cb55825f727c5d2ed84e7272531cf6f3af5e271b0"
     },
     {
       "path": "tests/project-status.test.mjs",
-      "sha256": "4536a459ab00953a2078895dee9ff0dcf18de74392f102a33db21e33a8624fa4"
+      "sha256": "d02b918ca360723b03376dba701437cd2fb55fd8bc8be41b6f6065ba243cb7a5"
     },
     {
       "path": "tests/record-views.test.mjs",
-      "sha256": "dfb0633c2593d63aa0dd60ad2bb7d8a474ccb8da4c9221e0970f5e610d5e2264"
+      "sha256": "2cfcd98b7d2f430f77f97d18440b674e39f7f110be3cb9dbf8f4088520465997"
     },
     {
       "path": "tests/register-security.test.mjs",
@@ -624,7 +639,7 @@
     },
     {
       "path": "tests/repository-catalog-state.test.ts",
-      "sha256": "dd09900e874218a6921c51311b4ae7d3776f6d421e1b5289b63a1a8ba84d23cc"
+      "sha256": "26a9e9eae15b41a3dde9619c43815d0856ae78074b5c4833eeb84fd33f2a8e80"
     },
     {
       "path": "tests/repository-catalog-ui-contract.test.mjs",
@@ -665,10 +680,6 @@
     {
       "path": "tsconfig.json",
       "sha256": "b395bc44c5278869cf61d952a30d02e6f7a87e15a1f7ddb94ce2d54ec407e7da"
-    },
-    {
-      "path": "vendor/design-system/PROVENANCE.json",
-      "sha256": "872882f0c492acf07c4b0666d2edc4b57c2caa96a8f92000a81aecf0767b4d27"
     },
     {
       "path": "vendor/design-system/docs/design-system/API-COMPONENTES.md",
@@ -767,17 +778,14 @@
       "sha256": "9a13d712026fc27d431cd59e671508280d68fee85aba7c3262b6ff5751178ebc"
     },
     {
+      "path": "vendor/design-system/PROVENANCE.json",
+      "sha256": "872882f0c492acf07c4b0666d2edc4b57c2caa96a8f92000a81aecf0767b4d27"
+    },
+    {
       "path": "vite.config.ts",
       "sha256": "5004a1cfd3bad6346e04979f8ffc58cb8e769283dba4705edf32e3438a9e3ae3"
     }
   ],
-  "generated_by": "GitHub API — overlay verificado sobre DEV.140; npm run package:addon não foi executado.",
-  "baseline_catalog_commit": "bb8d91d8bfc80cc61f25e82624ff11a686afbbd6",
-  "baseline_addon_version": "0.1.0-dev.141",
-  "source_changed_files": [
-    "CHANGELOG.md",
-    "config.yaml",
-    "src/project-chat-link.ts",
-    "tests/muse-chat-link.test.mjs"
-  ]
+  "generated_by": "GitHub Git Data API scoped overlay; actual source and preserved catalogue blobs verified",
+  "package_manifest_sha256": "40fb360c643cbc8da58b536e7e971dc3ea10e16cfc533842501a793a5398442e"
 }

@@ -4,7 +4,7 @@ export type RecordLike = { type: string; eventType?: string | null; category?: s
 const AREA_TYPES: Record<RecordArea, readonly string[]> = {
   homologation: ["homologation"],
   evidence: ["evidence", "agent_event", "timeline_event"],
-  decision: ["decision", "mission", "mission_status", "timeline_event"]
+  decision: ["decision", "mission", "mission_status", "timeline_event", "project_lifecycle"]
 };
 
 export function recordsForArea<T extends RecordLike>(records: readonly T[], area: RecordArea): T[] {
@@ -20,5 +20,6 @@ export function recordSourceLabel(record: RecordLike): string {
   if (record.type === "homologation") return "Homologação";
   if (record.type === "evidence") return "Evidência";
   if (record.type === "decision") return "Decisão";
+  if (record.type === "project_lifecycle") return "Estado do produto e fase da entrega";
   return record.sourceName || record.type;
 }

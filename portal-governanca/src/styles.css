@@ -397,3 +397,6 @@ body.portal-initial-loading{overflow:hidden}
   }
 }
 a.project-chat-link.claude-chat-header{margin-left:.4rem;min-height:3.25rem;padding:.8rem 1.25rem;border:1px solid var(--ds-color-primary,#2457a7);border-radius:.65rem;font-size:1rem;font-weight:750}
+
+/* Separação de maturidade e entrega: cartões podem quebrar linha sem truncar rótulos. */
+.project-status-row{flex-wrap:wrap;align-items:flex-start;gap:.45rem .7rem}.project-status-dimension{display:flex;min-width:0;max-width:100%;flex-direction:column;align-items:flex-start;gap:.2rem}.project-status-dimension small{font-size:.7rem;font-weight:600;line-height:1.25}.project-status-dimension ds-badge{max-width:100%;white-space:normal;overflow-wrap:break-word}.project-lifecycle-detail .project-status-row{margin:.5rem 0}.project-lifecycle-detail{margin-bottom:.75rem}

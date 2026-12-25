@@ -6,7 +6,7 @@ const APPEND_FLAGS = constants.O_WRONLY | constants.O_CREAT | constants.O_APPEND
 function sameProjectId(left,right){if(left===right)return true;const legacy=new Set(["artesao-digital","artesao_digital"]);return legacy.has(left)&&legacy.has(right);}
 function projectSummaryKey(value){return value==="artesao_digital"?"artesao-digital":value;}
 const KANBAN_SYNC_STATUSES=new Set(["not_requested","disabled","skipped","blocked","confirmed","already_in_target"]);
-const GENESIS="0".repeat(64),TYPES=new Set(["homologation","evidence","decision","agent_event","mission","mission_status","timeline_event"]),STATUSES=new Set(["PASS","FAIL","NAO_EXECUTADO","NAO_VERIFICADO","BLOQUEADO","INDISPONIVEL"]),MISSION_STATUSES=new Set(["received","dispatched","planning","planned","partial","blocked","cancelled","dispatch_blocked"]),PLAN_STATUSES=new Set(["PLANNED","PARTIAL","BLOCKED_SCOPE"]),UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,MAX_FILE=5*1024*1024,MAX_RECORD=40000;
+const GENESIS="0".repeat(64),TYPES=new Set(["homologation","evidence","decision","agent_event","mission","mission_status","timeline_event","project_lifecycle"]),STATUSES=new Set(["PASS","FAIL","NAO_EXECUTADO","NAO_VERIFICADO","BLOQUEADO","INDISPONIVEL"]),MISSION_STATUSES=new Set(["received","dispatched","planning","planned","partial","blocked","cancelled","dispatch_blocked"]),PLAN_STATUSES=new Set(["PLANNED","PARTIAL","BLOCKED_SCOPE"]),UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,MAX_FILE=5*1024*1024,MAX_RECORD=40000;
 const text=(v,n)=>typeof v==="string"?v.trim().slice(0,n):"";
 const digest=v=>createHash("sha256").update(JSON.stringify(v)).digest("hex");
 function validate(v){
@@ -14,6 +14,19 @@ function validate(v){
  const type=text(v.type,32),status=text(v.status,32);
  if(!TYPES.has(type))throw Object.assign(new Error("Tipo inválido."),{status:400,code:"INVALID_TYPE"});
  if(type==="homologation"&&!STATUSES.has(status))throw Object.assign(new Error("Estado inválido."),{status:400,code:"INVALID_STATUS"});
+ const isLifecycle=type==="project_lifecycle";
+ const productStatus=isLifecycle?text(v.productStatus,32)||null:null,deliveryPhase=isLifecycle?text(v.deliveryPhase,32)||null:null;
+ const observedAt=isLifecycle?text(v.observedAt,40):null;
+ if(isLifecycle){
+  const states=new Set(["development","homologation","operation","paused","discontinued","unknown"]);
+  const phases=new Set(["development","testing","homologation","maintenance","paused","complete","unknown"]);
+  if((productStatus===null&&deliveryPhase===null)||(productStatus!==null&&!states.has(productStatus))||(deliveryPhase!==null&&!phases.has(deliveryPhase))||typeof v.projectId!=="string"||!v.projectId.trim()||v.projectId.length>64||/[\x00-\x1f]/.test(v.projectId)||!text(v.responsible,80)||!text(v.sourceUrl,500)||!Number.isFinite(Date.parse(observedAt))||Date.parse(observedAt)>Date.now()+300000)
+   throw Object.assign(new Error("Informe projeto, estado do produto, fase, responsável, data e fonte da evidência."),{status:400,code:"INVALID_PROJECT_LIFECYCLE"});
+  if(productStatus==="operation"&&!text(v.environment,80))
+   throw Object.assign(new Error("Operação exige o ambiente realmente verificado."),{status:400,code:"PROJECT_OPERATION_EVIDENCE_REQUIRED"});
+  if((productStatus==="paused"||productStatus==="discontinued")&&!["paused","complete"].includes(deliveryPhase))
+   throw Object.assign(new Error("A fase deve refletir a pausa ou descontinuação."),{status:400,code:"INVALID_PROJECT_LIFECYCLE_PHASE"});
+ }
  const title=text(v.title,160),summary=text(v.summary,2000);if(!title||!summary)throw Object.assign(new Error("Título e descrição são obrigatórios."),{status:400,code:"REQUIRED_FIELDS"});
  const prompt=type==="mission"&&typeof v.prompt==="string"?v.prompt.trim():"";
  if(type==="mission"&&(prompt.length<30||prompt.length>8000))throw Object.assign(new Error("O prompt da missão deve ter entre 30 e 8.000 caracteres."),{status:400,code:"INVALID_MISSION_PROMPT"});
@@ -63,7 +76,8 @@ function validate(v){
   columnId:text(syncInput.columnId,200)||null,operationId:text(syncInput.operationId,100)||null
  }:null;
  const row={type,title,summary,status:type==="homologation"?status:null,projectId:text(v.projectId,type==="timeline_event"?120:64)||null,repository:text(v.repository,160)||null,sha:text(v.sha,64)||null,version:text(v.version,64)||null,environment:text(v.environment,80)||null,responsible:text(v.responsible,80)||null,origin:text(v.origin,80)||"Portal",evidenceKind:type==="evidence"?(v.evidenceKind==="real"?"real":"synthetic"):null,sourceUrl:text(v.sourceUrl,500)||null,sourceCommentId,sourceCommentCreatedAt,kanbanSync,eventId:text(v.eventId,64)||null,eventType:text(v.eventType,32)||null,agentId:text(v.agentId,80)||null,taskId:text(v.taskId,80)||null,nextAction:text(v.nextAction,500)||null,deliverables:Array.isArray(v.deliverables)?v.deliverables.map(x=>text(String(x),200)).filter(Boolean).slice(0,50):[],prompt:type==="mission"?prompt:null,missionId,missionStatus,executionId,runnerStatus,dispatchError,planStatus,selectedCount,reusedCount,omittedCount,planDigest,receiptDigest,testsExecutionPerformed,authorizationVerified,nextRunnerAction,eventId:type==="timeline_event"?timelineEventId:text(v.eventId,64)||null,occurredAt:occurredAt?new Date(occurredAt).toISOString():null,confidence,category,sourceName,activeDays};
- if(row.sha&&!/^[a-f0-9]{7,64}$/i.test(row.sha))throw Object.assign(new Error("SHA inválido."),{status:400,code:"INVALID_SHA"});if(row.sourceUrl){let u;try{u=new URL(row.sourceUrl);}catch{throw Object.assign(new Error("URL de origem inválida."),{status:400,code:"INVALID_SOURCE_URL"});}if(u.protocol!=="https:")throw Object.assign(new Error("A URL de origem deve usar HTTPS."),{status:400,code:"INVALID_SOURCE_URL"});row.sourceUrl=u.toString();}return row;
+ if(isLifecycle){row.productStatus=productStatus;row.deliveryPhase=deliveryPhase;row.observedAt=new Date(observedAt).toISOString();}
+ if(row.sha&&!/^[a-f0-9]{7,64}$/i.test(row.sha))throw Object.assign(new Error("SHA inválido."),{status:400,code:"INVALID_SHA"});if(row.sourceUrl){let u;try{u=new URL(row.sourceUrl);}catch{throw Object.assign(new Error("URL de origem inválida."),{status:400,code:"INVALID_SOURCE_URL"});}if(u.protocol!=="https:"||(isLifecycle&&(u.username||u.password)))throw Object.assign(new Error("A URL de origem deve usar HTTPS."),{status:400,code:"INVALID_SOURCE_URL"});row.sourceUrl=u.toString();}return row;
 }
 export function createLedger({filePath="/data/portal-ledger.ndjson",now=()=>new Date().toISOString(),id=randomUUID}={}){
  let queue=Promise.resolve();
@@ -81,9 +95,28 @@ export function createLedger({filePath="/data/portal-ledger.ndjson",now=()=>new 
   for(const events of Object.values(eventsByProject))events.sort((a,b)=>Date.parse(a.occurredAt||a.createdAt)-Date.parse(b.occurredAt||b.createdAt));
   const homologations=rows.filter(row=>row.type==="homologation");
   const records=homologations.slice(-Math.min(Math.max(Number(recordLimit)||500,1),2000)).reverse();
-  return{eventsByProject,records,totalEvents:Object.values(eventsByProject).reduce((total,events)=>total+events.length,0),totalRecords:homologations.length,integrity:"valid",lastHash:rows.at(-1)?.hash||GENESIS};
+  // One latest lifecycle decision per project, independent of the global
+  // homologation limit. Old operational evidence cannot disappear on progress.
+  const latest=new Map();
+  for(const row of rows)if(row.type==="project_lifecycle"&&row.projectId){
+   const key=projectSummaryKey(row.projectId);
+   if(row.productStatus)latest.set(key+":product",row.id);
+   if(row.deliveryPhase)latest.set(key+":phase",row.id);
+  }
+  const lifecycleIds=new Set(latest.values());
+  const lifecycleRecords=rows.filter(row=>lifecycleIds.has(row.id)).reverse();
+  return{eventsByProject,records,lifecycleRecords,totalEvents:Object.values(eventsByProject).reduce((total,events)=>total+events.length,0),totalRecords:homologations.length,integrity:"valid",lastHash:rows.at(-1)?.hash||GENESIS};
  }
- async function append(input){const op=queue.then(async()=>{const record=validate(input),rows=await read();if(record.type==="timeline_event"){const existing=rows.find(r=>r.type==="timeline_event"&&r.eventId===record.eventId);if(existing)return existing;}const previousHash=rows.at(-1)?.hash||GENESIS,payload={id:id(),createdAt:now(),...record,previousHash},row={...payload,hash:digest(payload)},line=JSON.stringify(row)+"\n";if(Buffer.byteLength(line)>MAX_RECORD)throw Object.assign(new Error("Registro excede limite."),{status:413,code:"RECORD_TOO_LARGE"});const h=await open(filePath,APPEND_FLAGS,0o600);try{const s=await h.stat();if(!s.isFile()||s.size+Buffer.byteLength(line)>MAX_FILE)throw Object.assign(new Error("Limite de armazenamento atingido."),{status:507,code:"LEDGER_STORAGE_LIMIT"});await h.writeFile(line,"utf8");await h.sync();}finally{await h.close();}return row;});queue=op.catch(()=>{});return op;}
+ async function append(input,{baselineOnly=false}={}){const op=queue.then(async()=>{const record=validate(input),rows=await read();if(baselineOnly){if(record.type!=="project_lifecycle"||!record.productStatus||!record.deliveryPhase)throw Object.assign(new Error("Migração inválida."),{status:400,code:"INVALID_LIFECYCLE_MIGRATION"});if(rows.some(r=>sameProjectId(r.projectId,record.projectId)&&(r.type==="project_lifecycle"||(r.type==="timeline_event"&&["project_end","project_cancelled"].includes(r.category)))))return null;}else if(record.type==="project_lifecycle"&&rows.some(r=>sameProjectId(r.projectId,record.projectId)&&r.type==="timeline_event"&&["project_end","project_cancelled"].includes(r.category)))throw Object.assign(new Error("Projeto encerrado ou cancelado por decisão registrada."),{status:409,code:"PROJECT_ALREADY_TERMINAL"});if(record.type==="timeline_event"){const existing=rows.find(r=>r.type==="timeline_event"&&r.eventId===record.eventId);if(existing)return existing;}const previousHash=rows.at(-1)?.hash||GENESIS,payload={id:id(),createdAt:now(),...record,previousHash},row={...payload,hash:digest(payload)},line=JSON.stringify(row)+"\n";if(Buffer.byteLength(line)>MAX_RECORD)throw Object.assign(new Error("Registro excede limite."),{status:413,code:"RECORD_TOO_LARGE"});const h=await open(filePath,APPEND_FLAGS,0o600);try{const s=await h.stat();if(!s.isFile()||s.size+Buffer.byteLength(line)>MAX_FILE)throw Object.assign(new Error("Limite de armazenamento atingido."),{status:507,code:"LEDGER_STORAGE_LIMIT"});await h.writeFile(line,"utf8");await h.sync();}finally{await h.close();}return row;});queue=op.catch(()=>{});return op;}
+ async function importLifecycleBaseline(inputs){
+  if(!Array.isArray(inputs))throw Object.assign(new Error("Migração de ciclo de vida inválida."),{status:400,code:"INVALID_LIFECYCLE_MIGRATION"});
+  const normalized=inputs.map(input=>validate({...input,type:"project_lifecycle",origin:"GovernancaLifecycleBaseline"}));
+  const ids=new Set();
+  for(const row of normalized){const key=projectSummaryKey(row.projectId);if(ids.has(key))throw Object.assign(new Error("Projeto duplicado na migração."),{status:400,code:"INVALID_LIFECYCLE_MIGRATION"});ids.add(key);}
+  const imported=[];
+  for(const row of normalized){const saved=await append(row,{baselineOnly:true});if(saved)imported.push(saved);}
+  return imported;
+ }
  async function appendMany(inputs){
   const op=queue.then(async()=>{
    if(!Array.isArray(inputs))throw Object.assign(new Error("Lote de registros inválido."),{status:400,code:"INVALID_BATCH"});
@@ -118,5 +151,5 @@ export function createLedger({filePath="/data/portal-ledger.ndjson",now=()=>new 
  async function listEvents({projectId,agentId,limit=50}={}){const rows=await read();let events=rows.filter(r=>r.type==="agent_event");if(projectId)events=events.filter(r=>sameProjectId(r.projectId,projectId));if(agentId)events=events.filter(r=>r.agentId===agentId);return {events:events.slice(-limit).reverse(),total:events.length,lastUpdated:events.at(-1)?.createdAt||null};}
  async function appendMissionStatus(input){return append({type:"mission_status",title:"Status do despacho",summary:"Estado atualizado pelo adaptador autenticado do Factory Runner.",origin:"PortalRunnerBridge",...input});}
  async function listMissions({projectId=null,limit=50}={}){const rows=await read(),missions=rows.filter(r=>r.type==="mission"),latest=new Map();for(const event of rows)if(event.type==="mission_status")latest.set(event.missionId,event);const enriched=missions.map(m=>{const event=latest.get(m.id);return event?{...m,missionStatus:event.missionStatus,executionId:event.executionId||null,runnerStatus:event.runnerStatus||null,dispatchError:event.dispatchError||null,planStatus:event.planStatus||null,selectedCount:event.selectedCount??null,reusedCount:event.reusedCount??null,omittedCount:event.omittedCount??null,planDigest:event.planDigest||null,receiptDigest:event.receiptDigest||null,testsExecutionPerformed:event.testsExecutionPerformed??null,authorizationVerified:event.authorizationVerified??null,nextRunnerAction:event.nextRunnerAction||null,dispatchUpdatedAt:event.createdAt}:{...m,executionId:null,runnerStatus:null,dispatchError:null,planStatus:null,selectedCount:null,reusedCount:null,omittedCount:null,planDigest:null,receiptDigest:null,testsExecutionPerformed:null,authorizationVerified:null,nextRunnerAction:null,dispatchUpdatedAt:null};});const scoped=projectId?enriched.filter(m=>sameProjectId(m.projectId,projectId)):enriched;return {missions:scoped.slice(-limit).reverse(),total:scoped.length,lastUpdated:scoped.at(-1)?.createdAt||null};}
- return {list,append,appendMany,appendMissionStatus,hasEvent,listEvents,listMissions,listTimelineEvents,listProjectSummaries};
+ return {list,append,appendMany,importLifecycleBaseline,appendMissionStatus,hasEvent,listEvents,listMissions,listTimelineEvents,listProjectSummaries};
 }

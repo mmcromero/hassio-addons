@@ -1,3 +1,8 @@
+## 0.1.0-dev.143 — 25/12/2026
+- Separa estado durável do produto e fase da entrega atual em cartões e detalhes, com fonte de evidência e decisão registradas no ledger imutável.
+- Adiciona registro do proprietário em Decisões e histórico e migração inicial idempotente de seis projetos auditados; não rebaixa operação por commits/PRs e não infere maturidade dos demais projetos.
+- Preserva status da consulta, histórico terminal, homologações e integrações existentes.
+
 ## 0.1.0-dev.142 — 24/12/2026
 - Corrige o botão Iniciar conversa com o Muse para abrir o aplicativo no celular (muse.ai/chat) com prompt compacto dentro do limite de preenchimento.
 
