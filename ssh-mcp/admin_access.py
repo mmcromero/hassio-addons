@@ -2,14 +2,14 @@
 from __future__ import annotations
 
 import json
+import http.client
+import socket
 import os
 import re
 import stat
 import subprocess
 import tempfile
 import time
-import urllib.error
-import urllib.request
 from pathlib import Path
 
 ALLOWED_DURATIONS = frozenset({15, 30, 60})
@@ -235,31 +235,82 @@ def matches_local_lease(local: dict | None, remote: dict) -> bool:
     )
 
 
-def supervisor_set_admin_access(enabled: bool, token: str | None = None,
-                                opener=urllib.request.urlopen) -> bool:
-    """Update only this add-on's own option; /addons/self needs no hassio_api role."""
-    token = token or os.environ.get("SUPERVISOR_TOKEN")
-    if not token:
-        raise AdminAccessError("supervisor_self_token_missing")
-    payload = json.dumps({"options": {"admin_access": bool(enabled)}}).encode("utf-8")
-    request = urllib.request.Request(
-        "http://supervisor/addons/self/options",
-        data=payload,
-        headers={
-            "Authorization": "Bearer " + token,
-            "Content-Type": "application/json",
-        },
-        method="POST",
-    )
+_OWN_KEYS = frozenset({"mode", "host", "ssh_user", "ssh_port", "admin_access", "admin_access_duration"})
+
+
+class _SupervisorSocket(http.client.HTTPConnection):
+    def __init__(self, path):
+        super().__init__("supervisor", timeout=10)
+        self.path = path
+
+    def connect(self):
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.settimeout(self.timeout)
+        self.sock.connect(self.path)
+
+
+def _supervisor_request(method, path, payload=None):
+    """Only the add-on's own Supervisor endpoints; prefer existing native socket."""
+    if (method, path) not in {("GET", "/addons/self/info"), ("POST", "/addons/self/options")}:
+        raise AdminAccessError("supervisor_self_endpoint_invalid")
+    headers = {"Content-Type": "application/json"}
+    native = os.environ.get("SUPERVISOR_SOCKET")
+    if native:
+        conn = _SupervisorSocket(native)
+    else:
+        token = os.environ.get("SUPERVISOR_TOKEN")
+        if not token:
+            raise AdminAccessError("supervisor_self_token_missing")
+        headers["Authorization"] = "Bearer " + token
+        conn = http.client.HTTPConnection("supervisor", timeout=10)
     try:
-        with opener(request, timeout=10) as response:
-            body = response.read(8192)
-            if response.status < 200 or response.status >= 300:
+        conn.request(method, path, body=None if payload is None else json.dumps(payload).encode(), headers=headers)
+        with conn.getresponse() as response:
+            if not 200 <= response.status < 300:
                 raise AdminAccessError("supervisor_self_options_update_failed")
-            if body:
-                result = json.loads(body)
-                if isinstance(result, dict) and result.get("result") not in {None, "ok"}:
-                    raise AdminAccessError("supervisor_self_options_update_failed")
-    except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+            body = response.read(131073)
+            if not body or len(body) > 131072:
+                raise AdminAccessError("supervisor_self_response_invalid")
+            result = json.loads(body)
+            if not isinstance(result, dict) or result.get("result") != "ok":
+                raise AdminAccessError("supervisor_self_response_invalid")
+            return result
+    except (OSError, http.client.HTTPException, ValueError) as exc:
         raise AdminAccessError("supervisor_self_options_update_failed") from exc
+    finally:
+        conn.close()
+
+
+def supervisor_read_options(requester=None):
+    requester = requester or _supervisor_request
+    response = requester("GET", "/addons/self/info")
+    data = response.get("data") if isinstance(response, dict) else None
+    opts = data.get("options") if isinstance(data, dict) else None
+    # Unknown fields or masked/invalid data must not be echoed back.
+    if (not isinstance(opts, dict) or set(opts) != _OWN_KEYS
+            or type(opts.get("admin_access")) is not bool
+            or opts.get("mode") not in {"qualification", "universal"}
+            or type(opts.get("ssh_port")) is not int or not 1 <= opts["ssh_port"] <= 65535
+            or any(type(opts.get(k)) is not str or "!secret" in opts[k] or "***" in opts[k]
+                   for k in ("host", "ssh_user"))):
+        raise AdminAccessError("supervisor_self_options_invalid")
+    validate_duration(opts["admin_access_duration"])
+    return dict(opts)
+
+
+def supervisor_set_admin_access(enabled: bool, requester=None) -> bool:
+    """Disable only; never grant access. Supervisor replaces the options object."""
+    if enabled is not False:
+        raise AdminAccessError("supervisor_self_enable_forbidden")
+    requester = requester or _supervisor_request
+    before = supervisor_read_options(requester)
+    if before["admin_access"] is False:
+        return True
+    after = {**before, "admin_access": False}
+    # Re-read immediately before POST: do not overwrite an intervening owner change.
+    if supervisor_read_options(requester) != before:
+        raise AdminAccessError("supervisor_self_options_changed")
+    requester("POST", "/addons/self/options", {"options": after})
+    if supervisor_read_options(requester) != after:
+        raise AdminAccessError("supervisor_self_options_unconfirmed")
     return True

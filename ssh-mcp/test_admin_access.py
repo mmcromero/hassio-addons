@@ -4,7 +4,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import MagicMock, Mock
+from unittest.mock import MagicMock, Mock, patch
 
 from admin_access import (
     AdminAccessError,
@@ -112,19 +112,55 @@ class AdminAccessTests(unittest.TestCase):
         self.assertEqual(result["status"], "inactive")
         self.assertEqual(runner.call_count, 2)
 
+    def _self_options(self, enabled=True):
+        return {"mode":"universal", "host":"example.test", "ssh_user":"ssh_mcp", "ssh_port":22,
+                "admin_access":enabled, "admin_access_duration":"60"}
+
     def test_supervisor_updates_only_own_option(self):
-        response = MagicMock()
-        response.status = 200
-        response.read.return_value = b'{"result":"ok"}'
-        response.__enter__.return_value = response
-        response.__exit__.return_value = False
-        opener = Mock(return_value=response)
-        supervisor_set_admin_access(False, token="test-token", opener=opener)
-        request = opener.call_args.args[0]
-        self.assertEqual(request.full_url, "http://supervisor/addons/self/options")
-        self.assertEqual(json.loads(request.data), {"options": {"admin_access": False}})
-        self.assertEqual(request.get_header("Authorization"), "Bearer test-token")
+        before=self._self_options()
+        after={**before,"admin_access":False}
+        requester=Mock(side_effect=[{"data":{"options":before}}, {"data":{"options":before}},
+                                    {"result":"ok"}, {"data":{"options":after}}])
+        self.assertTrue(supervisor_set_admin_access(False, requester=requester))
+        self.assertEqual(requester.call_args_list[2].args,("POST","/addons/self/options",{"options":after}))
+        self.assertEqual(requester.call_args_list[3].args,("GET","/addons/self/info"))
+
+    def test_supervisor_never_enables_or_overwrites_changed_options(self):
+        requester=Mock()
+        with self.assertRaises(AdminAccessError):supervisor_set_admin_access(True,requester=requester)
+        requester.assert_not_called()
+        before=self._self_options()
+        requester=Mock(side_effect=[{"data":{"options":before}}, {"data":{"options":{**before,"ssh_port":2222}}}])
+        with self.assertRaises(AdminAccessError):supervisor_set_admin_access(False,requester=requester)
+        self.assertEqual(requester.call_count,2)
+
+    def test_supervisor_unconfirmed_and_unknown_fields_fail_closed(self):
+        before=self._self_options()
+        requester=Mock(side_effect=[{"data":{"options":before}}, {"data":{"options":before}},
+                                    {"result":"ok"}, {"data":{"options":before}}])
+        with self.assertRaises(AdminAccessError):supervisor_set_admin_access(False,requester=requester)
+        requester=Mock(return_value={"data":{"options":{**before,"unexpected":"value"}}})
+        with self.assertRaises(AdminAccessError):supervisor_set_admin_access(False,requester=requester)
+        self.assertEqual(requester.call_count,1)
+
+    def test_native_socket_preferred_and_no_token_transmitted(self):
+        from admin_access import _supervisor_request
+        response=MagicMock();response.status=200;response.read.return_value=b'{"result":"ok","data":{}}'
+        response.__enter__.return_value=response
+        with patch.dict(os.environ,{"SUPERVISOR_SOCKET":"/run/app/supervisor.sock","SUPERVISOR_TOKEN":"not-transmitted"}), \
+             patch("admin_access._SupervisorSocket") as native, patch("admin_access.http.client.HTTPConnection") as tcp:
+            conn=native.return_value;conn.getresponse.return_value=response
+            self.assertEqual(_supervisor_request("GET","/addons/self/info")["result"],"ok")
+            native.assert_called_once_with("/run/app/supervisor.sock");tcp.assert_not_called()
+            self.assertNotIn("Authorization",conn.request.call_args.kwargs["headers"])
+            conn.close.assert_called_once()
+
+    def test_supervisor_already_disabled_no_post(self):
+        requester=Mock(return_value={"data":{"options":self._self_options(False)}})
+        self.assertTrue(supervisor_set_admin_access(False,requester=requester))
+        requester.assert_called_once_with("GET","/addons/self/info")
 
 
 if __name__ == "__main__":
     unittest.main()
+

@@ -44,6 +44,24 @@ class IndependentRuntimeTests(unittest.TestCase):
             key.assert_called_once_with(allow_create=True)
             launch.assert_not_called()
 
+    def test_stale_local_true_cannot_reenable_when_supervisor_off(self):
+        opts={"mode":"universal","host":"example.test","ssh_user":"ssh_mcp","ssh_port":22,
+              "admin_access":True,"admin_access_duration":60}
+        with patch.object(run,"supervisor_read_options",return_value={**opts,"admin_access":False}), \
+             patch.object(run,"read_local_state",return_value=None), \
+             patch.object(run,"remote_status",return_value={"status":"inactive"}), \
+             patch.object(run,"remove_local_state"), patch.object(run,"remote_enable") as enable:
+            self.assertEqual(run.prepare_profile(opts,"example.test"),(False,False))
+            enable.assert_not_called()
+
+    def test_expiration_clears_receipt_only_after_supervisor_readback(self):
+        with patch.object(run,"supervisor_set_admin_access",return_value=True), \
+             patch.object(run,"remove_local_state") as clear:
+            self.assertTrue(run.supervisor_disable_admin());clear.assert_called_once_with(run.STATE)
+        with patch.object(run,"supervisor_set_admin_access",side_effect=run.AdminAccessError("failed")), \
+             patch.object(run,"remove_local_state") as clear:
+            self.assertFalse(run.supervisor_disable_admin());clear.assert_not_called()
+
     def test_native_runtime_contains_no_legacy_transport_or_credential(self):
         code=Path(run.__file__).read_text()
         for forbidden in ("tunnel-client","tunnel-api-key","CONTROL_PLANE_API_KEY","launch_tunnel"):
@@ -51,4 +69,5 @@ class IndependentRuntimeTests(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
 
