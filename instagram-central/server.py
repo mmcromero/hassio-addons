@@ -28,6 +28,7 @@ import sender_profiles
 import account_registry
 import account_management
 import atendimento_agente
+import atendimento_relatorio
 from editorial_access import Action as EditorialAction
 import editorial_identity
 import editorial_collaboration
@@ -200,6 +201,7 @@ def _open_database():
       recipient_id TEXT NOT NULL, sender_id TEXT NOT NULL, message_id TEXT NOT NULL,
       created_at TEXT NOT NULL, PRIMARY KEY(recipient_id,sender_id))""")
     automation_wakeup.ensure_schema(conn)
+    atendimento_relatorio.ensure(conn)
     return conn
 
 
@@ -884,6 +886,7 @@ def persist(body, account_id=None):
         # Do not activate secondary tenants through the legacy single-account
         # webhook. Future multi-account webhook auth must explicitly authorize them.
         allowed = account_registry.active_meta_ids(conn).intersection((account_id,))
+        atendimento_relatorio.observe(conn, _message_envelopes(payload), allowed, _valid_message_identity, _utc_now().isoformat())
         messages = normalized_messages(payload, allowed)
         for rid, sid, mid, msg in messages:
             if account_registry.resolve_meta(conn, rid) is None:

@@ -9,6 +9,7 @@ sob a mesma trava da conta, e afetam só entradas futuras.
 from dataclasses import dataclass
 from typing import Callable
 import hashlib
+import atendimento_relatorio
 import hmac
 import json
 import re
@@ -16,7 +17,7 @@ import re
 PREFIX = "/agente/v1/"
 READ_SECRET = "agent_read_secret"
 WRITE_SECRET = "agent_write_secret"
-LEITURAS = frozenset(("estado", "regras", "resumo"))
+LEITURAS = frozenset(("estado", "regras", "resumo", "relatorio"))
 ESCRITAS = frozenset(("alterar-estado", "contato", "modo"))
 MAX_CORPO = 4096
 MAX_FALAS = 12
@@ -387,7 +388,22 @@ def alterar_modo(account, dados, deps, agente):
     return executar_escrita(account, dados, deps, agente, "alterar_modo", aplicar)
 
 
+def consultar_relatorio(account, dados, deps, agente):
+    campos(dados, ("conta",), ("listar_pendencias",))
+    listar = dados.get("listar_pendencias")
+    if "listar_pendencias" in dados and (not isinstance(listar,dict) or set(listar)-{"pagina","tamanho"}):
+        raise Recusa(422,"listagem_invalida")
+    page,size = (listar.get("pagina",1),listar.get("tamanho",25)) if listar is not None else (1,25)
+    if type(page) is not int or type(size) is not int or not 1<=page<=1000 or not 1<=size<=MAX_PAGINA:
+        raise Recusa(422,"listagem_invalida")
+    stamp=deps.now()
+    with account.lock, deps.connect(account) as db:
+        report=atendimento_relatorio.report(db,stamp,listar is not None,page,size)
+    return dict(report,canal="whatsapp",conta=account.account_id,as_of=stamp)
+
+
 ROTAS = {"estado": consultar_estado, "regras": consultar_regras, "resumo": consultar_resumo,
+         "relatorio": consultar_relatorio,
          "alterar-estado": alterar_estado, "contato": gerenciar_contato, "modo": alterar_modo}
 
 

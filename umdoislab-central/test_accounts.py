@@ -409,7 +409,8 @@ class MultiAccountTests(unittest.TestCase):
             with self.mod.connect(a) as db:
                 row = db.execute('SELECT summary,status,choice_state FROM conversations').fetchone()
                 self.assertEqual(tuple(row), ('Legado sintético', 'human', 'idle'))
-                self.assertEqual(db.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='table'").fetchone()[0], 13)
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='table'").fetchone()[0], 15)
+                self.assertEqual({r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'atendimento_metric_%'")}, {"atendimento_metric_state", "atendimento_metric_event"})
             self.assertFalse(self.mod.routing_decision(a.instance, SENDER, a)['allowAutoReply'])
 
     def test_preflight_scoped_auth_does_not_persist(self):

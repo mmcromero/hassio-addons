@@ -6,6 +6,7 @@ COPY stage2_bridge.py /app/stage2_bridge.py
 COPY pinkman_intro_receipt.py /app/pinkman_intro_receipt.py
 COPY instagram_transition.py /app/instagram_transition.py
 COPY atendimento_agente.py /app/atendimento_agente.py
+COPY atendimento_relatorio.py /app/atendimento_relatorio.py
 COPY accounts.py /app/accounts.py
 COPY evolution_adapter.py /app/evolution_adapter.py
 COPY n8n_outbox.py /app/n8n_outbox.py
@@ -18,6 +19,7 @@ COPY static /app/static
 FROM runtime-base AS validation
 COPY test_accounts.py \
     test_atendimento_agente.py \
+    test_atendimento_relatorio.py \
     test_central.py \
     test_central_lab_no_send.py \
     test_central_outbox_integration.py \
