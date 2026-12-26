@@ -1,58 +1,95 @@
-## 0.5.0-rc.7 — passagem do Instagram para o WhatsApp (26/12/2026)
+# Histórico da Central Umdoislab — fonte de desenvolvimento
 
-- Reconhece a mensagem pronta do Instagram ("Vim do Instagram e gostaria de continuar meu atendimento com uma pessoa.") e variações naturais antes de menu, apresentação ou IA, e registra o atendimento humano pelo caminho existente.
-- Confirma uma única vez: "Recebi sua mensagem! O Marco vai te responder assim que possível." Os demais encaminhamentos mantêm o aviso atual.
-- Regras de teste, política de contato, idempotência e pausa do robô preservadas. 8 testes novos; 249 testes raiz e 22 da ponte passaram localmente.
+**Fonte:** repositório privado `mmcromero/whatsapp-automacoes`.
+**Distribuição:** `mmcromero/hassio-addons/umdoislab-central/`.
+**Publicação:** somente pelo procedimento universal [`hassio-addons/CONTRIBUTING.md`](https://github.com/mmcromero/hassio-addons/blob/main/CONTRIBUTING.md), complementado por [`DISTRIBUICAO-HA.md`](DISTRIBUICAO-HA.md).
 
-## 0.5.0-rc.6 — apresentação do Pinkman em teste restrito
+## 0.5.0-rc.8 — atendimento por agente autorizado (26/12/2026)
 
-- Reserva por conversa e conta antes do envio; não repete a apresentação após aceite ou resultado incerto.
-- Preserva as regras atuais de teste, credenciais, histórico e saída por provedor.
-- Compatível com o núcleo compartilhado: a apresentação depende de ativação controlada no n8n depois dos dois serviços atualizados. Sem liberação pública.
+- Nova API interna `/agente/v1/` para o MCP Universal: consultar estado, regras e resumo de uma conversa; alterar estado (assumir, aguardar, resolver, retomar automático), adicionar ou remover um contato de teste ou exclusão e trocar o modo da conta.
+- Escopos separados por credencial: `agent_read_secret` (leitura) e `agent_write_secret` (escrita), opcionais. Sem credencial, o escopo fica desligado. Credencial igual à da ponte ou da Evolution é recusada.
+- Escritas usam as mesmas funções do painel (extraídas sem mudança de comportamento), sob a trava da conta, com idempotência por `operacao_id`, verificação opcional do estado ou modo esperado e auditoria sem telefone, texto ou token.
+- Nenhuma rota envia mensagem, chama a Evolution, dispara IA, cria atendimento ou reprocessa eventos. Modo `new` continua exigindo baseline real.
 
-# Histórico da distribuição — Central WhatsApp Umdoislab
+## 0.5.0-rc.7 — reconciliação da fonte com o catálogo instalado (26/12/2026)
 
-## 0.5.0-rc.5 — regressões de quarentena (24/11/2026)
+- As versões 0.5.0-rc.6 (apresentação do Pinkman em teste restrito) e 0.5.0-rc.7 (passagem do Instagram para o WhatsApp) foram publicadas direto no catálogo `mmcromero/hassio-addons` (commits `31cf38d` e `f249c59`), sem passar por esta fonte.
+- Esta reconciliação importa os blobs exatos da pasta instalável rc.7 (`f249c59`) sobre a rc.5 desta fonte (`b5eb12d`). Todos os arquivos de runtime e de teste ficam idênticos ao catálogo; a documentação exclusiva da fonte é preservada. `config.yaml` passa a usar o nome com prefixo "Fábrica de Ideias - ", igual ao instalado.
+- Nenhum comportamento novo. Detalhe por arquivo em `docs/RECONCILIACAO-RC7.md`.
 
-- Corrige duas expectativas antigas de origem incerta: quarentena pending/origin_review, sem envio automático e sem oferta de escolha. Código de atendimento inalterado.
-- RC4: 241 testes raiz, duas falhas; nova validação integral obrigatória.
+## 0.5.0-rc.5 — alinhar regressões multicontas à regra RC3 (24/11/2026)
 
-## 0.5.0-rc.4 — candidata de compatibilidade Etapa 2 (24/11/2026)
+- Build ARM64 RC4: 241 testes raiz executados, duas falhas em expectativas antigas de estado human para origem incerta. A suíte dirigida separada não foi alcançada.
+- Corrige exclusivamente duas expectativas históricas: pending/origin_review, envio automático e oferta de escolha bloqueados, motivo origin_unverified. Mantém prova de isolamento, classificação uncertain e ausência de replay.
+- Nenhum código de runtime alterado; gate integral permanece obrigatório. RC3 continuou instalada após build recusado.
 
-- API de integração restrita ao modo de testes, com admissão temporária, vinculação ao inbound e prevenção de reenvio. Rotas legadas preservadas.
-- Build exige compilação Python e execução das suítes completas antes da imagem final.
-- Testes dirigidos aprovados; validação integral no Supervisor ainda pendente nesta publicação. Nenhum workflow n8n foi modificado.
+## 0.5.0-rc.4 — candidata Etapa 2, somente fonte privada (24/11/2026)
 
-## 0.5.0-rc.3 — saída incerta não assume atendimento humano (20/11/2026)
+- API Stage 2 restrita ao modo tests, admissão de curta duração, vínculo à mensagem original e revogação por estado humano ou política; handoff sem novo inbound, envio no máximo uma tentativa.
+- Compatível com adapter candidato do PR #30 de n8n-plataforma; rotas legadas e workflows ativos inalterados. A versão instalada e publicada permanece 0.5.0-rc.3.
+- Dockerfile com validação obrigatória dos 16 módulos de teste raiz e teste dirigido da ponte, antes de gerar imagem final; não importa os testes ou bancos temporários para runtime. Se faltar um arquivo ou houver falha, build não produz imagem candidata.
+- Evidência executada: 9/9 testes Python/SQLite dirigidos (módulo e teste exatos), 21 cenários e 153 assertions do grafo offline do adapter/núcleo com serviços simulados. Seis novos testes HTTP do servidor real incluídos, ainda não executados. Suíte integral e build ARM64 pendentes de execução em ambiente isolado; não declarar homologação.
+- Nenhuma publicação, instalação, alteração de credenciais, worker ou catálogo nesta preparação.
 
-- A observação de saída `fromMe=true` sem vínculo em `bot_outbound_ids` continua `classification=uncertain`, mas **não grava `status=human`** sem evidência de intervenção humana.
-- A Central mantém proteção contra envio indevido: `status=pending` e `choice_state=origin_review`; mensagens novas seguem `silent`, a consulta de autorização devolve `origin_unverified`, o outbox é cancelado e o envio automático permanece negado até revisão.
-- Intervenções manuais confirmadas continuam em `human` sem alteração. Conversas existentes preservam histórico, últimas mensagens e IDs. A ação Ingress existente **Marcar como resolvido** permite liberar a conversa de teste antiga após revisão; não ocorre migração automática dos estados antigos.
-- Código alterado somente em `server.py`; `config.yaml` recebe a nova versão. Sem mudança de schema, UI, DNS, Evolution, Gateway, Comercial, worker, secrets, slug, imagens ou outros apps.
-- Teste dirigido isolado de SQLite/estado: **7 PASS, 0 FAIL/ERROR**, Python 3.13.5. Sete novos testes de regressão foram versionados na fonte privada, mas não executados como suíte integral. Os PASS de versões anteriores não são atribuídos à RC3.
-- Publicação no GitHub não é instalação nem homologação no Raspberry. Atualizar o app original e revisar a conversa de teste; nenhum envio automático ou worker foi ativado pelo corte.
+## 0.5.0-rc.3 — revisão segura de origem incerta sem assumir atendimento humano (20/11/2026)
 
-## 0.5.0-rc.2 — retorno sendText com PN/LID comprovados (20/11/2026)
+- Corrige `observe_outgoing()`: eco `fromMe=true` comprovado na Evolution, mas sem correspondência em `bot_outbound_ids`, permanece `classification=uncertain` e **não cria nem promove `status=human`**.
+- Contato de origem incerta entra em quarentena como `status=pending` e `choice_state=origin_review`; a Central bloqueia respostas automáticas, ofertas e recuperação até revisão explícita. Atendimento humano realmente confirmado permanece `human`, sem alteração.
+- Preserva `last_message` e `last_message_id` em conversas existentes e mantém observações idempotentes; `resolve` no painel Ingress já existente libera uma conversa após revisão, sem criar endpoint novo.
+- Mantém `bot` para eco cujo ID pertence a `bot_outbound_ids`, sem bloquear o contato. O Gateway n8n aprovado e o workflow Comercial não são alterados por este pacote.
+- **Testes:** 7 novos testes de regressão versionados em `test_central.py`. Em ensaio isolado de SQL/estado, 7 PASS; a suíte integral da branch ainda não foi executada e não recebe status PASS nesta versão.
+- Sem mudança de esquema SQLite, slug, opções/segredos, UI, worker, webhook, outros add-ons ou dados persistentes. Estados `human` já presentes **não são convertidos automaticamente**, pois podem representar atendimentos humanos legítimos. O operador deve usar `Resolver` na conversa de teste identificada após a atualização e revisão.
 
-- **Correção real de runtime:** a Central agora aceita `key.remoteJid=@lid` apenas se o LID for numérico (5–25 dígitos) e `key.remoteJidAlt` corresponder exatamente ao PN destinatário do envio. Mantido o caminho PN direto.
-- Exige também `key.fromMe is True` e `key.id` válido; rejeita grupos, LID sem vínculo e PN divergente. O ID só é persistido em `bot_outbound_ids` quando os dados são completos e coerentes.
-- A rota `/bridge/send-auto` continua a responder `accepted_not_confirmed`; não afirma entrega nem libera repetição em resultados incertos.
-- Gateway de ecos n8n corrigido e publicado separadamente em versão `8fe90509-1af2-4936-852a-817c5a842578`. Webhook, Comercial, opções, slug e worker preservados.
-- Testes dirigidos do helper isolado **16 PASS**, zero falhas; testes integrados adicionais foram versionados na fonte privada, mas a suíte completa do novo SHA não foi executada. Os **230 PASS antigos** pertencem ao SHA da RC1/M002 e não são atribuídos à RC2.
-- Nenhuma migração de banco, instalação/atualização HA, envio de WhatsApp ou ativação do worker por este corte. Homologação ARM64/Ingress permanece com o operador da instalação original.
+## 0.5.0-rc.2 — vínculo PN/LID na resposta do sendText (20/11/2026)
 
-## 0.5.0-rc.1 — candidata multicontas para homologação controlada
+- Corrige o reconhecimento do ID retornado pela Evolution quando `key.remoteJid` é um LID numérico com `key.remoteJidAlt` igual ao PN destinatário; conserva a aceitação PN direta.
+- A validação exige `fromMe is True`, ID sintaticamente válido e vínculo PN exato. Não converte grupos, LID sem mapeamento, número divergente nem eco sem prova em mensagem do robô.
+- A resposta `/bridge/send-auto` continua `accepted_not_confirmed`, sem expor o ID do destinatário. O ID comprovado é persistido na tabela `bot_outbound_ids` da mesma conta.
+- Roteamento de eco no Gateway n8n corrigido/publicado em versão `8fe90509-1af2-4936-852a-817c5a842578`; essa alteração é independente do pacote da Central.
+- Teste dirigido executado localmente: **16/16 PASS** do helper isolado com a implementação idêntica à fonte; dois testes de regressão no módulo de outbox e um fluxo `sendText` simulado → SQLite → eco incluídos na fonte para execução posterior no ambiente de suíte. Não declarar a suíte completa nova como executada.
+- Sem migração, sem novos segredos, sem instalação, sem habilitar worker e sem alteração do slug, UI ou dos workflows Comerciais.
 
-- Mantido o **mesmo slug** `umdoislab_central` da Central original, com nome visual padronizado `Fábrica de Softwares - WhatsApp Umdoislab`.
-- Nova estrutura `accounts.py`, preservando a conta real única `acct_001` e o banco legado `/data/central.sqlite3`. Bancos por conta são um recurso futuro, ainda sem contas adicionais cadastradas.
-- Módulos completos de entrada Evolution, histórico PN/LID, verificação autenticada de saídas, outbox, reconciliação e recuperação conservadora.
-- Correção M002 de falso negativo na prova PN/LID, com fallback somente após ausência principal comprovada.
-- `evolution_webhook_secret` declarado no manifesto como senha, sem valor definido.
-- UI e imagens preservadas exatamente por Git blob SHA.
-- Evidência de fonte: commit `3165bf6aa9b448e1270e9aade60a8f367450d2a4`; commit de código testado `33ea55f67f94c21b5b61ed80abbfdc72bd39f3bd`; 230 testes offline PASS registrados no PR #10.
-- **Ainda sujeito a teste de build/boot ARM64, Ingress e autenticação no Raspberry.** Worker desativado, sem alteração do Gateway n8n ou webhook Evolution.
+## 0.5.0-rc.1 — candidata multicontas para a Central WhatsApp original (20/11/2026)
 
-## 0.4.0 — edição anterior
+- Versão definida no manifesto da **fonte privada**, commit de código M002 testado `33ea55f67f94c21b5b61ed80abbfdc72bd39f3bd`; identificação `umdoislab_central` preservada, nome exibido `Fábrica de Softwares - WhatsApp Umdoislab`.
+- Única conta real ativa: `acct_001`/Umdoislab, persistência legada `/data/central.sqlite3`; estrutura pronta para contas isoladas futuras, sem abas novas.
+- Verificação PN/LID autenticada, política, observação de saídas, idempotência, outbox e recuperação isoladas por conta. **Worker permanece desligado** e o webhook ativo do n8n/Evolution não é modificado.
+- Testes relatados pelo Codex: **225 Central + 5 ferramentas = 230 PASS, 0 FAIL/ERROR/SKIP** (código no SHA citado); revisão estática posterior concluída. Build, instalação e homologação reais no Raspberry **ainda não realizados** nesta entrada.
+- A candidata deve ser distribuída somente em `hassio-addons/umdoislab-central/` pela norma P0. Não criar novo add-on LAB. O corte/publicação e a atualização no Home Assistant são etapas distintas.
 
-- Central original de atendimento humano, política, conversa e Ingress, com banco SQLite persistente.
-- Nome na loja anteriormente: `Fábrica de Softwares - 12Labs Central de Atendimento`. Este nome é histórico; a marca correta é **Umdoislab**.
+## WA-MULTI-001 / M002 — correção PN/LID, 20/11/2026 (somente branch)
+
+- Prova autenticada de saída por PN com fallback LID somente após ausência comprovada; vínculo PN exato, LID/ID/direção/timestamp válidos e duplicatas SQL não conflitantes.
+- Falha fechada em 401/timeout, dados malformados, paginação parcial e conta/credencial divergente; nenhuma alteração na classificação bot/uncertain ou autorização de replay.
+- 22 regressões novas; suíte completa: **225 Central + 5 tools = 230 PASS**, zero FAIL/ERROR/SKIP. [Relatório/recibo M002](../docs/WA-MULTI-001-M002-RELATORIO.md).
+- **Registro histórico do lote M002:** naquele momento não havia nova versão de pacote. A candidata 0.5.0-rc.1 foi definida posteriormente; sem migração de banco ou ativação de worker.
+
+## WA-MULTI-001 — preparado no PR #10, 20/11/2026
+
+- Registro interno de contas, resolução segura por instância e configuração isolada; somente Umdoislab ativa (`acct_001`).
+- SQLite por conta preservando o arquivo legado, rotas administrativas/bridge com contexto explícito e prefixo de extensão, sem alteração da UI.
+- Fila, consulta autenticada Evolution e recuperação vinculadas ao banco, instância e credenciais corretos; worker permanece desligado.
+- Testes sintéticos de autenticação, isolamento, recuperação e concorrência; ver contagens reais no [relatório](../docs/WA-MULTI-001-RELATORIO.md).
+- Retirada do LAB preparada em branch separada do catálogo. Destino único é o slug original. **Nota histórica:** nessa entrega ainda não havia nova versão de pacote; posteriormente foi definida a candidata 0.5.0-rc.1.
+
+## Histórico anterior da preparação — PR #10 (ainda não homologado no HA)
+
+- **Histórico de nomenclatura:** o nome intermediário foi **Fábrica de Softwares - Umdoislab Central de Atendimento**; a candidata 0.5.0-rc.1 fixa **Fábrica de Softwares - WhatsApp Umdoislab**. Slug preservado.
+
+- Registro idempotente de eventos, outbox de mensagens e cancelamento em tomada humana.
+- Bloqueio de recuperação quando houve resposta manual, saída automática anterior, mensagem posterior ou histórico incompleto.
+- Reconciliação das partições WhatsApp PN (`remoteJid`) e LID (`remoteJidAlt`) com validação de identidade e duplicidade.
+- Pré-teste de autenticação Evolution e observação de `fromMe` com confirmação via API.
+- Testes locais de regressão e integrações de laboratório do n8n realizados em separado. **Não confundir com instalação da branch no Raspberry.**
+- **Histórico superado:** antes do corte, o manifesto da branch registrava `version: 0.4.0`. Isso foi corrigido na candidata 0.5.0-rc.1, mantendo o mesmo slug.
+- LAB separado **publicado** em `hassio-addons:main/umdoislab-central-lab/`, versão `0.4.1-rc.1`, slug `umdoislab_central_lab` e registro único no catálogo, commit `d73cebc3504d0f800501bcb6a30e92db7d98dd9e`. Sem publicação da implementação do PR #10 na pasta `umdoislab-central/` atual, sem instalação nem homologação no Raspberry.
+
+## 0.4.0 — versão do pacote versionado no catálogo
+
+- Manifesto `name: "Fábrica de Softwares - 12Labs Central de Atendimento"`, `slug: umdoislab_central`, `arch: [aarch64]`, Ingress porta `8099`.
+- Ícones `icon.png` e `logo.png` idênticos aos do catálogo público, pelos hashes Git. Nenhuma alteração de identidade visual ou slug neste PR.
+- A versão do pacote no catálogo **não comprova** o número instalado no HA.
+
+### Observação de histórico
+
+O README e INSTALACAO.md contêm documentação histórica das versões 0.1.0–0.3.0. Regras atuais de publicação seguem o P0 do catálogo, não gates antigos de QEMU/Actions.

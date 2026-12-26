@@ -163,16 +163,48 @@ class AutomationPolicyTests(unittest.TestCase):
             finally:
                 patcher.stop()
 
-    def test_automatic_reply_refuses_all_mode_even_for_test_contact(self):
+    def test_all_mode_allows_live_claim_independently_of_test_list(self):
         with tempfile.TemporaryDirectory() as directory:
             payload, patcher = self.prepare_claim(directory)
             try:
                 with server.database() as db:
-                    automation_policy.save(db, "business-1", "all", "12345678", "")
+                    automation_policy.save(db, "business-1", "all", "", "")
+                claim = {k:v for k,v in payload.items() if k != "text"}
+                decision = server.evaluate_claim(claim)
+                self.assertEqual((decision["action"],decision["policyMode"],decision["maySend"],decision["testSendAuthorized"]),
+                                 ("auto","all",True,False))
+                self.assertIsNotNone(server.conversation_context(claim))
                 calls = []
-                result = server.send_automatic_reply(payload, {"instagram_account_id": "business-1"}, {}, sender=lambda *args: calls.append(args))
-                self.assertEqual(result["status"], "rejected")
-                self.assertEqual(calls, [])
+                def sender(cfg, credential, recipient, text):
+                    calls.append((recipient,text))
+                    return {"message_id":"synthetic-provider-1"}
+                result = server.send_automatic_reply(payload, {"instagram_account_id":"business-1"}, {}, sender=sender)
+                self.assertEqual(result["status"],"sent")
+                self.assertNotEqual(server.send_automatic_reply(payload, {"instagram_account_id":"business-1"}, {}, sender=sender)["status"],"sent")
+                self.assertEqual(len(calls),1)
+            finally:
+                patcher.stop()
+
+    def test_all_mode_claim_handoff_and_recheck_exclusions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            payload, patcher=self.prepare_claim(directory)
+            try:
+                claim={k:v for k,v in payload.items() if k!="text"}
+                with server.database() as db:
+                    automation_policy.save(db,"business-1","all","","12345678")
+                self.assertIsNone(server.evaluate_claim(claim))
+                self.assertIsNone(server.conversation_context(claim))
+                request={k:claim[k] for k in ("accountId","senderId")}
+                request["state"]="pending"
+                pair=(claim["messageId"],claim["claimToken"])
+                self.assertFalse(server.set_handoff(request,actor="bridge",reason="human_review",claim=pair))
+                with server.database() as db:
+                    automation_policy.save(db,"business-1","all","","")
+                self.assertTrue(server.set_handoff(request,actor="bridge",reason="human_review",claim=pair))
+                self.assertFalse(server.set_handoff(request,actor="bridge",reason="human_review",claim=pair))
+                calls=[]
+                self.assertEqual(server.send_automatic_reply(payload,{"instagram_account_id":"business-1"},{},sender=lambda *a:calls.append(a))["status"],"rejected")
+                self.assertEqual(calls,[])
             finally:
                 patcher.stop()
 

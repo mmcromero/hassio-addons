@@ -1,4 +1,4 @@
-"""Restricted-test bridge for the shared conversational adapter.
+"""Policy-authorized bridge for the shared conversational adapter.
 
 Legacy endpoints and their callers are untouched. Every operation is account scoped.
 No second inbound is created by handoff; the stored original turn is reused.
@@ -70,13 +70,17 @@ def handle(handler, payload, *, connect, get_policy, contact_policy,
         with connect(account) as db:
             policy = get_policy(db)
             eligibility = contact_policy(db, sender)
-            authorized = (policy["mode"] == "tests" and eligibility["allowed"]
-                          and eligibility["reason"] == "test")
+            mode = policy["mode"]
+            # The Central owns eligibility (including exclusions and new baseline).
+            # Unknown modes fail closed. The legacy test flag is evidence, not a
+            # permission gate for another mode.
+            authorized = mode in ("tests", "new", "all") and eligibility["allowed"] is True
+            test_send = authorized and mode == "tests" and eligibility["reason"] == "test"
             if not authorized:
                 if operation == "inbound":
                     return respond(200, dict(identity, action="ignore",
-                                   policyMode=policy["mode"], testSendAuthorized=False))
-                return respond(403, {"error": "test_not_authorized"})
+                                   policyMode=mode, maySend=False, testSendAuthorized=False))
+                return respond(403, {"error": "test_not_authorized" if mode == "tests" else "policy_not_authorized"})
             if operation != "inbound":
                 ensure_admissions(db)
                 ref = payload.get("admissionRef")
@@ -111,8 +115,10 @@ def handle(handler, payload, *, connect, get_policy, contact_policy,
             if not isinstance(decision, dict):
                 return respond(422, {"error": "invalid_decision"})
             # Only a NEW admitted event can obtain a short-lived authorization.
-            result = dict(decision, **identity, policyMode="tests", testSendAuthorized=True)
-            if decision.get("action") in SEND_KINDS:
+            admission_allowed = decision.get("action") in SEND_KINDS
+            result = dict(decision, **identity, policyMode=mode,
+                          maySend=admission_allowed, testSendAuthorized=test_send)
+            if admission_allowed:
                 ref = secrets.token_urlsafe(32)
                 with connect(account) as db:
                     ensure_admissions(db)
@@ -171,8 +177,10 @@ def handle(handler, payload, *, connect, get_policy, contact_policy,
                                           time.time())
             markers = {"pinkmanIntroSent": False, "pinkmanIntroClaimed": True} if claim else {}
             return respond(200, dict(identity, **markers, authorization={
-                "allowed": True, "maySend": True, "testSendAuthorized": True,
-                "handoffState": "bot", "mode": "tests"},
+                "allowed": True, "maySend": True, "testSendAuthorized": test_send,
+                # Effective routing_decision authorizes bot control, including
+                # pending + opted_in, not the raw human-queue label.
+                "handoffState": "bot", "mode": mode},
                 turns=[dict(t) for t in reversed(turns)]))
 
         reason = payload.get("reason")

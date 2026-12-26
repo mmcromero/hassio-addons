@@ -1,3 +1,12 @@
+## 0.1.79-rc.17 — atendimento por agente autorizado
+
+- Nova API interna `/agente/v1/` para o MCP Universal, só pela rede interna (o proxy público não a expõe e pedidos com cabeçalhos de proxy são recusados): consultar estado, regras e resumo de uma conversa; alterar estado (assumir, aguardar, resolver, retomar automático), adicionar ou remover um perfil de teste ou exclusão e trocar o modo.
+- Escopos separados: `agent_read_secret` (leitura) e `agent_write_secret` (escrita), opcionais e diferentes das demais credenciais. Só a conta principal.
+- Estado usa `set_handoff` com o agente como autor na auditoria; retomar fecha a fila antiga sem reenvio e resolvido continua diferente de automático.
+- Contatos mudam um por vez (`change_contact`), sem regravar listas; o modo muda sem tocar nas listas (`set_mode`). O painel passa a enviar a revisão exibida e não sobrescreve uma mudança mais nova feita por agente ou outra aba.
+- Modo `all` continua sem envio real: a Central só autoriza envio em modo de testes e o núcleo Pinkman também. A API informa isso em vez de anunciar produção.
+- Nenhum claim, envio, chamada à Meta ou ao n8n, IA ou resposta retroativa.
+
 ## 0.1.79-rc.16 — identificação estável na Caixa de entrada
 
 - ID técnico IGSID e cópia sempre disponíveis, sem substituir nome, @usuário ou avatar.

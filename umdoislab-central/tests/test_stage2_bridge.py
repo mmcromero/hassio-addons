@@ -49,7 +49,8 @@ class BridgeTests(unittest.TestCase):
 
     def policy(self, db, sender):
         allowed = self.eligible and sender == self.sender
-        return dict(allowed=allowed,reason='test' if allowed else 'excluded')
+        reason = {'tests':'test','new':'new_contact','all':'all'}.get(self.mode,'invalid')
+        return dict(allowed=allowed,reason=reason if allowed else 'excluded')
 
     def inbound(self, ev, account):
         with self.db:
@@ -73,17 +74,32 @@ class BridgeTests(unittest.TestCase):
     def count(self, table):
         return self.db.execute('SELECT count(*) FROM '+table).fetchone()[0]
 
-    def test_test_mode_and_duplicate(self):
-        for mode in ('all','new'):
-            self.mode=mode
-            status, result=self.request('inbound')
-            self.assertEqual((status,result['action'],result['testSendAuthorized']),(200,'ignore',False))
-        self.assertEqual(self.count('inbound_ids'),0)
-        self.mode='tests'
-        self.assertEqual(self.request('inbound')[1]['action'],'auto')
+    def test_authoritative_mode_and_duplicate(self):
+        for mode, mid in (('tests','id-tests'),('all','id-all'),('new','id-new')):
+            with self.subTest(mode=mode):
+                self.mode=mode
+                status, result=self.request('inbound',messageId=mid)
+                self.assertEqual((status,result['action'],result['policyMode'],result['maySend'],result['testSendAuthorized']),
+                                 (200,'auto',mode,True,mode=='tests'))
+                self.assertEqual(len(result['admissionRef']),43)
+                status, context=self.request('context',messageId=mid)
+                self.assertEqual(status,200)
+                self.assertEqual(context['authorization'],dict(allowed=True,maySend=True,testSendAuthorized=mode=='tests',handoffState='bot',mode=mode))
+                status, duplicate=self.request('inbound',messageId=mid)
+                self.assertEqual((status,duplicate['action'],duplicate['maySend']),(200,'ignore',False))
+                self.assertNotIn('admissionRef',duplicate)
+        self.assertEqual(self.count('inbound_ids'),3)
+        self.assertEqual(self.count('conversation_turns'),3)
+
+    def test_unknown_mode_and_exclusions_never_admit(self):
+        self.mode='invalid'
         self.assertEqual(self.request('inbound')[1]['action'],'ignore')
-        self.assertEqual(self.count('inbound_ids'),1)
-        self.assertEqual(self.count('conversation_turns'),1)
+        for mode in ('tests','new','all'):
+            self.mode=mode
+            self.eligible=False
+            self.assertEqual(self.request('inbound')[1]['action'],'ignore')
+            self.assertFalse(self.request('inbound')[1]['maySend'])
+        self.assertEqual(self.count('inbound_ids'),0)
 
     def test_auth_account_and_policy(self):
         self.bridge_ok=False
@@ -166,9 +182,9 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(self.request('context')[0],409)
         self.assertEqual(self.request('handoff',reason='model_error')[0],409)
         self.human=False
-        self.mode='all'
+        self.eligible=False
         self.assertEqual(self.request('send-auto',kind='normal')[0],403)
-        self.mode='tests'
+        self.eligible=True
         self.assertEqual(self.request('send-auto',kind='unknown')[0],422)
         self.assertEqual(self.request('send-auto',kind='human_offer')[0],200)
         self.assertEqual(self.request('send-auto',kind='human_offer')[0],409)

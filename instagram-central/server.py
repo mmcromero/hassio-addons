@@ -27,6 +27,7 @@ import account_avatar
 import sender_profiles
 import account_registry
 import account_management
+import atendimento_agente
 from editorial_access import Action as EditorialAction
 import editorial_identity
 import editorial_collaboration
@@ -76,6 +77,10 @@ HANDOFF_NOTICE = "Não consegui resolver sua solicitação agora. Vou encaminhar
 HUMAN_OFFER_PROMPT = "Quer que eu encaminhe sua dúvida para um atendente? Responda SIM ou NÃO."
 _INBOX_LOCK = threading.Lock()
 _AUTOMATION_LOCK = threading.RLock()
+
+
+class _PolicyConflict(Exception):
+    pass
 META_RESULTS = {
     'authorization_missing': 'Esta conta ainda não tem uma autorização Meta utilizável. Clique em Conectar Instagram pela Meta para autorizar esta conta.',
     'oauth_incomplete': 'A conexão inicial ainda não está preparada. Confira a configuração de autorização abaixo.',
@@ -367,7 +372,7 @@ def active_automation_claim_exists(account_id):
 
 
 def send_automatic_reply(data, cfg, credential, sender=instagram_connection.send_text_message):
-    """Send only a live, test-policy-authorized inbound reply; never retry an uncertain send."""
+    """Send only a live, Central-policy-authorized inbound reply; never retry an uncertain send."""
     keys = {"accountId", "senderId", "messageId", "claimToken", "text"}
     if not isinstance(data, dict) or set(data) not in (keys, keys | {"kind"}):
         return {"status": "rejected", "reason": "invalid_payload"}
@@ -404,7 +409,7 @@ def send_automatic_reply(data, cfg, credential, sender=instagram_connection.send
             # The Central retains the independent authorization/security gates.
             if (row is None or row[1] != "bot" or not isinstance(row[2], str)
                     or not row[2].strip()
-                    or not automation_policy.allowed_test_send(conn, account, profile)):
+                    or not automation_policy.allowed(conn, account, profile)):
                 return {"status": "rejected", "reason": "claim_or_policy_invalid"}
             if not within_messaging_window(row[0], now):
                 return {"status": "rejected", "reason": "outside_messaging_window"}
@@ -492,7 +497,7 @@ def conversation_context(data):
             AND i.claim_token=? AND i.claim_until>?""",
           (account, sender, message_id, claim, now.isoformat())).fetchone()
         if (current is None or current[1] != "bot" or current[0] is None
-                or not automation_policy.allowed_test_send(conn, account, sender)
+                or not automation_policy.allowed(conn, account, sender)
                 or not within_messaging_window(current[0], now)):
             return None
         intro_claim = intro_receipt.reserve_or_reuse(conn, "instagram", account, sender, message_id,
@@ -588,19 +593,23 @@ def evaluate_claim(data):
                 not automation_policy.allowed(conn, values[0], values[1]) or
                 not within_messaging_window(row[2])):
             return None
+        mode = automation_policy.snapshot(conn, values[0])["mode"]
+        # The same current policy already admitted the live claim above.
+        # Test membership is evidence only; human confirmation is mode-independent.
         test_send = automation_policy.allowed_test_send(conn, values[0], values[1])
-        if (test_send and row[1] == "bot" and
+        if (row[1] == "bot" and
                 confirmed_human_offer(conn, values[0], values[1], values[2], row[0], _utc_now())):
             return {"action": "human_review", "maySend": False, "mayCallGemini": False,
-                    "testSendAuthorized": False}
+                    "policyMode": mode, "testSendAuthorized": False}
     if row is None:
         return None
     decision = prepare_decision({
         "channel": "instagram", "accountId": values[0], "senderId": values[1],
         "messageId": values[2], "claimToken": values[3],
         "messageText": row[0], "handoffState": row[1]})
-    decision["maySend"] = test_send and decision["mayCallGemini"] is True
-    decision["testSendAuthorized"] = decision["maySend"]
+    decision["maySend"] = decision["mayCallGemini"] is True
+    decision["policyMode"] = mode
+    decision["testSendAuthorized"] = test_send and decision["maySend"]
     return decision
 
 
@@ -663,7 +672,7 @@ def set_handoff(data, *, actor="system", reason=None, claim=None, notification=N
             if (state != "pending" or old_state != "bot"
                     or not _valid_message_identity(account, sender, mid)
                     or not isinstance(token, str) or not 32 <= len(token) <= 256
-                    or not automation_policy.allowed_test_send(conn, account, sender)):
+                    or not automation_policy.allowed(conn, account, sender)):
                 return False
             row = conn.execute("""SELECT message_at FROM inbound
               WHERE recipient_id=? AND sender_id=? AND message_id=? AND source='webhook'
@@ -1452,7 +1461,7 @@ def settings_result(query):
         return None
     if ('automation_result' in fields and
             (len(fields['automation_result']) != 1 or
-             fields['automation_result'][0] not in ('saved', 'invalid'))):
+             fields['automation_result'][0] not in ('saved', 'invalid', 'conflict'))):
         return None
     if 'insights_result' in fields and fields['insights_result'] not in (['saved'], ['invalid']):
         return None
@@ -1544,6 +1553,8 @@ def render_automation_settings(cfg, result='', messaging_ready=False, receiving_
         status = '<p class="automation-feedback" role="status">Configurações salvas. O filtro já vale para as próximas mensagens.</p>'
     elif result == 'invalid':
         status = '<p class="automation-feedback" role="alert">Não foi possível salvar. Confira os IDs numéricos e tente novamente. Nenhuma configuração anterior foi alterada.</p>'
+    elif result == 'conflict':
+        status = '<p class="automation-feedback" role="alert">As regras mudaram enquanto esta tela estava aberta. Nada foi salvo; confira a lista atualizada e salve de novo.</p>'
     disabled = ' disabled' if not primary or not account_id else ''
     mode = policy['mode']
     bridge_ready = isinstance(cfg.get('bridge_secret'), str) and len(cfg['bridge_secret']) >= 32
@@ -1576,6 +1587,7 @@ def render_automation_settings(cfg, result='', messaging_ready=False, receiving_
        '<p role="alert">Ponte n8n não configurada: falta um segredo próprio com pelo menos 32 caracteres nas opções da Central. Não reutilize o segredo do WhatsApp.</p>') + status + ('''<p role="status">Este controle está disponível somente para a conta principal Umdoislab. As demais contas permanecem isoladas.</p>''' if not primary else '') + '''
       <form method="post" action="panel/automation/policy" class="automation-policy-form">
         <input type="hidden" name="csrf" value="" data-automation-csrf>
+        <input type="hidden" name="revision" value="''' + html.escape(policy['updatedAt'] or '') + '''">
         <fieldset''' + disabled + '''><legend>Modo de operação</legend>
           <label><input type="radio" name="mode" value="tests"''' + (' checked' if mode == 'tests' else '') + '''> Testes — somente perfis autorizados</label>
           <label><input type="radio" name="mode" value="all"''' + (' checked' if mode == 'all' else '') + '''> Produção — todos, exceto perfis excluídos</label>
@@ -2139,6 +2151,8 @@ class Handler(BaseHTTPRequestHandler):
         return True
 
     def do_GET(self):
+        if self.path.startswith(atendimento_agente.PREFIX):
+            return atendimento_agente.handle(self, "GET", AGENT_DEPENDENCIES)
         if urlsplit(self.path).path == editorial_workspace_http.PATH:
             return editorial_workspace_http.handle(self, "GET", editorial_workspace.Workspace(DB_PATH), settings(), multi_store, PUBLICATIONS)
         original = urlsplit(self.path)
@@ -2403,7 +2417,7 @@ class Handler(BaseHTTPRequestHandler):
                     expired=bool(self.headers.get("Cookie"))), "text/html")
             query_fields = parse_qs(route.query, keep_blank_values=True, max_num_fields=3)
             automation_result = query_fields.get('automation_result', [''])[0]
-            if automation_result not in ('', 'saved', 'invalid'):
+            if automation_result not in ('', 'saved', 'invalid', 'conflict'):
                 automation_result = ''
             insights_result = query_fields.get('insights_result', [''])[0]
             has_insights_form = False
@@ -2487,6 +2501,8 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
+        if self.path.startswith(atendimento_agente.PREFIX):
+            return atendimento_agente.handle(self, "POST", AGENT_DEPENDENCIES)
         if self.path == editorial_workspace_agent.PATH:
             if not self.transport_https():
                 return self.respond(403, {"error":"HTTPS required"})
@@ -2697,18 +2713,25 @@ class Handler(BaseHTTPRequestHandler):
                 fields = parse_qs(self.rfile.read(size).decode('utf-8'), keep_blank_values=True, max_num_fields=8)
             except (ValueError, UnicodeDecodeError):
                 fields = {}
-            if (set(fields) != {'csrf', 'mode', 'test_ids', 'excluded_ids'} or
+            if (set(fields) - {'revision'} != {'csrf', 'mode', 'test_ids', 'excluded_ids'} or
                     any(len(values) != 1 for values in fields.values()) or
                     not panel_login.admin_csrf_valid(self.headers.get('Cookie', ''), cfg.get('panel_password'),
                                                       self.meta_csrf_action('automation'), fields.get('csrf', [''])[0])):
                 return self.respond(403, {"error": "invalid automation policy action or CSRF"})
             try:
                 with _AUTOMATION_LOCK, database() as conn:
+                    current = automation_policy.snapshot(conn, cfg.get('instagram_account_id', ''))
+                    # The form carries the revision it displayed; a newer change made by an
+                    # agent or another tab is never overwritten by a stale full-list save.
+                    if 'revision' in fields and fields['revision'][0] != (current['updatedAt'] or ''):
+                        raise _PolicyConflict()
                     automation_policy.save(conn, cfg.get('instagram_account_id', ''),
                         fields['mode'][0], fields['test_ids'][0], fields['excluded_ids'][0])
                     conn.execute("DELETE FROM human_offers WHERE recipient_id=?", (cfg.get('instagram_account_id',''),))
             except automation_policy.PolicyError:
                 result = 'invalid'
+            except _PolicyConflict:
+                result = 'conflict'
             else:
                 result = 'saved'
             self.send_response(303)
@@ -2933,6 +2956,11 @@ PUBLICATIONS = editorial_publishing.PublisherHub(
     workspace_guard=lambda business,ticket,post,when: editorial_workspace_publication.guard(DB_PATH,multi_store,business,ticket,post,when))
 HISTORY = editorial_history.HistoryHub(PUBLICATIONS)
 AUTOMATION_WAKEUP = automation_wakeup.AutomationWakeup(lambda: settings(), database)
+AGENT_DEPENDENCIES = atendimento_agente.Dependencies(
+    database=lambda: database(), lock=_AUTOMATION_LOCK, settings=lambda: settings(),
+    primary_meta_id=lambda cfg: primary_meta_id(cfg), set_handoff=lambda *a, **k: set_handoff(*a, **k),
+    within_messaging_window=lambda value: within_messaging_window(value),
+    policy=automation_policy, now=lambda: _utc_now().isoformat(timespec="seconds"))
 
 
 if __name__ == "__main__":

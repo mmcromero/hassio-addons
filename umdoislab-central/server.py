@@ -2,6 +2,7 @@
 """Umdoislab Central: Ingress UI + authenticated n8n ingest, SQLite state."""
 import hashlib
 import stage2_bridge
+import atendimento_agente
 import instagram_transition
 import json
 import os
@@ -52,7 +53,8 @@ def account_registry():
     raw = options()
     cfg = {key: raw[key] for key in (
         "bridge_secret", "evolution_webhook_secret", "evolution_url",
-        "evolution_instance", "evolution_api_key", "auto_test_sender") if key in raw}
+        "evolution_instance", "evolution_api_key", "auto_test_sender",
+        atendimento_agente.READ_SECRET, atendimento_agente.WRITE_SECRET) if key in raw}
     # Nome/telefone não definem o identificador persistente acct_001.
     if cfg.get("evolution_instance", "umdoislab") != "umdoislab":
         return AccountRegistry([])  # configuração divergente nunca muda o destino
@@ -143,6 +145,46 @@ def update_contacts(category, submitted, account=None):
                        (number,category))
             stage2_bridge.revoke(db, number)
     return unique
+
+
+def remove_contact_rule(db, sender, category):
+    """Remove one exact rule and revoke temporary admissions (panel and agent)."""
+    db.execute("DELETE FROM contact_rules WHERE sender_id=? AND category=?", (sender, category))
+    stage2_bridge.revoke(db, sender)
+
+
+class BaselineMissing(ValueError):
+    pass
+
+
+def set_policy_mode(db, mode):
+    """Shared by panel and agent: 'new' needs a real baseline; revokes admissions."""
+    if mode not in POLICY_MODES:
+        raise ValueError("Modo inválido")
+    if mode == "new" and not get_policy(db)["baseline_ready"]:
+        raise BaselineMissing("baseline_unavailable")
+    db.execute("""INSERT INTO policy_settings VALUES('mode',?)
+                  ON CONFLICT(key) DO UPDATE SET value=excluded.value""", (mode,))
+    stage2_bridge.revoke(db)
+
+
+CONVERSATION_ACTIONS = {"assume": "human", "resolve": "done", "reopen": "pending"}
+
+
+def apply_conversation_action(db, sender, action):
+    """Canonical panel operation; caller holds account.lock and checked existence."""
+    status = CONVERSATION_ACTIONS[action]
+    db.execute("UPDATE conversations SET status=?, updated_at=? WHERE sender_id=?",
+               (status, now(), sender))
+    stage2_bridge.revoke(db, sender)
+    if action == "assume":
+        cancel_for_manual(db, sender)
+    if action == "resolve":
+        db.execute("""UPDATE conversations SET choice_state='idle',
+                      last_bot_text='',fallback_count=0,bot_repeat_count=0,
+                      choice_message_id='' WHERE sender_id=?""", (sender,))
+        db.execute("DELETE FROM bot_guard WHERE sender_id=?", (sender,))
+    return status
 
 
 def historical_baseline(account=None):
@@ -661,6 +703,9 @@ class Handler(BaseHTTPRequestHandler):
         original_path = self.path
         path = self.path
         selected = None
+        if path.startswith(atendimento_agente.PREFIX):
+            # Agent API: own scoped credentials; never Ingress, bridge or panel headers.
+            return atendimento_agente.handle(self, method, registry, AGENT_DEPENDENCIES)
         if path.startswith("/accounts/"):
             match = re.fullmatch(r"/accounts/([^/]+)(/.*)", path)
             if match is None:
@@ -960,19 +1005,17 @@ class Handler(BaseHTTPRequestHandler):
                 if category not in ("test", "excluded") or not sender:
                     return self.respond(422, {"error": "Contato inválido"})
                 with self.account.lock, connect(self.account) as db:
-                    db.execute("DELETE FROM contact_rules WHERE sender_id=? AND category=?", (sender, category))
-                    stage2_bridge.revoke(db, sender)
+                    remove_contact_rule(db, sender, category)
                 return self.respond(200, {"ok": True})
             if self.path == "/api/policy/mode":
                 mode = body.get("mode")
                 if mode not in POLICY_MODES:
                     return self.respond(422, {"error": "Modo inválido"})
                 with self.account.lock, connect(self.account) as db:
-                    if mode == "new" and not get_policy(db)["baseline_ready"]:
+                    try:
+                        set_policy_mode(db, mode)
+                    except BaselineMissing:
                         return self.respond(409, {"error": "Sincronize o histórico antes de ativar contatos novos"})
-                    db.execute("""INSERT INTO policy_settings VALUES('mode',?)
-                                  ON CONFLICT(key) DO UPDATE SET value=excluded.value""",(mode,))
-                    stage2_bridge.revoke(db)
                 return self.respond(200, {"ok": True, "mode": mode})
             try:
                 found = historical_baseline(self.account)
@@ -1062,17 +1105,7 @@ class Handler(BaseHTTPRequestHandler):
             if not existing:
                 return self.respond(404, {"error": "Conversa não encontrada"})
             if action != "reply":
-                status = {"assume": "human", "resolve": "done", "reopen": "pending"}[action]
-                db.execute("UPDATE conversations SET status=?, updated_at=? WHERE sender_id=?",
-                           (status, now(), sender))
-                stage2_bridge.revoke(db, sender)
-                if action == "assume":
-                    cancel_for_manual(db, sender)
-                if action == "resolve":
-                    db.execute("""UPDATE conversations SET choice_state='idle',
-                                  last_bot_text='',fallback_count=0,bot_repeat_count=0,
-                                  choice_message_id='' WHERE sender_id=?""", (sender,))
-                    db.execute("DELETE FROM bot_guard WHERE sender_id=?", (sender,))
+                status = apply_conversation_action(db, sender, action)
                 return self.respond(200, {"ok": True, "status": status})
             message = str(data.get("text") or "").strip()
             req_id = str(data.get("requestId") or "")
@@ -1120,6 +1153,15 @@ class Handler(BaseHTTPRequestHandler):
             with self.account.lock, connect(self.account) as db:
                 db.execute("UPDATE replies SET outcome='uncertain' WHERE request_id=?", (req_id,))
             return self.respond(502, {"error":"Envio sem confirmação. Confira o WhatsApp antes de tentar novamente."})
+
+
+AGENT_DEPENDENCIES = atendimento_agente.Dependencies(
+    connect=connect, routing_decision=routing_decision, contact_policy=contact_policy,
+    get_policy=get_policy, canonical_number=canonical_number,
+    valid_sender=valid_sender_for_send, update_contacts=update_contacts,
+    remove_contact_rule=remove_contact_rule, set_policy_mode=set_policy_mode,
+    baseline_missing=BaselineMissing, apply_conversation_action=apply_conversation_action,
+    now=now)
 
 
 if __name__ == "__main__":

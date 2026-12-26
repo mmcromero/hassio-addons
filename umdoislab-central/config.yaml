@@ -1,5 +1,5 @@
 name: "Fábrica de Ideias - WhatsApp Umdoislab"
-version: "0.5.0-rc.7"
+version: "0.5.0-rc.8"
 slug: umdoislab_central
 description: "Painel mobile-first para atendimento humano da Umdoislab"
 arch:
@@ -28,3 +28,5 @@ schema:
   evolution_instance: str
   evolution_api_key: password
   auto_test_sender: str
+  agent_read_secret: password?
+  agent_write_secret: password?

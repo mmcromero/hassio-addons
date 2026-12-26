@@ -101,3 +101,51 @@ def allowed_test_send(conn, recipient_id, sender_id):
         return False
     policy = snapshot(conn, recipient_id)
     return policy["mode"] == "tests" and sender_id in policy["test"] and sender_id not in policy["excluded"]
+
+
+def _touch(conn, recipient_id, mode=None):
+    """Advance the policy revision; create the default 'tests' row if absent."""
+    now = datetime.now(timezone.utc).isoformat()
+    current = snapshot(conn, recipient_id)["mode"]
+    conn.execute("""INSERT INTO automation_policy(recipient_id,mode,updated_at)
+      VALUES(?,?,?) ON CONFLICT(recipient_id) DO UPDATE SET
+      mode=excluded.mode,updated_at=excluded.updated_at""",
+      (recipient_id, mode or current, now))
+    return now
+
+
+def change_contact(conn, recipient_id, sender_id, category, present):
+    """Add or remove ONE contact rule. Never replaces lists; other rules untouched."""
+    if not isinstance(recipient_id, str) or not recipient_id:
+        raise PolicyError("invalid account")
+    if category not in ("test", "excluded") or type(present) is not bool:
+        raise PolicyError("invalid category")
+    if not isinstance(sender_id, str) or not _ID.fullmatch(sender_id) or sender_id == recipient_id:
+        raise PolicyError("profile IDs must be numeric Instagram-scoped IDs")
+    before = conn.execute("""SELECT 1 FROM automation_contacts
+      WHERE recipient_id=? AND sender_id=? AND category=?""",
+      (recipient_id, sender_id, category)).fetchone() is not None
+    if present and not before:
+        count = conn.execute("""SELECT COUNT(*) FROM automation_contacts
+          WHERE recipient_id=? AND category=?""", (recipient_id, category)).fetchone()[0]
+        if count >= 300:
+            raise PolicyError("profile list limit exceeded")
+        conn.execute("""INSERT INTO automation_contacts(recipient_id,sender_id,category,created_at)
+          VALUES(?,?,?,?)""", (recipient_id, sender_id, category, datetime.now(timezone.utc).isoformat()))
+    elif not present and before:
+        conn.execute("""DELETE FROM automation_contacts
+          WHERE recipient_id=? AND sender_id=? AND category=?""", (recipient_id, sender_id, category))
+    if present != before:
+        _touch(conn, recipient_id)
+    return before
+
+
+def set_mode(conn, recipient_id, mode):
+    """Change only the mode; preserves test and exclusion lists."""
+    if not isinstance(recipient_id, str) or not recipient_id:
+        raise PolicyError("invalid account")
+    if mode not in _MODES:
+        raise PolicyError("invalid mode")
+    previous = snapshot(conn, recipient_id)["mode"]
+    _touch(conn, recipient_id, mode)
+    return previous

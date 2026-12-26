@@ -1,5 +1,5 @@
 name: "Fábrica de Ideias - Central Instagram"
-version: "0.1.79-rc.16"
+version: "0.1.79-rc.17"
 slug: umdoislab_instagram
 description: "Central Instagram: múltiplas contas, publicação editorial e atendimento automático restrito a perfis de teste"
 arch:
@@ -49,3 +49,5 @@ schema:
   drive_service_account_json: password
   insights_interval_minutes: int?
   insights_feed_api_key: password?
+  agent_read_secret: password?
+  agent_write_secret: password?

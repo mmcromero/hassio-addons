@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "product": "Fábrica de Ideias - Central Instagram",
+  "source_repository": "mmcromero/instagram-automacoes",
+  "source_commit": "630cf504f1fcafce518f55477b5ec2ed114b59b5",
+  "frozen_release_candidate_commit": "630cf504f1fcafce518f55477b5ec2ed114b59b5",
+  "baseline_catalog_commit": "52556d45acd116addecb4a90291a62b1f4cd1763",
+  "release_version": "0.1.79-rc.17",
+  "target_folder": "instagram-central/",
+  "test_result_reported": {
+    "combined_directed_pass": 88,
+    "arm64_build": "pending_supervisor"
+  },
+  "files": [
+    {
+      "path": "instagram-central/CHANGELOG.md",
+      "git_blob_sha": "c860077a43e7bd272cc4105d00cce552789bd58f",
+      "bytes": 91220
+    },
+    {
+      "path": "instagram-central/Dockerfile",
+      "git_blob_sha": "a0a985a81e122dbaae40d95389810fb7815c41b4",
+      "bytes": 4380
+    },
+    {
+      "path": "instagram-central/atendimento_agente.py",
+      "git_blob_sha": "143dae418be2d23c9e5acb2d9be8925da5c461d4",
+      "bytes": 20933
+    },
+    {
+      "path": "instagram-central/automation_policy.py",
+      "git_blob_sha": "d798707b6d15e5e7d61793bbedc9baf9a332052d",
+      "bytes": 6474
+    },
+    {
+      "path": "instagram-central/config.yaml",
+      "git_blob_sha": "8c45435b1e719f21d3bb14b14622e2848d91bfd3",
+      "bytes": 1432
+    },
+    {
+      "path": "instagram-central/server.py",
+      "git_blob_sha": "944eeb9c60d662cddca17ea4ebdfd70485a843a4",
+      "bytes": 184200
+    },
+    {
+      "path": "instagram-central/tests/test_atendimento_agente.py",
+      "git_blob_sha": "17ee9057a5f9176533e54422f90f94f818ad2b26",
+      "bytes": 15681
+    },
+    {
+      "path": "instagram-central/tests/test_automation_policy.py",
+      "git_blob_sha": "a39b41c61f2df1e6323b6f9c4e2ebc424d862daf",
+      "bytes": 12792
+    }
+  ]
+}

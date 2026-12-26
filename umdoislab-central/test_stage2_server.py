@@ -117,6 +117,36 @@ class Stage2ServerTests(unittest.TestCase):
         self.assertEqual(self.request("send-auto", dict(admitted, kind="normal", text="no"))[0], 409)
         self.assertEqual(self.count("inbound_ids"), 1)
 
+    def test_all_and_new_follow_central_policy_with_real_admission(self):
+        # Synthetic unlisted sender and isolated fixture DB only.
+        other = "5511888888888@s.whatsapp.net"
+        self.assertEqual(self.request("inbound", self.event("test-denied", senderId=other))[1]["action"], "ignore")
+        self.assertEqual(self.fixture.http("/api/policy/mode", {"mode":"new"})[0], 409)
+        self.assertEqual(self.fixture.http("/api/policy/mode", {"mode":"all"})[0], 200)
+        payload = self.event("all", senderId=other)
+        status, body = self.request("inbound", payload)
+        self.assertEqual((status,body["policyMode"],body["maySend"],body["testSendAuthorized"]),(200,"all",True,False))
+        admitted = dict(payload, admissionRef=body["admissionRef"])
+        self.assertEqual(self.request("context",admitted)[1]["authorization"]["mode"],"all")
+        with patch.object(self.central.urllib.request,"urlopen",return_value=self.Accepted()) as send:
+            self.assertEqual(self.request("send-auto",dict(admitted,kind="normal",text="Sintetico all"))[0],200)
+            self.assertEqual(self.request("send-auto",dict(admitted,kind="normal",text="Sintetico all"))[0],409)
+            send.assert_called_once()
+        with self.central.connect(self.a) as db:
+            db.execute("INSERT OR REPLACE INTO policy_settings(key,value) VALUES('baseline_ready','1')")
+            db.execute("INSERT OR IGNORE INTO known_contacts(sender_id) VALUES(?)",(other,))
+        self.assertEqual(self.fixture.http("/api/policy/mode", {"mode":"new"})[0],200)
+        self.assertEqual(self.request("inbound",self.event("known",senderId=other))[1]["action"],"ignore")
+        payload2=self.event("new",senderId="5511777777777@s.whatsapp.net")
+        status, body2=self.request("inbound",payload2)
+        self.assertEqual((status,body2["policyMode"],body2["maySend"],body2["testSendAuthorized"]),(200,"new",True,False))
+        admitted2=dict(payload2,admissionRef=body2["admissionRef"])
+        auth=self.request("context",admitted2)[1]["authorization"]
+        self.assertEqual(auth,dict(allowed=True,maySend=True,testSendAuthorized=False,handoffState="bot",mode="new"))
+        # Change mode via real policy API: previously issued admission revoked.
+        self.assertEqual(self.fixture.http("/api/policy/mode",{"mode":"all"})[0],200)
+        self.assertEqual(self.request("context",admitted2)[0],409)
+
     def test_actual_http_concurrent_send_and_uncertainty(self):
         admitted = self.admit()
         payload = dict(admitted, kind="normal", text="Resposta sintetica")
