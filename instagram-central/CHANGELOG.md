@@ -1,3 +1,8 @@
+## 0.1.79-rc.19 — relatório operacional diário
+
+- Relatório read-only por conta, janela de 24 h, entradas observáveis, respostas aceitas, fila humana e cobertura explícita. Sem conteúdo de mensagem; histórico anterior à medição pode não estar disponível.
+- Preserva apresentação e frase humana da versão instalada anterior, regras autoritativas da Central, exclusões, handoff, claim e idempotência. Não altera modo ou envia mensagens.
+
 ## 0.1.79-rc.18 — apresentação do Pinkman
 
 - Regra de apresentação (decisão do Marco, 26/12/2026): o Pinkman se apresenta na primeira conversa, depois de 24 h sem mensagens e quando a conversa volta ao automático depois de atendimento humano (painel ou agente). No meio de conversa ativa não repete. Só o recibo já aceito é esquecido; reservas em andamento ficam intactas.

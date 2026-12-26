@@ -96,7 +96,7 @@ def save(conn, recipient_id, mode, test_ids, excluded_ids):
 
 
 def allowed_test_send(conn, recipient_id, sender_id):
-    """Real automatic sends are restricted to explicit test contacts."""
+    """Report explicit test membership; real send permission is checked by allowed()."""
     if not isinstance(sender_id, str) or not _ID.fullmatch(sender_id) or sender_id == recipient_id:
         return False
     policy = snapshot(conn, recipient_id)
@@ -149,3 +149,4 @@ def set_mode(conn, recipient_id, mode):
     previous = snapshot(conn, recipient_id)["mode"]
     _touch(conn, recipient_id, mode)
     return previous
+

@@ -1,7 +1,7 @@
 name: "Fábrica de Ideias - Central Instagram"
-version: "0.1.79-rc.18"
+version: "0.1.79-rc.19"
 slug: umdoislab_instagram
-description: "Central Instagram: múltiplas contas, publicação editorial e atendimento automático restrito a perfis de teste"
+description: "Central Instagram: múltiplas contas, publicação editorial e atendimento automático conforme política da Central"
 arch:
   - aarch64
 startup: application

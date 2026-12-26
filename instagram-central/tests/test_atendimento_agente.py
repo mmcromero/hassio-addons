@@ -55,6 +55,24 @@ class InstagramAgentTests(unittest.TestCase):
                      if not r[0].startswith(("agente_", "sqlite_"))]
             return {n: sorted(map(repr, conn.execute("SELECT * FROM " + n).fetchall())) for n in names}
 
+    def test_operational_report_explicit_queue_and_unobserved_human(self):
+        self.inbound()
+        self.handoff("pending")
+        before=self.snapshot()
+        status,data=self.read("relatorio")
+        self.assertEqual(status,200)
+        self.assertEqual(data["pendentes_atuais"],1)
+        self.assertNotIn("fila",data)
+        self.assertIsNone(data["humano_respostas_confirmadas"])
+        self.assertIsNone(data["recebidas"])
+        status,data=self.read("relatorio",listar_pendencias={"tamanho":1})
+        self.assertEqual(status,200)
+        self.assertEqual(data["fila"][0]["contato"],TEST)
+        self.assertEqual(self.call("relatorio",{"conta":"umdoislab"},token=WRITE)[0],403)
+        self.assertEqual(self.call("relatorio",{"conta":"other"})[0],403)
+        self.assertEqual(self.read("relatorio",listar_pendencias={"tamanho":500})[0],422)
+        self.assertEqual(before,self.snapshot())
+
     def test_scopes_identity_and_public_proxy_fail_closed(self):
         self.assertEqual(self.read("estado", contato=TEST)[0], 200)
         self.assertEqual(self.call("estado", {"conta": "umdoislab", "contato": TEST}, token=WRITE)[0], 403)

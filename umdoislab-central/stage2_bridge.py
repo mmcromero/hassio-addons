@@ -4,6 +4,7 @@ Legacy endpoints and their callers are untouched. Every operation is account sco
 No second inbound is created by handoff; the stored original turn is reused.
 """
 import hashlib
+import atendimento_relatorio
 import secrets
 import time
 import pinkman_intro_receipt as intro
@@ -68,6 +69,9 @@ def handle(handler, payload, *, connect, get_policy, contact_policy,
         return respond(404, {"error": "unknown_operation"})
     with account.lock:
         with connect(account) as db:
+            # Metrics only for valid direct text, before the Central policy gate.
+            if operation == "inbound" and valid_event(payload, account) and isinstance(payload.get("messageText"),str) and payload["messageText"].strip():
+                atendimento_relatorio.record(db,"inbound_text",sender,mid,now())
             policy = get_policy(db)
             eligibility = contact_policy(db, sender)
             mode = policy["mode"]
@@ -212,4 +216,6 @@ def handle(handler, payload, *, connect, get_policy, contact_policy,
                  original_text, mid, "pending", timestamp, timestamp, "idle"))
             db.execute("UPDATE stage2_admissions SET action='handoff' WHERE sender_id=? AND message_id=?",
                        (sender, mid))
+            atendimento_relatorio.record(db,"handoff",sender,mid,timestamp)
         return respond(200, dict(identity, action="handoff", recorded=True))
+

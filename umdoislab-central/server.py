@@ -3,6 +3,7 @@
 import hashlib
 import stage2_bridge
 import atendimento_agente
+import atendimento_relatorio
 import instagram_transition
 import handoff_prompt
 import json
@@ -313,6 +314,7 @@ def init(account=None):
         db.execute("""CREATE TABLE IF NOT EXISTS known_contacts(
             sender_id TEXT PRIMARY KEY
         )""")
+        atendimento_relatorio.ensure(db, now())
         db.execute("""CREATE TABLE IF NOT EXISTS handoff_offers(
             sender_id TEXT PRIMARY KEY,
             message_id TEXT NOT NULL,
@@ -380,6 +382,8 @@ def process_inbound(ev, enqueue=False, account=None):
     summary = str(ev.get("summary") or "")[:500]
     handoff = ev.get("handoffRequested") is True
     with account.lock, connect(account) as db:
+        if message.strip():
+            atendimento_relatorio.record(db,"inbound_text",sender,mid,ts)
         eligibility = contact_policy(db, sender)
         if not eligibility["allowed"]:
             return {"action": "ignore", "state": "policy_blocked",
@@ -475,6 +479,8 @@ def process_inbound(ev, enqueue=False, account=None):
         if message.strip():
             db.execute("""INSERT OR IGNORE INTO conversation_turns(sender_id,message_id,role,text,created_at)
                           VALUES(?,?,?,?,?)""",(sender,mid,"client",message,ts))
+        if action == "handoff":
+            atendimento_relatorio.record(db,"handoff",sender,mid,ts)
         if enqueue:
             # Registro e decisão na MESMA transação SQLite. Nenhum envio aqui.
             queue_decision(db, ev, {"action": action}, account=account)
@@ -561,9 +567,12 @@ def observe_outgoing(ev, account=None):
                  "", mid, "pending", now(), now(), "origin_review", mid))
             cancel_for_manual(db, sender)
             stage2_bridge.revoke(db, sender)
+        observed_at = now()
         db.execute("""INSERT INTO outgoing_observations
             (sender_id,message_id,classification,created_at) VALUES(?,?,?,?)""",
-            (sender, mid, classification, now()))
+            (sender, mid, classification, observed_at))
+        if classification == "uncertain":
+            atendimento_relatorio.record(db,"outgoing_uncertain",sender,mid,observed_at)
     return {"ok": True, "classification": classification, "duplicate": False}
 
 
@@ -592,6 +601,7 @@ def record_operator_activity(ev, account=None):
                            (sender, mid, stamp)).rowcount == 1
         if not added:
             return {"ok": True, "duplicate": True, "manualActive": True}
+        atendimento_relatorio.record(db,"manual_confirmed",sender,mid,stamp)
         existing = db.execute("SELECT sender_id FROM conversations WHERE sender_id=?", (sender,)).fetchone()
         if existing:
             db.execute("""UPDATE conversations SET status='human',choice_state='idle',
@@ -920,6 +930,7 @@ class Handler(BaseHTTPRequestHandler):
                     bot_id = None
                 with connect(account) as db:
                     db.execute("UPDATE replies SET outcome='accepted' WHERE request_id=?", (delivery_key,))
+                    atendimento_relatorio.record(db,"auto_accepted",sender,delivery_key,now())
                     if is_intro:
                         stage2_bridge.intro.accept(db, intro_claim)
                     if bot_id:
@@ -1150,6 +1161,7 @@ class Handler(BaseHTTPRequestHandler):
             # HTTP success = request accepted by Evolution, NOT delivery proof
             with self.account.lock, connect(self.account) as db:
                 db.execute("UPDATE replies SET outcome='accepted' WHERE request_id=?", (req_id,))
+                atendimento_relatorio.record(db,"manual_confirmed" if human_id else "manual_unlinked",sender,human_id or req_id,now())
                 db.execute("""UPDATE conversations SET last_reply=?,last_reply_at=?,status='human',
                               updated_at=? WHERE sender_id=?""",(message[:1500],now(),now(),sender))
             return self.respond(200, {"ok":True,"detail":"Evolution API aceitou o envio; entrega não confirmada"})
@@ -1173,3 +1185,4 @@ if __name__ == "__main__":
         if account.enabled:
             init(account)
     ThreadingHTTPServer(("0.0.0.0", 8099), Handler).serve_forever()
+

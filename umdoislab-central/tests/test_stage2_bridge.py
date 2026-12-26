@@ -4,6 +4,7 @@ import threading
 import unittest
 from types import SimpleNamespace
 from stage2_bridge import handle, PREFIX, revoke
+import atendimento_relatorio
 
 
 class BridgeTests(unittest.TestCase):
@@ -18,6 +19,7 @@ class BridgeTests(unittest.TestCase):
             last_message TEXT,last_message_id TEXT,status TEXT,updated_at TEXT,created_at TEXT,choice_state TEXT,
             choice_message_id TEXT,last_bot_text TEXT,bot_repeat_count INTEGER,fallback_count INTEGER);
         ''')
+        atendimento_relatorio.ensure(self.db,'2026-11-24T22:00:00+00:00')
         self.account = SimpleNamespace(instance='umdoislab', lock=threading.RLock())
         self.sender = 'synthetic-contact'
         self.mode = 'tests'
@@ -28,6 +30,18 @@ class BridgeTests(unittest.TestCase):
         self.ref = None
         self.next_action = "auto"
         self.ev = dict(instance='umdoislab', senderId=self.sender, messageId='msg1', messageText='Produto?')
+
+
+    def test_report_observes_valid_policy_blocked_once_without_dispatch(self):
+        self.eligible=False
+        self.assertEqual(self.request("inbound")[1]["action"],"ignore")
+        self.assertEqual(self.request("inbound")[1]["action"],"ignore")
+        self.assertEqual(self.db.execute("SELECT count(*) FROM inbound_ids").fetchone()[0],0)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM atendimento_metric_event").fetchone()[0],1)
+        self.assertEqual(self.sends,0)
+        self.bridge_ok=False
+        self.request("inbound",messageId="denied")
+        self.assertEqual(self.db.execute("SELECT count(*) FROM atendimento_metric_event").fetchone()[0],1)
 
     def tearDown(self):
         self.db.close()

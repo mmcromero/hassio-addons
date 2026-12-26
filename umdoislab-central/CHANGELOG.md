@@ -1,3 +1,8 @@
+## 0.5.0-rc.10 — relatório operacional diário
+
+- Relatório read-only por conta, janela de 24 h, entradas observáveis, respostas aceitas, fila humana e cobertura explícita. Sem conteúdo de mensagem; histórico anterior à medição pode não estar disponível.
+- Preserva apresentação e frase humana da versão instalada anterior, regras autoritativas da Central, exclusões, handoff, claim e idempotência. Não altera modo ou envia mensagens.
+
 # Histórico da Central Umdoislab — fonte de desenvolvimento
 
 **Fonte:** repositório privado `mmcromero/whatsapp-automacoes`.

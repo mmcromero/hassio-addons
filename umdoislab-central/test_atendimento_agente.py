@@ -77,6 +77,24 @@ class AgentRouteTests(unittest.TestCase):
             return {t: sorted(map(tuple, db.execute("SELECT * FROM " + t).fetchall())) for t in tables}
 
     # Autenticação e escopos ----------------------------------------------
+    def test_operational_report_explicit_queue_and_read_scope(self):
+        self.conversation()
+        before=self.snapshot()
+        status,data=self.read("relatorio")
+        self.assertEqual(status,200)
+        self.assertEqual(data["pendentes_atuais"],1)
+        self.assertNotIn("fila",data)
+        self.assertNotIn(SENDER,json.dumps(data))
+        self.assertNotIn("Quanto fica",json.dumps(data))
+        status,data=self.read("relatorio",listar_pendencias={"tamanho":1})
+        self.assertEqual(status,200)
+        self.assertEqual(data["fila"][0]["contato"],SENDER)
+        self.assertNotIn("Quanto fica",json.dumps(data))
+        self.assertEqual(self.call("relatorio",{"conta":"acct_001"},token=WRITE)[0],403)
+        self.assertEqual(self.call("relatorio",{"conta":self.b.account_id})[0],403)
+        self.assertEqual(self.read("relatorio",listar_pendencias={"tamanho":500})[0],422)
+        self.assertEqual(before,self.snapshot())
+
     def test_scopes_and_identity_fail_closed(self):
         self.assertEqual(self.read("estado", contato=SENDER)[0], 200)
         self.assertEqual(self.call("estado", {"conta": "acct_001", "contato": SENDER}, token=WRITE)[0], 403)
