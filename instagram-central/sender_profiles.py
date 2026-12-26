@@ -27,7 +27,11 @@ def identity_html(prefix, sender):
             '<span>👤</span><img alt="" width="48" height="48" hidden></span>'
             '<div class="inbox-sender-label"><span class="inbox-label">Remetente</span>'
             '<strong data-sender-name>' + html.escape(sender) + '</strong>'
-            '<small data-sender-username hidden></small></div></div>')
+            '<small data-sender-username hidden></small>'
+            '<div class="inbox-sender-id"><span>ID técnico (IGSID)</span>'
+            '<code data-sender-id>' + html.escape(sender) + '</code>'
+            '<button type="button" class="btn quiet" data-copy-sender-id>Copiar ID</button>'
+            '<span class="inbox-sender-id-feedback" role="status" aria-live="polite"></span></div></div></div>')
 
 
 def _cache(database, key, epoch, now):

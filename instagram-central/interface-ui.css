@@ -185,6 +185,11 @@ body[data-ui-page]{margin:0;background:var(--bg);color:var(--text);font-size:14p
 .inbox-sender-label{min-width:0;overflow-wrap:anywhere}
 .inbox-sender-label strong,.inbox-sender-label small{display:block}
 .inbox-sender-label small{font-size:12px;color:var(--muted,#a3b5c5);margin-top:3px}
+.inbox-sender-id{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0;margin-top:6px;font-size:12px;color:var(--muted,#a3b5c5)}
+.inbox-sender-id code{min-width:0;max-width:100%;overflow-wrap:anywhere;user-select:text;color:var(--text,#f3f5f7)}
+.inbox-sender-id .btn{min-height:44px;white-space:normal;max-width:100%;font-size:12px;padding:6px 10px}
+.inbox-sender-id-feedback{flex-basis:100%;overflow-wrap:anywhere}
+.inbox-sender-id-feedback:empty{display:none}
 
 
 /* CENTRAL-DESIGN-SYSTEM-001 — compact app shell and adaptive navigation. */

@@ -761,6 +761,8 @@ class InstagramIngressTests(unittest.TestCase):
         page = server.render_panel()
         self.assertNotIn(evil, page)
         self.assertIn(escape(evil, quote=True), page)
+        self.assertIn('<code data-sender-id>12345678</code>', page)
+        self.assertIn('Nenhuma alteração de controle registrada.', page)
 
     def test_reject_wrong_object(self):
         self.assertEqual(server.normalized_messages({"object": "page", "entry": []}), [])

@@ -226,6 +226,27 @@
     });
   }
   function initSenderProfiles(root=document){
+    root.querySelectorAll('[data-copy-sender-id]').forEach(button=>{
+      button.addEventListener('click',async()=>{
+        const row=button.closest('.inbox-sender-id'), id=row.querySelector('[data-sender-id]'), feedback=row.querySelector('[role="status"]');
+        const value=id.textContent;
+        let copied=false;
+        try{
+          if(navigator.clipboard && navigator.clipboard.writeText){await navigator.clipboard.writeText(value);copied=true;}
+        }catch(_){}
+        if(!copied){
+          const selection=window.getSelection();
+          if(selection){
+            const range=document.createRange();range.selectNodeContents(id);
+            selection.removeAllRanges();selection.addRange(range);
+            try{copied=document.execCommand('copy');}catch(_){}
+            if(copied)selection.removeAllRanges();
+          }
+        }
+        feedback.textContent=copied?'ID copiado.':'Não foi possível copiar automaticamente. Selecione o ID para copiar.';
+        announce(feedback.textContent);
+      });
+    });
     const groups=new Map(), scheduled=new Set(), queue=[];
     let running=false, observer;
     root.querySelectorAll('[data-sender-profile]').forEach(node=>{

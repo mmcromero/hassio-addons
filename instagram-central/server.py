@@ -1675,7 +1675,8 @@ def render_panel(cfg=None, *, settings_page=False, meta_result='', automation_re
             '<div class="inbox-message-actions" role="group" aria-label="Ações da conversa">' + ''.join(actions) + '</div>' +
             '<details class="inbox-message-details"><summary>Histórico de mensagens</summary><ul>' + ''.join(history) + '</ul></details>' +
             '<details class="inbox-message-details"><summary>Histórico de controle</summary><ul>' +
-            ''.join('<li>' + audit_label(item) + '</li>' for item in audit) + '</ul></details></article></li>')
+            (''.join('<li>' + audit_label(item) + '</li>' for item in audit) or
+             '<li>Nenhuma alteração de controle registrada.</li>') + '</ul></details></article></li>')
     overview = '<section class="inbox-message" aria-label="Controle de atendimento"><h2>Controle de atendimento</h2><div class="inbox-message-status">' + ''.join(
         '<span>' + label + ': <strong>' + str(sum(group[0][5] == state for group in groups.values())) + '</strong></span>' for state, label in
         (('pending','Aguardando ação'),('human','Atendimento humano'),('bot','Automação selecionada'),('done','Concluídas'))) + '</div></section>'

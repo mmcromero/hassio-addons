@@ -1,3 +1,8 @@
+## 0.1.79-rc.16 — identificação estável na Caixa de entrada
+
+- ID técnico IGSID e cópia sempre disponíveis, sem substituir nome, @usuário ou avatar.
+- Histórico de controle informa explicitamente quando não há registros. Nenhuma regra de atendimento ou envio foi modificada.
+
 ## 0.1.79-rc.15 — apresentação do Pinkman em teste restrito
 
 - Reserva por conversa e conta antes do envio; não repete a apresentação após aceite ou resultado incerto.
