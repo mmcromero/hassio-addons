@@ -2,6 +2,7 @@
 """Umdoislab Central: Ingress UI + authenticated n8n ingest, SQLite state."""
 import hashlib
 import stage2_bridge
+import instagram_transition
 import json
 import os
 import re
@@ -364,6 +365,11 @@ def process_inbound(ev, enqueue=False, account=None):
                 summary = ("Cliente confirmou atendimento humano. Dúvida anterior: "
                            + previous["text"][:280]) if previous else "Cliente confirmou atendimento humano"
             db.execute("DELETE FROM handoff_offers WHERE sender_id=?", (sender,))
+        if instagram_transition.matches(message):
+            # Mensagem pronta do Instagram: atendimento pessoal antes de menu ou IA.
+            handoff = True
+            subject = instagram_transition.SUBJECT
+            summary = instagram_transition.SUMMARY
         guard = db.execute("SELECT fallback_count FROM bot_guard WHERE sender_id=?", (sender,)).fetchone()
         # Two vague requests in sequence become a human handoff, not a generic answer loop.
         if old is None and not handoff and subject == "outros" and guard and guard["fallback_count"] >= 1:
@@ -823,6 +829,8 @@ class Handler(BaseHTTPRequestHandler):
                     allowed = bool(row and row["status"] == "pending"
                         and row["choice_state"] == "idle"
                         and row["last_message_id"] == message_id)
+                    if allowed and instagram_transition.matches(row["last_message"]):
+                        message = instagram_transition.PROMPT
                 else:
                     allowed = decision is not None and decision["allowAutoReply"]
                     if row and row["status"] == "pending":

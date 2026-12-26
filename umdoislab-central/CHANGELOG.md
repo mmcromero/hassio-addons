@@ -1,3 +1,9 @@
+## 0.5.0-rc.7 — passagem do Instagram para o WhatsApp (26/12/2026)
+
+- Reconhece a mensagem pronta do Instagram ("Vim do Instagram e gostaria de continuar meu atendimento com uma pessoa.") e variações naturais antes de menu, apresentação ou IA, e registra o atendimento humano pelo caminho existente.
+- Confirma uma única vez: "Recebi sua mensagem! O Marco vai te responder assim que possível." Os demais encaminhamentos mantêm o aviso atual.
+- Regras de teste, política de contato, idempotência e pausa do robô preservadas. 8 testes novos; 249 testes raiz e 22 da ponte passaram localmente.
+
 ## 0.5.0-rc.6 — apresentação do Pinkman em teste restrito
 
 - Reserva por conversa e conta antes do envio; não repete a apresentação após aceite ou resultado incerto.
