@@ -173,6 +173,12 @@ def handle(handler, payload, *, connect, get_policy, contact_policy,
                     (sender,)).fetchall()
                 claim = current_intro(db, account, sender, mid)
                 if claim is None:
+                    previous = db.execute("""SELECT MAX(created_at) FROM conversation_turns
+                        WHERE sender_id=? AND message_id<>?""", (sender, mid)).fetchone()[0]
+                    # Sem mensagem anterior: primeira conversa. Data ilegível: não repete.
+                    if previous is None or intro.epoch(previous) is not None:
+                        intro.renew_if_idle(db, "whatsapp", account.instance, sender,
+                                            intro.epoch(previous), time.time())
                     claim = intro.reserve(db, "whatsapp", account.instance, sender, mid,
                                           time.time())
             markers = {"pinkmanIntroSent": False, "pinkmanIntroClaimed": True} if claim else {}

@@ -4,6 +4,12 @@
 **Distribuição:** `mmcromero/hassio-addons/umdoislab-central/`.
 **Publicação:** somente pelo procedimento universal [`hassio-addons/CONTRIBUTING.md`](https://github.com/mmcromero/hassio-addons/blob/main/CONTRIBUTING.md), complementado por [`DISTRIBUICAO-HA.md`](DISTRIBUICAO-HA.md).
 
+## 0.5.0-rc.9 — apresentação do Pinkman e pedido de pessoa (26/12/2026)
+
+- Regra de apresentação (decisão do Marco): o Pinkman se apresenta na primeira conversa, depois de 24 h sem mensagens e quando volta a responder depois de um atendimento humano (Concluir no painel ou pelo agente). No meio de conversa ativa não repete. Só o recibo já aceito é esquecido; reservas em andamento ficam intactas. Data ilegível não repete a apresentação.
+- Quando o cliente pede uma pessoa (pelo núcleo, pelo adaptador ou com "sim" à oferta), o aviso passa a ser "Beleza! Vou chamar o Marco pra falar com você. Assim que possível ele te responde.". Falhas técnicas e conversas vagas continuam com o aviso padrão. A mensagem pronta do Instagram mantém o próprio aviso.
+- Sem mudança em modo, listas, exclusões, janela, claim ou idempotência.
+
 ## 0.5.0-rc.8 — atendimento por agente autorizado (26/12/2026)
 
 - Nova API interna `/agente/v1/` para o MCP Universal: consultar estado, regras e resumo de uma conversa; alterar estado (assumir, aguardar, resolver, retomar automático), adicionar ou remover um contato de teste ou exclusão e trocar o modo da conta.

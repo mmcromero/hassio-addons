@@ -500,8 +500,21 @@ def conversation_context(data):
                 or not automation_policy.allowed(conn, account, sender)
                 or not within_messaging_window(current[0], now)):
             return None
+        now_ts = _utc_now().timestamp()
+        if intro_receipt._lookup(conn, "instagram", account, sender, message_id, now_ts) is None:
+            previous = conn.execute("""SELECT MAX(at) FROM (
+                SELECT message_at AS at FROM inbound WHERE recipient_id=? AND sender_id=?
+                  AND source='webhook' AND message_at IS NOT NULL AND rowid<?
+                UNION ALL
+                SELECT updated_at FROM automation_sends WHERE recipient_id=? AND sender_id=?
+                  AND status='sent' AND message_id<>?)""",
+                (account, sender, current[2], account, sender, message_id)).fetchone()[0]
+            # Sem mensagem anterior: primeira conversa. Data ilegível: não repete.
+            if previous is None or intro_receipt.epoch(previous) is not None:
+                intro_receipt.renew_if_idle(conn, "instagram", account, sender,
+                                            intro_receipt.epoch(previous), now_ts)
         intro_claim = intro_receipt.reserve_or_reuse(conn, "instagram", account, sender, message_id,
-                                                   _utc_now().timestamp())
+                                                   now_ts)
         inbound_rows = conn.execute("""SELECT message_text,message_at
           FROM inbound WHERE recipient_id=? AND sender_id=? AND source='webhook'
             AND message_at IS NOT NULL AND message_text<>''
@@ -705,6 +718,8 @@ def set_handoff(data, *, actor="system", reason=None, claim=None, notification=N
         # Resume only on new inbound. Close the historical queue atomically,
         # retaining the messages and an explicit reason separate from send receipts.
         if state == "bot":
+            # De volta ao automático: a próxima resposta apresenta o Pinkman de novo.
+            intro_receipt.forget_accepted(conn, "instagram", account, sender)
             conn.execute("""UPDATE inbound SET processed_at=?, resume_skipped_at=?,
               claim_token=NULL, claim_until=NULL
               WHERE recipient_id=? AND sender_id=? AND source='webhook'

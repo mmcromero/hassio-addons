@@ -12,7 +12,7 @@ class BridgeTests(unittest.TestCase):
         self.db.row_factory = sqlite3.Row
         self.db.executescript('''
           CREATE TABLE inbound_ids(sender_id TEXT,message_id TEXT,PRIMARY KEY(sender_id,message_id));
-          CREATE TABLE conversation_turns(sender_id TEXT,message_id TEXT,role TEXT,text TEXT);
+          CREATE TABLE conversation_turns(sender_id TEXT,message_id TEXT,role TEXT,text TEXT,created_at TEXT DEFAULT '');
           CREATE TABLE replies(request_id TEXT PRIMARY KEY);
           CREATE TABLE conversations(sender_id TEXT PRIMARY KEY,sender_name TEXT,subject TEXT,summary TEXT,
             last_message TEXT,last_message_id TEXT,status TEXT,updated_at TEXT,created_at TEXT,choice_state TEXT,
@@ -57,7 +57,7 @@ class BridgeTests(unittest.TestCase):
             if self.db.execute('SELECT 1 FROM inbound_ids WHERE sender_id=? AND message_id=?', (ev['senderId'],ev['messageId'])).fetchone():
                 return {'action':'ignore'}
             self.db.execute('INSERT INTO inbound_ids VALUES(?,?)',(ev['senderId'],ev['messageId']))
-            self.db.execute('INSERT INTO conversation_turns VALUES(?,?,?,?)',(ev['senderId'],ev['messageId'],'client',ev['messageText']))
+            self.db.execute('INSERT INTO conversation_turns(sender_id,message_id,role,text) VALUES(?,?,?,?)',(ev['senderId'],ev['messageId'],'client',ev['messageText']))
         return {'action':self.next_action}
 
     def route(self, instance, sender, account):
@@ -114,7 +114,7 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(self.request('context')[0],409)
         self.request('inbound')
         with self.db:
-            self.db.execute('INSERT INTO conversation_turns VALUES(?,?,?,?)',('synthetic-other','other','client','foreign'))
+            self.db.execute('INSERT INTO conversation_turns(sender_id,message_id,role,text) VALUES(?,?,?,?)',('synthetic-other','other','client','foreign'))
         result=self.request('context')[1]
         self.assertEqual(result['turns'],[{'role':'client','text':'Produto?'}])
         self.assertEqual(result['authorization']['mode'],'tests')
@@ -215,6 +215,29 @@ class IntroBridgeTests(BridgeTests):
         self.assertEqual(200,self.request('send-auto',kind='normal',text=INTRO+' Posso ajudar?')[0])
         self.new_inbound('second')
         self.assertNotIn('pinkmanIntroClaimed',self.request('context')[1])
+    def _introduced_then_next(self, hours_ago):
+        from pinkman_intro_receipt import INTRO, before_send, accept
+        from datetime import datetime, timedelta, timezone
+        import time
+        def confirmed(data, *, intro_claim=None):
+            with self.db:
+                before_send(self.db,intro_claim,time.time()); accept(self.db,intro_claim)
+            return 200, {}
+        self.send=confirmed
+        self.new_inbound('first')
+        self.request('context')
+        self.assertEqual(200,self.request('send-auto',kind='normal',text=INTRO+' Posso ajudar?')[0])
+        then=(datetime.now(timezone.utc)-timedelta(hours=hours_ago)).isoformat(timespec='seconds')
+        with self.db:
+            self.db.execute("UPDATE conversation_turns SET created_at=? WHERE message_id='first'",(then,))
+        self.new_inbound('second')
+        return self.request('context')[1]
+    def test_volta_a_se_apresentar_depois_de_24h_sem_mensagens(self):
+        x=self._introduced_then_next(25)
+        self.assertTrue(x['pinkmanIntroClaimed'])
+        self.assertIs(x['pinkmanIntroSent'],False)
+    def test_nao_repete_em_conversa_ativa(self):
+        self.assertNotIn('pinkmanIntroClaimed',self._introduced_then_next(1))
     def test_ambiguous_attempt_cannot_be_retried(self):
         from pinkman_intro_receipt import INTRO, before_send
         import time

@@ -4,6 +4,7 @@ import hashlib
 import stage2_bridge
 import atendimento_agente
 import instagram_transition
+import handoff_prompt
 import json
 import os
 import re
@@ -180,6 +181,8 @@ def apply_conversation_action(db, sender, action):
     if action == "assume":
         cancel_for_manual(db, sender)
     if action == "resolve":
+        # De volta ao automático: a próxima resposta apresenta o Pinkman de novo.
+        stage2_bridge.intro.forget_accepted(db, "whatsapp", None, sender)
         db.execute("""UPDATE conversations SET choice_state='idle',
                       last_bot_text='',fallback_count=0,bot_repeat_count=0,
                       choice_message_id='' WHERE sender_id=?""", (sender,))
@@ -874,8 +877,9 @@ class Handler(BaseHTTPRequestHandler):
                     allowed = bool(row and row["status"] == "pending"
                         and row["choice_state"] == "idle"
                         and row["last_message_id"] == message_id)
-                    if allowed and instagram_transition.matches(row["last_message"]):
-                        message = instagram_transition.PROMPT
+                    chosen = handoff_prompt.choose(row["subject"], row["summary"], row["last_message"]) if allowed else None
+                    if chosen:
+                        message = chosen
                 else:
                     allowed = decision is not None and decision["allowAutoReply"]
                     if row and row["status"] == "pending":

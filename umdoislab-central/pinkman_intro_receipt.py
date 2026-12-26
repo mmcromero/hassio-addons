@@ -107,3 +107,41 @@ def prepare_text(db, channel, account, conversation, inbound, text, now):
         answer = text[len(DIRECT_SEPARATOR):].strip()
         return (answer if answer and not has_intro(answer) else None), None
     return None, None
+
+# Regra de apresentação (decisão do Marco, 26/12/2026): o Pinkman se apresenta
+# na primeira conversa, depois de 24 h sem mensagens e quando volta a responder
+# depois de um atendimento humano. No meio de uma conversa ativa não repete.
+# Só esquece um recibo já aceito; reservas em andamento nunca são tocadas.
+RENEW_AFTER_SECONDS = 24 * 3600
+
+def forget_accepted(db, channel, account, conversation):
+    """Next automated reply in this conversation presents Pinkman again.
+
+    account=None covers a database that already belongs to a single account."""
+    db.execute(SCHEMA)
+    sql = "DELETE FROM pinkman_intro_receipts WHERE channel=? AND conversation_ref=? AND state='accepted'"
+    params = (channel, conversation)
+    if account is not None:
+        sql += " AND account_ref=?"
+        params += (account,)
+    return db.execute(sql, params).rowcount >= 1
+
+def renew_if_idle(db, channel, account, conversation, last_activity, now,
+                  *, idle_seconds=RENEW_AFTER_SECONDS):
+    """last_activity: epoch seconds of the previous message (either side), or None."""
+    if last_activity is not None and math.isfinite(last_activity) and now - last_activity < idle_seconds:
+        return False
+    return forget_accepted(db, channel, account, conversation)
+
+def epoch(value):
+    """ISO-8601 text from either Central to epoch seconds; None when unreadable."""
+    from datetime import datetime, timezone
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.timestamp()

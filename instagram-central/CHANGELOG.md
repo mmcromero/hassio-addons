@@ -1,3 +1,8 @@
+## 0.1.79-rc.18 — apresentação do Pinkman
+
+- Regra de apresentação (decisão do Marco, 26/12/2026): o Pinkman se apresenta na primeira conversa, depois de 24 h sem mensagens e quando a conversa volta ao automático depois de atendimento humano (painel ou agente). No meio de conversa ativa não repete. Só o recibo já aceito é esquecido; reservas em andamento ficam intactas.
+- Correção de registro da rc.17: o modo `all` autoriza respostas a todos os perfis não excluídos; o núcleo e o adaptador respeitam o modo da Central desde 26/12/2026.
+
 ## 0.1.79-rc.17 — atendimento por agente autorizado
 
 - Nova API interna `/agente/v1/` para o MCP Universal, só pela rede interna (o proxy público não a expõe e pedidos com cabeçalhos de proxy são recusados): consultar estado, regras e resumo de uma conversa; alterar estado (assumir, aguardar, resolver, retomar automático), adicionar ou remover um perfil de teste ou exclusão e trocar o modo.

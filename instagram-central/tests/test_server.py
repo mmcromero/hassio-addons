@@ -327,6 +327,40 @@ class InstagramIngressTests(unittest.TestCase):
             {**second, "text": intro}, *args, sender=provider)["status"], "rejected")
         self.assertEqual(captured, [intro])
 
+    def _pinkman_introduced(self):
+        claim = self._pinkman_claim("pinkman-first")
+        server.conversation_context(claim)
+        intro = server.intro_receipt.INTRO
+        provider = lambda cfg, credential, recipient, text: {"message_id": "pinkman-confirmed"}
+        self.assertEqual(server.send_automatic_reply(
+            {**claim, "text": intro + "\n\nPosso ajudar?"}, {"instagram_account_id": "business-1"}, {},
+            sender=provider)["status"], "sent")
+        return claim
+
+    def test_pinkman_se_apresenta_de_novo_depois_do_atendimento_humano(self):
+        claim = self._pinkman_introduced()
+        ids = {"accountId": claim["accountId"], "senderId": claim["senderId"]}
+        self.assertTrue(server.set_handoff({**ids, "state": "human"}, actor="panel"))
+        self.assertTrue(server.set_handoff({**ids, "state": "bot"}, actor="panel"))
+        time.sleep(0.02)  # a nova mensagem chega depois da volta ao automático
+        nxt = self._pinkman_claim("pinkman-after-human")
+        self.assertIs(server.conversation_context(nxt)["pinkmanIntroClaimed"], True)
+
+    def test_pinkman_se_apresenta_de_novo_depois_de_24h_sem_mensagens(self):
+        from datetime import datetime, timedelta, timezone
+        claim = self._pinkman_introduced()
+        old = (datetime.now(timezone.utc) - timedelta(hours=25)).isoformat()
+        with server.database() as conn:
+            conn.execute("UPDATE inbound SET message_at=? WHERE message_id='pinkman-first'", (old,))
+            conn.execute("UPDATE automation_sends SET updated_at=?", (old,))
+        nxt = self._pinkman_claim("pinkman-next-day")
+        self.assertIs(server.conversation_context(nxt)["pinkmanIntroClaimed"], True)
+
+    def test_pinkman_nao_repete_em_conversa_ativa(self):
+        self._pinkman_introduced()
+        nxt = self._pinkman_claim("pinkman-same-day")
+        self.assertNotIn("pinkmanIntroClaimed", server.conversation_context(nxt))
+
     def test_pinkman_ambiguous_response_never_retries_intro(self):
         claim = self._pinkman_claim("unknown-intro")
         self.assertTrue(server.conversation_context(claim)["pinkmanIntroClaimed"])

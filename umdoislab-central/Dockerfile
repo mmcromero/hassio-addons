@@ -5,6 +5,7 @@ COPY server.py /app/server.py
 COPY stage2_bridge.py /app/stage2_bridge.py
 COPY pinkman_intro_receipt.py /app/pinkman_intro_receipt.py
 COPY instagram_transition.py /app/instagram_transition.py
+COPY handoff_prompt.py /app/handoff_prompt.py
 COPY atendimento_agente.py /app/atendimento_agente.py
 COPY accounts.py /app/accounts.py
 COPY evolution_adapter.py /app/evolution_adapter.py
@@ -27,6 +28,7 @@ COPY test_accounts.py \
     test_evolution_ingress.py \
     test_handoff_confirm.py \
     test_instagram_transition.py \
+    test_pinkman_apresentacao.py \
     test_n8n_outbox.py \
     test_outgoing_pn_lid.py \
     test_outgoing_verification.py \
