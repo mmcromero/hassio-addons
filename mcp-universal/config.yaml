@@ -1,0 +1,165 @@
+name: "Fábrica de Ideias - MCP Universal"
+version: "0.1.0-dev.77"
+slug: "mcp_universal"
+description: "Gateway independente com descoberta de ferramentas sob demanda"
+arch:
+  - aarch64
+  - amd64
+startup: application
+boot: manual
+init: false
+host_network: true
+ingress: true
+ingress_port: 8791
+panel_admin: true
+panel_icon: mdi:shield-account
+map:
+  - type: app_config
+    read_only: true
+    path: /config
+backup: cold
+
+options:
+  owner_grants: []
+  agent_modes: []
+  dot:
+    memoria: leitura_escrita
+    editorial: leitura_escrita
+    forja: leitura_escrita
+    ha: leitura_escrita
+    atlas: leitura
+    publisher: leitura_escrita
+    ssh: leitura_escrita
+    n8n: leitura
+    kanban: bloqueado
+    credenciais: bloqueado
+    midias: bloqueado
+    wallet: bloqueado
+    tailnet: bloqueado
+    atendimento: bloqueado
+    cloudflare: bloqueado
+    ssh_raspberry: bloqueado
+  claude:
+    memoria: leitura_escrita
+    editorial: leitura_escrita
+    forja: leitura_escrita
+    ha: leitura_escrita
+    atlas: bloqueado
+    publisher: bloqueado
+    ssh: bloqueado
+    n8n: bloqueado
+    kanban: bloqueado
+    credenciais: bloqueado
+    midias: bloqueado
+    wallet: bloqueado
+    tailnet: bloqueado
+    atendimento: bloqueado
+    cloudflare: bloqueado
+    ssh_raspberry: bloqueado
+  muse:
+    memoria: leitura_escrita
+    editorial: bloqueado
+    forja: leitura_escrita
+    ha: leitura_escrita
+    atlas: bloqueado
+    publisher: bloqueado
+    ssh: bloqueado
+    n8n: bloqueado
+    kanban: bloqueado
+    credenciais: bloqueado
+    midias: bloqueado
+    wallet: bloqueado
+    tailnet: bloqueado
+    atendimento: bloqueado
+    cloudflare: bloqueado
+    ssh_raspberry: bloqueado
+  antigravity:
+    memoria: leitura_escrita
+    editorial: bloqueado
+    forja: leitura_escrita
+    ha: leitura_escrita
+    atlas: bloqueado
+    publisher: bloqueado
+    ssh: bloqueado
+    n8n: bloqueado
+    kanban: bloqueado
+    credenciais: bloqueado
+    midias: bloqueado
+    wallet: bloqueado
+    tailnet: bloqueado
+    atendimento: bloqueado
+    cloudflare: bloqueado
+    ssh_raspberry: bloqueado
+schema:
+  owner_grants:
+    - str
+  agent_modes:
+    - str
+  dot:
+    memoria: list(bloqueado|leitura|leitura_escrita)
+    editorial: list(bloqueado|leitura|leitura_escrita)
+    forja: list(bloqueado|leitura|leitura_escrita)
+    ha: list(bloqueado|leitura|leitura_escrita)
+    atlas: list(bloqueado|leitura|leitura_escrita)
+    publisher: list(bloqueado|leitura|leitura_escrita)
+    ssh: list(bloqueado|leitura|leitura_escrita|administracao)
+    n8n: list(bloqueado|leitura|leitura_escrita)
+    kanban: list(bloqueado|leitura|leitura_escrita)
+    credenciais: list(bloqueado|leitura|leitura_escrita)
+    midias: list(bloqueado|leitura|leitura_escrita)
+    wallet: list(bloqueado|leitura|leitura_escrita)
+    tailnet: list(bloqueado|leitura|leitura_escrita)
+    atendimento: list(bloqueado|leitura|leitura_escrita)?
+    cloudflare: list(bloqueado|leitura|leitura_escrita)?
+    ssh_raspberry: list(bloqueado|leitura|leitura_escrita|administracao)?
+  claude:
+    memoria: list(bloqueado|leitura|leitura_escrita)
+    editorial: list(bloqueado|leitura|leitura_escrita)
+    forja: list(bloqueado|leitura|leitura_escrita)
+    ha: list(bloqueado|leitura|leitura_escrita)
+    atlas: list(bloqueado|leitura|leitura_escrita)
+    publisher: list(bloqueado|leitura|leitura_escrita)
+    ssh: list(bloqueado|leitura|leitura_escrita|administracao)
+    n8n: list(bloqueado|leitura|leitura_escrita)
+    kanban: list(bloqueado|leitura|leitura_escrita)
+    credenciais: list(bloqueado|leitura|leitura_escrita)
+    midias: list(bloqueado|leitura|leitura_escrita)
+    wallet: list(bloqueado|leitura|leitura_escrita)
+    tailnet: list(bloqueado|leitura|leitura_escrita)
+    atendimento: list(bloqueado|leitura|leitura_escrita)?
+    cloudflare: list(bloqueado|leitura|leitura_escrita)?
+    ssh_raspberry: list(bloqueado|leitura|leitura_escrita|administracao)?
+  muse:
+    memoria: list(bloqueado|leitura|leitura_escrita)
+    editorial: list(bloqueado|leitura|leitura_escrita)
+    forja: list(bloqueado|leitura|leitura_escrita)
+    ha: list(bloqueado|leitura|leitura_escrita)
+    atlas: list(bloqueado|leitura|leitura_escrita)
+    publisher: list(bloqueado|leitura|leitura_escrita)
+    ssh: list(bloqueado|leitura|leitura_escrita|administracao)
+    n8n: list(bloqueado|leitura|leitura_escrita)
+    kanban: list(bloqueado|leitura|leitura_escrita)
+    credenciais: list(bloqueado|leitura|leitura_escrita)
+    midias: list(bloqueado|leitura|leitura_escrita)
+    wallet: list(bloqueado|leitura|leitura_escrita)
+    tailnet: list(bloqueado|leitura|leitura_escrita)
+    atendimento: list(bloqueado|leitura|leitura_escrita)?
+    cloudflare: list(bloqueado|leitura|leitura_escrita)?
+    ssh_raspberry: list(bloqueado|leitura|leitura_escrita|administracao)?
+  antigravity:
+    memoria: list(bloqueado|leitura|leitura_escrita)
+    editorial: list(bloqueado|leitura|leitura_escrita)
+    forja: list(bloqueado|leitura|leitura_escrita)
+    ha: list(bloqueado|leitura|leitura_escrita)
+    atlas: list(bloqueado|leitura|leitura_escrita)
+    publisher: list(bloqueado|leitura|leitura_escrita)
+    ssh: list(bloqueado|leitura|leitura_escrita|administracao)
+    n8n: list(bloqueado|leitura|leitura_escrita)
+    kanban: list(bloqueado|leitura|leitura_escrita)
+    credenciais: list(bloqueado|leitura|leitura_escrita)
+    midias: list(bloqueado|leitura|leitura_escrita)
+    wallet: list(bloqueado|leitura|leitura_escrita)
+    tailnet: list(bloqueado|leitura|leitura_escrita)
+    atendimento: list(bloqueado|leitura|leitura_escrita)?
+    cloudflare: list(bloqueado|leitura|leitura_escrita)?
+    ssh_raspberry: list(bloqueado|leitura|leitura_escrita|administracao)?
