@@ -19,10 +19,13 @@ from lease_identity import LeaseIdentity
 from service_identity import ServiceIdentity
 from direct_risk_gate import DirectRiskGate
 from owner_pilot_gate import OwnerPilotGate
+from owner_admin_preflight import OwnerAdminPreflight
+from shared_owner_warning_policy import SharedOwnerWarningPolicy
 import hashlib
 from n8n_lifecycle import SecureN8n
 from direct_delivery import DirectDelivery
 from direct_maintenance import DirectMaintenance
+from external_profiles import ExternalProfileAdmin, ExternalProfiles
 from portal_grants import PortalGrants
 from provision import check
 from runtime import Client, NoRedirect
@@ -185,10 +188,63 @@ def run(directory, bao_port=8200):
         reconcile=reconcile, projects=projects, grant_readers=grant_readers,
         prove_legacy=legacy, risk_gate=risk, risk_gates=risk_gates,
     )
-    tls = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH, cafile=directory / "portal-ca.pem")
-    tls.load_cert_chain(directory / "server.pem", directory / "server-key.pem")
-    tls.verify_mode = ssl.CERT_REQUIRED
-    with create_server((settings["bind"], settings["port"]), tls, admin) as server:
+    # The owner-only inventory shares the already-established Portal mTLS listener.
+    # It is not a second listener and does not alter the consumer/pilot risk gates.
+    profile_admin = None
+    profiles_directory = directory.parent / "external-admin"
+    try:
+        profiles_status = profiles_directory.lstat()
+        check(stat.S_ISDIR(profiles_status.st_mode) and profiles_status.st_uid == os.getuid()
+              and profiles_status.st_mode & 0o077 == 0)
+        profiles = ExternalProfiles(
+            client, profiles_directory,
+            gate=DirectRiskGate(directory.parent, profiles_directory).allowed,
+        )
+        # The Central uses only the explicit console operations, with the same
+        # owner-panel gates. The Portal transport and its legacy policy do not change.
+        strict_risk = DirectRiskGate(directory.parent, profiles_directory)
+        strict_preflight = OwnerPilotGate(directory.parent, directory)
+
+        def console_gate():
+            strict_preflight.preflight()
+            check(strict_risk.allowed())
+
+        personal = os.environ.get("OPENBAO_KANBAN_PERSONAL_READ") == "true"
+        shared_memory = (OwnerAdminPreflight(directory.parent).shared_current_memory
+                         if os.environ.get("OPENBAO_SHARED_CURRENT_MEMORY") == "true" else None)
+        owner_warning_policy = None
+        try:
+            entries = json.loads(os.environ.get('OPENBAO_SHARED_OWNER_WARNING_GRANTS', '[]'))
+            if shared_memory is not None:
+                owner_warning_policy = SharedOwnerWarningPolicy(directory.parent, entries)
+            elif entries:
+                print('SHARED_OWNER_WARNING_POLICY=REQUIRES_SHARED_MODE', flush=True)
+        except Exception:
+            print('SHARED_OWNER_WARNING_POLICY=INVALID_STRICT_DEFAULT', flush=True)
+        console_profiles = ExternalProfiles(
+            client, profiles_directory, gate=console_gate,
+            kanban_preflight=OwnerAdminPreflight(directory.parent) if personal else None,
+            shared_memory_gate=shared_memory,
+            shared_owner_warning_policy=owner_warning_policy,
+        )
+        profile_admin = ExternalProfileAdmin(
+            profiles, settings["portal_fingerprint"], additional_certificate=directory / "central-client.pem",
+            console_profiles=console_profiles,
+        )
+        print("EXTERNAL_NAMESPACE=" + ("READY" if profiles.ready() else "WAITING_OWNER"), flush=True)
+    except FileNotFoundError:
+        pass
+    except Exception:
+        print("EXTERNAL_PORTAL_ADMIN=UNAVAILABLE", flush=True)
+    def portal_tls_context():
+        tls = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH, cafile=directory / "portal-ca.pem")
+        tls.load_cert_chain(directory / "server.pem", directory / "server-key.pem")
+        tls.verify_mode = ssl.CERT_REQUIRED
+        return tls
+
+    with create_server((settings["bind"], settings["port"]), portal_tls_context(), admin,
+                       profile_admin=profile_admin, extra_client_ca_file=directory / "central-client.pem",
+                       context_factory=portal_tls_context) as server:
         worker = threading.Thread(target=server.serve_forever)
         stopped = threading.Event()
         for sig in (signal.SIGTERM, signal.SIGINT):
@@ -242,6 +298,8 @@ def run(directory, bao_port=8200):
             maintenance_thread.start()
         try:
             print("OPENBAO_CREDENTIAL_ADMIN=READY", flush=True)
+            if profile_admin is not None:
+                print("EXTERNAL_PORTAL_ADMIN=LISTENING", flush=True)
             while worker.is_alive() and not stopped.wait(1):
                 pass
         finally:

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from owner_recovery import keyring, read, save
 from provision import check
-from runtime import stop, unseal
+from runtime import wait_unsealed, stop, unseal
 
 _OPTION = b"  disable_unauthed_generate_root_endpoints = false\n"
 
@@ -75,6 +75,11 @@ class ManagedBao:
                     self.transition = True
                 special = None
                 watchdog = None
+                def ready():
+                    if b'seal "static" {' in original:
+                        wait_unsealed(self.client)
+                    else:
+                        unseal(self.client, [share])
                 try:
                     stop(current)
                     special = self._activate(config)
@@ -87,7 +92,7 @@ class ManagedBao:
                     watchdog = threading.Timer(self.window_seconds, expire)
                     watchdog.daemon = True
                     watchdog.start()
-                    unseal(self.client, [share])
+                    ready()
                     yield
                     check(special.poll() is None)
                 finally:
@@ -99,7 +104,7 @@ class ManagedBao:
                         if not self.stopping.is_set():
                             check(read(self.config) == original)
                             self._activate(self.config)
-                            unseal(self.client, [share])
+                            ready()
                     finally:
                         with self.state:
                             self.transition = False

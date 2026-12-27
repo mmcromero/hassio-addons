@@ -79,7 +79,8 @@ class OwnerRecovery:
             private_dir(self.custody)
         try:
             init=self.client.request("sys/init")["initialized"]
-            sealed=self.client.request("sys/seal-status")["sealed"]
+            seal_status=self.client.request("sys/seal-status")
+            sealed=seal_status["sealed"]
             check(type(init) is bool and type(sealed) is bool)
         except (OSError, Failure, KeyError, ValueError):
             raise RecoveryError("STORAGE_UNAVAILABLE") from None
@@ -114,7 +115,9 @@ class OwnerRecovery:
         else:
             phase="NOT_PREPARED"
         return {"phase":phase,"initialized":init,"sealed":sealed,"prepared":prepared,
-                "complete":complete,"intent":intent.exists()}
+                "complete":complete,"intent":intent.exists(),
+                "seal_migration":seal_status.get("migration") is True,
+                "auto_unseal":seal_status.get("type") == "static" and not sealed}
 
     def generate(self, *, replace=False):
         state=self.state()
@@ -182,15 +185,61 @@ class OwnerRecovery:
         return share,root
 
     def custody_share(self, home):
-        """Read the established envelope without opening the retired root token."""
+        """Read only the Shamir share; promote an interrupted pending envelope safely."""
+        path = self.bundle if self.bundle.exists() else self.pending
         try:
-            envelope = json.loads(read(self.bundle))
+            envelope = json.loads(read(path))
             check(set(envelope) == {"shares", "initial_root_token"} and len(envelope["shares"]) == 1)
             share = gpg(home, "--decrypt", data=base64.b64decode(validate_ciphertext(envelope["shares"][0])))
             check(0 < len(share) <= 256)
+            if path == self.pending:
+                os.replace(self.pending, self.bundle)
+                sync_dir(self.custody)
             return share.decode("ascii")
         except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
             raise RecoveryError("CUSTODY_UNAVAILABLE") from None
+
+    def unseal_only(self, raw):
+        """Unseal an initialized vault without reading root token or bootstrapping pilot #21."""
+        with keyring() as home:
+            state = self.state()
+            if state["phase"] in ("RECOVERY_REQUIRED", "INIT_UNCONFIRMED"):
+                raise RecoveryError(state["phase"])
+            if not state["initialized"] or not state["prepared"]:
+                raise RecoveryError("UNSEAL_NOT_AVAILABLE")
+            self.open_key(home, raw, self.public)
+            share = self.custody_share(home)
+            try:
+                seal_status = self.client.request("sys/seal-status")
+                sealed = seal_status["sealed"]
+                migrate = seal_status.get("migration", False)
+                check(type(sealed) is bool and type(migrate) is bool)
+                if migrate:
+                    check(seal_status.get("initialized") is True and sealed is True)
+            except (OSError, Failure, KeyError, ValueError):
+                raise RecoveryError("STORAGE_UNAVAILABLE") from None
+            if sealed:
+                try:
+                    if migrate:
+                        unseal(self.client, [share], migrate=True)
+                    else:
+                        unseal(self.client, [share])
+                except (OSError, Failure, ValueError) as exc:
+                    if migrate:
+                        stage = str(exc) if isinstance(exc, Failure) else type(exc).__name__
+                        # Runtime migration errors are sanitized fixed identifiers.
+                        if all(c.isalnum() or c == "_" for c in stage) and len(stage) <= 140:
+                            print("OPENBAO_LOCAL_AUTO_UNSEAL=" + stage, flush=True)
+                    try:
+                        if self.client.request("sys/seal-status")["sealed"] is False:
+                            self.readiness(active=True)
+                    except (OSError, Failure, KeyError, ValueError):
+                        pass
+                    raise RecoveryError("UNSEAL_INCOMPLETE") from None
+            self.readiness(active=True)
+            if migrate:
+                return "LOCAL_AUTO_UNSEAL_MIGRATED"
+            return "UNSEALED_ONLY"
 
     def root_active(self,token):
         # A healthy active node may return 403 for a retired token. Transport,

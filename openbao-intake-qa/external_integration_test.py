@@ -5,6 +5,7 @@ import http.client
 import json
 import os
 import re
+import socket
 import ssl
 import subprocess
 import tempfile
@@ -17,8 +18,10 @@ from unittest.mock import patch
 
 from bao_maintenance import ManagedBao
 from external_admin_recovery import NamespaceRecovery
-from external_profiles import record_id
-from external_runtime import external_server, portal_admin_server
+from central_identity import register_central_client_certificate
+from credential_admin import create_server
+from external_profiles import ExternalProfileAdmin, record_id
+from external_runtime import external_server
 from owner_ceremony_test import fixture, launch
 from owner_panel import make_server
 from owner_recovery import RecoveryError, save
@@ -83,7 +86,187 @@ def fingerprint(path):
     return hashlib.sha256(ssl.PEM_cert_to_DER_cert(path.read_text())).hexdigest()
 
 
+def self_signed_certificate(root, name, usage):
+    key = root / (name + "-key.pem")
+    cert = root / (name + ".pem")
+    calls("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-sha256",
+          "-subj", "/CN=" + name,
+          "-addext", "basicConstraints=critical,CA:FALSE",
+          "-addext", "keyUsage=critical,digitalSignature,keyEncipherment",
+          "-addext", "extendedKeyUsage=" + usage,
+          "-keyout", str(key), "-out", str(cert))
+    return cert.read_text()
+
+
 class Integration(TestCase):
+    def test_central_identity_pairing_does_not_unseal_or_bootstrap_pilot(self):
+        with tempfile.TemporaryDirectory(prefix="sealed-central-pairing-") as folder:
+            directory = Path(folder) / "credential-admin"
+            directory.mkdir(mode=0o700)
+            os.chmod(directory, 0o700)
+            portal = self_signed_certificate(directory, "portal-client", "clientAuth")
+            server = self_signed_certificate(directory, "45c28620-openbao-server", "serverAuth")
+            central = self_signed_certificate(directory, "central-de-credenciais", "clientAuth")
+            for name, value in (("portal-ca.pem", portal), ("server.pem", server)):
+                path = directory / name
+                path.write_text(value, encoding="ascii")
+                path.chmod(0o600)
+
+            class SealedRecovery:
+                def __init__(self):
+                    self.phase = "INITIALIZED_SEALED"
+                    self.unseal_calls = 0
+                    self.bootstrap_calls = 0
+                    self.readiness_calls = 0
+
+                def state(self):
+                    return {"phase": self.phase, "initialized": True,
+                            "sealed": self.phase == "INITIALIZED_SEALED"}
+
+                def readiness(self, *, active):
+                    self.readiness_calls += 1
+                    if self.phase == "INITIALIZED_SEALED":
+                        raise AssertionError("sealed-state certificate enrollment must not query active Vault")
+                    return {}
+
+                def unseal_only(self, raw):
+                    assert raw == b"synthetic-recovery-file"
+                    self.unseal_calls += 1
+                    self.phase = "INITIALIZED_UNSEALED"
+                    return "UNSEALED_ONLY"
+
+            class OwnerProfiles:
+                def owns(self, principal):
+                    return principal == OWNER
+
+            recovery = SealedRecovery()
+            profiles = OwnerProfiles()
+            server_app = make_server(
+                recovery, True, peer="127.0.0.1", bind=("127.0.0.1", 0),
+                profile_admin=profiles, credential_admin_directory=directory
+            )
+
+            with served(server_app) as port:
+                def request(path="/", *, body=None, principal=OWNER, csrf=None, content_type=None):
+                    headers = {"X-Ingress-Path": INGRESS, "Host": HOST, "Origin": "https://" + HOST,
+                               "X-Remote-User-Id": principal}
+                    if body is not None:
+                        headers["Content-Type"] = content_type
+                        headers["X-Owner-CSRF"] = csrf or ""
+                    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=15)
+                    try:
+                        connection.request("GET" if body is None else "POST", path, body, headers)
+                        response = connection.getresponse()
+                        return response.status, response.read().decode()
+                    finally:
+                        connection.close()
+
+                def token(page):
+                    match = re.search(r'const csrf="([A-Za-z0-9_-]+)"', page)
+                    self.assertIsNotNone(match, "owner panel did not issue CSRF")
+                    return match.group(1)
+
+                status, page = request()
+                self.assertEqual(status, 200)
+                self.assertIn('data-action="unseal"', page)
+                self.assertNotIn('data-action="activate"', page)
+                self.assertIn("Conexão com a Central de Credenciais", page)
+                self.assertIn("Etapa 1 de 2", page)
+                self.assertIn('<form id="central-identity-form"', page)
+                self.assertIn("mesmo com o cofre bloqueado", page)
+                self.assertNotIn('id="copy-openbao-server-cert"', page)
+                self.assertNotIn("PRIVATE KEY", page)
+                self.assertEqual(recovery.readiness_calls, 0)
+
+                status, result = request(
+                    "/central-identity",
+                    body=json.dumps({"certificate": central}).encode("ascii"),
+                    csrf=token(page), content_type="application/json"
+                )
+                self.assertEqual(status, 200, result)
+                self.assertEqual((directory / "central-client.pem").read_text(), central)
+                self.assertEqual(recovery.readiness_calls, 0)
+
+                status, page = request()
+                self.assertEqual(status, 200)
+                self.assertIn("Identidade da Central cadastrada e validada", page)
+                self.assertIn("Etapa 2 de 2", page)
+                self.assertIn("Fingerprint SHA-256 da identidade da Central", page)
+                self.assertIn('id="copy-openbao-server-cert"', page)
+                self.assertNotIn('<form id="central-identity-form"', page)
+                self.assertIn("Verificar conexão mTLS", page)
+                self.assertEqual(recovery.unseal_calls, 0)
+                self.assertEqual(recovery.bootstrap_calls, 0)
+                self.assertEqual(recovery.phase, "INITIALIZED_SEALED")
+                self.assertNotIn('<form id="central-identity-form"', page)
+                self.assertNotIn('data-action="activate"', page)
+
+                status, other_page = request(principal=OTHER)
+                self.assertEqual(status, 200)
+                self.assertNotIn('id="central-identity-form"', other_page)
+                status, result = request(
+                    "/central-identity",
+                    body=json.dumps({"certificate": central}).encode("ascii"),
+                    principal=OTHER, csrf=token(other_page), content_type="application/json"
+                )
+                self.assertEqual(status, 403)
+                self.assertEqual((directory / "central-client.pem").read_text(), central)
+
+    def test_owner_unseal_route_is_separate_from_mtls_pairing(self):
+        class SealedRecovery:
+            def __init__(self):
+                self.phase = "INITIALIZED_SEALED"
+                self.unseal_calls = 0
+                self.bootstrap_calls = 0
+
+            def state(self):
+                return {"phase": self.phase, "initialized": True, "sealed": self.phase == "INITIALIZED_SEALED"}
+
+            def unseal_only(self, raw):
+                assert raw == b"synthetic-recovery-file"
+                self.unseal_calls += 1
+                self.phase = "INITIALIZED_UNSEALED"
+                return "UNSEALED_ONLY"
+
+        class OwnerProfiles:
+            def owns(self, principal):
+                return False  # Unseal must not depend on the separate mTLS namespace owner.
+
+        recovery = SealedRecovery()
+        server_app = make_server(
+            recovery, True, peer="127.0.0.1", bind=("127.0.0.1", 0),
+            profile_admin=OwnerProfiles()
+        )
+        with served(server_app) as port:
+            def request(path="/", *, body=None, csrf=None, content_type=None):
+                headers = {"X-Ingress-Path": INGRESS, "Host": HOST, "Origin": "https://" + HOST,
+                           "X-Remote-User-Id": OWNER}
+                if body is not None:
+                    headers["Content-Type"] = content_type
+                    headers["X-Owner-CSRF"] = csrf or ""
+                connection = http.client.HTTPConnection("127.0.0.1", port, timeout=15)
+                try:
+                    connection.request("GET" if body is None else "POST", path, body, headers)
+                    response = connection.getresponse()
+                    return response.status, response.read().decode()
+                finally:
+                    connection.close()
+
+            status, page = request()
+            self.assertEqual(status, 200)
+            self.assertIn('data-action="unseal"', page)
+            match = re.search(r'const csrf="([A-Za-z0-9_-]+)"', page)
+            self.assertIsNotNone(match, "owner panel did not issue CSRF")
+            status, result = request(
+                "/unseal", body=b"synthetic-recovery-file", csrf=match.group(1),
+                content_type="application/octet-stream"
+            )
+            self.assertEqual(status, 200, result)
+            self.assertIn("Desbloqueio confirmado", result)
+            self.assertEqual(recovery.unseal_calls, 1)
+            self.assertEqual(recovery.bootstrap_calls, 0)
+            self.assertEqual(recovery.phase, "INITIALIZED_UNSEALED")
+
     def test_namespace_owner_panel_and_external_delivery(self):
         with tempfile.TemporaryDirectory(prefix="credential-final-") as folder:
             base = Path(folder) / "fixture"
@@ -249,29 +432,111 @@ class Integration(TestCase):
                     self.assertEqual([row["state"] for row in expired.list() if row["id"] == ids[1]], ["expired"])
                     for path in (base / "audit.jsonl", log):
                         self.assertTrue(all(value not in path.read_text() for value in values))
+                    self.central_operations(base, profiles)
                     self.portal_operations(base, profiles, contracts[0])
             finally:
                 managed.close()
 
+    def central_operations(self, base, profiles):
+        script = os.environ.get("CENTRAL_OPENBAO_E2E")
+        if not script:
+            return
+        root = base / "central-mtls"
+        root.mkdir(mode=0o700)
+        calls("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+              "-subj", "/CN=45c28620-openbao-server", "-addext", "subjectAltName=DNS:45c28620-openbao",
+              "-addext", "basicConstraints=critical,CA:FALSE",
+              "-addext", "keyUsage=critical,digitalSignature,keyEncipherment",
+              "-addext", "extendedKeyUsage=serverAuth",
+              "-keyout", str(root / "server-key.pem"), "-out", str(root / "server.pem"))
+        certificates(root / "portal")
+        portal = root / "portal"
+        save(root / "portal-ca.pem", (portal / "admin.pem").read_bytes())
+        server_certificate = root / "server.pem"
+
+        def node(stage):
+            result = subprocess.run(["node", script, stage, str(root), str(server_certificate)],
+                                    text=True, capture_output=True, timeout=60)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return result.stdout
+
+        identity = json.loads(node("identity"))
+        receipt = register_central_client_certificate(root, identity["certificate"])
+        self.assertEqual(receipt["fingerprint"], identity["fingerprint"])
+        extra = root / "central-client.pem"
+        profile_admin = ExternalProfileAdmin(profiles, fingerprint(portal / "admin.pem"),
+                                             additional_certificate=extra)
+
+        def portal_context():
+            tls = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH, cafile=portal / "clients.pem")
+            tls.load_cert_chain(server_certificate, root / "server-key.pem")
+            tls.verify_mode = ssl.CERT_REQUIRED
+            return tls
+
+        server = create_server(("127.0.0.1", 18447), portal_context(), None,
+                               profile_admin=profile_admin, extra_client_ca_file=extra,
+                               context_factory=portal_context)
+        lost_responses = 0
+
+        class DropStoreReceipt(server.RequestHandlerClass):
+            def _dispatch(self):
+                nonlocal lost_responses
+                status, receipt = super()._dispatch()
+                if status == 200 and receipt.get("state") == "stored":
+                    lost_responses += 1
+                    self.connection.shutdown(socket.SHUT_RDWR)
+                    self.lost_receipt = True
+                return status, receipt
+
+            def do_POST(self):
+                try:
+                    super().do_POST()
+                except OSError:
+                    if not getattr(self, "lost_receipt", False):
+                        raise
+
+        server.RequestHandlerClass = DropStoreReceipt
+        with served(server):
+            self.assertIn("CENTRAL_OPENBAO_REAL_MTLS=PASS", result := node("inventory"))
+            self.assertEqual(lost_responses, 1)
+            print(result.strip(), flush=True)
+
     def portal_operations(self, base, profiles, existing):
-        admin = base / "external-portal-admin"
-        admin.mkdir(mode=0o700)
-        # A separate trust domain from the clients of external delivery.
         provisioned = base / "admin-pki"
         certificates(provisioned)
-        for name in ("clients.pem", "server.pem", "server-key.pem"):
-            save(admin / name, (provisioned / name).read_bytes())
         pin = fingerprint(provisioned / "admin.pem")
-        save(admin / "admin.json", json.dumps({"bind": "127.0.0.1", "port": 18577,
-                                               "fingerprint": pin}).encode())
+        context = ssl.create_default_context(
+            ssl.Purpose.CLIENT_AUTH, cafile=str(provisioned / "clients.pem")
+        )
+        context.load_cert_chain(provisioned / "server.pem", provisioned / "server-key.pem")
+        context.verify_mode = ssl.CERT_REQUIRED
+
+        class FixtureCredentialAdmin:
+            access = {pin: {"fixture-contract"}}
+
+            def execute(self, peer, request):
+                if request == {"operation": "contracts"}:
+                    return {"contracts": [{"id": "fixture-contract"}]}
+                raise ValueError("ADMIN_REQUEST")
+
+            def read_grants(self, peer, request):
+                if request != {}:
+                    raise ValueError("ADMIN_GRANTS_REQUEST")
+                return {"version": 1, "grants": []}
+
+        admin = FixtureCredentialAdmin()
+        profile_admin = ExternalProfileAdmin(profiles, pin)
 
         def call(port, data, *, owner=OWNER, cert="admin", path="/v1/external-profiles"):
-            tls = ssl.create_default_context(cafile=str(admin / "clients.pem"))
+            tls = ssl.create_default_context(cafile=str(provisioned / "clients.pem"))
             tls.verify_flags |= ssl.VERIFY_X509_STRICT
             tls.load_cert_chain(provisioned / (cert + ".pem"), provisioned / (cert + "-key.pem"))
             conn = http.client.HTTPSConnection("localhost", port, context=tls, timeout=20)
             try:
-                conn.request("POST", path, json.dumps({"principal": owner, **data}),
+                payload = data if path in ("/v1/credentials", "/v1/credential-grants") else {
+                    "principal": owner, **data
+                }
+                conn.request("POST", path, json.dumps(payload),
                              {"Content-Type": "application/json"})
                 reply = conn.getresponse()
                 return reply.status, json.loads(reply.read())
@@ -280,7 +545,14 @@ class Integration(TestCase):
 
         replacement = {**existing, "credential": "replacement-token"}
         pid = record_id(replacement)
-        with served(portal_admin_server(base, profiles)) as port:
+        with served(create_server(("127.0.0.1", 0), context, admin,
+                                  profile_admin=profile_admin)) as port:
+            self.assertEqual(call(port, {"operation": "contracts"}, path="/v1/credentials"),
+                             (200, {"contracts": [{"id": "fixture-contract"}]}))
+            self.assertEqual(call(port, {}, path="/v1/credential-grants"),
+                             (200, {"version": 1, "grants": []}))
+            self.assertEqual(call(port, {"operation": "contracts"}, cert="first",
+                                  path="/v1/credentials")[0], 403)
             self.assertEqual(call(port, {"operation": "list"}, cert="first")[0], 403)
             self.assertEqual(call(port, {"operation": "list"}, owner=OTHER)[0], 409)
             self.assertEqual(call(port, {"operation": "list"}, path="/v1/external-credential")[0], 403)
@@ -303,10 +575,42 @@ class Integration(TestCase):
             delivery = profiles.consume(existing["fingerprint"], {"profile": pid, "audience": existing["audience"]})
             self.assertEqual(delivery["value"], value)
             self.assertEqual(call(port, {"operation": "suspend", "profile": pid})[0], 200)
+
+            inventory_contract = {
+                "service": "synthetic", "consumer": "owner-inventory",
+                "credential": "cred-owner-inventory", "label": "Inventário sintético",
+                "purpose": "Teste integrado do intake manual", "scope": ["owner-inventory"],
+            }
+            prepared = call(port, {"operation": "inventory_register", "contract": inventory_contract})
+            self.assertEqual(prepared[0], 200, prepared)
+            inventory_id = prepared[1]["id"]
+            self.assertRegex(inventory_id, r"^[a-f0-9]{32}$")
+            before = call(port, {"operation": "inventory_list"})
+            self.assertEqual(before[0], 200)
+            self.assertTrue(before[1]["write_enabled"])
+            row = next(item for item in before[1]["credentials"] if item["id"] == inventory_id)
+            self.assertEqual(row["state"], "empty")
+            inventory_secret = "synthetic-owner-inventory-value"
+            stored = call(port, {"operation": "inventory_store", "profile": inventory_id,
+                                 "value": inventory_secret})
+            self.assertEqual(stored[0], 200, stored)
+            self.assertEqual(stored[1]["state"], "stored")
+            self.assertEqual(stored[1]["version"], 1)
+            self.assertNotIn(inventory_secret, str(stored))
+            after = call(port, {"operation": "inventory_list"})
+            row = next(item for item in after[1]["credentials"] if item["id"] == inventory_id)
+            self.assertEqual(row["state"], "stored")
+            self.assertNotIn(inventory_secret, str(after))
+            self.assertEqual(call(port, {"operation": "inventory_store", "profile": inventory_id,
+                                         "value": "synthetic-overwrite"})[0], 409)
+            self.assertTrue(profile_admin._inventory_ready_logged)
+
         self.assertEqual(next(row["state"] for row in profiles.list() if row["id"] == pid), "suspended")
         with self.assertRaises(ValueError):
             profiles.consume(existing["fingerprint"], {"profile": pid, "audience": existing["audience"]})
         self.assertNotIn(value, (base / "audit.jsonl").read_text())
+        self.assertNotIn(inventory_secret, (base / "audit.jsonl").read_text())
+
 
     def test_lost_root_generation_response_restores_normal_listener_and_blocks_retry(self):
         with tempfile.TemporaryDirectory(prefix="credential-loss-") as folder:

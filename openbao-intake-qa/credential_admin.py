@@ -5,10 +5,15 @@ import json
 import socket
 import ssl
 import time
+from pathlib import Path
 from threading import Lock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from central_identity import validate_central_certificate
+from external_intake import private_read
 from provision import HEX, NAME, check, path_for
+
+EXTERNAL_PROFILE_REQUEST_BYTES = 16 * 1024
 
 
 class CredentialAdmin:
@@ -210,17 +215,21 @@ class CredentialAdmin:
                 "credential_id": receipt["credential_id"] if receipt else None}
 
 
-def create_server(address, context, admin, *, external=None, profile_admin=None):
+def create_server(address, context, admin, *, external=None, profile_admin=None, extra_client_ca_file=None, context_factory=None):
     check(context.verify_mode == ssl.CERT_REQUIRED)
-    check(sum(value is not None for value in (admin, external, profile_admin)) == 1)
+    check(not (external is not None and (admin is not None or profile_admin is not None)))
+    check(any(value is not None for value in (admin, external, profile_admin)))
+    check((extra_client_ca_file is None) == (context_factory is None))
     context.minimum_version = ssl.TLSVersion.TLSv1_2
-    if profile_admin is not None:
-        allowed = ("/v1/external-profiles",)
-    elif external is not None:
+    if external is not None:
         allowed = ("/v1/external-credential",)
     else:
-        allowed = ("/v1/credentials", "/v1/credential-grants")
-    request_limit = 54000 if profile_admin is not None else 4096
+        paths = []
+        if admin is not None:
+            paths.extend(("/v1/credentials", "/v1/credential-grants"))
+        if profile_admin is not None:
+            paths.append("/v1/external-profiles")
+        allowed = tuple(paths)
 
     class Handler(BaseHTTPRequestHandler):
         def setup(self):
@@ -244,18 +253,22 @@ def create_server(address, context, admin, *, external=None, profile_admin=None)
             if self.path not in allowed or "Origin" in self.headers:
                 return 403, {"error": "ADMIN_FORBIDDEN"}
             fingerprint = hashlib.sha256(self.connection.getpeercert(binary_form=True)).hexdigest()
-            if (admin is not None and fingerprint not in admin.access or
-                    profile_admin is not None and fingerprint != profile_admin.fingerprint):
-                return 403, {"error": "ADMIN_FORBIDDEN"}
+            if self.path == "/v1/external-profiles":
+                if profile_admin is None or not profile_admin.allows(fingerprint):
+                    return 403, {"error": "ADMIN_FORBIDDEN"}
+            elif external is None:
+                if admin is None or fingerprint not in admin.access:
+                    return 403, {"error": "ADMIN_FORBIDDEN"}
             try:
                 sizes = self.headers.get_all("Content-Length", [])
                 check(len(sizes) == 1 and "Transfer-Encoding" not in self.headers)
                 size = int(sizes[0])
+                request_limit = EXTERNAL_PROFILE_REQUEST_BYTES if self.path == "/v1/external-profiles" else 4096
                 check(0 < size <= request_limit and self.headers.get_content_type() == "application/json")
                 body = self.rfile.read(size)
                 check(len(body) == size)
                 request = json.loads(body)
-                if profile_admin is not None:
+                if self.path == "/v1/external-profiles":
                     return 200, profile_admin.execute(fingerprint, request)
                 if external is not None:
                     try:
@@ -270,13 +283,45 @@ def create_server(address, context, admin, *, external=None, profile_admin=None)
             except Exception:
                 return 503, {"error": "ADMIN_UNAVAILABLE_RECONCILE"}
 
+    extra_path = Path(extra_client_ca_file) if extra_client_ca_file is not None else None
+    loaded_extra = None
+    active_context = context
+
+    def tls_context():
+        nonlocal loaded_extra, active_context
+        if extra_path is None:
+            return context
+        try:
+            info = extra_path.lstat()
+            stamp = (info.st_dev, info.st_ino, info.st_mtime_ns, info.st_ctime_ns, info.st_size)
+        except OSError:
+            loaded_extra = None
+            active_context = context
+            return context
+        if stamp == loaded_extra:
+            return active_context
+        loaded_extra = stamp
+        try:
+            certificate = private_read(extra_path, 8192).decode("ascii")
+            validate_central_certificate(extra_path.parent, certificate)
+            candidate = context_factory()
+            candidate.minimum_version = context.minimum_version
+            check(candidate.verify_mode == ssl.CERT_REQUIRED)
+            candidate.load_verify_locations(cadata=certificate)
+        except (OSError, ValueError, UnicodeError):
+            active_context = context
+            print("CENTRAL_CLIENT_TRUST=REJECTED", flush=True)
+        else:
+            active_context = candidate
+        return active_context
+
     class Server(ThreadingHTTPServer):
         def get_request(self):
             stream, peer = super().get_request()
             stream.settimeout(5)
             try:
-                return context.wrap_socket(stream, server_side=True), peer
-            except (ssl.SSLError, socket.timeout, OSError):
+                return tls_context().wrap_socket(stream, server_side=True), peer
+            except (ssl.SSLError, socket.timeout, OSError, ValueError):
                 stream.close()
                 raise
 

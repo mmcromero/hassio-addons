@@ -49,7 +49,7 @@ def tls(path):
         if tmp.exists():
             shutil.rmtree(tmp)
 
-def configure(path, cert, port):
+def configure(path, cert, port, *, seal_config=''):
     path.mkdir(mode=0o700, parents=True, exist_ok=True)
     (path/"raft").mkdir(mode=0o700, exist_ok=True)
     cfg = path/"bao.hcl"
@@ -71,6 +71,7 @@ def configure(path, cert, port):
         '  tls_min_version = "tls12"\n'
         '  max_request_size = 8388608\n'
         '  max_request_duration = "30s"\n}\n'
+        + seal_config +
         'audit "file" "file" {\n'
         '  description = "Mandatory local HMAC audit"\n'
         '  options {\n'
@@ -92,7 +93,7 @@ class Client:
         self.http = urllib.request.build_opener(urllib.request.ProxyHandler({}),
             NoRedirect(), urllib.request.HTTPSHandler(context=ctx))
     def request(self, path, token=None, data=None, method=None, expected=(200,204), raw=False,
-                with_status=False):
+                with_status=False, timeout=15):
         require(not path.startswith("/") and ".." not in path, "API_PATH")
         headers = {}
         if token:
@@ -104,7 +105,7 @@ class Client:
             data = json.dumps(data).encode()
         req = urllib.request.Request(self.base+path, data=data, headers=headers, method=method)
         try:
-            with self.http.open(req, timeout=15) as response:
+            with self.http.open(req, timeout=timeout) as response:
                 status = response.status
                 body = response.read(16*1024*1024)
         except urllib.error.HTTPError as exc:
@@ -145,17 +146,39 @@ def stop(proc):
 def init(client):
     result = client.put("sys/init",None,{"secret_shares":3,"secret_threshold":2})
     return result["root_token"],result["keys_base64"]
-def unseal(client, keys):
+def unseal(client, keys, *, migrate=False):
     for k in keys[:2]:
-        client.put("sys/unseal",None,{"key":k})
-    for _ in range(60):
-        status = client.request("sys/seal-status")
-        if status.get("sealed") is False:
+        data = {"key": k}
+        if migrate:
+            data["migrate"] = True
+        if not migrate:
+            client.put("sys/unseal", None, data)
+            continue
+        try:
+            client.put("sys/unseal", None, data, timeout=35)
+        except (Failure, OSError) as exc:
+            # A disconnect/error response can arrive after Raft accepted the
+            # migration. Never re-send the share solely because of that.
             try:
+                wait_unsealed(client, seconds=45)
+            except (Failure, OSError):
+                cause = str(exc) if isinstance(exc, Failure) else type(exc).__name__
+                require(re.fullmatch(r"[A-Za-z0-9_]{1,100}", cause) is not None,
+                        "SEAL_MIGRATION_REQUEST_FAILED")
+                raise Failure("SEAL_MIGRATION_" + cause) from None
+    wait_unsealed(client, seconds=60 if migrate else 30)
+
+
+def wait_unsealed(client, *, seconds=30):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        try:
+            status = client.request("sys/seal-status")
+            if status.get("sealed") is False:
                 client.request("sys/health")
                 return
-            except Failure:
-                pass
+        except (Failure, OSError):
+            pass
         time.sleep(0.5)
     raise Failure("UNSEAL_TIMEOUT")
 
@@ -341,7 +364,11 @@ def main():
     # An operator-controlled bootstrap and authenticated internal access are later gates.
     cert=ROOT/"tls"
     tls(cert)
-    cfg=configure(ROOT/"service",cert,8200)
+    from static_seal import configuration
+    seal = configuration(ROOT, enabled=os.environ.get("OPENBAO_LOCAL_AUTO_UNSEAL") == "true")
+    cfg=configure(ROOT/"service",cert,8200,seal_config=seal)
+    if seal:
+        print("OPENBAO_LOCAL_AUTO_UNSEAL=CONFIGURED", flush=True)
     print("OPENBAO_RUNTIME LOCAL_TLS_ONLY; manual bootstrap; no real secrets",flush=True)
     from memory_monitor import record, supervise
     record(ROOT,"MONITOR_STARTING",None,int(time.time()),emit=False)
@@ -404,7 +431,7 @@ def main():
                 ["python3", str(Path(__file__).with_name("external_runtime.py"))],
                 stdout=None, stderr=subprocess.DEVNULL,
             )
-        if os.path.lexists(ROOT / "external-portal-admin" / "admin.json"):
+        if administrative is None and os.path.lexists(ROOT / "external-portal-admin" / "admin.json"):
             external_portal_admin = subprocess.Popen(
                 ["python3", str(Path(__file__).with_name("external_runtime.py")), "portal-admin"],
                 stdout=None, stderr=subprocess.DEVNULL,

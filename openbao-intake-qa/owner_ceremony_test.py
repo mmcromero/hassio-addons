@@ -99,6 +99,13 @@ def ceremony(base):
         assert 'cannot find peer' in log.read_text()
         print("RAFT_SINGLE_PEER_UNLOCK_WARNING_WITH_INIT_COMMITTED=PASS")
 
+        with patch.object(r, "custody_material", side_effect=AssertionError("unseal-only must not open root token")):
+            assert r.unseal_only(owner_file) == "UNSEALED_ONLY"
+        assert r.state()["phase"] == "INITIALIZED_UNSEALED"
+        assert r.bundle.exists() and not r.pending.exists()
+        assert not r.bootstrap.exists() and not r.configured.exists() and not r.done.exists()
+        print("OWNER_UNSEAL_ONLY_WITHOUT_PILOT_BOOTSTRAP=PASS")
+
         put = client.put
         failed = False
 
