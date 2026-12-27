@@ -15,18 +15,14 @@ function enhanceSignupMarkup(markup:string){
 export function entryPage(prefix:string,interest:string){
  const original=interest.includes('data-entry-panel="signup"')?interest:'<section class="entry-card" data-entry-panel="signup" aria-labelledby="interest-title"><h1 id="interest-title" tabindex="-1">Quero participar do piloto</h1>'+interest+'<a class="entry-switch" href="#login" data-entry-view="login">Já sou cadastrado</a></section>';
  const signup=enhanceSignupMarkup(original);
- return '<main class="pilot-auth pilot-entry" data-admin-url="'+prefix+'admin/login" aria-label="Acesso ao Artesão Digital"><header class="entry-brand"><div data-pilot-brand="horizontal">Artesão Digital</div></header>'+signup+'<section class="entry-card" data-entry-panel="auth" aria-labelledby="entry-auth-title" hidden><h1 id="entry-auth-title" tabindex="-1">Bem-vindo de volta!</h1><p id="entry-auth-description">Entre na sua conta para continuar no Artesão Digital.</p><form id="entry-auth-form" method="post" action="'+prefix+'auth/google/start"><div id="entry-invite-field" hidden><label for="invite">Código do convite</label><input id="invite" name="invite" type="password" maxlength="100" autocomplete="off" disabled><p class="entry-help">Depois do código, confirme sua conta Google vinculada ao convite.</p></div><button data-pilot-login class="google-signin" disabled><img src="https://developers.google.com/static/identity/images/g-logo.png" width="20" height="20" alt="" aria-hidden="true" referrerpolicy="no-referrer"><span data-google-label>Entrar com Google</span></button></form><button type="button" class="entry-secondary" data-entry-view="invite" id="entry-have-invite">Tenho um convite</button><a class="entry-switch" href="#signup" data-entry-view="signup" id="entry-signup-link">Quero participar do piloto</a><a class="entry-switch" href="#login" data-entry-view="login" id="entry-back-login" hidden>Voltar para o login</a><p class="entry-help">Seus dados são separados das demais contas. Projeto piloto gratuito, em construção e com acesso por convite.</p></section></main>';
+ const brand='<div class="entry-brand"><div data-pilot-brand="horizontal">Artesão Digital</div></div>';
+ const withBrand=(section:string)=>section.replace(/(<section class="entry-card"[^>]*>)/,'$1'+brand);
+ return '<main class="pilot-auth pilot-entry" data-admin-url="'+prefix+'admin/login" aria-label="Acesso ao Artesão Digital">'+withBrand(signup)+withBrand('<section class="entry-card" data-entry-panel="auth" aria-labelledby="entry-auth-title" hidden><h1 id="entry-auth-title" tabindex="-1">Bem-vindo de volta!</h1><p id="entry-auth-description">Entre na sua conta para continuar no Artesão Digital.</p><form id="entry-auth-form" method="post" action="'+prefix+'auth/google/start"><div id="entry-invite-field" hidden><label for="invite">Código do convite</label><input id="invite" name="invite" type="password" maxlength="100" autocomplete="off" disabled><p class="entry-help">Depois do código, confirme sua conta Google vinculada ao convite.</p></div><button data-pilot-login class="google-signin" disabled><img src="https://developers.google.com/static/identity/images/g-logo.png" width="20" height="20" alt="" aria-hidden="true" referrerpolicy="no-referrer"><span data-google-label>Entrar com Google</span></button></form><button type="button" class="entry-secondary" data-entry-view="invite" id="entry-have-invite">Tenho um convite</button><a class="entry-switch" href="#signup" data-entry-view="signup" id="entry-signup-link">Quero participar do piloto</a><a class="entry-switch" href="#login" data-entry-view="login" id="entry-back-login" hidden>Voltar para o login</a><p class="entry-help">Seus dados são separados das demais contas. Projeto piloto gratuito, em construção e com acesso por convite.</p></section>')+'</main>';
 }export function entryScript(){return `(()=>{addEventListener('DOMContentLoaded',()=>{
  const signup=document.querySelector('[data-entry-panel=signup]'),auth=document.querySelector('[data-entry-panel=auth]');if(!signup||!auth)return;
  const footer=document.getElementById('pilot-build-info');
  if(footer){
   footer.setAttribute('aria-label','Informações do Artesão Digital');
-  if(!footer.querySelector('.pilot-entry-footer-brand')){
-   const brand=document.createElement('div');brand.className='pilot-entry-footer-brand';
-   const logo=document.createElement('div');logo.textContent='Artesão Digital';logo.setAttribute('data-pilot-brand','horizontal');logo.setAttribute('aria-label','Artesão Digital');brand.append(logo);
-   const slogan=document.createElement('p');slogan.className='pilot-entry-footer-slogan';slogan.textContent='De artesão para artesão.';brand.append(slogan);
-   footer.prepend(brand);
-  }
   let terms=footer.querySelector('[data-entry-footer-link=terms]');
   if(!terms){
    terms=footer.querySelector('a[href*="/legal"]');
@@ -68,11 +64,10 @@ export const entryCss=`
 :root .pilot-entry{--entry-green:var(--mata,#1E4D3B);--entry-line:var(--areia,#CBB493);--entry-paper:var(--linho,#F5F5EF);--entry-text:var(--carvao,#1F2A25);width:100%;max-width:1080px;margin:32px auto;padding:0 32px;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:16px;line-height:1.5;color:var(--entry-text)}
 :root .pilot-entry [hidden]{display:none!important}
 :root .pilot-entry .entry-brand{display:block;text-align:center;margin-bottom:24px}
-:root .pilot-entry [data-pilot-brand]{padding:0;margin:0 auto;max-width:200px}
-:root .pilot-entry [data-pilot-brand] img{width:160px;min-width:120px;height:auto}
+:root .pilot-entry [data-pilot-brand]{padding:0;margin:0 auto;max-width:300px}
+:root .pilot-entry [data-pilot-brand] img{width:300px;max-width:100%;min-width:120px;height:auto;border-radius:10px}
 /* The official horizontal lockup has light lettering and needs a dark surface. */
-:root .pilot-entry .entry-brand [data-pilot-brand=horizontal] img:not([hidden]),
-:root .pilot-entry-page #pilot-build-info .pilot-entry-footer-brand [data-pilot-brand=horizontal] img:not([hidden]){
+:root .pilot-entry .entry-brand [data-pilot-brand=horizontal] img:not([hidden]){
  background-color:var(--mata,#1E4D3B);border-radius:8px;padding:6px 10px;box-sizing:border-box
 }
 :root .pilot-entry .entry-card{max-width:560px;margin:0 auto;padding:32px;border:1px solid var(--entry-line);border-radius:16px;background:#fff;box-shadow:0 8px 32px #1e4d3b08}
@@ -104,11 +99,6 @@ export const entryCss=`
 :root .pilot-entry .signup-note--privacy .signup-note__heading{color:#704B1A}
 :root .pilot-entry .signup-note__icon{display:inline-flex;justify-content:center;align-items:center;flex:0 0 21px;width:21px;height:21px;border:1.5px solid currentColor;border-radius:50%;font-size:12px;font-weight:700;line-height:1}
 :root .pilot-entry .signup-note .signup-note__copy,:root .pilot-entry .signup-note #interest-privacy{margin:0;color:inherit;font-size:14px;line-height:1.55;overflow-wrap:break-word}
-:root .pilot-entry-page #pilot-build-info .pilot-entry-footer-brand{order:-1;flex:0 0 100%;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 16px;width:100%;margin:0 auto 8px;text-align:center}
-:root .pilot-entry-page #pilot-build-info .pilot-entry-footer-brand [data-pilot-brand=horizontal]{display:flex;align-items:center;justify-content:center;max-width:220px;min-width:0;margin:0;padding:0;font-weight:700;color:var(--mata,#1E4D3B)}
-:root .pilot-entry-page #pilot-build-info .pilot-entry-footer-brand [data-pilot-brand=horizontal] img{display:block;width:180px;min-width:120px;max-width:100%;max-height:54px;height:auto;object-fit:contain}
-:root .pilot-entry-page #pilot-build-info .pilot-entry-footer-brand [data-pilot-brand=horizontal] span{font-weight:700;color:var(--mata,#1E4D3B)}
-:root .pilot-entry-page #pilot-build-info .pilot-entry-footer-slogan{margin:0;color:var(--mata,#1E4D3B);font:600 15px/1.4 Georgia,"Times New Roman",serif}
 @media(max-width:1024px){:root body.pilot-entry-page{padding-bottom:0}
 :root .pilot-entry-page #pilot-build-info{position:static;font-size:14px;gap:8px 16px;margin-top:auto}
 :root .pilot-entry-page #pilot-build-info a{display:inline-flex;align-items:center;min-height:44px}
@@ -116,5 +106,5 @@ export const entryCss=`
 @media(max-width:768px){:root body.pilot-entry-page{padding-bottom:0}
 :root .pilot-entry-page #pilot-build-info{position:static;font-size:14px;gap:8px 16px;margin-top:auto}
 :root .pilot-entry-page #pilot-build-info a{display:inline-flex;align-items:center;min-height:44px}
-:root .pilot-entry{margin:24px auto;padding:0 16px}:root .pilot-entry .entry-card{padding:24px 20px}:root .pilot-entry h1{font-size:26px}:root .pilot-entry [data-pilot-brand] img{width:140px}:root .pilot-entry .signup-note{padding:12px 13px;gap:7px}:root .pilot-entry-page #pilot-build-info .pilot-entry-footer-brand{gap:6px 12px}:root .pilot-entry-page #pilot-build-info .pilot-entry-footer-brand [data-pilot-brand=horizontal] img{width:140px}:root .pilot-entry-page #pilot-build-info .pilot-entry-footer-slogan{font-size:14px}}
+:root .pilot-entry{margin:24px auto;padding:0 16px}:root .pilot-entry .entry-card{padding:24px 20px}:root .pilot-entry h1{font-size:26px}:root .pilot-entry [data-pilot-brand] img{width:300px}:root .pilot-entry .signup-note{padding:12px 13px;gap:7px}}
 `;

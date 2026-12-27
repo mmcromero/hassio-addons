@@ -21,11 +21,11 @@ test('entrada separa inscrição e autenticação sem duplicar formulários nem 
  assert.match(html,/placeholder="Seu nome"/);assert.match(html,/placeholder="Seu e-mail"/);assert.match(html,/placeholder="DDD e número \(opcional\)"/);
  assert.match(html,/class="entry-sr-only" for="interest-name"/);assert.match(html,/aria-describedby="interest-privacy"/);
  assert.match(html,/data-pilot-brand="horizontal"/);assert.doesNotMatch(html,/class="entry-legal"/);
- const script=entryScript();assert.match(script,/De artesão para artesão\./);assert.match(script,/Acesso administrativo/);assert.match(script,/pilot-build-info/);
+ const script=entryScript();assert.doesNotMatch(script,/De artesão para artesão|pilot-entry-footer-brand/);assert.equal((html.match(/<section class=\"entry-card\"[^>]*><div class=\"entry-brand\">/g)||[]).length,2);assert.match(script,/Acesso administrativo/);assert.match(script,/pilot-build-info/);
  assert.match(html,/developers\.google\.com\/static\/identity\/images\/g-logo\.png/);
  assert.match(script,/a\[href\*="\/legal"\]/);assert.match(script,/#terms/);assert.match(script,/#privacy/);assert.match(script,/#cookies/);
  assert.match(script,/pilot-account/);
- assert.match(script,/logo\.textContent='Artesão Digital'/);
+ assert.match(entryCss,/\.entry-brand \[data-pilot-brand=horizontal\] img:not\(\[hidden\]\)\{\s*background-color:var\(--mata/);
  assert.match(entryCss,/margin-top:auto/);assert.doesNotMatch(entryCss,/pilot-entry-page #pilot-build-info\{[^}]*margin-top:32px/);
  assert.doesNotMatch(html,/name="(?:username|password)"/);
  assert.doesNotThrow(()=>new Function(entryScript()));

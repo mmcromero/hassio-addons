@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0-dev.48",
+  "version": "0.2.0-dev.49",
   "stage": "offline-catalog",
   "distributions": [
     "home-assistant",
@@ -12,8 +12,8 @@
     "support": 2,
     "legal": 3
   },
-  "releaseVersion": "0.2.0-dev.48",
-  "sourceCommit": "0bd2d12fc5a1e6ca67f7dc60f8b7e931446482c6",
+  "releaseVersion": "0.2.0-dev.49",
+  "sourceCommit": "75baa471a79e81c18815ebfc66d1ee5a3ba0e916",
   "distribution": "home-assistant",
   "packageKind": "source-addon",
   "architecture": "linux/arm64",
@@ -22,17 +22,17 @@
   "repositoryPath": "artesaos-piloto",
   "baseVersion": "0.1.23",
   "metadataVersion": 1,
-  "preparedAt": "2026-12-27T15:13:15Z",
+  "preparedAt": "2026-12-27T15:28:59Z",
   "builtAt": null,
-  "businessSourceSha256": "0b34d150dde821009ccf4d307bdbea57e2ecfafdb8f2d90c7d83ad360c64259e",
+  "businessSourceSha256": "b952b918275066ce090f10cd3e147934fc09cab10e3f9228b12f5aa92e83dee7",
   "validation": {
-    "sourceCommit": "0bd2d12fc5a1e6ca67f7dc60f8b7e931446482c6",
+    "sourceCommit": "75baa471a79e81c18815ebfc66d1ee5a3ba0e916",
     "status": "pending-supervisor",
     "directedChecks": [
       {
         "name": "scoped-source-delta",
         "status": "passed",
-        "evidence": "Base .47; delta só em src/, versão e manifests."
+        "evidence": "Base .48; delta em server/pilot/entry.ts, seu teste, versão e manifests."
       },
       {
         "name": "local-build-tests-schema",
@@ -40,9 +40,9 @@
         "evidence": "Node 24 x86_64 sobre o pacote: SHA256SUMS, npm ci, build, 47/47 testes, schemas e runtime portável."
       },
       {
-        "name": "product-list-browser",
+        "name": "entry-browser",
         "status": "passed",
-        "evidence": "Chromium, 1280 a 340px: sem rolagem horizontal nem erros de página."
+        "evidence": "Chromium, 715/390/340px nas telas de inscrição e acesso: sem rolagem horizontal nem erros de página."
       }
     ]
   },
@@ -176,7 +176,7 @@
   "schemaEvidence": {
     "mode": "unchanged-from-validated-source",
     "sourceCommit": "79dbdaeb6fc88be22176027d850e65c5afb1f8f9",
-    "publishedCommit": "0cb08855db4407a6d5a2ae582428bd0d8e9f3b09",
+    "publishedCommit": "74d8d36f01e28b96f1b3513bfee2325cdbdd0e72",
     "supervisorCheck": "pending",
     "localExecutableChecks": "passed",
     "profile": "ux-exact-delta"
