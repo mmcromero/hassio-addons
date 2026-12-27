@@ -1,5 +1,5 @@
 # Fábrica de Ideias - SSH MCP Raspberry
-Candidata **0.1.0-dev.1**. Transporte independente para a administração autorizada do Home Assistant/Raspberry, sem usar o túnel OpenAI, sem usar Forja como pivot e sem credenciais por agente. Não instalado/homologado fisicamente.
+Candidata **0.1.0-dev.2**. Transporte independente para a administração autorizada do Home Assistant/Raspberry, sem usar o túnel OpenAI, sem usar Forja como pivot e sem credenciais por agente. Qualificação inicial comprovou criação da chave e Self API; dev.2 normaliza exclusivamente representação de duração (lista Supervisor). Homologação operacional pendente.
 
 ## Fronteira
 O conector denominado historicamente "SSH MCP - Raspberry Pi" é na realidade o SSH MCP **Forja**. Não reutilizar sua chave, destino, lease ou sessão. O Raspberry já possui Advanced SSH & Web Terminal (24.2.1 na evidência de 27/12). O serviço novo é operador técnico isolado, sem portas no host, Docker socket, host_network, permissões manager, montagens de outros apps ou túnel. A rota privada HTTP aceita somente bearer técnico e principal/modo autenticados pelo MCP Universal. 

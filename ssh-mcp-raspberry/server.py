@@ -17,7 +17,7 @@ def duration(o):
     return int(v)
 def validate_options(o):
     require(type(o) is dict and set(o)==OPTIONS and o["mode"] in {"qualification","universal"} and type(o["admin_access"]) is bool  ,"options")
-    duration(o)
+    o={**o,"admin_access_duration":str(duration(o))}
     require(type(o["host"]) is str and type(o["ssh_user"]) is str and type(o["ssh_port"]) is int and 1<=o["ssh_port"]<=65535,"target")
     if o["mode"]=="qualification":
         require(not o["admin_access"],"qualification_admin");return o

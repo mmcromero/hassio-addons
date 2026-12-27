@@ -89,6 +89,17 @@ class Tests(unittest.TestCase):
         with patch.object(s,"supervisor_options",return_value={**o,"admin_access":True}),patch.object(s,"supervisor") as call:
             with self.assertRaises(g.Denied):s.qualification_self_check(o)
             call.assert_not_called()
+    def test_supervisor_normalizes_select_duration_after_post(self):
+        old={**OPT,"mode":"qualification","host":"","ssh_user":"","admin_access_duration":30}
+        new={**old,"admin_access_duration":"30"}
+        responses=[{"options":old},{"options":old},{},{"options":new}]
+        with patch.object(s,"supervisor",side_effect=responses) as call,patch("builtins.print"):
+            s.qualification_self_check(old)
+            call.assert_any_call("POST","/addons/self/options",{"options":new})
+        with patch.object(s,"supervisor",side_effect=[{"options":old},{"options":old},{},{"options":{**new,"admin_access_duration":"60"}}]),patch("builtins.print"):
+            with self.assertRaisesRegex(g.Denied,"qualification_options_unconfirmed"):s.qualification_self_check(old)
+        for v in (True,"030","30.0",31):
+            with self.assertRaises(g.Denied):s.validate_options({**OPT,"admin_access_duration":v})
     def test_owner_witness_reads_only_fixed_supervisor_target(self):
         good={"result":"ok","data":{"slug":"45c28620_ssh_mcp_raspberry","options":{"admin_access":True,"mode":"universal","admin_access_duration":"15"}}}
         with patch.object(g,"run_bounded",return_value={"exit_code":0,"output":json.dumps(good)}) as run:
@@ -110,7 +121,7 @@ class Tests(unittest.TestCase):
         self.lease.tick();self.assertEqual(calls.count("lease_enable"),1)
         self.assertEqual(self.state.transact("status"),{"status":"inactive"})
     def test_options_and_transport_fixed(self):
-        self.assertEqual(s.validate_options(OPT),OPT)
+        self.assertEqual(s.validate_options(OPT),{**OPT,"admin_access_duration":"15"})
         for opts in ({**OPT,"host":"8.8.8.8"},{**OPT,"ssh_user":"root"},{**OPT,"password":"x"},{**OPT,"admin_access_duration":90}):
             with self.assertRaises(g.Denied):s.validate_options(opts)
         def runner(argv,**kwargs):
