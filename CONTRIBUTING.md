@@ -168,7 +168,7 @@ Por decisão do proprietário em 25/11/2026, os workflows deste repositório per
 - **Fonte privada:** `mmcromero/fabrica-de-ideias-central-kanban`.
 - **Branch de qualificação desta candidata:** `desenvolvimento`; SHA `acbd88fd52a205c8b9b2302448ffb70fde528938`.
 - **Distribuição Home Assistant:** somente a pasta `central-kanban/` na `main` deste catálogo; slug `central_kanban`; versão `0.1.0-dev.2`; arquitetura `aarch64`.
-- O pacote mantém `icon.png` e `logo.png` com os blobs oficiais obrigatórios do catálogo.
+- O pacote mantém `icon.png` e `logo.png`: o logotipo próprio do app ou, se ele ainda não tiver, os blobs oficiais do catálogo (ver [Norma de publicação](docs/NORMA-PUBLICACAO-HOME-ASSISTANT.md)).
 - O manifesto não declara `image:`; o Dockerfile executa `npm ci`, `npm test` e `npm run build` durante a construção pelo Supervisor. Para esta missão, o proprietário autorizou o Plano C em 04/12/2026 após indisponibilidade comprovada do Factory Runner Agent (limite `registry_entry_limit`, 500/500) e do Factory Runner add-on no HA (execução/publicação desabilitadas). O build pelo Supervisor não substitui nem comprova execução do Plano A.
 - Primeira tentativa no Supervisor, versão `0.1.0-dev.1`: 147/147 testes PASS; `npm run build` falhou em `src/main.ts` por `TS18047` (`root` possivelmente nulo). A correção foi aplicada na fonte e versionada como `0.1.0-dev.2`.
 - Resultado da versão `0.1.0-dev.2`: build ARM64 concluído no Supervisor; os gates `npm test` e `npm run build` do Dockerfile passaram; instalação concluída e add-on iniciado. A validação visual do Ingress pelo botão oficial do HA permanece pendente; não declarar homologação ponta a ponta.
