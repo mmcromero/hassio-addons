@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0-dev.45",
+  "version": "0.2.0-dev.46",
   "stage": "offline-catalog",
   "distributions": [
     "home-assistant",
@@ -12,8 +12,8 @@
     "support": 2,
     "legal": 3
   },
-  "releaseVersion": "0.2.0-dev.45",
-  "sourceCommit": "ca88d725a42655b9b1ba8c9bf50f1c50903c34c5",
+  "releaseVersion": "0.2.0-dev.46",
+  "sourceCommit": "929c05a8fdf754bec8625b0a08cafa603a9bf546",
   "distribution": "home-assistant",
   "packageKind": "source-addon",
   "architecture": "linux/arm64",
@@ -22,27 +22,27 @@
   "repositoryPath": "artesaos-piloto",
   "baseVersion": "0.1.23",
   "metadataVersion": 1,
-  "preparedAt": "2026-12-27T03:23:21Z",
+  "preparedAt": "2026-12-27T03:46:04Z",
   "builtAt": null,
-  "businessSourceSha256": "8d68f4ae9a0d79b3f9a2681adab8db1468d82a0493a0bd7e0107afc5c2633e86",
+  "businessSourceSha256": "05765c0c30b9fe18fd2ae77e91c8d384f9355e019b3a0899ce690cc652f23077",
   "validation": {
-    "sourceCommit": "ca88d725a42655b9b1ba8c9bf50f1c50903c34c5",
+    "sourceCommit": "929c05a8fdf754bec8625b0a08cafa603a9bf546",
     "status": "pending-supervisor",
     "directedChecks": [
       {
         "name": "scoped-source-delta",
         "status": "passed",
-        "evidence": "Base .44 com SHA256SUMS íntegros; fonte igual à publicada antes do delta; alteração só em src/, CSS de brand.ts, versão e manifests."
+        "evidence": "Base .45 com fonte igual à publicada; delta só em src/, versão e manifests."
       },
       {
         "name": "local-build-tests-schema",
         "status": "passed",
-        "evidence": "Node 24.24.0 x86_64 sobre o pacote: SHA256SUMS, npm ci, build, 47/47 testes, checksums de schema e runtime portável."
+        "evidence": "Node 24 x86_64 sobre o pacote: SHA256SUMS, npm ci, build, 47/47 testes, checksums de schema e runtime portável."
       },
       {
-        "name": "header-browser",
+        "name": "product-list-browser",
         "status": "passed",
-        "evidence": "Chromium, commit final: 1 estado de cabeçalho em 1280px na sequência de navegação; em 390px variam só os estados de menu aberto/fechado."
+        "evidence": "Chromium, 1280/1024/760/390/340px com 4 produtos sintéticos: sem rolagem horizontal nem erros de página."
       }
     ]
   },
@@ -176,7 +176,7 @@
   "schemaEvidence": {
     "mode": "unchanged-from-validated-source",
     "sourceCommit": "79dbdaeb6fc88be22176027d850e65c5afb1f8f9",
-    "publishedCommit": "8516f72662a42851c595f77de589df45b53d6276",
+    "publishedCommit": "cf9eb7e04810234c13aac9b97f7a37dbdbe541e9",
     "supervisorCheck": "pending",
     "localExecutableChecks": "passed",
     "profile": "ux-exact-delta"

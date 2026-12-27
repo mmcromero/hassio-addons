@@ -1,8 +1,10 @@
+import type {ReactNode} from 'react';
 import ActionButton from './ActionButton';
 import ListEditButton from './ListEditButton';
 
-export default function ListRowActions({disabled=false,onEdit,onArchive}:{disabled?:boolean;onEdit:()=>void;onArchive:()=>void}){
+export default function ListRowActions({disabled=false,onEdit,onArchive,primary}:{primary?:ReactNode;disabled?:boolean;onEdit:()=>void;onArchive:()=>void}){
  return <div className="list-row-actions">
+  {primary}
   <ListEditButton disabled={disabled} onClick={onEdit}/>
   <ActionButton type="button" className="list-archive" aria-label="Arquivar" title="Arquivar" disabled={disabled} onClick={onArchive}>
    <span className="list-archive-text">Arquivar</span>
