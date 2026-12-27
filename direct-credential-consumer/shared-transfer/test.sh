@@ -16,4 +16,5 @@ openssl req -x509 -newkey rsa:3072 -nodes -days 1 -subj /CN=dedicated-consumer -
 node --check shared-transfer-launcher.mjs
 node shared-transfer.test.mjs
 node shared-transfer-contract.test.mjs
+node shared-transfer-state.test.mjs
 

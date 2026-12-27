@@ -2,6 +2,7 @@
 import {lstatSync,openSync,fstatSync,closeSync,writeFileSync,readFileSync,fsyncSync,fchownSync,linkSync,unlinkSync,mkdirSync,rmdirSync,constants} from 'node:fs';
 import {dirname,basename,join} from 'node:path';
 import {randomBytes} from 'node:crypto';
+import {makeAck} from './shared-transfer-state.mjs';
 import {consumeEnvelope} from './shared-transfer-receiver.mjs';
 const reject=()=>{throw Error('SHARED_TRANSFER_INSTALL_BLOCKED')};
 function statOrNull(p){try{return lstatSync(p)}catch(e){if(e.code==='ENOENT')return null;throw e}}
@@ -24,7 +25,7 @@ export async function installOnce({env,expected,identity,destination,receipt,uid
   const rec=statOrNull(receipt);if(!rec)reject();
   if(!existing.isFile()||existing.uid!==uid||existing.gid!==gid||existing.nlink!==1||(existing.mode&0o077))reject();
   if(!readPrivate(receipt,own,4096).equals(Buffer.from(JSON.stringify(expectedReceipt))))reject();
-  return {state:'already_installed',version:expected.version};
+  return {state:'already_installed',version:expected.version,ack:makeAck(expectedReceipt,identity.receiverKey)};
  }
  const lock=receipt+'.lock';mkdirSync(lock,{mode:0o700});
  try{
@@ -36,6 +37,6 @@ export async function installOnce({env,expected,identity,destination,receipt,uid
    return true;
   });
   publish(receipt,Buffer.from(JSON.stringify(expectedReceipt)),own,process.getgid());
-  return {state:'installed',version:expected.version};
+  return {state:'installed',version:expected.version,ack:makeAck(expectedReceipt,identity.receiverKey)};
  }finally{rmdirSync(lock)}
 }
