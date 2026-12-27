@@ -2,6 +2,8 @@
 set -eu
 umask 077
 ulimit -c 0
+shared_mode="$(jq -r '.shared_transfer_mode // "disabled"' /data/options.json)"
+if [ "$shared_mode" != disabled ]; then exec /app/shared-transfer/shared-transfer-run.sh; fi
 root=/data/direct-consumer
 [ ! -L "$root" ] || exit 1
 if [ ! -e "$root" ]; then mkdir -m 0700 "$root";chown node:node "$root";fi

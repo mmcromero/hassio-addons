@@ -3,4 +3,6 @@ RUN apk add --no-cache openssl su-exec jq
 WORKDIR /app
 COPY direct-consumer.mjs direct-consumer-service.mjs direct-consumer-launcher.mjs run.sh prepare-identity.sh ./
 RUN chmod 0555 run.sh prepare-identity.sh && sh -n run.sh && sh -n prepare-identity.sh && node --check direct-consumer-launcher.mjs && node --check direct-consumer-service.mjs && node --check direct-consumer.mjs
+COPY shared-transfer/ ./shared-transfer/
+RUN chmod 0555 shared-transfer/shared-transfer-run.sh shared-transfer/test.sh && sh -n shared-transfer/shared-transfer-run.sh && shared-transfer/test.sh
 CMD ["/app/run.sh"]

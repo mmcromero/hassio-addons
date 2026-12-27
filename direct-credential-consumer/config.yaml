@@ -1,6 +1,6 @@
 {
   "name": "Fábrica de Ideias - Consumidor de Credenciais",
-  "version": "0.1.0-test.3",
+  "version": "0.1.0-test.4",
   "slug": "direct_credential_consumer",
   "description": "Consumidor direto isolado; mTLS, sem credenciais nas opções",
   "url": "https://github.com/mmcromero/portal-governanca/issues/12",
@@ -19,7 +19,9 @@
     "agent_cert": "",
     "agent_sha256": "",
     "portal_cert": "",
-    "portal_sha256": ""
+    "portal_sha256": "",
+    "shared_transfer_mode": "disabled",
+    "shared_transfer_config": ""
   },
   "schema": {
     "enabled": "bool",
@@ -29,6 +31,14 @@
     "agent_cert": "str?",
     "agent_sha256": "str?",
     "portal_cert": "str?",
-    "portal_sha256": "str?"
-  }
+    "portal_sha256": "str?",
+    "shared_transfer_mode": "list(disabled|prepare|stage|export)",
+    "shared_transfer_config": "str?"
+  },
+  "map": [
+    {
+      "type": "addon_config",
+      "read_only": false
+    }
+  ]
 }
