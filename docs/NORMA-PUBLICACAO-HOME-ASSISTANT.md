@@ -35,7 +35,7 @@ Enquanto a instalação antiga estiver no Home Assistant, as pastas desses dois 
 
 **Catálogo público (uso pessoal)**
 
-Portal de Governança, Central Instagram, WhatsApp Umdoislab, Evolution API, Gerenciador de Mídias, Central Editorial MCP, Sissy Me, Central Kanban, MCP Kanban, Design System Lab, Factory Runner, OpenBao, OpenBao QA Ingresso, OpenBao QA Operacional, OpenBao QA Cliente, Cofre de Credenciais, Central de Credenciais, Consumidor de Credenciais, Central de Testes, Central de Artefatos, SSH MCP Forja, SSH MCP Raspberry, MCP Universal, Memória Compartilhada, Túnel UmDoisLab, Teste Muse, Check-in UmDoisLab.
+Portal de Governança, Central Instagram, WhatsApp Umdoislab, Evolution API, Gerenciador de Mídias, Central Editorial MCP, Sissy Me, Central Kanban, MCP Kanban, Design System Lab, Factory Runner, OpenBao, OpenBao QA Ingresso, OpenBao QA Operacional, OpenBao QA Cliente, Cofre de Credenciais, Central de Credenciais, Consumidor de Credenciais, Central de Testes, Central de Artefatos, SSH MCP Forja, SSH MCP Raspberry, MCP Universal, Memória Compartilhada, Túnel UmDoisLab, Teste Muse.
 
 ## 4. Onde esta norma está
 
