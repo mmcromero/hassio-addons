@@ -1,3 +1,6 @@
+# Candidata dev.38 — Universal metadata privado + compatibilidade de migração
+**Não instalada.** Preserva transporte e opções dev35 (`qualification|active` e campos túnel), cofre, dados, UI e APIs existentes. Não ativa nem cria túnel. O sinalizador independente `mcp_universal_enabled=false` mantém a rede privada Universal desligada por padrão; quando habilitado com bearer técnico protegido em /config/universal-mcp-token, transporta somente metadados via bridge interna 18101, sem publicar porta, ingress ou novo túnel. Ambos usam a mesma fila e API de domínio; o transporte legado mantém exatamente as ferramentas antigas e o Universal acrescenta inventário/capabilities. A UI separa estados dos dois transportes. Não desabilitar legado antes de homologação Universal e decisão do proprietário. Nenhum secret read/write pela integração; gestão MCP limitada a solicitações de metadados vazias. Para rollback, desabilitar somente sinalizador novo e manter opções legadas. Build Supervisor ARM64 e validação física pendentes.
+
 # Fábrica de Ideias - Central de Credenciais
 
 Aplicação independente para inventariar metadados de credenciais e armazenar os respectivos segredos exclusivamente no OpenBao.

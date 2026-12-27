@@ -12,6 +12,7 @@ import {operationCredentials} from './shared-project-credentials.mjs';
 
 const cn='45c28620-central-kanban';
 const gw='45c28620-kanban-chatgpt-gateway';
+const universalGw='mcp-universal';
 const invalid=()=>Error('KANBAN_TRANSPORT_CONFIGURATION');
 const fingerprint=x=>x.fingerprint256.replaceAll(':','').toLowerCase();
 const clientUse='1.3.6.1.5.5.7.3.2';
@@ -65,9 +66,29 @@ export async function reuseKanbanIdentity(directory){
  }},repositoryRead:'github-repository-read',projectsWrite:'github-projects-write'});
  return {access,fingerprint:fingerprint(x)};
 }
-export async function prepareCatalogMcp(data,gatewayDer,operations){
- if(typeof gatewayDer!=='string'||gatewayDer.length>8192||!/^[A-Za-z0-9+/]+={0,2}$/.test(gatewayDer))throw invalid();
- const gateway=peerCert(Buffer.from(gatewayDer,'base64'),gw,clientUse);
+function ownerGateway(value,host){
+ if(typeof value!=='string'||value.length>8192||!/^[A-Za-z0-9+/]+={0,2}$/.test(value))throw invalid();
+ return peerCert(Buffer.from(value,'base64'),host,clientUse);
+}
+export async function prepareCatalogMcp(data,gatewayDer,operations,universalDer=''){
+ // Two independently pinned service identities; never trust arbitrary SANs,
+ // reuse the previous gateway's private key, or remove the legacy peer.
+ const gateways=[],peerStatus={legacy:'not_configured',universal:'not_configured'};
+ for(const [peer,value,host] of [['legacy',gatewayDer,gw],['universal',universalDer,universalGw]]){
+  if(!value)continue;
+  try{
+   const x=ownerGateway(value,host);
+   gateways.push(x);peerStatus[peer]='active';
+  }catch{peerStatus[peer]='rejected_invalid_or_expired';}
+ }
+ if(new Set(gateways.map(fingerprint)).size!==gateways.length){
+  // Shared certificate would defeat independent identity and revocation.
+  peerStatus.legacy=peerStatus.universal='rejected_duplicate_identity';
+  const error=invalid();error.peerStatus=peerStatus;throw error;
+ }
+ if(!gateways.length){
+  const error=invalid();error.peerStatus=peerStatus;throw error;
+ }
  const directory=path.join(data,'mcp-catalog-identity');
  try{await ownedDir(directory);}catch(e){
   if(e?.code!=='ENOENT')throw e;
@@ -86,8 +107,8 @@ export async function prepareCatalogMcp(data,gatewayDer,operations){
  await ownedDir(directory);
  const [cert,key]=await Promise.all(['server.pem','server-key.pem'].map(n=>readPrivate(path.join(directory,n),65536)));
  const server=peerCert(cert,cn,serverUse);
- const policy={mode:'owner-catalog',actor:'mmcromero',expiresAt:Math.min(Date.parse(gateway.validTo),Date.parse(server.validTo)),
-  gatewayFingerprint:fingerprint(gateway),operations};
- return {tls:{cert,key,ca:gateway.toString()},policy,
-  publicProof:{fingerprint:fingerprint(server),der:server.raw.toString('base64')}};
+ const policies=gateways.map(gateway=>({mode:'owner-catalog',actor:'mmcromero',expiresAt:Math.min(Date.parse(gateway.validTo),Date.parse(server.validTo)),
+  gatewayFingerprint:fingerprint(gateway),operations}));
+ return {tls:{cert,key,ca:gateways.length===1?gateways[0].toString():gateways.map(gateway=>gateway.toString())},policy:policies[0],policies,
+  peerStatus,publicProof:{fingerprint:fingerprint(server),der:server.raw.toString('base64')}};
 }

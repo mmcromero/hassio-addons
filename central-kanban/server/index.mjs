@@ -312,9 +312,10 @@ if (options.shared_mcp_enabled === true) {
   try {
     if (tlsMcp || mcpEnabled || g6Enabled || !sharedAccess) throw Error('SHARED_MCP_INCOMPATIBLE_MODE');
     const domain = sharedDomain;
-    const transport = sharedCatalog && options.shared_catalog_gateway_cert
-      ? await prepareCatalogMcp(DATA,options.shared_catalog_gateway_cert,agentOperations)
+    const transport = sharedCatalog && (options.shared_catalog_gateway_cert || options.shared_catalog_universal_cert)
+      ? await prepareCatalogMcp(DATA,options.shared_catalog_gateway_cert,agentOperations,options.shared_catalog_universal_cert)
       : null;
+    if(transport)process.stdout.write('KANBAN_CATALOG_PEERS '+JSON.stringify(transport.peerStatus)+'\n');
     if(transport)process.stdout.write('KANBAN_CATALOG_PUBLIC_CERT sha256='+transport.publicProof.fingerprint+
       ' cert_der_base64='+transport.publicProof.der+'\n');
     const server = await createSharedMcpServer({directory:path.join(DATA,'mcp-shared'),targets:allowedTargets,
@@ -328,7 +329,8 @@ if (options.shared_mcp_enabled === true) {
     server.on('error', () => process.stderr.write('[central-kanban] shared MCP listener unavailable\n'));
     server.listen(8444,HOST);
     tlsMcp=server;
-  } catch {
+  } catch (error) {
+    if(error?.peerStatus)process.stderr.write('KANBAN_CATALOG_PEERS '+JSON.stringify(error.peerStatus)+'\n');
     process.stderr.write('[central-kanban] shared MCP configuration unavailable\n');
   }
 }

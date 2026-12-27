@@ -1,5 +1,5 @@
 name: "Fábrica de Ideias - Central de Credenciais"
-version: "0.1.0-dev.35"
+version: "0.1.0-dev.38"
 slug: central_de_credenciais
 description: "Inventário independente, integrado ao OpenBao existente"
 url: "https://github.com/mmcromero/central-de-credenciais"
@@ -21,6 +21,7 @@ options:
   metadata_writes_enabled: false
   secret_writes_enabled: false
   mcp_transport_mode: qualification
+  mcp_universal_enabled: false
   mcp_tunnel_id: ""
   mcp_public_origin: ""
   mcp_tunnel_mode: disabled
@@ -28,6 +29,7 @@ schema:
   metadata_writes_enabled: bool
   secret_writes_enabled: bool
   mcp_transport_mode: list(qualification|active)
+  mcp_universal_enabled: bool
   mcp_tunnel_id: str
   mcp_public_origin: str?
   mcp_tunnel_mode: list(disabled|prepare|funnel)

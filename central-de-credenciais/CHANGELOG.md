@@ -1,3 +1,7 @@
+## 0.1.0-dev.38 (candidata, não instalada)
+- Preserva transporte legado/opções dev35, novo listener Universal privado opcional e independente, metadados sem segredos; não cria/ativa túnel novo.
+- Inventário paginado/capabilities e testes de separação entre os dois transportes.
+
 # 0.1.0-dev.35
 
 - Permite editar e excluir pelo MCP solicitações sem segredo, excluir cadastros vazios pela interface e manter histórico de auditoria. Corrige identificação de credenciais distintas no mesmo serviço.

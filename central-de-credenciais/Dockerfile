@@ -19,7 +19,7 @@ COPY server ./server
 COPY tests ./tests
 COPY clients ./clients
 COPY scripts ./scripts
-RUN npm test && npm run build && node --check server/index.mjs && node --check server/metadata-mcp-internal.mjs && node --check server/metadata-mcp-stdio.mjs && node --check server/metadata-stdio-tunnel.mjs
+RUN npm test && npm run build && node --check server/index.mjs && node --check server/metadata-mcp-internal.mjs && node --check server/metadata-mcp-stdio.mjs && node --check server/metadata-stdio-tunnel.mjs && node --check server/metadata-mcp-native.mjs && node --check server/native-token-prepare.mjs && node --test tests/metadata-native.fixture.mjs tests/metadata-inventory.fixture.mjs tests/metadata-dual.fixture.mjs
 FROM node:22-alpine@sha256:286344ef340c151df65af44a8c8cf2996c1783073d49b88fabcf90a56ea82023
 ARG SOURCE_REVISION
 LABEL org.opencontainers.image.revision=$SOURCE_REVISION

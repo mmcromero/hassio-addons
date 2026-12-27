@@ -556,6 +556,8 @@ function renderMetadataMcpPanel():HTMLElement{
   if(status?.clientErrorCode){const diagnostic=document.createElement("p");diagnostic.className="repo-detail";diagnostic.textContent="Código do cliente: "+status.clientErrorCode;panel.append(diagnostic);}
   const tools=document.createElement("p");tools.textContent="Ferramentas exclusivas: credential_prepare e credential_request_status. Nenhuma delas acessa valores secretos.";panel.append(tools);
  if(status?.tunnelId){const id=document.createElement("p");id.textContent="Tunnel ID: "+status.tunnelId;panel.append(id);}
+ const native=status?.universal;
+ if(native){const line=document.createElement("p");line.setAttribute("role","status");line.textContent="MCP Universal (rede privada): "+(native.connected?"conectado":native.ready?"disponível; aguardando consulta":native.mode==="qualification"?"desativado":native.tunnelState==="MCP_NATIVE_CREDENTIAL_REQUIRED"?"credencial técnica não provisionada":"indisponível");panel.append(line);}
  return panel;
 }
 function render(){
