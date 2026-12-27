@@ -23,6 +23,8 @@ OPENBAO_OWNER_VAULT_ONLY="$(python3 -c 'import json,pathlib; p=pathlib.Path("/da
 OPENBAO_OWNER_HTTPS_URL="$(python3 -c 'import json,pathlib; p=pathlib.Path("/data/options.json"); v=json.loads(p.read_text()).get("owner_https_url","") if p.is_file() else ""; print(v if isinstance(v,str) and len(v)<=512 else "")')"
 OPENBAO_SHARED_CURRENT_MEMORY="$(python3 -c 'import json,pathlib; p=pathlib.Path("/data/options.json"); print("true" if p.is_file() and json.loads(p.read_text()).get("shared_current_memory_enabled") is True else "false")')"
 OPENBAO_LOCAL_AUTO_UNSEAL="$(python3 -c 'import json,pathlib; p=pathlib.Path("/data/options.json"); print("true" if p.is_file() and json.loads(p.read_text()).get("local_auto_unseal_enabled") is True else "false")')"
+OPENBAO_SHARED_OWNER_WARNING_GRANTS="$(python3 -c 'import json,pathlib; p=pathlib.Path("/data/options.json"); print(json.loads(p.read_text()).get("shared_owner_warning_grants_json", "[]") if p.is_file() else "[]")')"
+export OPENBAO_SHARED_OWNER_WARNING_GRANTS
 export OPENBAO_SHARED_CURRENT_MEMORY OPENBAO_LOCAL_AUTO_UNSEAL
 export OPENBAO_OWNER_VAULT_ONLY OPENBAO_OWNER_HTTPS_URL
 export OPENBAO_OWNER_SETUP_ENABLED OPENBAO_OWNER_PEERS OPENBAO_EXTERNAL_ADMIN_PREPARE OPENBAO_KANBAN_PERSONAL_READ

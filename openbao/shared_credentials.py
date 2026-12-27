@@ -48,11 +48,12 @@ class InventoryAliasProfile(SharedProfile):
 
 
 class SharedCredentials:
-    def __init__(self, profiles, keypair, *, memory_gate=None, consumer_memory_gate=None):
+    def __init__(self, profiles, keypair, *, memory_gate=None, consumer_memory_gate=None, owner_warning_policy=None):
         self.profiles = profiles
         self.keypair = keypair
         self.memory_gate = profiles.gate if memory_gate is None else memory_gate
         self.consumer_memory_gate = consumer_memory_gate
+        self.owner_warning_policy = owner_warning_policy
         self.root = profiles.directory / "shared-catalog"
 
     def _path(self, name):
@@ -154,9 +155,15 @@ class SharedCredentials:
         require(isinstance(record, dict) and "source" not in record and "source_sha256" not in record)
         return self._register(record)
 
+    def _owner_write_gate(self, operation, record, app=None, fingerprint=None):
+        if self.owner_warning_policy is not None and self.owner_warning_policy.allows(operation, record, app, fingerprint):
+            self._audit('memory_warning', name=record['name'], app=app, outcome='owner_approved_swap_'+operation)
+        else:
+            self.memory_gate()
+
     def _register(self, record):
         self.validate(record)
-        self.memory_gate()
+        self._owner_write_gate('link' if 'source' in record else 'register', record)
         with self.profiles.locked():
             if not self.root.exists():
                 self.root.mkdir(mode=0o700)
@@ -215,10 +222,10 @@ class SharedCredentials:
         return record
 
     def grant(self, name, app, fingerprint):
-        self.memory_gate()
         require(matches(app, ID) and matches(fingerprint, PIN))
         with self.profiles.locked():
             path, record, profile = self._load(name)
+            self._owner_write_gate('grant', record, app, fingerprint)
             require(self._prepared(path, record) and self._version(path, profile) > 0)
             dest = path / ("grant-" + app + ".json")
             others = [self._read_grant(path, f.stem) for f in path.glob("grant-*.json") if f != dest]

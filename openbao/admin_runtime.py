@@ -20,6 +20,7 @@ from service_identity import ServiceIdentity
 from direct_risk_gate import DirectRiskGate
 from owner_pilot_gate import OwnerPilotGate
 from owner_admin_preflight import OwnerAdminPreflight
+from shared_owner_warning_policy import SharedOwnerWarningPolicy
 import hashlib
 from n8n_lifecycle import SecureN8n
 from direct_delivery import DirectDelivery
@@ -211,10 +212,20 @@ def run(directory, bao_port=8200):
         personal = os.environ.get("OPENBAO_KANBAN_PERSONAL_READ") == "true"
         shared_memory = (OwnerAdminPreflight(directory.parent).shared_current_memory
                          if os.environ.get("OPENBAO_SHARED_CURRENT_MEMORY") == "true" else None)
+        owner_warning_policy = None
+        try:
+            entries = json.loads(os.environ.get('OPENBAO_SHARED_OWNER_WARNING_GRANTS', '[]'))
+            if shared_memory is not None:
+                owner_warning_policy = SharedOwnerWarningPolicy(directory.parent, entries)
+            elif entries:
+                print('SHARED_OWNER_WARNING_POLICY=REQUIRES_SHARED_MODE', flush=True)
+        except Exception:
+            print('SHARED_OWNER_WARNING_POLICY=INVALID_STRICT_DEFAULT', flush=True)
         console_profiles = ExternalProfiles(
             client, profiles_directory, gate=console_gate,
             kanban_preflight=OwnerAdminPreflight(directory.parent) if personal else None,
             shared_memory_gate=shared_memory,
+            shared_owner_warning_policy=owner_warning_policy,
         )
         profile_admin = ExternalProfileAdmin(
             profiles, settings["portal_fingerprint"], additional_certificate=directory / "central-client.pem",

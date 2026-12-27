@@ -221,7 +221,7 @@ class ExternalProfiles:
     """
 
     def __init__(self, client, directory, *, gate, now=time.time, kanban_preflight=None,
-                 shared_memory_gate=None, shared_consumer_memory_gate=None):
+                 shared_memory_gate=None, shared_consumer_memory_gate=None, shared_owner_warning_policy=None):
         self.parent = client
         self.client = NamespaceClient(client)
         self.directory = Path(directory)
@@ -233,7 +233,8 @@ class ExternalProfiles:
         self.receipt = self.directory / "namespace-ready.json"
         self.inventory = OwnerCredentialInventory(self)
         self.shared = SharedCredentials(self, keypair, memory_gate=shared_memory_gate,
-                                        consumer_memory_gate=shared_consumer_memory_gate)
+                                        consumer_memory_gate=shared_consumer_memory_gate,
+                                        owner_warning_policy=shared_owner_warning_policy)
 
     @contextmanager
     def locked(self):
