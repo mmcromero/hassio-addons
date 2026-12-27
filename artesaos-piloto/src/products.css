@@ -85,7 +85,7 @@
 /* One layout and one action component govern all three lists. */
 .data-list-heading,.data-list-row{--action-width:96px;display:grid;grid-template-columns:var(--list-columns);gap:12px;align-items:center;min-width:0}
 .data-list-heading.has-selection,.data-list-row.has-selection{grid-template-columns:44px var(--list-columns)}
-.products-list-heading,.products-list-row{--action-width:104px;--list-columns:96px minmax(0,1fr) minmax(0,288px) 68px var(--action-width)}
+.products-list-heading,.products-list-row{--action-width:104px;--list-columns:96px minmax(0,1fr) 210px 68px var(--action-width)}
 .clients-list-heading,.clients-list-row{--list-columns:minmax(0,1.2fr) minmax(0,1fr) var(--action-width)}
 .quotes-list-heading,.quotes-list-row{--list-columns:minmax(0,2fr) minmax(0,1fr) 44px minmax(0,1.3fr) var(--action-width)}
 .data-list-heading{font-size:13px;font-weight:650;padding:12px 0;border-bottom:1px solid #dce3db;margin-top:12px}
@@ -100,9 +100,9 @@
 .product-list-photo .product-photo-empty{width:96px;height:96px;border-radius:8px}
 .data-list-row .product-list-details p{margin:4px 0 0}
 .data-list-row .product-list-origin,.data-list-row .price-missing{font-size:13px;color:#55665d}
-.product-price-headings,.product-list-prices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:right}
-.product-list-prices{margin:0}
-.product-list-prices dt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.product-list-prices{display:flex;flex-direction:column;gap:6px;margin:0}
+.product-list-prices>div{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.product-list-prices dt{font-size:13px;color:#55665d}
 .product-list-prices dd{margin:0;white-space:nowrap;font-size:14px;font-weight:650;font-variant-numeric:tabular-nums}
 .product-list-prices dd.price-missing{font-weight:400}
 .products-screen .products-list-row .list-row-actions button{height:36px;min-height:36px}
@@ -110,16 +110,14 @@
 .product-catalog-unavailable{color:#55665d}
 @media(min-width:601px) and (max-width:900px){
  .products-list-heading,.products-list-row{--list-columns:96px minmax(0,1fr) 68px var(--action-width)}
- .products-list-heading .product-price-headings{display:none}
  .data-list-row.products-list-row{grid-template-areas:"foto dados catalogo acoes" "foto precos catalogo acoes"}
  .data-list-row.products-list-row.has-selection{grid-template-areas:"selecao foto dados catalogo acoes" "selecao foto precos catalogo acoes"}
  .products-list-row>.list-selection{grid-area:selecao}
  .products-list-row .product-list-photo{grid-area:foto}
  .products-list-row .product-list-details{grid-area:dados;align-self:end}
- .products-list-row>.product-list-prices{grid-area:precos;align-self:start;text-align:left}
+ .products-list-row>.product-list-prices{grid-area:precos;align-self:start;max-width:230px}
  .products-list-row>.product-list-catalog{grid-area:catalogo}
  .products-list-row>.list-row-actions{grid-area:acoes}
- .products-list-row .product-list-prices dt{position:static;width:auto;height:auto;overflow:visible;clip-path:none;font-size:12px;color:#55665d;white-space:normal}
 }
 .products-screen .list-selection{display:flex;align-items:center;justify-content:center;align-self:stretch;min-height:44px;margin:0;cursor:pointer}
 .products-screen .list-selection input,.products-screen .product-list-catalog input{width:20px;height:20px;margin:0;flex:none}
@@ -151,8 +149,7 @@
  .products-list-row .product-list-photo{grid-area:foto;width:88px;align-self:start}
  .products-list-row .product-list-photo img,.products-list-row .product-list-photo .product-photo-empty{width:88px!important;height:88px!important}
  .products-list-row .product-list-details{grid-area:dados;align-self:center}
- .products-list-row>.product-list-prices{grid-area:precos;text-align:left;padding:8px 10px;background:#eef4ef;border-radius:8px}
- .products-list-row .product-list-prices dt{position:static;width:auto;height:auto;overflow:visible;clip-path:none;font-size:12px;color:#55665d;white-space:normal}
+ .products-list-row>.product-list-prices{grid-area:precos;padding:8px 10px;background:#eef4ef;border-radius:8px}
  .products-list-row>.product-list-catalog{grid-area:catalogo;justify-content:flex-start}
  .products-screen .products-list-row>.product-catalog-unavailable{display:none}
  .products-list-row>.list-row-actions{grid-area:acoes;flex-direction:row;width:100%}
