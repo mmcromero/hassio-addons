@@ -1,0 +1,22 @@
+name: "Fábrica de Ideias - Memória Compartilhada"
+version: "0.1.0-dev.5"
+slug: "memoria_compartilhada"
+description: "Sincronização Obsidian e MCP independente para agentes"
+arch:
+  - aarch64
+  - amd64
+startup: application
+boot: manual
+init: false
+stage: experimental
+legacy: true
+image: ghcr.io/mmcromero/memoria-compartilhada
+host_network: true
+map:
+  - type: app_config
+    read_only: false
+    path: /config
+options: {}
+schema: {}
+
+backup: cold

@@ -116,6 +116,16 @@
         "aarch64"
       ],
       "source_repo": "https://github.com/mmcromero/fabrica-de-ideias-central-kanban"
+    },
+    {
+      "id": "memoria-compartilhada",
+      "directory": "memoria-compartilhada",
+      "slug": "memoria_compartilhada",
+      "architectures": [
+        "aarch64",
+        "amd64"
+      ],
+      "source_repo": "https://github.com/mmcromero/memoria-compartilhada"
     }
   ]
 }

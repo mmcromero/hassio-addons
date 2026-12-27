@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "state": "candidate_not_published_blocked",
+  "source": {
+    "repository": "mmcromero/memoria-compartilhada",
+    "commit": "6df198be70f058f6a1d6c2af42349a18490fe5a8",
+    "workspace": "addon",
+    "version": "0.1.0-dev.5"
+  },
+  "image": {
+    "repository": "ghcr.io/mmcromero/memoria-compartilhada",
+    "tag": "0.1.0-dev.5",
+    "private_required": true,
+    "digest": null,
+    "verified": false
+  },
+  "verification": {
+    "oci_build": "not_executed",
+    "publish": "not_executed",
+    "supervisor_pull": "not_executed"
+  }
+}
