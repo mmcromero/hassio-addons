@@ -1,5 +1,16 @@
 # Fábrica de Ideias - SSH MCP Raspberry
-Candidata **0.1.0-dev.3**. Transporte independente para a administração autorizada do Home Assistant/Raspberry, sem usar o túnel OpenAI, sem usar Forja como pivot e sem credenciais por agente. Qualificação inicial comprovou criação da chave e Self API; dev.2 normalizou exclusivamente representação de duração (lista Supervisor). Homologação operacional pendente.
+Versão **0.1.0-dev.4**. Transporte independente para a administração autorizada do Home Assistant/Raspberry, sem usar o túnel OpenAI, sem usar Forja como pivot e sem credenciais por agente. Qualificação inicial comprovou criação da chave e Self API; dev.2 normalizou exclusivamente representação de duração (lista Supervisor). Homologação operacional pendente.
+
+## Janela administrativa — decisão do Marco, 27/12/2026 (dev.4)
+Substitui as regras anteriores "expira no reinício" e "restart não prolonga" deste documento.
+- **Quem liga:** só o proprietário, em **Abrir interface web** (Ingress, sessão de administrador) ou na aba Configuração. Nenhuma rota de agente liga, troca ou estende a janela.
+- **Prazos:** 15, 30, 60 minutos ou **Indefinido** (`admin_access_indefinite`, desligado por padrão), que fica ativo até ele desligar.
+- **Reinício do app, atualização ou reinício do Raspberry não mudam a escolha.** Indefinido continua; com prazo, vale o horário original de término. Prazo vencido com o app parado, estado ausente ou danificado: volta desligado, e a tela diz o motivo.
+- Até a dev.3, o app desligava a opção ao encerrar e também em qualquer falha passageira de conexão. Agora falha só nega acesso enquanto dura.
+- **Desligar** grava a intenção antes de tudo, revoga a lease do guard (corta comando em andamento) e só então confirma a opção no Supervisor. Escrita não confirmada nunca reabre.
+- O guard do alvo **não mudou** (SHA-256 `4d4601f6…`): segue com leases de até 60 minutos e testemunho próprio da opção. No modo Indefinido o serviço renova a lease, sem cortar comando em andamento.
+- Testes: `python3 -B -m unittest test_service`; processo real reiniciado em `operator/test_reinicio.py` (root); clique real em `operator/test_painel.mjs`. `painel/ds.*` é gerado por `operator/build_ds.mjs` a partir do Design System.
+- Volta para a dev.3: o código antigo recusa a opção nova; use a branch `reversao-ssh-raspberry-dev3` do catálogo, que a tolera.
 
 ## Fronteira
 O conector denominado historicamente "SSH MCP - Raspberry Pi" é na realidade o SSH MCP **Forja**. Não reutilizar sua chave, destino, lease ou sessão. O Raspberry já possui Advanced SSH & Web Terminal (24.2.1 na evidência de 27/12). O serviço novo é operador técnico isolado, sem portas no host, Docker socket, host_network, permissões manager, montagens de outros apps ou túnel. A rota privada HTTP aceita somente bearer técnico e principal/modo autenticados pelo MCP Universal. 

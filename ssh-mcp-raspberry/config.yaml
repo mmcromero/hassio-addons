@@ -1,11 +1,15 @@
 name: "Fábrica de Ideias - SSH MCP Raspberry"
-version: "0.1.0-dev.3"
+version: "0.1.0-dev.4"
 slug: ssh_mcp_raspberry
 description: "SSH administrativo privado do Raspberry/Home Assistant; modos por agente e lease do proprietário"
 arch: [aarch64, amd64]
 startup: application
 boot: manual
 init: false
+ingress: true
+ingress_port: 8792
+panel_icon: mdi:console-network
+panel_title: "Fábrica de Ideias - SSH MCP Raspberry"
 map:
   - type: app_config
     read_only: true
@@ -18,6 +22,7 @@ options:
   ssh_port: 22
   admin_access: false
   admin_access_duration: "30"
+  admin_access_indefinite: false
 schema:
   mode: list(qualification|universal)
   host: str
@@ -25,3 +30,4 @@ schema:
   ssh_port: port
   admin_access: bool
   admin_access_duration: list(15|30|60)
+  admin_access_indefinite: bool
