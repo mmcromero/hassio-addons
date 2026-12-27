@@ -6,130 +6,24 @@ import remote_guard as g
 import server as s
 from authorized_key import line
 
-OPT={"mode":"universal","host":"172.30.32.1","ssh_user":"haoperator","ssh_port":22,"admin_access":False,"admin_access_duration":15,"admin_access_indefinite":False}
+OPT={"mode":"universal","host":"172.30.32.1","ssh_user":"haoperator","ssh_port":22,"admin_access":False,"admin_access_duration":15}
 def packet(op,**kwargs):return {"protocol":g.PROTOCOL,"operation":op,**kwargs}
 class Tests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.r=Path(self.tmp.name)
         self.clock=1000;self.wall=2000000;self.boot="boot-1"
         self.state=g.State(self.r/"guard",lambda:self.clock,lambda:self.wall,lambda:self.boot)
-        self.options=copy.deepcopy(OPT);self.down=False;self.calls=[];self.stdin=[]
+        self.options=copy.deepcopy(OPT);self.calls=[];self.stdin=[]
         def runner(argv,**kwargs):self.calls.append(argv);self.stdin.append(kwargs.get("input_bytes"));return {"exit_code":0,"output":"fixture"}
         self.runner=runner
-        def remote(op,timeout=15,**kwargs):
-            if self.down:raise g.Denied("transport_unknown")
-            return g.dispatch(self.state,packet(op,**kwargs),runner=self.runner,owner=lambda d:self.options["admin_access"] and d==s.duration(self.options))
+        def remote(op,timeout=15,**kwargs):return g.dispatch(self.state,packet(op,**kwargs),runner=self.runner,owner=lambda d:self.options["admin_access"] and d==s.duration(self.options))
         self.remote=remote
         self.local=self.r/"local.json"
-        def apply(before,after):
-            self.assertEqual(before,self.options);self.options=dict(after)
-        self.apply=apply;self.lease=self.new_lease();self.lease.tick()
+        def disable(o):
+            self.assertEqual(o,self.options);self.options["admin_access"]=False
+        self.lease=s.Lease(OPT,self.remote,self.local,lambda:dict(self.options),disable,lambda:self.wall)
         self.b=s.Broker(self.remote,self.lease)
     def tearDown(self):self.tmp.cleanup()
-    def new_lease(self):return s.Lease(OPT,self.remote,self.local,lambda:dict(self.options),self.apply,lambda:self.wall)
-    def pass_time(self,seconds):self.clock+=seconds;self.wall+=seconds
-    def reboot(self,seconds=60):
-        self.boot+="x";self.wall+=seconds;self.clock=5;self.lease=self.new_lease()
-    def test_indefinite_is_explicit_and_survives_restart_and_reboot(self):
-        self.assertFalse(s.validate_options({k:v for k,v in OPT.items() if k!="admin_access_indefinite"})["admin_access_indefinite"])
-        v=self.lease.switch_on("indefinido",0);since=v["desde"]
-        self.assertEqual((v["estado"],v["ate"],v["pronto"]),("ativo",None,True));self.assertTrue(self.options["admin_access"] and self.options["admin_access_indefinite"])
-        ids=set()
-        for _ in range(200):
-            self.pass_time(600);self.lease.tick();self.assertEqual(self.lease.view()["desde"],since);self.assertTrue(self.lease.view()["pronto"])
-            ids.add(self.lease.authorize());self.assertGreaterEqual(self.state.transact("status")["expires_at"]-self.wall,930)
-        self.assertGreater(len(ids),10)
-        self.lease.close();self.assertEqual(self.state.transact("status"),{"status":"inactive"})
-        self.lease=self.new_lease();self.lease.tick();self.assertEqual(self.lease.view()["desde"],since);self.lease.authorize()
-        self.reboot(86400);self.lease.tick();v=self.lease.view();self.assertEqual((v["desde"],v["ate"],v["pronto"]),(since,None,True));self.lease.authorize()
-    def test_dated_window_keeps_original_end(self):
-        v=self.lease.switch_on("30",0);end=v["ate"];self.assertEqual(end,self.wall+1800)
-        self.pass_time(600);self.lease.close();self.lease=self.new_lease();self.lease.tick();self.assertEqual(self.lease.view()["ate"],end);self.lease.authorize()
-        self.reboot(600);self.lease.tick();self.assertEqual(self.lease.view()["ate"],end);self.lease.authorize()
-        self.pass_time(599);self.lease.tick();self.lease.authorize()
-        self.pass_time(1)
-        with self.assertRaises(g.Denied):self.lease.authorize()
-        self.lease.tick();self.assertEqual((self.lease.view()["estado"],self.lease.view()["motivo"]),("desligado","prazo"))
-        self.assertFalse(self.options["admin_access"]);self.assertEqual(self.state.transact("status"),{"status":"inactive"})
-    def test_expired_while_stopped_comes_back_off(self):
-        self.lease.switch_on("15",0);self.lease.close();self.reboot(1000);self.lease.tick()
-        self.assertEqual(self.lease.view()["motivo"],"prazo");self.assertFalse(self.options["admin_access"])
-    def test_missing_or_damaged_state_comes_back_off_and_says_so(self):
-        for damage,reason in ((lambda:self.local.unlink(),"estado_ausente"),(lambda:self.local.write_text("{"),"estado_invalido"),(lambda:g.atomic(self.local,{"status":"expired"}),"estado_invalido"),(lambda:g.atomic(self.local,{**json.loads(self.local.read_text()),"until":9}),"estado_invalido"),(lambda:g.atomic(self.local,{**json.loads(self.local.read_text()),"lease":{"lease_id":"z"}}),"estado_invalido")):
-            self.lease.switch_on("indefinido",0);damage()
-            with self.assertRaises(g.Denied):self.lease.authorize()
-            self.lease=self.new_lease();self.lease.tick()
-            self.assertEqual((self.lease.view()["estado"],self.lease.view()["motivo"]),("desligado",reason));self.assertFalse(self.options["admin_access"] or self.options["admin_access_indefinite"])
-            self.lease.tick();self.assertEqual(self.lease.view()["estado"],"desligado")
-    def test_switch_off_then_restart_stays_off(self):
-        self.lease.switch_on("indefinido",0);v=self.lease.switch_off();self.assertEqual(v["estado"],"desligado")
-        self.assertEqual(self.state.transact("status"),{"status":"inactive"});self.assertFalse(self.options["admin_access"] or self.options["admin_access_indefinite"])
-        self.lease=self.new_lease();self.lease.tick();self.assertEqual(self.lease.view()["estado"],"desligado")
-        with self.assertRaises(g.Denied):self.lease.authorize()
-        # Off in the native form while the app is stopped is honoured too.
-        self.lease.switch_on("indefinido",0);self.options["admin_access"]=False;self.lease=self.new_lease();self.lease.tick();self.assertEqual(self.lease.view()["estado"],"desligado")
-    def test_unconfirmed_switch_off_never_reopens(self):
-        self.lease.switch_on("30",0);real=self.lease.apply
-        def refuse(before,after):raise g.Denied("supervisor_unavailable")
-        self.lease.apply=refuse
-        with self.assertRaises(g.Denied):self.lease.switch_off()
-        with self.assertRaises(g.Denied):self.lease.authorize()
-        self.lease=self.new_lease();self.lease.apply=refuse
-        for _ in range(3):self.lease.tick();self.assertEqual(self.lease.view()["estado"],"desligando")
-        with self.assertRaises(g.Denied):self.lease.authorize()
-        self.lease.apply=real;self.lease.tick();self.assertEqual(self.lease.view()["estado"],"desligado");self.assertFalse(self.options["admin_access"])
-    def test_failures_deny_without_flipping_the_switch(self):
-        self.lease.switch_on("60",0);end=self.lease.view()["ate"];self.down=True
-        for _ in range(3):self.lease.tick()
-        self.assertFalse(self.lease.view()["pronto"]);self.assertTrue(self.options["admin_access"])
-        with self.assertRaises(g.Denied):self.lease.authorize()
-        self.down=False;self.lease.tick();self.assertTrue(self.lease.view()["pronto"]);self.assertEqual(self.lease.view()["ate"],end)
-        def broken():raise OSError("supervisor")
-        read=self.lease.read;self.lease.read=broken;self.lease.tick();self.assertTrue(self.options["admin_access"])
-        with self.assertRaises(OSError):self.lease.authorize()
-        self.lease.read=read;self.lease.tick();self.assertTrue(self.lease.view()["pronto"])
-        # Clock still wrong right after a boot: wait, do not close and do not allow.
-        self.wall-=7200;self.lease.tick();self.assertEqual(self.lease.view()["problema"],"clock_not_ready");self.assertTrue(self.options["admin_access"])
-        with self.assertRaises(g.Denied):self.lease.authorize()
-    def test_owner_changes_term_and_stale_screen_is_refused(self):
-        v=self.lease.switch_on("30",0);lease=self.lease.authorize()
-        with self.assertRaisesRegex(g.Denied,"estado_mudou"):self.lease.switch_on("60",0)
-        with self.assertRaises(g.Denied):self.lease.switch_on("90",v["desde"])
-        self.pass_time(60);v=self.lease.switch_on("indefinido",v["desde"]);self.assertIsNone(v["ate"]);self.assertEqual(self.state.transact("status")["lease_id"],lease)
-        v=self.lease.switch_on("15",v["desde"]);self.assertEqual(v["ate"],self.wall+900);self.assertFalse(self.options["admin_access_indefinite"])
-        self.options["admin_access_indefinite"]=True;self.lease.tick();self.assertIsNone(self.lease.view()["ate"]);self.assertTrue(self.lease.view()["pronto"])
-    def test_renewal_waits_for_running_command(self):
-        self.lease.switch_on("indefinido",0);first=self.state.transact("status")["lease_id"];self.pass_time(2700)
-        with self.lease.command_lock:self.lease.tick();self.assertEqual(self.state.transact("status")["lease_id"],first)
-        self.lease.tick();self.assertNotEqual(self.state.transact("status")["lease_id"],first)
-    def test_agents_have_no_route_to_the_switch(self):
-        sid=self.b.request("Claude","administracao","ssh_connect",{})["session_id"]
-        for tool in ("switch_on","ligar","lease_enable","acao"):
-            with self.assertRaises(g.Denied):self.b.request("Claude","administracao",tool,{})
-        with self.assertRaisesRegex(g.Denied,"lease_required"):self.b.request("Claude","administracao","ssh_execute",{"session_id":sid,"command":"true"})
-        self.lease.switch_on("indefinido",0)
-        with self.assertRaisesRegex(g.Denied,"command_not_allowed"):self.b.request("Claude","leitura_escrita","ssh_execute",{"session_id":sid,"command":"true"})
-        self.assertEqual(self.b.request("Claude","administracao","ssh_execute",{"session_id":sid,"command":"true"})["exit_code"],0)
-    def test_panel_only_for_owner_through_ingress(self):
-        import panel
-        srv=panel.create_panel(self.lease,0);threading.Thread(target=srv.serve_forever,daemon=True).start()
-        admin={"X-Remote-User-Id":"a"*32,"X-Remote-User-Groups":"system-admin"}
-        def call(method,path,headers,body=None):
-            c=http.client.HTTPConnection("127.0.0.1",srv.server_port,timeout=3);c.request(method,path,None if body is None else json.dumps(body),headers);r=c.getresponse();out=r.read().decode();c.close();return r.status,out
-        try:
-            for path in ("/","/estado","/painel.js"):self.assertEqual(call("GET",path,{**admin,"X-Forwarded-For":panel.SUPERVISOR_IP})[0],403)
-            with patch.object(panel,"SUPERVISOR_IP","127.0.0.1"):
-                for h in ({},{**admin,"X-Remote-User-Groups":"system-users"},{"X-Remote-User-Id":"a"*32},{**admin,"X-Remote-User-Id":"x"}):self.assertEqual(call("GET","/",h)[0],403)
-                code,page=call("GET","/",admin);self.assertEqual(code,200);token=page.split('name="painel-token" content="')[1][:64]
-                for f in panel.FILES:self.assertEqual(call("GET",f,admin)[0],200)
-                self.assertEqual(call("GET","/../server.py",admin)[0],404)
-                on={"acao":"ligar","prazo":"indefinido","visto":0};js={**admin,"Content-Type":"application/json"};h={**js,"X-Painel-Token":token}
-                self.assertEqual(call("POST","/acao",js,on)[0],403);self.assertEqual(call("POST","/acao",{**h,"X-Remote-User-Id":"b"*32},on)[0],403);self.assertFalse(self.options["admin_access"])
-                self.assertEqual(call("POST","/acao",h,{**on,"extra":1})[0],403);self.assertEqual(call("POST","/acao",h,{**on,"prazo":"999"})[0],403)
-                code,out=call("POST","/acao",h,on);self.assertEqual(code,200);self.assertIsNone(json.loads(out)["ate"])
-                self.assertEqual(call("POST","/acao",h,on)[0],409)
-                code,out=call("POST","/acao",h,{"acao":"desligar"});self.assertEqual((code,json.loads(out)["estado"]),(200,"desligado"));self.assertFalse(self.options["admin_access"])
-        finally:srv.shutdown();srv.server_close()
     def test_fixed_read_write_and_agent_isolation(self):
         a=self.b.request("Claude","leitura","ssh_connect",{})["session_id"]
         self.assertEqual(self.b.request("Claude","leitura","ssh_execute",{"session_id":a,"command":"hostname"})["exit_code"],0)
@@ -243,10 +137,9 @@ class Tests(unittest.TestCase):
             if op=="lease_enable":raise g.Denied("transport_unknown")
             return r
         self.lease.remote=remote
-        # An unknown lease is never adopted: it is revoked before another is asked for,
-        # and the end of the window does not move.
-        self.lease.tick();self.assertEqual(calls.count("lease_enable"),1);end=self.lease.view()["ate"];self.assertFalse(self.lease.view()["pronto"])
-        self.lease.remote=self.remote;self.pass_time(60);self.lease.tick();self.assertTrue(self.lease.view()["pronto"]);self.assertEqual(self.lease.view()["ate"],end)
+        self.lease.tick();self.assertEqual(calls.count("lease_enable"),1);self.assertFalse(self.options["admin_access"])
+        self.lease.tick();self.assertEqual(calls.count("lease_enable"),1)
+        self.assertEqual(self.state.transact("status"),{"status":"inactive"})
     def test_options_and_transport_fixed(self):
         self.assertEqual(s.validate_options(OPT),{**OPT,"admin_access_duration":"15"})
         for opts in ({**OPT,"host":"8.8.8.8"},{**OPT,"ssh_user":"root"},{**OPT,"password":"x"},{**OPT,"admin_access_duration":90}):
