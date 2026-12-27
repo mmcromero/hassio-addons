@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {X509Certificate,generateKeyPairSync} from 'node:crypto';
+import {hash,validateContract,validateChain,validateOrigin} from './shared-transfer-contract.mjs';
+const file=n=>readFileSync(n);
+const cert=n=>new X509Certificate(file(n));
+const receiver=generateKeyPairSync('rsa',{modulusLength:3072}).publicKey;
+const conf={app:'fixture',credential:'fixture',nonce:'a'.repeat(64),origin:'https://45c28620-openbao.local.hass.io:18466/v1/external-credential',recipientKey:receiver.export({format:'pem',type:'spki'}).toString(),recipientPin:hash(receiver.export({format:'der',type:'spki'})),serverCertificate:file('server.pem').toString(),serverPin:hash(cert('server.pem').raw),serverCA:file('ca.pem').toString(),serverCAPin:hash(cert('ca.pem').raw),to:'forja'};
+const sender=hash(cert('client.pem').raw);
+const staged=validateContract(conf,sender);assert(staged.ca.ca);assert.equal(staged.cfg.senderPin,sender);
+assert(!('serverCA' in staged.cfg));assert(!('serverCertificate'in staged.cfg));
+for(const x of [{...conf,origin:'https://45c28620-openbao:18466/v1/external-credential'},{...conf,origin:'https://45c28620-openbao.local.hass.io:18467/v1/external-credential'},{...conf,serverCAPin:'b'.repeat(64)},{...conf,serverPin:'b'.repeat(64)},{...conf,serverCA:conf.serverCertificate,serverCAPin:conf.serverPin},{...conf,recipientPin:'b'.repeat(64)}])assert.throws(()=>validateContract(x,sender));
+assert.throws(()=>validateChain(file('server.pem'),file('client.pem'),conf.serverPin,hash(cert('client.pem').raw),conf.origin));
+console.log('SHARED_TRANSFER_CONTRACT=PASS exact SAN port CA chain leaf/CA pins recipient negative');
