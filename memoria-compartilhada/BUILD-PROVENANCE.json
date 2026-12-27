@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "state": "candidate_source_only_not_installed",
+  "source_repo": "mmcromero/memoria-compartilhada",
+  "source_commit": "6df198be70f058f6a1d6c2af42349a18490fe5a8",
+  "source_dir": "addon",
+  "version": "0.1.0-dev.5",
+  "method": "Git Data API exact source export; Supervisor builds at install/update per Plan C",
+  "source_files": [
+    {
+      "path": "config.yaml",
+      "git_blob_sha1": "add5f070db5013994a4531a9f68ae04e3fdebb39",
+      "distribution_changed": true
+    },
+    {
+      "path": "Dockerfile",
+      "git_blob_sha1": "c63f0af6e2f6d81e0470c57e923881e2e94cda5f",
+      "distribution_changed": false
+    },
+    {
+      "path": "requirements.txt",
+      "git_blob_sha1": "a98805177c3c8e71f41a3c218f6150cc7b577709",
+      "distribution_changed": false
+    },
+    {
+      "path": "run.sh",
+      "git_blob_sha1": "2044aee431717c605a638079d1e1fc7b9b8978d0",
+      "distribution_changed": false
+    },
+    {
+      "path": "server.py",
+      "git_blob_sha1": "1f0536c8c9819d30f9cebae4ea05050352a7aec5",
+      "distribution_changed": false
+    },
+    {
+      "path": "wiki.py",
+      "git_blob_sha1": "faf7ff39713528717042cbddba0afefb82ef2378",
+      "distribution_changed": false
+    },
+    {
+      "path": "wiki_publisher.py",
+      "git_blob_sha1": "b8ca2faf03b66cf85966249b9dcf0d5d4a263023",
+      "distribution_changed": false
+    },
+    {
+      "path": "wiki_operator.py",
+      "git_blob_sha1": "da9ab7089420f43cf79d14715ed6f2040807b898",
+      "distribution_changed": false
+    },
+    {
+      "path": "wiki_project.py",
+      "git_blob_sha1": "91f03363739466528ea962d3d4b4aa21f4cb5181",
+      "distribution_changed": false
+    },
+    {
+      "path": "wiki_ipc.py",
+      "git_blob_sha1": "705b1523ad561cf93b0be212cec6c3d67b4d12a8",
+      "distribution_changed": false
+    },
+    {
+      "path": "test_server.py",
+      "git_blob_sha1": "176a90160c4ed69a038a3768afb9555ec940a68d",
+      "distribution_changed": false
+    },
+    {
+      "path": "test_wiki.py",
+      "git_blob_sha1": "e2e85c2111ca53826f3c568cc2039316a34fcbc2",
+      "distribution_changed": false
+    },
+    {
+      "path": "test_wiki_publisher.py",
+      "git_blob_sha1": "3401278fc719cc6de946ac0d8d1e02519fd52b6a",
+      "distribution_changed": false
+    },
+    {
+      "path": "test_wiki_reader.py",
+      "git_blob_sha1": "9ca959822589b3c7082b352889889d229054a928",
+      "distribution_changed": false
+    },
+    {
+      "path": "test_wiki_operator.py",
+      "git_blob_sha1": "374a2838e2ce8b257f2091e13f457420ac0fd368",
+      "distribution_changed": false
+    },
+    {
+      "path": "test_wiki_project.py",
+      "git_blob_sha1": "4d44835000a71adce2745ba4662fa977bdf2d4c5",
+      "distribution_changed": false
+    }
+  ],
+  "manifest_delta": {
+    "boot": "auto -> manual until migration accepted"
+  },
+  "local_verification": {
+    "pinned_blobs": "16/16",
+    "syntax": "PASS",
+    "secret_scan": "no concrete credential or data found in exported selection",
+    "unittest": {
+      "total": 33,
+      "passed": 32,
+      "skipped": 1,
+      "reason": "Unix socket restricted by local sandbox"
+    },
+    "strict_bound_socket": "not executable in local sandbox; Dockerfile retains required gate"
+  },
+  "supervisor_build": "not_executed",
+  "install": "not_executed",
+  "homologation": "pending"
+}
