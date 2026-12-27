@@ -1,6 +1,6 @@
 # P0 — Bootstrap universal GOV-ACT-001
 
-> **P0 — Artesão Digital e Avisaqui não são mais publicados aqui (regra do proprietário, 27/12/2026):** os dois produtos comerciais são publicados **somente** no catálogo privado [`mmcromero/catalogo-privado-produtos`](https://github.com/mmcromero/catalogo-privado-produtos). Não publique, atualize nem exporte `artesaos-piloto/` ou `pager-virtual/` neste repositório; as pastas que ainda estão aqui só atendem às instalações antigas até a migração e serão retiradas. Regras do catálogo privado: nome `Fábrica de Ideias - <Nome>` e logotipo próprio de cada app (o da Fábrica de Ideias só para app sem logotipo próprio).
+> **P0 — Norma de publicação (regra do proprietário, 27/12/2026):** antes de criar, alterar ou publicar qualquer app, leia a [Norma de publicação de apps do Home Assistant](https://github.com/mmcromero/hassio-addons/blob/main/docs/NORMA-PUBLICACAO-HOME-ASSISTANT.md). Resumo: produto comercial vai para o catálogo privado [`mmcromero/catalogo-privado-produtos`](https://github.com/mmcromero/catalogo-privado-produtos) (hoje: Artesão Digital e Avisaqui, que **não** são mais publicados aqui); uso pessoal vem para este catálogo público, após varredura de segredos e dados; na dúvida, privado. Nome `Fábrica de Ideias - <Nome>` e logotipo próprio de cada app. Decida sozinho pela norma; não transfira essa decisão ao Marco.
 
 **Roteamento de esteiras — GOV-STD-001 vigente, §0.2:** em pedidos de release/deploy/publicação/instalação, descubra a rota internamente pelo mapa central e manual específico; não peça ao PO branch/comando/workflow que possa ser descoberto nem declare impedimento por desconhecimento. Mantenha o contexto da rota na conversa e revalide apenas SHA, versão, destino, gatilhos e autorização nos deploys seguintes. Não presuma esteira universal.
 
@@ -40,7 +40,7 @@ Em todo `config.yaml` de add-on, `name` deve começar exatamente com `Fábrica d
 
 ## P0 — Assets oficiais de identidade visual
 
-Em cada add-on, manter na raiz da distribuição os blobs oficiais do catálogo: `icon.png` = `a0fdd10938db1b6a65aa60469e83ed1c7c9bd33a`; `logo.png` = `7e500016222b0a5bf395be8ed17447edeb3e2af9`. Comparar Git blob SHA na fonte e no pacote; existência ou semelhança visual não é suficiente. Se a interface web exibir a marca, usar o asset oficial e respeitar o Ingress. Não substituir por iniciais nem criar variantes.
+**Atualizado em 27/12/2026 pela [Norma de publicação](docs/NORMA-PUBLICACAO-HOME-ASSISTANT.md): cada app usa o próprio logotipo; os blobs abaixo valem só para app que ainda não tem logotipo próprio.** Para esses, manter na raiz da distribuição os blobs oficiais do catálogo: `icon.png` = `a0fdd10938db1b6a65aa60469e83ed1c7c9bd33a`; `logo.png` = `7e500016222b0a5bf395be8ed17447edeb3e2af9`. Comparar Git blob SHA na fonte e no pacote; existência ou semelhança visual não é suficiente. Se a interface web exibir a marca, usar o asset oficial e respeitar o Ingress. Não substituir por iniciais nem criar variantes.
 
 
 ## Aplicação obrigatória
