@@ -155,6 +155,7 @@ class Lease:
         self.o=o;self.remote=remote;self.path=Path(path or STATE);self.read=read;self.apply=apply;self.clock=clock
         self.lock=threading.RLock();self.command_lock=threading.Lock()
         self._off_verified=False;self._view={"estado":"verificando"}
+        self._closing=None # reason of a switch-off the disk has not accepted yet
     # State file: {"version","status":"off"|"closing","reason"} or the active window.
     def _saved(self):
         """Returns (state, problem). Anything unreadable or unknown is a problem, never a window."""
@@ -193,7 +194,7 @@ class Lease:
         # "closing" first: a crash or a refused write can never reopen the window.
         # Without the Supervisor's answer (options None) the intention and the
         # revocation still count; a full disk does not stop the rest either.
-        self._off_verified=False;unsaved=None
+        self._off_verified=False;self._closing=reason;unsaved=None
         try:self._mark("closing",reason)
         except OSError as e:unsaved=e
         try:self._revoke();self._off_verified=True
@@ -201,7 +202,7 @@ class Lease:
         if options is None:return
         if options["admin_access"]:self.apply(options,disabled(options))
         if unsaved:raise unsaved
-        self._mark("off",reason)
+        self._mark("off",reason);self._closing=None
     def _ensure(self,options,s,commanding=False):
         """One valid guard lease for this window; returns it."""
         minutes=duration(options);current=self._status();lease=s["lease"]
@@ -222,6 +223,7 @@ class Lease:
         lease={k:new[k] for k in ("lease_id","expires_at","duration_minutes")}
         s["lease"]=lease;atomic(self.path,s);return lease
     def _show(self,s,ready=False,problem=""):
+        if self._closing is not None:s={"status":"closing","reason":self._closing}
         if s and s["status"]=="active":self._view={"estado":"ativo","prazo":s["choice"],"desde":s["since"],"ate":s["until"],"pronto":ready,"problema":problem}
         elif s:self._view={"estado":"desligado" if s["status"]=="off" else "desligando","motivo":s["reason"],"problema":problem}
         else:self._view={"estado":"indisponivel","problema":problem}
@@ -233,10 +235,14 @@ class Lease:
                 options=self.read();require(target(options)==target(self.o),"target_changed")
                 s,damage=self._saved()
                 if not options["admin_access"]:
-                    if s is None or s["status"]!="off":s=self._mark("off",s["reason"] if s and s["status"]=="closing" else "");self._off_verified=False
+                    if s is None or s["status"]!="off":
+                        if self._closing is None:self._closing=s["reason"] if s and s["status"]=="closing" else ""
+                        self._off_verified=False;self._mark("off",self._closing)
+                    self._closing=None
                     if not self._off_verified:
                         if self._status()!={"status":"inactive"}:self._revoke()
                         self._off_verified=True
+                elif self._closing is not None:self._close(options,self._closing)
                 elif damage:self._close(options,damage)
                 elif s["status"]=="closing":self._close(options,s["reason"])
                 else:
@@ -252,7 +258,7 @@ class Lease:
         with self.lock:
             options=self.read();require(target(options)==target(self.o) and options["admin_access"],"lease_required")
             s,damage=self._saved()
-            require(not damage and s["status"]=="active" and s["choice"]==choice(options) and self._running(s),"lease_required")
+            require(self._closing is None and not damage and s["status"]=="active" and s["choice"]==choice(options) and self._running(s),"lease_required")
             return self._ensure(options,s,commanding=True)["lease_id"]
     # Owner panel only. No agent-facing route reaches these two methods.
     def switch_on(self,term,seen):
@@ -260,11 +266,11 @@ class Lease:
             require(term in CHOICES,"duration")
             options=self.read();require(target(options)==target(self.o),"target_changed")
             s,_=self._saved()
-            require(seen==(s["since"] if s and s["status"]=="active" else 0),"estado_mudou")
+            require(seen==(s["since"] if s and s["status"]=="active" and self._closing is None else 0),"estado_mudou")
             # Nothing is saved before the Supervisor confirms: a refused change leaves
             # the window, its end or a pending switch-off exactly as they were.
             self.apply(options,enabled(options,term))
-            self._open(term,s);self.tick();return self.view()
+            self._open(term,s);self._closing=None;self.tick();return self.view()
     def switch_off(self):
         with self.lock:
             try:

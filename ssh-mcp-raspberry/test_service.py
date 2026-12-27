@@ -112,6 +112,24 @@ class Tests(unittest.TestCase):
             self.lease.tick()
             with self.assertRaises(g.Denied):self.lease.authorize()
         self.lease.tick();self.assertEqual(self.lease.view()["estado"],"desligado")
+    def test_switch_off_is_not_forgotten_when_disk_and_supervisor_fail_together(self):
+        # /data and the Supervisor share the same disk: when it is full both refuse the write.
+        self.lease.switch_on("indefinido",0);real=self.lease.apply
+        def refuse(before,after):raise g.Denied("supervisor_unavailable")
+        self.lease.apply=refuse
+        with patch.object(s,"atomic",side_effect=OSError(28,"No space left on device")):
+            with self.assertRaises((g.Denied,OSError)):self.lease.switch_off()
+            for _ in range(3):
+                self.lease.tick();self.assertEqual(self.lease.view()["estado"],"desligando");self.assertEqual(self.state.transact("status"),{"status":"inactive"})
+                with self.assertRaises(g.Denied):self.lease.authorize()
+        self.lease.apply=real;self.lease.tick();self.assertEqual((self.lease.view()["estado"],self.lease.view()["motivo"]),("desligado","proprietario"));self.assertFalse(self.options["admin_access"])
+        # Afterwards the owner can switch it on again as usual.
+        self.assertEqual(self.lease.switch_on("30",0)["estado"],"ativo");self.lease.authorize()
+    def test_screen_never_says_on_after_the_switch_is_off_with_a_full_disk(self):
+        self.lease.switch_on("indefinido",0);self.options["admin_access"]=False
+        with patch.object(s,"atomic",side_effect=OSError(28,"No space left on device")):
+            self.lease.tick();self.assertEqual(self.lease.view()["estado"],"desligando")
+        self.lease.tick();self.assertEqual(self.lease.view()["estado"],"desligado")
     def test_failures_deny_without_flipping_the_switch(self):
         self.lease.switch_on("60",0);end=self.lease.view()["ate"];self.down=True
         for _ in range(3):self.lease.tick()
