@@ -53,7 +53,7 @@ class SharedIntegration(TestCase):
                 # a currently clean sample. The legacy gate stays closed.
                 now = 1_801_000_000
                 def memory(state="NO_SWAP_OBSERVED", swap=0):
-                    record(root, state, {"swap_bytes": swap, "bao_swap_bytes": 0, "events":{"oom":0,"oom_kill":0}}, now, emit=False)
+                    record(root, state, {"swap_bytes": swap, "bao_swap_bytes": 0, "events":{"high":0,"max":0,"oom":0,"oom_kill":0}, "psi_avg10":{"some":0.0,"full":0.0}}, now, emit=False)
 
                 def legacy_closed():
                     raise ValueError("LEGACY_GATE_CLOSED")
@@ -155,24 +155,24 @@ process.stdout.write(JSON.stringify({version:current.version,sha256:createHash('
                         }), text=True, capture_output=True, timeout=15, check=True)
                         self.assertEqual(json.loads(run.stdout), {"version":2, "sha256":hashlib.sha256(v2.encode()).hexdigest()})
                         print("CENTRAL_SHARED_NODE_CLIENT=PASS")
-                    # Additional explicit owner-warning contract. The legacy gate remains strict.
+                    # General owner warning: no new per-credential exception. Domain ACL remains.
                     fixture_source = profiles.inventory.register({"service":"cloudflare","consumer":"owner-inventory",
                         "credential":"cred-"+"e"*32,"label":"Synthetic shared owner warning",
                         "purpose":"Synthetic fixture only","scope":["owner-inventory"]})["id"]
                     fixture_value = "synthetic-" + secrets.token_hex(16)
                     self.assertEqual(profiles.inventory.store(fixture_source,fixture_value)["version"],1)
                     memory("SWAP_DETECTED",4096)
-                    policy = SharedOwnerWarningPolicy(root,[{"name":"shared-approved","source":fixture_source,
-                        "provider":"cloudflare","scope":["workers:individual-editor"],"app":"fixture-consumer",
-                        "fingerprint":fingerprint(certs/"first.pem")}],clock=lambda:now)
+                    policy = SharedOwnerWarningPolicy(root,clock=lambda:now)
                     profiles.shared.owner_warning_policy = policy
-                    self.assertEqual(admin("link",source_id=fixture_source,name="shared-approved",scope=["workers:admin"])[0],409)
+                    self.assertEqual(admin("link",source_id=fixture_source,name="shared-approved",scope=["workers:individual-editor"],principal="b"*32)[0],409)
                     self.assertEqual(admin("link",source_id=fixture_source,name="shared-approved",scope=["workers:individual-editor"])[0],200)
-                    self.assertEqual(admin("grant",name="shared-approved",app="wrong-consumer",fingerprint=fingerprint(certs/"first.pem"))[0],409)
-                    self.assertEqual(admin("grant",name="shared-approved",app="fixture-consumer",fingerprint=fingerprint(certs/"second.pem"))[0],409)
+                    self.assertEqual(admin("grant",name="shared-approved",app="wrong-consumer",fingerprint=fingerprint(certs/"first.pem"),principal="b"*32)[0],409)
+                    self.assertEqual(admin("grant",name="shared-approved",app="fixture-consumer",fingerprint="invalid")[0],409)
                     self.assertEqual(admin("grant",name="shared-approved",app="fixture-consumer",fingerprint=fingerprint(certs/"first.pem"))[0],200)
                     self.assertEqual(admin("rotate",name="shared-approved",expected=1,value=v2)[0],409)
-                    self.assertEqual(admin("register",contract={"name":"not-approved","provider":"cloudflare","scope":["workers:individual-editor"],"label":"Not approved"})[0],409)
+                    self.assertEqual(admin("register",contract={"name":"new-authorized","provider":"cloudflare","scope":["d1:write"],"label":"New authorized"})[0],200)
+                    self.assertEqual(admin("register",contract={"name":"not-approved","provider":"cloudflare","scope":["workers:individual-editor"],"label":"Not approved"},principal="b"*32)[0],409)
+                    self.assertEqual(admin("grant",name="shared-approved",app="another-alias",fingerprint=fingerprint(certs/"first.pem"))[0],409)
                     # Match production external_runtime shared_mode: existing consume policy
                     # accepts a valid monitored SWAP_DETECTED sample, but only the exact grant.
                     profiles.shared.consumer_memory_gate = OwnerAdminPreflight(root,clock=lambda:now)
@@ -189,7 +189,7 @@ process.stdout.write(JSON.stringify({version:current.version,sha256:createHash('
                     self.assertNotIn(writer,listing)
                     self.assertNotIn(fingerprint(certs/"first.pem"),listing)
                     self.assertNotIn(fixture_value,listing)
-                    self.assertEqual(len(listed["credentials"]),3)
+                    self.assertEqual(len(listed["credentials"]),4)
             finally:
                 stop(proc)
 

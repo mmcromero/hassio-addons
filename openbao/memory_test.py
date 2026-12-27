@@ -26,6 +26,16 @@ with tempfile.TemporaryDirectory() as d:
     assert classify(sample(cg,pr,7))=="PRESSURE_HIGH"
     (cg/"memory.events").write_text(values["memory.events"].replace("oom_kill 0","oom_kill 1"))
     assert classify(sample(cg,pr,7))=="OOM_RECORDED"
+    (cg/"memory.swap.current").write_text("4096")
+    assert classify(sample(cg,pr,7))=="OOM_RECORDED"
+    (cg/"memory.events").write_text(values["memory.events"])
+    assert classify(sample(cg,pr,7))=="PRESSURE_HIGH"
+    (cg/"memory.pressure").write_text(values["memory.pressure"])
+    old=sample(cg,pr,7)
+    (cg/"memory.events").write_text(values["memory.events"].replace("high 0","high 1"))
+    assert classify(sample(cg,pr,7),old)=="MEMORY_LIMIT_EVENT"
+    record(root,"MEMORY_LIMIT_EVENT",sample(cg,pr,7),61,emit=False)
+    assert json.loads((root/"memory-status.json").read_text())["swap_ever_observed"]
     (cg/"memory.swap.current").unlink()
     try:sample(cg,pr,7)
     except OSError:pass

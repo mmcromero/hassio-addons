@@ -26,9 +26,9 @@ def sample(cgroup=Path("/sys/fs/cgroup"), proc=Path("/proc"), pid=None):
     events={}
     for line in (cgroup/"memory.events").read_text().splitlines():
         key,value=line.split()
-        if key in ("high","max","oom","oom_kill"):
+        if key in ("high","max","oom","oom_kill","oom_group_kill"):
             events[key]=int(value)
-    if set(events)!={"high","max","oom","oom_kill"} or min(events.values())<0:
+    if not {"high","max","oom","oom_kill"}<=set(events) or min(events.values())<0:
         raise ValueError("missing memory events")
     pressure={}
     for line in (cgroup/"memory.pressure").read_text().splitlines():
@@ -47,14 +47,14 @@ def sample(cgroup=Path("/sys/fs/cgroup"), proc=Path("/proc"), pid=None):
             "memory_bytes":number("memory.current"),"events":events,"psi_avg10":pressure}
 
 def classify(value, previous=None):
-    if value["swap_bytes"]>0 or (value["bao_swap_bytes"] or 0)>0:
-        return "SWAP_DETECTED"
-    if value["events"]["oom"]>0 or value["events"]["oom_kill"]>0:
+    if any(value["events"].get(k,0)>0 for k in ("oom","oom_kill","oom_group_kill")):
         return "OOM_RECORDED"
     if value["psi_avg10"]["full"]>=5 or value["psi_avg10"]["some"]>=10:
         return "PRESSURE_HIGH"
     if previous and any(value["events"][k]>previous["events"][k] for k in ("high","max")):
         return "MEMORY_LIMIT_EVENT"
+    if value["swap_bytes"]>0 or (value["bao_swap_bytes"] or 0)>0:
+        return "SWAP_DETECTED"
     return "NO_SWAP_OBSERVED"
 
 def record(root, status, metrics, now, *, emit=True):
@@ -77,7 +77,8 @@ def record(root, status, metrics, now, *, emit=True):
     obj={"state":status,"observed_at":now,"metrics":metrics,"prevention":False}
     if incident.is_symlink():raise ValueError("unsafe incident path")
     prior=json.loads(incident.read_text()) if incident.exists() else {}
-    obj["swap_ever_observed"]=status=="SWAP_DETECTED" or prior.get("swap_ever_observed",False)
+    active_swap=metrics is not None and (metrics.get("swap_bytes",0)>0 or (metrics.get("bao_swap_bytes") or 0)>0)
+    obj["swap_ever_observed"]=status=="SWAP_DETECTED" or active_swap or prior.get("swap_ever_observed",False)
     if status not in ("NO_SWAP_OBSERVED","MONITOR_STARTING") and (prior.get("state")!=status or
                                        prior.get("swap_ever_observed")!=obj["swap_ever_observed"] or
                                        not state.exists() or

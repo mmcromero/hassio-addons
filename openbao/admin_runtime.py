@@ -212,15 +212,11 @@ def run(directory, bao_port=8200):
         personal = os.environ.get("OPENBAO_KANBAN_PERSONAL_READ") == "true"
         shared_memory = (OwnerAdminPreflight(directory.parent).shared_current_memory
                          if os.environ.get("OPENBAO_SHARED_CURRENT_MEMORY") == "true" else None)
-        owner_warning_policy = None
-        try:
-            entries = json.loads(os.environ.get('OPENBAO_SHARED_OWNER_WARNING_GRANTS', '[]'))
-            if shared_memory is not None:
-                owner_warning_policy = SharedOwnerWarningPolicy(directory.parent, entries)
-            elif entries:
-                print('SHARED_OWNER_WARNING_POLICY=REQUIRES_SHARED_MODE', flush=True)
-        except Exception:
-            print('SHARED_OWNER_WARNING_POLICY=INVALID_STRICT_DEFAULT', flush=True)
+        # The existing explicit shared mode selects the general residual-swap
+        # warning gate for authenticated owner operations. Old exception lists
+        # are retained in Supervisor config, but have no authorization effect.
+        owner_warning_policy = (SharedOwnerWarningPolicy(directory.parent)
+                                if shared_memory is not None else None)
         console_profiles = ExternalProfiles(
             client, profiles_directory, gate=console_gate,
             kanban_preflight=OwnerAdminPreflight(directory.parent) if personal else None,
