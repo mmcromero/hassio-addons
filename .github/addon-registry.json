@@ -126,6 +126,15 @@
         "amd64"
       ],
       "source_repo": "https://github.com/mmcromero/memoria-compartilhada"
+    },
+    {
+      "id": "umdoislab-wallet-checkin",
+      "directory": "umdoislab-wallet-checkin",
+      "slug": "umdoislab_wallet_checkin",
+      "architectures": [
+        "aarch64"
+      ],
+      "source_repo": "https://github.com/mmcromero/umdoislab-wallet"
     }
   ]
 }

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="checkin-token" content="__CSRF__"><meta name="checkin-base" content="__BASE__"><link rel="stylesheet" href="__BASE__ds/tokens.css"><link rel="stylesheet" href="__BASE__ds/components.css"><link rel="stylesheet" href="__BASE__map/leaflet.css"><link rel="stylesheet" href="__BASE__style.css"><script defer src="__BASE__map/leaflet.js"></script><script type="module" src="__BASE__ds/register.js"></script><script defer src="__BASE__app.js"></script><title>Check-in de loja pop-up · UmDoisLab</title></head>
+<body><ds-app-shell>
+<header data-ds-region="header"><div class="wrap mast"><a class="skip" href="#main-content">Pular para o conteúdo</a><img class="brand-logo" src="__BASE__logo.png" width="76" height="76" alt="UmDoisLab"><span class="mast-detail">Operação da loja pop-up</span></div></header>
+<main data-ds-region="main" id="main-content" tabindex="-1"><div class="wrap">
+<div class="page-head"><div><p class="eyebrow">Google Wallet</p><h1>Check-in de loja pop-up</h1></div><p id="mode" class="tag">Carregando</p></div>
+<section id="wallet-setup" class="live" hidden aria-labelledby="wallet-setup-title"><h2 id="wallet-setup-title">Conectar Google Wallet</h2><p>Selecione o arquivo JSON da conta de serviço. Ele fica somente no painel privado; nenhum local é enviado ao conectar.</p><form id="wallet-connection"><label for="wallet-file">Arquivo de credencial do Google</label><input id="wallet-file" type="file" accept=".json,application/json" class="ds-input-control"><div class="actions"><button type="submit" id="wallet-connect" class="primary">Conectar</button><button type="button" id="wallet-retry" class="secondary" hidden>Reconectar com a credencial salva</button></div></form><p id="wallet-feedback" class="feedback" role="status" aria-live="polite"></p></section>
+<div class="workspace">
+<section class="live" aria-labelledby="live-label"><h2 id="live-label">Local ativo</h2><p class="current" id="active">Carregando…</p><p class="place-address" id="active-address" hidden></p><button type="button" id="inspect-active" class="secondary" hidden>Ver no mapa</button><div class="actions"><button type="button" id="open-new" class="primary" disabled>Novo local</button><button type="button" id="end" class="secondary" hidden>Encerrar check-in</button><button type="button" id="retry" class="secondary" hidden>Tentar confirmar</button></div><p id="notice" class="feedback" role="status" aria-live="polite"></p></section>
+<section class="favorites" aria-labelledby="favorites-label"><h2 id="favorites-label">Locais salvos</h2><p id="empty">Carregando…</p><ul id="saved" aria-label="Favoritos"></ul></section>
+</div>
+<section class="live" id="individual-section" aria-labelledby="individual-label" hidden>
+<div class="notice-head"><div><h2 id="individual-label">Cartões individuais</h2><p class="minor" id="individual-mode">Emissão ainda não preparada</p></div>
+<button type="button" class="secondary" id="individual-count" disabled>Atualizar total</button></div>
+<p class="current" id="individual-total">—</p><p class="minor">Cartões salvos; não pessoas identificadas.</p>
+<div class="actions"><button type="button" id="individual-prepare" class="primary">Preparar emissão</button></div>
+<p id="individual-feedback" class="feedback" role="status" aria-live="polite"></p></section>
+<section class="live notices" aria-labelledby="notices-label">
+<div class="notice-head"><div><h2 id="notices-label">Avisos aos clientes</h2><p id="notice-quota" class="minor" aria-live="polite">Carregando…</p></div><button type="button" id="open-notice" class="primary" disabled>Novo aviso</button></div>
+<p id="notice-destination" class="minor">Carregando destino dos avisos…</p><p class="minor">O Google controla a entrega da notificação.</p>
+<p id="send-feedback" class="feedback" role="status" aria-live="polite"></p>
+<button type="button" id="reconcile-notices" class="secondary" hidden>Conferir envios pendentes</button>
+<details id="notice-history-details"><summary>Histórico de avisos</summary><p id="notice-empty" class="minor">Nenhum aviso enviado pelo painel.</p><ul id="notice-history" aria-label="Histórico de avisos"></ul></details>
+</section></div>
+<ds-dialog id="new-dialog" title="Novo local"><form id="new" hidden>
+<label for="name">Nome do local</label><input class="ds-input-control" id="name" maxlength="100" required placeholder="Ex.: Praça do Pôr do Sol">
+<label for="address">Endereço para lembrar <span class="optional">(opcional)</span></label><input class="ds-input-control" id="address" maxlength="180" placeholder="Rua, número, bairro (não move o pino)" autocomplete="off">
+<section class="map-section" aria-labelledby="map-label">
+<h2 id="map-label">Ponto no mapa</h2>
+<p id="map-guide">Arraste e dê zoom para encontrar o local. Toque para marcar o ponto.</p>
+<div id="event-map" aria-label="Mapa do evento" aria-describedby="map-guide"></div>
+<p id="map-status" role="status" class="feedback"></p>
+<div class="actions"><button type="button" id="map-center" class="secondary">Marcar centro</button></div>
+<p id="point-label" role="status">Nenhum ponto marcado.</p>
+</section>
+<details id="coordinates"><summary>Inserir coordenadas manualmente</summary><label for="point">Latitude, longitude</label><input class="ds-input-control" id="point" placeholder="-23.0000, -46.0000" autocomplete="off" aria-describedby="point-error"><button type="button" id="preview-coordinates" class="secondary">Mostrar no mapa</button><p id="point-error" class="feedback error"></p></details>
+<label class="remember"><input id="remember" type="checkbox"> Guardar nos favoritos</label>
+<div class="actions"><button id="activate" class="primary">Ativar local</button><button id="save" class="secondary">Só salvar</button></div><p id="dialog-notice" class="feedback" role="status" aria-live="polite"></p>
+</form></ds-dialog>
+<ds-dialog id="notice-dialog" title="Novo aviso aos clientes"><form id="notice-form" hidden>
+<p class="minor">Escolha o tipo, revise o conteúdo e envie apenas quando estiver pronto.</p>
+<label for="notice-category">Categoria</label><select class="ds-input-control" id="notice-category"><option value="local">📍 Onde estamos</option><option value="promocao">🎁 Promoções</option><option value="site">🛍️ Novidades da loja</option></select>
+<div id="notice-location-fields"><label for="notice-hours">Horário de atendimento</label><input class="ds-input-control" id="notice-hours" maxlength="80" placeholder="Ex.: das 15h às 19h"><button type="button" id="use-active" class="secondary">Preencher com local ativo e horário</button><p id="notice-place" class="minor"></p></div>
+<label for="notice-title">Título</label><input class="ds-input-control" id="notice-title" maxlength="80" required>
+<label for="notice-body">Mensagem</label><textarea class="ds-input-control" id="notice-body" rows="5" maxlength="500" required></textarea>
+<label for="notice-expiry">Exibir até</label><input class="ds-input-control" id="notice-expiry" type="datetime-local" required><p class="minor">Horário local do dispositivo. Depois desse momento o aviso deixa de aparecer no cartão.</p>
+<div class="actions"><button type="submit" id="review-notice" class="primary">Revisar aviso</button></div>
+<section class="notice-preview" id="notice-preview" hidden><h2>Confira antes de enviar</h2><p id="preview-title" class="current"></p><p id="preview-body"></p><p id="preview-expiry" class="minor"></p><p class="minor">Este texto será publicado no cartão salvo dos clientes. O envio pode gerar uma notificação e não pode ser desfeito como notificação já entregue.</p><div class="actions"><button type="button" id="send-notice" class="primary">Enviar aos clientes</button><button type="button" id="edit-notice" class="secondary">Editar</button></div></section>
+<p id="notice-form-feedback" class="feedback" role="status" aria-live="polite"></p>
+</form></ds-dialog><noscript>Ative JavaScript para usar o painel.</noscript></main>
+
+</ds-app-shell></body></html>

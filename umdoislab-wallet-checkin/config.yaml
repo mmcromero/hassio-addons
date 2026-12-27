@@ -1,0 +1,36 @@
+name: "Fábrica de Ideias - Check-in UmDoisLab"
+version: "0.1.0-dev.13"
+slug: umdoislab_wallet_checkin
+description: Painel privado de check-in para o cartão da UmDoisLab
+arch: [aarch64]
+startup: application
+boot: manual
+init: false
+ingress: true
+ingress_port: 8099
+ingress_panel: true
+panel_title: "Fábrica de Ideias - Check-in UmDoisLab"
+panel_icon: mdi:map-marker-check
+panel_admin: true
+ports:
+  8100/tcp: null
+  8101/tcp: null
+ports_description:
+  8100/tcp: Endpoint isolado de emissão pública
+  8101/tcp: Interface interna privada MCP Universal (não mapear no host)
+options:
+  modo: google
+  classe_wallet: ""
+  objeto_wallet: ""
+  conta_wallet: ""
+  operador_ha: ""
+  emissao_publica: false
+  universal_enabled: false
+schema:
+  modo: list(simulado|google)
+  classe_wallet: str?
+  objeto_wallet: str?
+  conta_wallet: str?
+  operador_ha: str?
+  emissao_publica: bool
+  universal_enabled: bool
