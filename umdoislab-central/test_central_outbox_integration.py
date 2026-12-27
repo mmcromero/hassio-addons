@@ -140,7 +140,7 @@ class CentralOutboxTests(unittest.TestCase):
             result=self.central.observe_outgoing({"instance":"umdoislab",
                 "senderId":sender,"messageId":"out-unmatched-1","fromMe":True,"isGroup":False})
         self.assertEqual(result["classification"], "uncertain")
-        self.assertFalse(self.central.routing_decision("umdoislab",sender)["allowAutoReply"])
+        self.assertTrue(self.central.routing_decision("umdoislab",sender)["allowAutoReply"])
         with self.central.connect() as db:
             row=db.execute("SELECT state FROM n8n_outbox").fetchone()
             self.assertEqual(row[0], "rejected")

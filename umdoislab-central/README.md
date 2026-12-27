@@ -7,8 +7,8 @@ A fonte de desenvolvimento e testes permanece privada em `mmcromero/whatsapp-aut
 
 | Campo | Valor |
 |---|---|
-| Nome na loja | Fábrica de Softwares - WhatsApp Umdoislab |
-| Versão candidata | `0.5.0-rc.3` |
+| Nome na loja | Fábrica de Ideias - WhatsApp Umdoislab |
+| Versão candidata | `0.5.0-rc.11` |
 | Pasta | `umdoislab-central/` |
 | Slug original preservado | `umdoislab_central` |
 | Arquitetura | `aarch64` |
@@ -18,11 +18,13 @@ A fonte de desenvolvimento e testes permanece privada em `mmcromero/whatsapp-aut
 
 **Atenção:** a presença do pacote na loja não comprova instalação ou homologação. A instalação correta é **Atualizar** a Central existente, nunca criar uma nova.
 
-## O que foi corrigido na RC3
+## Atendimento automático na RC11
 
-A RC2 já corrigiu o ID de `sendText` com vínculo PN/LID. A RC3 corrige **outra falha real**: uma saída com ID verificado na Evolution, mas sem vínculo com o robô, era marcada `uncertain` e transformava a conversa em atendimento `human` sem prova de intervenção. Agora essa situação entra em `pending / origin_review`: a automação fica bloqueada até revisão, sem falsificar atendimento humano. Mensagem do robô com ID confirmado continua classificada `bot` e não bloqueia a conversa. O histórico e os dados continuam preservados.
+Uma mensagem enviada pela conta não pausa o Pinkman por tempo indeterminado. Quando a Central não consegue identificar quem enviou a mensagem, ela cancela apenas as respostas anteriores ainda pendentes. O próximo texto elegível segue a política da conta.
 
-**Após atualizar a mesma instalação original:** se a conversa de teste já estava em `human` por causa da classificação antiga, abra-a no painel e use **Marcar como resolvido**. A RC3 não converte automaticamente históricos `human`, pois alguns podem representar atendimento real. A ação libera o estado após revisão, sem apagar dados. O Gateway n8n permanece na versão aprovada, sem modificar o Comercial.
+As conversas em revisão de origem de versões anteriores voltam ao fluxo com o próximo texto direto elegível, desde que tenha horário posterior à saída registrada. A atualização não dispara mensagens nem reprocessa textos antigos.
+
+Para manter uma conversa em atendimento humano, use **Assumir** na Central. As transferências pendentes, os atendimentos assumidos e as exclusões continuam valendo.
 
 ## O que foi incluído
 

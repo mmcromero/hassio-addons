@@ -179,6 +179,10 @@ def apply_conversation_action(db, sender, action):
     db.execute("UPDATE conversations SET status=?, updated_at=? WHERE sender_id=?",
                (status, now(), sender))
     stage2_bridge.revoke(db, sender)
+    if action in ("assume", "reopen"):
+        # A escolha humana explícita substitui a revisão herdada da RC10.
+        db.execute("""UPDATE conversations SET choice_state='idle',choice_message_id=''
+                      WHERE sender_id=? AND choice_state='origin_review'""", (sender,))
     if action == "assume":
         cancel_for_manual(db, sender)
     if action == "resolve":
@@ -365,6 +369,13 @@ def valid_event(ev, account=None):
             and 1 <= len(ev["messageId"]) <= 160)
 
 
+def last_uncertain_outgoing_at(db, sender):
+    outgoing = db.execute("""SELECT created_at FROM outgoing_observations
+        WHERE sender_id=? AND classification='uncertain'
+        ORDER BY rowid DESC LIMIT 1""", (sender,)).fetchone()
+    return stage2_bridge.intro.epoch(outgoing["created_at"]) if outgoing else None
+
+
 def process_inbound(ev, enqueue=False, account=None):
     """Atomic finite-state processing; returns only bounded actions.
 
@@ -392,8 +403,21 @@ def process_inbound(ev, enqueue=False, account=None):
                           (sender, mid)).fetchone()
         if seen:
             return {"action": "ignore", "state": "duplicate", "messageId": mid}
-        stage2_bridge.revoke(db, sender)
         old = db.execute("SELECT * FROM conversations WHERE sender_id=?", (sender,)).fetchone()
+        # Só um texto novo pode encerrar a revisão antiga. Nunca retomar por
+        # reinício, por duplicata, nem por reentrega anterior à saída observada.
+        received = stage2_bridge.intro.epoch(ev.get("messageTimestamp"))
+        observed = last_uncertain_outgoing_at(db, sender)
+        if received is not None and observed is not None and received < int(observed):
+            return {"action": "ignore", "state": "before_outgoing", "messageId": mid}
+        if old and old["status"] == "pending" and old["choice_state"] == "origin_review":
+            if not (message.strip() and received is not None and
+                    observed is not None and received > observed and not enqueue):
+                return {"action": "ignore", "state": "origin_review", "messageId": mid}
+            db.execute("""UPDATE conversations SET status='done',choice_state='idle',
+                       choice_message_id='' WHERE sender_id=?""", (sender,))
+            old = db.execute("SELECT * FROM conversations WHERE sender_id=?", (sender,)).fetchone()
+        stage2_bridge.revoke(db, sender)
         offer = db.execute("SELECT message_id,created_at FROM handoff_offers WHERE sender_id=?", (sender,)).fetchone()
         if offer:
             # Oferta só vale para a próxima mensagem, até duas horas depois; não
@@ -442,10 +466,6 @@ def process_inbound(ev, enqueue=False, account=None):
                 action = "auto"
             elif status == "human":
                 action = "silent"
-            elif choice == "origin_review":
-                # Origem nao comprovada nao equivale a atendimento humano.
-                # Quarentena: sem responder, oferecer escolha ou reativar bot.
-                action = "silent"
             elif handoff:
                 # Already pending: don't repeat transfer notification.
                 action = "silent"
@@ -477,8 +497,10 @@ def process_inbound(ev, enqueue=False, account=None):
         db.execute("INSERT INTO inbound_ids(sender_id,message_id,created_at) VALUES(?,?,?)",
                    (sender,mid,ts))
         if message.strip():
+            # Ordenar entrada e saída mesmo quando ocorrem no mesmo segundo.
+            turn_at = datetime.now(timezone.utc).isoformat(timespec="microseconds")
             db.execute("""INSERT OR IGNORE INTO conversation_turns(sender_id,message_id,role,text,created_at)
-                          VALUES(?,?,?,?,?)""",(sender,mid,"client",message,ts))
+                          VALUES(?,?,?,?,?)""",(sender,mid,"client",message,turn_at))
         if action == "handoff":
             atendimento_relatorio.record(db,"handoff",sender,mid,ts)
         if enqueue:
@@ -516,7 +538,7 @@ def observe_outgoing(ev, account=None):
     """Trata eco fromMe pela Central, correlacionando ID com saída do robô.
 
     Evento sem ID de saída comprovado não pode autorizar recuperação.
-    Quando a origem é incerta, bloqueia o envio até revisão manual.
+    Origem incerta invalida respostas anteriores sem assumir a conversa.
     """
     account = event_account(ev, account)
     if (account is None
@@ -545,29 +567,12 @@ def observe_outgoing(ev, account=None):
         if bot:
             classification = "bot"
         else:
-            # Não inferir que é manual só porque fromMe=true.
-            # Em resultado incerto da Evolution, o eco pode ser do próprio robô.
             classification = "uncertain"
-            # fromMe=true prova apenas que a conta enviou, nao que um humano assumiu.
-            # Quarentena bloqueia o bot sem inventar um atendimento humano.
-            # Preservar human quando ja foi assumido de forma confirmada.
-            db.execute("""INSERT INTO conversations(sender_id,sender_name,subject,summary,
-                last_message,last_message_id,status,updated_at,created_at,
-                choice_state,choice_message_id)
-                VALUES(?,?,?,?,?,?,?,?,?,?,?)
-                ON CONFLICT(sender_id) DO UPDATE SET
-                  status=CASE WHEN conversations.status='human' THEN 'human' ELSE 'pending' END,
-                  choice_state=CASE WHEN conversations.status='human'
-                    THEN conversations.choice_state ELSE 'origin_review' END,
-                  choice_message_id=CASE WHEN conversations.status='human'
-                    THEN conversations.choice_message_id ELSE excluded.choice_message_id END,
-                  updated_at=excluded.updated_at""",
-                (sender, "Contato", "Revisao de origem",
-                 "Saida sem autoria confirmada; requer revisao",
-                 "", mid, "pending", now(), now(), "origin_review", mid))
+            # Como no Instagram, um eco não é um pedido de atendimento
+            # humano. Revogar trabalhos antigos sem mudar a fila do contato.
             cancel_for_manual(db, sender)
             stage2_bridge.revoke(db, sender)
-        observed_at = now()
+        observed_at = datetime.now(timezone.utc).isoformat(timespec="microseconds")
         db.execute("""INSERT INTO outgoing_observations
             (sender_id,message_id,classification,created_at) VALUES(?,?,?,?)""",
             (sender, mid, classification, observed_at))
@@ -876,6 +881,17 @@ class Handler(BaseHTTPRequestHandler):
                 # Exclusão e modo de autorização valem também para mensagens protocolares.
                 if not contact_policy(db, sender)["allowed"]:
                     return self.respond(403, {"error": "Contato bloqueado pela política da Central"})
+                # A rota legada também precisa impedir o envio de uma resposta
+                # antiga, mesmo sem a admissão descartável da ponte atual.
+                last_out = last_uncertain_outgoing_at(db, sender)
+                if last_out:
+                    latest = db.execute("""SELECT message_id,created_at FROM conversation_turns
+                        WHERE sender_id=? AND role='client' ORDER BY rowid DESC LIMIT 1""",
+                        (sender,)).fetchone()
+                    if (not latest or latest["message_id"] != message_id or
+                            (stage2_bridge.intro.epoch(latest["created_at"]) or 0) <= last_out):
+                        return self.respond(409, {"error": "Resposta anterior à saída ou obsoleta",
+                                                  "state": "stale_reply"})
                 if kind == "human_offer":
                     allowed = decision is not None and decision["allowAutoReply"] and (
                         row is None or row["status"] == "done")

@@ -404,7 +404,7 @@ class CentralTests(unittest.TestCase):
             self.assertEqual(db.execute("select count(*) from conversations").fetchone()[0],0)
 
 
-    def test_unverified_outgoing_quarantines_without_human_takeover(self):
+    def test_unknown_outgoing_preserves_auto_on_next_text(self):
         sender = "5511999999999@s.whatsapp.net"
         self.mod.store_event(self.event())
         with self.mod.connect() as db:
@@ -417,14 +417,14 @@ class CentralTests(unittest.TestCase):
         with self.mod.connect() as db:
             row = db.execute("""SELECT status,choice_state,choice_message_id
                 FROM conversations WHERE sender_id=?""", (sender,)).fetchone()
-            self.assertEqual(tuple(row), ("pending","origin_review","echo-unknown-1"))
+            self.assertEqual(tuple(row), ("done","idle",""))
         decision = self.mod.routing_decision("umdoislab", sender)
-        self.assertFalse(decision["allowAutoReply"])
-        self.assertEqual(decision["reason"], "origin_unverified")
+        self.assertTrue(decision["allowAutoReply"])
+        self.assertEqual(decision["reason"], "allowed")
         self.assertFalse(decision["needsCustomerChoice"])
         self.assertEqual(self.mod.process_inbound(self.event(
             messageId="new-inbound-after-unknown",messageText="E os proximos eventos?",
-            handoffRequested=False))["action"], "silent")
+            handoffRequested=False))["action"], "auto")
 
     def test_unknown_outgoing_preserves_confirmed_human(self):
         self.mod.store_event(self.event())
@@ -439,7 +439,7 @@ class CentralTests(unittest.TestCase):
             row = db.execute("SELECT status,choice_state FROM conversations").fetchone()
             self.assertEqual(tuple(row),("human","idle"))
 
-    def test_unknown_outgoing_revokes_opted_in_until_review(self):
+    def test_unknown_outgoing_preserves_opted_in(self):
         self.mod.store_event(self.event())
         with self.mod.connect() as db:
             db.execute("UPDATE conversations SET status='pending',choice_state='opted_in'")
@@ -449,9 +449,25 @@ class CentralTests(unittest.TestCase):
                 "messageId":"echo-unknown-3","fromMe":True,"isGroup":False})
         with self.mod.connect() as db:
             row = db.execute("SELECT status,choice_state FROM conversations").fetchone()
-            self.assertEqual(tuple(row),("pending","origin_review"))
-        self.assertFalse(self.mod.routing_decision(
+            self.assertEqual(tuple(row),("pending","opted_in"))
+        self.assertTrue(self.mod.routing_decision(
             "umdoislab","5511999999999@s.whatsapp.net")["allowAutoReply"])
+
+    def test_review_does_not_override_explicit_wait_or_assume(self):
+        sender = self.event()["senderId"]
+        self.mod.store_event(self.event())
+        with self.mod.connect() as db:
+            db.execute("INSERT INTO outgoing_observations VALUES(?,?,?,?)",
+                       (sender, "prior", "uncertain", "2026-12-26T16:40:28Z"))
+        for action, expected in (("reopen","pending"), ("assume","human")):
+            with self.mod.connect() as db:
+                db.execute("UPDATE conversations SET status='pending',choice_state='origin_review'")
+                self.mod.apply_conversation_action(db, sender, action)
+            self.mod.process_inbound(self.event(messageId=action, handoffRequested=False,
+                                     messageText="ok", messageTimestamp="2026-12-27T12:48:19Z"))
+            decision = self.mod.routing_decision("umdoislab", sender)
+            self.assertEqual(decision["state"], expected)
+            self.assertFalse(decision["allowAutoReply"])
 
     def test_verified_bot_eco_does_not_quarantine(self):
         sender = "5511999999999@s.whatsapp.net"
@@ -482,7 +498,7 @@ class CentralTests(unittest.TestCase):
         self.assertEqual(second["classification"],"uncertain")
         self.assertTrue(self.mod.routing_decision("umdoislab",sender)["allowAutoReply"])
 
-    def test_review_blocks_send_auto_before_evolution_call(self):
+    def test_old_send_stays_blocked_before_evolution_call(self):
         sender = "5511999999999@s.whatsapp.net"
         Path(os.environ["CENTRAL_OPTIONS"]).write_text(json.dumps({
             "evolution_api_key":"test-not-real","evolution_url":"http://example.invalid:8080",
@@ -498,7 +514,7 @@ class CentralTests(unittest.TestCase):
                 "instance":"umdoislab","senderId":sender,"messageId":"inbound-001",
                 "kind":"normal","text":"Resposta de teste"})
             self.assertEqual(code, 409)
-            self.assertEqual(result["state"],"pending")
+            self.assertEqual(result["state"],"stale_reply")
             send.assert_not_called()
 
     def test_unverified_echo_cannot_change_state_without_evolution_proof(self):

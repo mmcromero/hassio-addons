@@ -2,60 +2,225 @@
   "schema_version": 1,
   "product": "Fábrica de Ideias - WhatsApp Umdoislab",
   "source_repository": "mmcromero/whatsapp-automacoes",
-  "source_commit": "ceecdd7ef194be3f745bb031dda52ab81d68c7c1",
-  "frozen_release_candidate_commit": "ceecdd7ef194be3f745bb031dda52ab81d68c7c1",
-  "baseline_catalog_commit": "52556d45acd116addecb4a90291a62b1f4cd1763",
-  "release_version": "0.5.0-rc.8",
+  "source_commit": "197a792c22cb5d3b436ac70c02d80f35c1e62e28",
+  "frozen_release_candidate_commit": "197a792c22cb5d3b436ac70c02d80f35c1e62e28",
+  "baseline_catalog_commit": "e831cf410545b539c9e3a40ec85ebce9362095ea",
+  "release_version": "0.5.0-rc.11",
   "target_folder": "umdoislab-central/",
   "test_result_reported": {
-    "combined_directed_pass": 48,
+    "combined_directed_pass": 315,
     "arm64_build": "pending_supervisor"
   },
   "files": [
     {
       "path": "umdoislab-central/CHANGELOG.md",
-      "git_blob_sha": "ea28d8c68a512fc93b51e8b6100a5ee33a41d215",
-      "bytes": 11459
+      "git_blob_sha": "74ebf864ea535c238646b57c3d09c8dd91b2d6ee",
+      "bytes": 13223
     },
     {
       "path": "umdoislab-central/Dockerfile",
-      "git_blob_sha": "3d5769e4b076691c5e2e4ad6598e443310af7705",
-      "bytes": 2148
+      "git_blob_sha": "7e6535fa7dcb38cb6b9a0831bc075b23b74935f3",
+      "bytes": 2325
+    },
+    {
+      "path": "umdoislab-central/README.md",
+      "git_blob_sha": "d1b7b0acdcc75970e964e35c0911de6783827955",
+      "bytes": 5431
+    },
+    {
+      "path": "umdoislab-central/accounts.py",
+      "git_blob_sha": "89c770ea1994044bb37c3ae243b138ab91cdb6d5",
+      "bytes": 5258
     },
     {
       "path": "umdoislab-central/atendimento_agente.py",
-      "git_blob_sha": "63fc9b8e11444f187723cbe5e857d113bff8d73b",
-      "bytes": 20860
+      "git_blob_sha": "769c0e2ca3d96b1bcbe9f7e03cbc4500be8e7441",
+      "bytes": 21736
+    },
+    {
+      "path": "umdoislab-central/atendimento_relatorio.py",
+      "git_blob_sha": "8b6c17f11a97d825bf6555972f03f665ec350574",
+      "bytes": 5416
     },
     {
       "path": "umdoislab-central/config.yaml",
-      "git_blob_sha": "471bafac89ccefc16ff22eaaed10fb67261b4a56",
-      "bytes": 868
+      "git_blob_sha": "c27ec763bf4e6ac1b445e6208e2e2854e20ce3c4",
+      "bytes": 869
+    },
+    {
+      "path": "umdoislab-central/evolution_adapter.py",
+      "git_blob_sha": "293932c9dfb3be5f8a61c8bf9227128d4bcf2cd9",
+      "bytes": 1761
+    },
+    {
+      "path": "umdoislab-central/evolution_history.py",
+      "git_blob_sha": "5386ef77747cf83e5976ac3dab281ed46f812003",
+      "bytes": 9892
+    },
+    {
+      "path": "umdoislab-central/handoff_prompt.py",
+      "git_blob_sha": "adfdd617a2248236da03e91cba303759101a29d2",
+      "bytes": 1227
+    },
+    {
+      "path": "umdoislab-central/icon.png",
+      "git_blob_sha": "a0fdd10938db1b6a65aa60469e83ed1c7c9bd33a",
+      "bytes": 111228
+    },
+    {
+      "path": "umdoislab-central/instagram_transition.py",
+      "git_blob_sha": "8f97dcf195ea16a935e303f1f5a79e13dd07c6cb",
+      "bytes": 1523
+    },
+    {
+      "path": "umdoislab-central/logo.png",
+      "git_blob_sha": "7e500016222b0a5bf395be8ed17447edeb3e2af9",
+      "bytes": 194750
+    },
+    {
+      "path": "umdoislab-central/n8n_outbox.py",
+      "git_blob_sha": "f749b0b80cb76da89a53ec0eb5884508de355441",
+      "bytes": 9208
+    },
+    {
+      "path": "umdoislab-central/outgoing_verification.py",
+      "git_blob_sha": "3867417fde2f42d945b5e6aab28f1a75b8b9ddd3",
+      "bytes": 4844
+    },
+    {
+      "path": "umdoislab-central/pinkman_intro_receipt.py",
+      "git_blob_sha": "3eb02a1a0c5f370ac336a90bd98a4d7d18127fe7",
+      "bytes": 6643
+    },
+    {
+      "path": "umdoislab-central/recovery_reconcile.py",
+      "git_blob_sha": "c72dcb63196109f7c6d332c1dfa12400c53bbe33",
+      "bytes": 6384
+    },
+    {
+      "path": "umdoislab-central/recovery_worker.py",
+      "git_blob_sha": "b2a06da0331cb67db113c6c80b957e9a16163b93",
+      "bytes": 3450
     },
     {
       "path": "umdoislab-central/server.py",
-      "git_blob_sha": "d9cb1f99c84f9f4421f558c3b934d34fc72338f9",
-      "bytes": 64204
+      "git_blob_sha": "f1f9b75286785f3ed15255135f7644a9d4ece74d",
+      "bytes": 66474
     },
     {
       "path": "umdoislab-central/stage2_bridge.py",
-      "git_blob_sha": "1723c0617bbf95a84747dab32aaae3d5e8629469",
-      "bytes": 11748
+      "git_blob_sha": "fc09a83379e8881a9a40282320ea942e94ca3496",
+      "bytes": 12694
+    },
+    {
+      "path": "umdoislab-central/static/index.html",
+      "git_blob_sha": "4a48397385044414d2e3db59d195f3fa355ea084",
+      "bytes": 19255
+    },
+    {
+      "path": "umdoislab-central/test_accounts.py",
+      "git_blob_sha": "108fa76f0fb0a50fe46347559d3a244b0331f50a",
+      "bytes": 33046
     },
     {
       "path": "umdoislab-central/test_atendimento_agente.py",
-      "git_blob_sha": "1e55be1490e94ead0795d03f2daa2b7631e7b8f9",
-      "bytes": 21178
+      "git_blob_sha": "e24947a58198e1951448ec1dcb2dc0c32165ede1",
+      "bytes": 22126
+    },
+    {
+      "path": "umdoislab-central/test_atendimento_relatorio.py",
+      "git_blob_sha": "1e96c5c8ac499f859314b07773b5444dcaa72bbe",
+      "bytes": 2960
+    },
+    {
+      "path": "umdoislab-central/test_central.py",
+      "git_blob_sha": "0628c4fdb24370b78296f4577e19f605c65eef98",
+      "bytes": 30484
+    },
+    {
+      "path": "umdoislab-central/test_central_lab_no_send.py",
+      "git_blob_sha": "f6f7d2ea6d79bd8587a6a398ce8f63f8ab74a081",
+      "bytes": 2506
+    },
+    {
+      "path": "umdoislab-central/test_central_outbox_integration.py",
+      "git_blob_sha": "14e921f3e5f5482a27f11cb0b2c378fed84719a1",
+      "bytes": 12400
+    },
+    {
+      "path": "umdoislab-central/test_dual_history.py",
+      "git_blob_sha": "c51606ae7589548564e9e0f4dcca457f5ecf6c9a",
+      "bytes": 3966
+    },
+    {
+      "path": "umdoislab-central/test_evolution_adapter.py",
+      "git_blob_sha": "5bad6f98a0fcf3b57ba9795c01c820c3033b6147",
+      "bytes": 2036
+    },
+    {
+      "path": "umdoislab-central/test_evolution_history.py",
+      "git_blob_sha": "2b48e38623bd460ca613a0eae293e161f9e1218f",
+      "bytes": 3727
+    },
+    {
+      "path": "umdoislab-central/test_evolution_ingress.py",
+      "git_blob_sha": "af43066ea44876482df33a4d89234c57e3272f6c",
+      "bytes": 3257
+    },
+    {
+      "path": "umdoislab-central/test_handoff_confirm.py",
+      "git_blob_sha": "32145a10cb63d913e11b771571793e0351e8a6c0",
+      "bytes": 6465
+    },
+    {
+      "path": "umdoislab-central/test_instagram_transition.py",
+      "git_blob_sha": "c7ed166c7ced84efacffe3735d547b3925f58465",
+      "bytes": 6239
+    },
+    {
+      "path": "umdoislab-central/test_n8n_outbox.py",
+      "git_blob_sha": "f4363a0187c6b120ddbdd6f4f63c23e3f63184b5",
+      "bytes": 7367
+    },
+    {
+      "path": "umdoislab-central/test_outgoing_pn_lid.py",
+      "git_blob_sha": "5adc2a38fc9f47f9b32529ef02bf49270a86ddca",
+      "bytes": 9957
+    },
+    {
+      "path": "umdoislab-central/test_outgoing_verification.py",
+      "git_blob_sha": "d1ed6cc3d9cf0b37af175be9e341f121122d4c97",
+      "bytes": 3369
+    },
+    {
+      "path": "umdoislab-central/test_pinkman_apresentacao.py",
+      "git_blob_sha": "94e5e09a882a560fa68bd67efc87242c4a642af5",
+      "bytes": 5265
+    },
+    {
+      "path": "umdoislab-central/test_recovery_reconcile.py",
+      "git_blob_sha": "f8b783c75e391f811919199b363d00487ecaa54d",
+      "bytes": 6074
+    },
+    {
+      "path": "umdoislab-central/test_recovery_worker.py",
+      "git_blob_sha": "6768c7a03b692ff4bc0d57e323e633a7931b5860",
+      "bytes": 5821
+    },
+    {
+      "path": "umdoislab-central/test_scoped_recovery.py",
+      "git_blob_sha": "e3e4f6ebd43959cb826fc79a69577d188b93a38e",
+      "bytes": 2801
     },
     {
       "path": "umdoislab-central/test_stage2_server.py",
-      "git_blob_sha": "fcb7948d50849adcee5574b0d27e8b3c6c33eef2",
-      "bytes": 8758
+      "git_blob_sha": "acfc72efd88b0f8b99a3e85eb10d2326e5171791",
+      "bytes": 12566
     },
     {
       "path": "umdoislab-central/tests/test_stage2_bridge.py",
-      "git_blob_sha": "b880a57d1587a33a1e8344d653a0113f3d3e95b0",
-      "bytes": 12924
+      "git_blob_sha": "d2ca6be3863812793c9132184bb1760e97a59aa8",
+      "bytes": 15026
     }
   ]
 }

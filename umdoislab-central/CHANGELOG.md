@@ -1,3 +1,9 @@
+## 0.5.0-rc.11 — Retomada do Pinkman no WhatsApp
+
+- Uma mensagem enviada pela conta já não pausa a conversa inteira. A Central cancela respostas automáticas anteriores ainda pendentes.
+- Uma conversa bloqueada pela regra antiga volta ao fluxo quando chega um novo texto elegível com horário posterior à saída registrada.
+- O atendimento humano, os pedidos de transferência e as exclusões continuam valendo. A atualização não envia mensagens.
+
 ## 0.5.0-rc.10 — relatório operacional diário
 
 - Relatório read-only por conta, janela de 24 h, entradas observáveis, respostas aceitas, fila humana e cobertura explícita. Sem conteúdo de mensagem; histórico anterior à medição pode não estar disponível.
