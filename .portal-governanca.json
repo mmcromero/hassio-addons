@@ -11,6 +11,26 @@
         "full_name": "mmcromero/hassio-addons",
         "role": "Repositório do projeto"
       }
-    ]
+    ],
+    "lifecycle": {
+      "product": {
+        "state": "operation",
+        "summary": "Catálogo de publicação dos add-ons no Home Assistant em uso contínuo; não é repositório de desenvolvimento de aplicação.",
+        "sourceUrl": "https://github.com/mmcromero/hassio-addons",
+        "observedAt": "2026-12-25T23:30:00.000Z",
+        "responsible": "Marco Romero / Governança",
+        "environment": "Home Assistant / Raspberry Pi",
+        "version": null
+      },
+      "delivery": {
+        "state": "maintenance",
+        "summary": "Catálogo de publicação dos add-ons no Home Assistant em uso contínuo; não é repositório de desenvolvimento de aplicação.",
+        "sourceUrl": "https://github.com/mmcromero/hassio-addons",
+        "observedAt": "2026-12-25T23:30:00.000Z",
+        "responsible": "Marco Romero / Governança",
+        "environment": "Home Assistant / Raspberry Pi",
+        "version": null
+      }
+    }
   }
 }
