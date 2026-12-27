@@ -1,5 +1,6 @@
+import type {MarkerLifecycle} from "../project-status";
 import {validIngressBase} from "../tools-view.js";
-export type RepositoryReference={fullName:string;role:string;path?:string;snapshot?:RepoSnapshot};
+export type RepositoryReference={fullName:string;role:string;path?:string;defaultBranch?:string;lifecycle?:MarkerLifecycle|null;snapshot?:RepoSnapshot};
 export type Project={id:string;name:string;domain:string;summary:string;repositories:RepositoryReference[]};
 export type RepoSnapshot={
  fullName:string;status:string;htmlUrl?:string;isPrivate?:boolean;defaultBranch?:string;description?:string;
@@ -37,7 +38,7 @@ export function getProjectOpenIssues(projectId:string):Promise<ProjectOpenIssues
  return apiRequest<ProjectOpenIssues>("api/v1/projects/open-issues?project="+encodeURIComponent(projectId));
 }
 
-export type RepositoryCatalogItem={fullName:string;nodeId?:string|null;defaultBranch:string;description:string;htmlUrl:string;archived:boolean;markerStatus:"available"|"registered"|"disabled"|"invalid"|"unavailable";projectId:string|null;projectName:string|null;projectDomain?:string|null;projectSummary?:string|null;role?:string|null;error?:{code:string;message:string}};
+export type RepositoryCatalogItem={fullName:string;nodeId?:string|null;defaultBranch:string;description:string;htmlUrl:string;archived:boolean;markerStatus:"available"|"registered"|"disabled"|"invalid"|"unavailable";projectId:string|null;projectName:string|null;projectDomain?:string|null;projectSummary?:string|null;role?:string|null;lifecycle?:MarkerLifecycle|null;error?:{code:string;message:string}};
 export type RepositoryCatalog={owner:string;canRegister:boolean;marker:string;checkedAt?:string;updatedAt?:string;cache?:"HIT"|"MISS";warnings?:{repository:string;code:string;message:string}[];repositories:RepositoryCatalogItem[]};
 async function apiRequest<T>(url:string,init?:RequestInit):Promise<T>{
  const headers:Record<string,string>={Accept:"application/json"};
@@ -93,7 +94,7 @@ export type PortalLedger={records:PortalRecord[];total:number;integrity:string;l
 export type BuildEvidence={schemaVersion:1;kind:"supervisor-addon-build";status:"PASS";builtAt:string;source:{repository:string;commit:string};addon:{version:string;architecture:"aarch64";nodeVersion:string};designSystem:{repository:string;commit:string};lockfile:{version:3;sha256:string};tests:{runner:"Vitest";status:"PASS";total:number;passed:number;failed:number;pending:number;todo:number;totalSuites:number;passedSuites:number;failedSuites:number;durationMs:number|null};build:{designSystem:"PASS";typescript:"PASS";vite:"PASS";strategy:string}};
 export function getBuildEvidence():Promise<BuildEvidence>{return apiRequest<BuildEvidence>("build-evidence.json");}
 export function getPortalRecords(projectId?:string):Promise<PortalLedger>{return apiRequest<PortalLedger>("api/v1/records"+(projectId?"?project="+encodeURIComponent(projectId):""));}
-export function appendPortalRecord(input:Partial<PortalRecord>):Promise<{record:PortalRecord}>{return apiRequest("api/v1/records",{method:"POST",body:JSON.stringify(input)});}
+export function appendPortalRecord(input:Partial<PortalRecord>):Promise<{record:PortalRecord|null;historyWarning?:string}>{return apiRequest("api/v1/records",{method:"POST",body:JSON.stringify(input)});}
 
 export type CredentialType="password"|"api_token"|"api_key"|"ssh_key"|"certificate"|"license"|"database"|"totp"|"other";
 export type CredentialStatus="active"|"rotating"|"compromised"|"revoked"|"unknown";

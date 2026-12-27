@@ -1,3 +1,8 @@
+## 0.1.0-dev.146 — 27/12/2026
+- Ciclo de vida de produto e fase da entrega passam a vir de project.lifecycle em .portal-governanca.json da branch padrão.
+- Escrever pelo Portal exige CAS e releitura do Git antes de espelhar o histórico. Preserva ledger e painel mobile.
+- Cache legado recupera a nova fonte automaticamente; cadastro/reativação e demais integrações mantidos.
+
 ## 0.1.0-dev.145
 
 - Identificação de ciclo de vida de Artesão Digital, Avisaqui, design-system, Portal de Governança e hassio-addons, acabando com o selo não identificado nesses projetos.

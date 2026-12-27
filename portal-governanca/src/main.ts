@@ -483,7 +483,7 @@ async function prepareProjectChat(button: HTMLElement, tab: Window, projectId: s
     const now = new Date(Date.now() + timelineServerOffset).toISOString();
     const age = getProjectAge(timeline?.events ?? [], now);
     const ageLabel = !timeline ? 'Histórico será carregado ao abrir o projeto' : age.days === null ? 'Início não identificado' : (age.confidence === 'estimated' ? 'Aproximadamente ' : '') + age.days.toLocaleString('pt-BR') + ' dias' + (age.ended ? ' até o encerramento' : ' de existência');
-    const lifecycle = getProjectStatus(project.id, project.repositories.map(ref => repoFor(ref.fullName)).filter((repo): repo is RepoSnapshot => Boolean(repo)), projectStatusRecords, timeline?.events ?? [], now);
+    const lifecycle = getProjectStatus(project.id, project.repositories, projectStatusRecords, timeline?.events ?? [], now);
     const chatUrl = projectChatUrl(project, lifecycle, ageLabel, issueLookup);
     tab.location.replace(chatUrl);
   } catch (error) {
@@ -532,7 +532,7 @@ function museChatLinkMarkup(p: Project): string {
 
 function projectLifecycleFor(p: Project) {
   const timeline = projectTimelineCards.get(p.id);
-  return getProjectStatus(p.id, p.repositories.map(ref => repoFor(ref.fullName)).filter((repo): repo is RepoSnapshot => Boolean(repo)),
+  return getProjectStatus(p.id, p.repositories,
     projectStatusRecords, timeline?.events ?? [], new Date(Date.now() + timelineServerOffset).toISOString());
 }
 
@@ -551,7 +551,7 @@ function projectLifecycleDetail(p: Project) {
     (lifecycle.phaseReason !== lifecycle.reason ? '<p class="repo-detail">Entrega atual: ' + esc(lifecycle.phaseReason) + '</p>' : '') +
     (lifecycle.phaseEvidenceAt && lifecycle.phaseEvidenceAt !== lifecycle.evidenceAt ? '<small class="repo-detail">Fase observada em ' + esc(date(lifecycle.phaseEvidenceAt)) + '</small>' : '') +
     (lifecycle.phaseSourceUrl && lifecycle.phaseSourceUrl !== lifecycle.sourceUrl ? '<p><a href="' + esc(lifecycle.phaseSourceUrl) + '" target="_blank" rel="noopener noreferrer">Abrir evidência da entrega atual ↗</a></p>' : '') +
-    '<p class="repo-detail">Commits, pull requests e workflows são atividades do repositório. Não alteram automaticamente o estado do produto.</p></ds-card>';
+    '<p class="repo-detail">Fonte atual: .portal-governanca.json da branch padrão. Commits, PRs e workflows são atividade, não estado de produto.</p></ds-card>';
 }
 
 function projectLifecycleForm(p: Project) {
@@ -572,14 +572,14 @@ function projectLifecycleForm(p: Project) {
     '<label for="lifecycle-version">Versão ou referência (opcional)</label><input id="lifecycle-version" name="version" maxlength="64">' +
     '<label for="lifecycle-responsible">Responsável humano</label><input id="lifecycle-responsible" name="responsible" maxlength="80" required>' +
     '<div class="registration-actions"><button type="submit" class="primary-action" '+(ledgerSaving?'disabled':'')+'>'+(ledgerSaving?'Registrando…':'Registrar estado e fase')+'</button></div>' +
-    '<small>A decisão anterior continuará preservada no histórico imutável.</small></form></ds-card>';
+    '<small>A alteração atualiza o JSON do Git; a decisão anterior continua no histórico do Git e do Portal.</small></form></ds-card>';
 }
 
 function projectCard(p: Project) {
   const timeline = projectTimelineCards.get(p.id);
   const now = new Date(Date.now() + timelineServerOffset).toISOString();
   const age = getProjectAge(timeline?.events ?? [], now);
-  const lifecycle = getProjectStatus(p.id, p.repositories.map(ref => repoFor(ref.fullName)).filter((repo): repo is RepoSnapshot => Boolean(repo)), projectStatusRecords, timeline?.events ?? [], now);
+  const lifecycle = getProjectStatus(p.id, p.repositories, projectStatusRecords, timeline?.events ?? [], now);
   const ageMarkup = '<span class="project-age-inline">' + (!timeline ? (projectTimelineCardsLoading ? 'Carregando resumo…' : 'Abra o projeto para carregar o histórico') : age.days === null ? 'Idade não identificada' : (age.confidence === 'estimated' ? '≈ ' : '') + age.days.toLocaleString('pt-BR') + ' dias') + '</span>';
   const states = p.repositories.map(r => repoFor(r.fullName)?.status);
   const s = states.length && states.every(x => x === 'ok') ? 'ok' : states.some(x => x === 'ok' || x === 'partial') ? 'partial' : states.some(x => x === 'not_queried') || !snapshot ? 'not_queried' : 'unavailable';
@@ -1566,9 +1566,11 @@ async function saveLifecycle(form: HTMLFormElement) {
       projectId,productStatus:String(d.get('productStatus') || ''),deliveryPhase:String(d.get('deliveryPhase') || ''),
       summary:String(d.get('summary') || ''),sourceUrl:String(d.get('sourceUrl') || ''),observedAt:observed.toISOString(),
       environment:String(d.get('environment') || ''),version:String(d.get('version') || ''),responsible:String(d.get('responsible') || '')});
-    projectStatusRecords=[saved.record,...projectStatusRecords];
-    ledgerMessage='Estado e fase registrados no histórico com integridade SHA-256.';
+    if(saved.record)projectStatusRecords=[saved.record,...projectStatusRecords];
+    ledgerMessage=saved.historyWarning||'JSON canônico atualizado e conferido no Git.';
     await loadRecords(projectId);
+    await refresh(true);
+    if(catalog) await loadCatalog(true);
     await loadProjectCardSummaries(true);
   } catch(e) { ledgerError=e instanceof Error ? e.message : 'Falha ao registrar estado e fase'; }
   finally {ledgerSaving=false;render();}
@@ -1997,14 +1999,14 @@ function render() {
   main.querySelector<HTMLElement>('[data-timeline-cancel]')?.addEventListener('click', async () => {
     if(!selected||!window.confirm('Registrar o CANCELAMENTO deste projeto? A decisão será permanente no histórico e encerrará o contador de existência.'))return;
     timelineLoading=true;timelineError=null;render();
-    try{timelineSnapshot=await cancelProjectTimeline(selected.id);projectTimelineCards.set(selected.id,timelineSnapshot);if(timelineSnapshot.serverNow)timelineServerOffset=Date.parse(timelineSnapshot.serverNow)-Date.now();}
+    try{timelineSnapshot=await cancelProjectTimeline(selected.id);projectTimelineCards.set(selected.id,timelineSnapshot);if(timelineSnapshot.serverNow)timelineServerOffset=Date.parse(timelineSnapshot.serverNow)-Date.now();await refresh(true);}
     catch(error){timelineError=error instanceof Error?error.message:'Não foi possível registrar o cancelamento.';}
     finally{timelineLoading=false;render();}
   });
   main.querySelector<HTMLElement>('[data-timeline-end]')?.addEventListener('click', async () => {
     if(!selected||!window.confirm('Registrar o encerramento deste projeto? O evento será permanente no histórico e congelará o contador de existência.'))return;
     timelineLoading=true;timelineError=null;render();
-    try{timelineSnapshot=await endProjectTimeline(selected.id);projectTimelineCards.set(selected.id,timelineSnapshot);if(timelineSnapshot.serverNow)timelineServerOffset=Date.parse(timelineSnapshot.serverNow)-Date.now();}
+    try{timelineSnapshot=await endProjectTimeline(selected.id);projectTimelineCards.set(selected.id,timelineSnapshot);if(timelineSnapshot.serverNow)timelineServerOffset=Date.parse(timelineSnapshot.serverNow)-Date.now();await refresh(true);}
     catch(error){timelineError=error instanceof Error?error.message:'Não foi possível registrar o encerramento.';}
     finally{timelineLoading=false;render();}
   });

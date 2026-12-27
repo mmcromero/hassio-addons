@@ -1,19 +1,17 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.143",
+  "addon_version": "0.1.0-dev.146",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "bfa9bd0d8ef4ad1f92d8d94971a84312ee36f8bb",
+  "source_commit": "a4c430c189eb935ed4a8e402b2cd190d4889e477",
   "source_worktree": {
     "state": "catalog_overlay",
     "status_entries": [
-      "Sobreposição exclusiva dev.143 (ciclo de vida) sobre dev.142; método GitHub Git Data API.",
-      "Preservado catálogo dev.142: server/agent-event-poller.mjs 91f4c6e9e012f01a8a2020df69beae59f3d631de, evolução não autorizada 7c61e0b5fecad773f6ed434627459884c5029b10 excluída.",
-      "Preservado catálogo dev.142: server/chatgpt-kanban-gateway.mjs 7827f7e16acb815ea461c4d8d23c31511a10324e, evolução não autorizada f748dc96d3a8e715cf1088724dd8ec67a14d6106 excluída.",
-      "Preservado catálogo dev.142: tests/agent-event-automation.test.mjs 6a9883dfb28a8cbaa7fa93d46967632e3fdc37a4, evolução não autorizada 72015ccfcfc7b6b3558526482a94e23595dd9da3 excluída."
+      "Exportação Git Data API sobre catálogo dev.145 (verificado pela comparação desde dev.143 6f973da). Somente JSON canônico de ciclo de vida; sem componentes MCP Universal ou outros apps.",
+      "Hashes de arquivos alterados desde provenance dev.143 recomputados. Arquivos não alterados preservados do catálogo; não foi executado npm run package:addon."
     ],
-    "fingerprint_sha256": "18d457f0eca8d0a2e868f0ecd24d72bab9c1fb33e6d378c6827c58e3a315e509"
+    "fingerprint_sha256": "4ccafc01f361f38fff6b1d92af0adfa04c33e16bb792acd8a2822a7fb4c8a957"
   },
-  "base_catalog_commit": "6872d9debe3682bd99a38e78d2df1a7d456ae63e",
+  "base_catalog_commit": "35cdd15eb0bd85ca66e9ecc14d47ab4be2aabc5a",
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
   "design_system_packages": {
@@ -27,11 +25,11 @@
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "df150254dd32e8697f8a1f3b1531da0e0563086c087a82214b7de19a76117160"
+      "sha256": "8870773920a6acc1a7242eae923f0dfa8d3e48adf51c743b45889acef13c86ae"
     },
     {
       "path": "config.yaml",
-      "sha256": "0da7f29ae7e432f8104065075a4763d5c9e116f139a7b3224339761e6841afdf"
+      "sha256": "509011c780066c7506553fdcc020016ea56b117156f441b555db4eb900ba11f3"
     },
     {
       "path": "config/design-system.lock.json",
@@ -91,7 +89,7 @@
     },
     {
       "path": "scripts/portfolio-bootstrap.mjs",
-      "sha256": "abf3ab725f0722aa952f78cdc3ce0836dbe31e95edac4116aae75ca1aa5a971b"
+      "sha256": "b862cd693d4add06607f1e2f96672cf834caa42d9bc5c660d459e9fd53aa06bd"
     },
     {
       "path": "scripts/qa-forja-monitor-live.mjs",
@@ -211,11 +209,11 @@
     },
     {
       "path": "server/github.mjs",
-      "sha256": "e73271628b7ef9442cf98f403b0ad0e528d33a2c0b9853188ce686ca9c1eb132"
+      "sha256": "c8f712fdd3537359cf6f5f4eb5e4e03bc25fd40e3234e6b55940227527a28e8d"
     },
     {
       "path": "server/index.mjs",
-      "sha256": "43bf737696f5800b829eb13b85cee0c1c1c289f38ec58f9f1ed447dff2eeb7c1"
+      "sha256": "5cb49e6b44a25d06e3d816ffb045a24a1b5ba4efd53fc12d1e2c326791e724b1"
     },
     {
       "path": "server/ingress.mjs",
@@ -259,7 +257,7 @@
     },
     {
       "path": "server/ledger.mjs",
-      "sha256": "48e44750b5f7c5effbb007b4b756688d3043ddee5a4622bceeabdfcf0f5d4aaa"
+      "sha256": "cb1ec2b9009a71b4fe0a13469ca51cf724c3f5f99a3e6b22947baf20f6f79f3e"
     },
     {
       "path": "server/live-direct-qa.mjs",
@@ -267,7 +265,7 @@
     },
     {
       "path": "server/migrations/project-lifecycle-20261225.json",
-      "sha256": "5667699155c0158afc514a29c3554fb2d657151704b7d71b730dccf9b1d1000b"
+      "sha256": "d12a72b0cb14ab5b92f439f469e1985912c1ea1ea6e10c127bc86d7efcadeec2"
     },
     {
       "path": "server/n8n.mjs",
@@ -280,6 +278,10 @@
     {
       "path": "server/portfolio-cache.mjs",
       "sha256": "d28ca0b75e325e3f6624e5ecda7eaac9216cd5c4aad9684de31b305c9312f2d3"
+    },
+    {
+      "path": "server/project-lifecycle.mjs",
+      "sha256": "c5b41548ce8af9232b5468529a370041ae34b6657661ceac0ae8b15cc9f9882a"
     },
     {
       "path": "server/project-logo.mjs",
@@ -311,7 +313,7 @@
     },
     {
       "path": "src/api/client.ts",
-      "sha256": "dd0c4ab9af21983494e58ba8d180a1ff9b6adf3b9a149c002c8eb3e7596f12ac"
+      "sha256": "7bdaa6fe31b26448a571a0af57549bc018c65c302dfab628981ac2c659e76dd8"
     },
     {
       "path": "src/credential-catalog.ts",
@@ -355,7 +357,7 @@
     },
     {
       "path": "src/main.ts",
-      "sha256": "ca8524f79b1932856991002c110048f951f168e3e62691984292269537341eac"
+      "sha256": "8aa580b61782912ffc6a1eb186806c5adcf62607676c24e020b142a2b7ad8950"
     },
     {
       "path": "src/project-age.ts",
@@ -379,7 +381,7 @@
     },
     {
       "path": "src/project-status.ts",
-      "sha256": "37abfac4312d0de7f4a9794123f1928f93044fb43c5d08a2d6b5156bd00a378f"
+      "sha256": "b57a65cf75ccc8d4b16769cc74ecda975f53b240d1c3dba76f719869ce41dbc2"
     },
     {
       "path": "src/record-views.ts",
@@ -391,11 +393,11 @@
     },
     {
       "path": "src/repository-catalog-state.ts",
-      "sha256": "810f2d9f7f2b7208e18c68b7f41c4e31786101d5bfb6fc3adcda5d26cff10e85"
+      "sha256": "809322cf76a684a969699d17038f7da4485df003b09b408f914fb4b9d070458f"
     },
     {
       "path": "src/styles.css",
-      "sha256": "004a61052b467f4214afe55f94a03ff423b44f584cc744e7c55e81d245ca841e"
+      "sha256": "7afc8a12730009291f6dafa2705ff62cd08b33b6febdd56767354e1a167c71a7"
     },
     {
       "path": "src/tools-view.ts",
@@ -571,7 +573,7 @@
     },
     {
       "path": "tests/portfolio-bootstrap.test.mjs",
-      "sha256": "11f1b41879e6a8ed425907873251c66302d2589fdaa3f0f7ad2ce1c957c2ad91"
+      "sha256": "b200fe1fb4a3a75117188f15bf1b2a6b3a339261c5e1a8eb5be2b445bffcfc69"
     },
     {
       "path": "tests/portfolio-cache.test.mjs",
@@ -598,12 +600,16 @@
       "sha256": "8bcc6dec1fe1fdbf7d3b291ab05447def813384ef50ab6e85cf8d5a34e694e72"
     },
     {
+      "path": "tests/project-lifecycle-github.test.mjs",
+      "sha256": "4f5f2ee8f5468639a14ffe5073a247900115610c713e865ad57ac54ce4545c6b"
+    },
+    {
       "path": "tests/project-lifecycle-ledger.test.mjs",
-      "sha256": "e8a670d7f3c85807301a3a1cdeaeb03c65fd41480fa78270c4fa855461813090"
+      "sha256": "6eff2bec612913a1b30926cea4bf2c5b14d6260f305cc3a1971c604ffa94d32f"
     },
     {
       "path": "tests/project-lifecycle-ui.test.mjs",
-      "sha256": "e859528145713441276dfa5209e12be8a9cbfc002486c4f6fd3d90f199371c10"
+      "sha256": "4187a71d1cd3f3926ef38f09afa71b320c726cf7ddc330420ffac56eacd34691"
     },
     {
       "path": "tests/project-logo-presentation.test.mjs",
@@ -619,7 +625,7 @@
     },
     {
       "path": "tests/project-status.test.mjs",
-      "sha256": "d02b918ca360723b03376dba701437cd2fb55fd8bc8be41b6f6065ba243cb7a5"
+      "sha256": "986882421e7f8cd2508af3141f544bdee2bc47af4d627ca099b2397140d2af16"
     },
     {
       "path": "tests/record-views.test.mjs",

@@ -33,7 +33,7 @@ export function applyRepositoryCatalogToPortfolioSnapshot(snapshot:PortfolioSnap
    continue;
   }
   const old=previous.get(item.fullName);
-  project.repositories.push({fullName:item.fullName,role:item.role||"Repositório do projeto",snapshot:old?.snapshot||{fullName:item.fullName,status:"not_queried",errors:[]}});
+  project.repositories.push({fullName:item.fullName,role:item.role||"Repositório do projeto",defaultBranch:item.defaultBranch,lifecycle:item.lifecycle===undefined?old?.lifecycle:item.lifecycle,snapshot:old?.snapshot||{fullName:item.fullName,status:"not_queried",errors:[]}});
  }
  const nextProjects=[...projects.values()].sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));
  return{...snapshot,discovery:{...snapshot.discovery,scannedRepositories:catalog.repositories.length,projectsFound:nextProjects.length,warnings},projects:nextProjects};

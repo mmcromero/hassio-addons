@@ -12,9 +12,9 @@ describe("bootstrap independente da IA para primeiro commit",()=>{
  afterEach(async()=>{if(dir)await rm(dir,{recursive:true,force:true});});
  it("produz marcador desativado, mantém logo ausente pendente e nunca altera arquivo existente",async()=>{
   dir=await mkdtemp(path.join(os.tmpdir(),"portfolio-bootstrap-"));
-  expect(run(...init)).toMatchObject({marker:"OK",enabled:false,logo:"PENDENTE"});
+  expect(run(...init)).toMatchObject({marker:"OK",enabled:false,logo:"PENDENTE",lifecycle:"OK"});
   const file=path.join(dir,".portal-governanca.json"),before=await readFile(file,"utf8");
-  expect(JSON.parse(before).project).toMatchObject({name:"Nome real",enabled:false,repositories:[{full_name:"mmcromero/demo",role:"Repositório principal"}]});
+  expect(JSON.parse(before).project).toMatchObject({name:"Nome real",enabled:false,repositories:[{full_name:"mmcromero/demo",role:"Repositório principal"}],lifecycle:{product:{state:"development"},delivery:{state:"development"}}});
   expect(run()).toMatchObject({marker:"OK",logo:"PENDENTE"});
   run(...init);expect(await readFile(file,"utf8")).toBe(before);
   expect(()=>run("--require-logo")).toThrow();

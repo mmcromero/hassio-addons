@@ -10,7 +10,7 @@ import {createAgentJournal} from "./kanban-agent.mjs";
 import {createKanbanMcpHandler,readKanbanGrants,parseKanbanGrants} from "./kanban-mcp.mjs";
 import {createKanbanG6McpHandler,createKanbanMcpComposition} from "./kanban-g6-runtime.mjs";
 import {createN8nClient} from "./n8n.mjs";
-import {createLedger} from "./ledger.mjs";
+import {createLedger,validate as validateRecord} from "./ledger.mjs";
 import {createConfiguredPortalMonitor} from "./forja-monitor-live.mjs";
 import {configureCredentialAdmin,readPrivate} from "./credential-admin.mjs";
 import {configureExternalProfileAdmin,externalProfileReceipt,externalProfileRequest,ownerPrincipal} from "./external-profile-admin.mjs";
@@ -179,13 +179,8 @@ await runLiveDirectQa(process.env,projectKanban,readJson,json).catch(()=>console
 const n8n=createN8nClient({baseUrl:process.env.N8N_BASE_URL||"",apiKey:process.env.N8N_API_KEY||""});
 const forjaMonitor=await createConfiguredPortalMonitor({getPortfolio:()=>github.getPortfolio(registry.projects||[],{force:false})});
 const ledger=createLedger({filePath:process.env.PORTAL_LEDGER_PATH||"/data/portal-ledger.ndjson"});
-// One-time evidence migration. The durable ledger is the sole status source;
-// this input cannot reapply over any later owner decision or terminal event.
-try{
- const baseline=JSON.parse(await readFile(path.join(ROOT,"server/migrations/project-lifecycle-20261225.json"),"utf8"));
- const imported=await ledger.importLifecycleBaseline(baseline);
- if(imported.length)console.log("PORTAL_LIFECYCLE_BASELINE_IMPORTED="+imported.length);
-}catch{console.warn("PORTAL_LIFECYCLE_BASELINE_UNAVAILABLE");}
+// Historical lifecycle baselines are preserved in the Git repository and existing ledger.
+// Current state is read exclusively from the canonical marker; no startup seed mutates history.
 
 const agentEventProcessor=createAgentEventProcessor({ledger,kanbanEventSync});
 const agentEventPoller=kanbanEventSync&&kanbanEventSyncTargets.length
@@ -514,6 +509,7 @@ const server=http.createServer(async(req,res)=>{
    if(!project){json(res,404,{error:{code:"PROJECT_NOT_FOUND",message:"Projeto não encontrado no portfólio atual."}});return;}
    const eventId="owner:project_end:"+projectId;
    if(await ledger.hasEvent(eventId)||await ledger.hasEvent("owner:project_cancelled:"+projectId)){json(res,409,{error:{code:"PROJECT_ALREADY_TERMINAL",message:"Este projeto já possui encerramento ou cancelamento registrado."}});return;}
+   const canonical=await github.writeProjectLifecycle(projectId,{productStatus:"finished",deliveryPhase:"complete",summary:"Encerramento declarado pelo proprietário no Portal de Governança.",sourceUrl:"https://github.com/"+project.repositories[0].fullName,observedAt:new Date().toISOString(),responsible:"Proprietário (Portal autenticado)"});
    await ledger.append({type:"timeline_event",eventId,occurredAt:new Date().toISOString(),confidence:"confirmed",category:"project_end",sourceName:"Decisão registrada no Portal",title:"Projeto encerrado",summary:"Encerramento declarado pelo proprietário no Portal de Governança.",projectId,origin:"OwnerTimelineAction"});
    timelineCollectionCache.delete(projectId);
    json(res,201,{...await ledger.listTimelineEvents({projectId,limit:2000}),serverNow:new Date().toISOString(),timeZone:"America/Sao_Paulo"});
@@ -529,6 +525,7 @@ const server=http.createServer(async(req,res)=>{
    if(!project){json(res,404,{error:{code:"PROJECT_NOT_FOUND",message:"Projeto não encontrado no portfólio atual."}});return;}
    if(await ledger.hasEvent("owner:project_end:"+projectId)||await ledger.hasEvent("owner:project_cancelled:"+projectId)){json(res,409,{error:{code:"PROJECT_ALREADY_TERMINAL",message:"Este projeto já possui encerramento ou cancelamento registrado."}});return;}
    const eventId="owner:project_cancelled:"+projectId;
+   const canonical=await github.writeProjectLifecycle(projectId,{productStatus:"cancelled",deliveryPhase:"paused",summary:"Cancelamento declarado explicitamente pelo proprietário no Portal de Governança.",sourceUrl:"https://github.com/"+project.repositories[0].fullName,observedAt:new Date().toISOString(),responsible:"Proprietário (Portal autenticado)"});
    await ledger.append({type:"timeline_event",eventId,occurredAt:new Date().toISOString(),confidence:"confirmed",category:"project_cancelled",sourceName:"Decisão registrada no Portal",title:"Projeto cancelado",summary:"Cancelamento declarado explicitamente pelo proprietário no Portal de Governança.",projectId,origin:"OwnerTimelineAction"});
    timelineCollectionCache.delete(projectId);
    json(res,201,{...await ledger.listTimelineEvents({projectId,limit:2000}),serverNow:new Date().toISOString(),timeZone:"America/Sao_Paulo"});
@@ -716,6 +713,13 @@ const server=http.createServer(async(req,res)=>{
     const project=portfolio.projects?.find(p=>p.id===input.projectId);
     if(!project)throw Object.assign(new Error("Projeto não identificado no Portfólio."),{status:400,code:"INVALID_PROJECT_ID"});
     input.origin="OwnerLifecycleAction";
+    // Validate the existing ledger contract before touching Git. Only mirror after exact readback.
+    validateRecord(input);
+    if(await ledger.hasEvent("owner:project_end:"+input.projectId)||await ledger.hasEvent("owner:project_cancelled:"+input.projectId))throw Object.assign(new Error("Projeto encerrado ou cancelado no histórico existente."),{status:409,code:"PROJECT_ALREADY_TERMINAL"});
+    const canonical=await github.writeProjectLifecycle(input.projectId,input);
+    try{const row=await ledger.append({...input,repository:canonical.repository,sha:canonical.sha});json(res,201,{record:row,canonical});}
+    catch{json(res,201,{record:null,canonical,historyWarning:"JSON confirmado no Git; o espelho do histórico não pôde ser gravado. Não repita a decisão."});}
+    return;
    }
    const row=await ledger.append(input);json(res,201,{record:row});
   }

@@ -13,7 +13,7 @@ describe("UI e contrato de maturidade/entrega",()=>{
    expect(main).toContain("projectLifecycleDetail(p) + projectTimelineMarkup(p)");
    expect(css).toContain(".project-status-row{flex-wrap:wrap");
  });
- it("registra nova decisão explícita do proprietário no histórico, com evidência e reconsulta",()=>{
+ it("grava a decisão no JSON canônico antes de espelhar o histórico e reconsulta",()=>{
    expect(main).toContain("data-lifecycle-form");
    expect(main).toContain("type:'project_lifecycle'");
    expect(main).toContain("await loadProjectCardSummaries(true)");
@@ -25,5 +25,8 @@ describe("UI e contrato de maturidade/entrega",()=>{
    expect(s).toContain("sameOrigin(req)");
    expect(s).toContain("portfolio.projects?.find");
    expect(s).toContain('input.origin="OwnerLifecycleAction"');
+   expect(s).toContain("github.writeProjectLifecycle(input.projectId,input)");
+   expect(s.indexOf("github.writeProjectLifecycle")).toBeLessThan(s.indexOf("ledger.append({...input"));
+   expect(main).toContain("await refresh(true)");
  });
 });

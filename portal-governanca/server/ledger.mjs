@@ -9,7 +9,7 @@ const KANBAN_SYNC_STATUSES=new Set(["not_requested","disabled","skipped","blocke
 const GENESIS="0".repeat(64),TYPES=new Set(["homologation","evidence","decision","agent_event","mission","mission_status","timeline_event","project_lifecycle"]),STATUSES=new Set(["PASS","FAIL","NAO_EXECUTADO","NAO_VERIFICADO","BLOQUEADO","INDISPONIVEL"]),MISSION_STATUSES=new Set(["received","dispatched","planning","planned","partial","blocked","cancelled","dispatch_blocked"]),PLAN_STATUSES=new Set(["PLANNED","PARTIAL","BLOCKED_SCOPE"]),UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,MAX_FILE=5*1024*1024,MAX_RECORD=40000;
 const text=(v,n)=>typeof v==="string"?v.trim().slice(0,n):"";
 const digest=v=>createHash("sha256").update(JSON.stringify(v)).digest("hex");
-function validate(v){
+export function validate(v){
  if(!v||typeof v!=="object"||Array.isArray(v))throw Object.assign(new Error("Registro inválido."),{status:400,code:"INVALID_RECORD"});
  const type=text(v.type,32),status=text(v.status,32);
  if(!TYPES.has(type))throw Object.assign(new Error("Tipo inválido."),{status:400,code:"INVALID_TYPE"});

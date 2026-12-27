@@ -53,10 +53,10 @@ describe("estado e fase do produto no ledger canônico",()=>{
    expect(result.lifecycleRecords[1]).toMatchObject({productStatus:"operation",sourceUrl:"https://example.test/evidence"});
    await expect(ledger.append(entry({productStatus:null,deliveryPhase:null}))).rejects.toMatchObject({code:"INVALID_PROJECT_LIFECYCLE"});
  });
- it("a importação fornecida é restrita a seis projetos comprovados",async()=>{
+ it("a importação fornecida é restrita aos onze registros históricos comprovados",async()=>{
    const baseline=JSON.parse(await readFile(new URL("../server/migrations/project-lifecycle-20261225.json",import.meta.url),"utf8"));
-   expect(baseline).toHaveLength(6);
-   expect(await ledger.importLifecycleBaseline(baseline)).toHaveLength(6);
+   expect(baseline).toHaveLength(11);
+   expect(await ledger.importLifecycleBaseline(baseline)).toHaveLength(11);
    const r=(await ledger.listProjectSummaries()).lifecycleRecords;
    expect(r.find(x=>x.projectId==="central-de-artefatos").productStatus).toBe("homologation");
    expect(r.find(x=>x.projectId==="factory-runner").productStatus).toBe("paused");

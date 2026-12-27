@@ -1,5 +1,3 @@
-import { projectIdsMatch } from './project-navigation';
-
 export type ProjectLifecycleStatus = 'development' | 'homologation' | 'operation' | 'paused' | 'discontinued' | 'finished' | 'cancelled' | 'unknown';
 export type DeliveryPhase = 'development' | 'testing' | 'homologation' | 'maintenance' | 'paused' | 'complete' | 'unknown';
 type Variant = 'info' | 'warning' | 'success' | 'neutral' | 'error';
@@ -29,18 +27,9 @@ export type ProjectStatusResult = {
   phaseEvidenceAt: string | null; phaseSourceUrl: string | null;
 };
 
-type StatusTimelineEvent = { category: string; occurredAt: string; confidence?: string };
-type StatusRecord = {
-  type: string; projectId: string | null; status: string | null; createdAt: string;
-  productStatus?: string | null; deliveryPhase?: string | null; observedAt?: string | null;
-  summary?: string; sourceUrl?: string | null; version?: string | null;
-};
-type StatusRepository = {
-  latestCommit?: { date: string | null } | null;
-  openPulls?: { updatedAt: string; draft?: boolean }[];
-  latestRelease?: { publishedAt: string | null; prerelease: boolean } | null;
-  latestWorkflowRun?: { status: string; updatedAt: string } | null;
-};
+export type LifecycleDimension = { state: string; summary: string; sourceUrl: string; observedAt: string; responsible: string; environment?: string | null; version?: string | null };
+export type MarkerLifecycle = { product?: LifecycleDimension | {invalid:true} | null; delivery?: LifecycleDimension | {invalid:true} | null };
+type StatusRepository = { fullName?: string; lifecycle?: MarkerLifecycle | null };
 const validDate = (value?: string | null): number | null => {
   if (!value) return null;
   const parsed = Date.parse(value);
@@ -60,50 +49,27 @@ function result(status: ProjectLifecycleStatus, phase: DeliveryPhase, reason: st
     evidenceAt, sourceUrl, version, phase, phaseLabel: deliveryPhaseLabels[phase], phaseVariant: phaseVariants[phase], phaseReason, phaseEvidenceAt, phaseSourceUrl };
 }
 
-/**
- * Commit, PR, workflow, release and branch observations are Git activity only;
- * they never determine product maturity or prove an actual test/acceptance.
- * The lifecycle record is an explicit, evidence-backed decision in the ledger.
- * A separately recorded delivery phase does not revoke an operational baseline.
- */
+/** The current states come exclusively from the canonical Git marker; ledger and timeline
+ * remain historical evidence and cannot override a missing, invalid or conflicting marker. */
 export function getProjectStatus(
-  projectId: string,
-  _repositories: StatusRepository[],
-  records: StatusRecord[],
-  timeline: StatusTimelineEvent[],
+  _projectId: string,
+  repositories: StatusRepository[],
+  _records: unknown[],
+  _timeline: unknown[],
   now = new Date().toISOString()
 ): ProjectStatusResult {
-  const nowAt = validDate(now) ?? Date.now();
-  const terminal = timeline.filter(event => ['project_end','project_cancelled'].includes(event.category)
-    && event.confidence !== 'estimated' && event.confidence !== 'unknown'
-    && validDate(event.occurredAt) !== null && Date.parse(event.occurredAt) <= nowAt)
-    .sort((a,b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))[0];
-  if (terminal) {
-    const cancelled = terminal.category === 'project_cancelled';
-    return result(cancelled ? 'cancelled' : 'finished', cancelled ? 'paused' : 'complete',
-      cancelled ? 'Cancelamento declarado explicitamente pelo proprietário.' : 'Encerramento declarado explicitamente pelo proprietário.',
-      'Decisão terminal registrada no histórico.', terminal.occurredAt);
-  }
-
-  // API returns append-only rows newest first. Stable date sort retains ledger
-  // order even when two records have the same server timestamp.
-  const scoped = records.filter(row => projectIdsMatch(row.projectId, projectId)
-    && validDate(row.createdAt) !== null && Date.parse(row.createdAt) <= nowAt);
-  const decisions = scoped.filter(row => row.type === 'project_lifecycle'
-    && httpsUrl(row.sourceUrl) && validDate(row.observedAt) !== null && Date.parse(row.observedAt!) <= nowAt)
-    .sort((a,b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-  const product = decisions.find(row => known(productStatusLabels,row.productStatus));
-  const delivery = decisions.find(row => known(deliveryPhaseLabels,row.deliveryPhase));
-  const maturity = product && known(productStatusLabels,product.productStatus) ? product.productStatus : 'unknown';
-  const phase = delivery && known(deliveryPhaseLabels,delivery.deliveryPhase) ? delivery.deliveryPhase : 'unknown';
-
-  // Historical approvals remain evidence of the scoped homologation, but an
-  // arbitrary historical PASS is not a release acceptance or operation proof.
-  const prior = scoped.filter(row => row.type === 'homologation')
-    .sort((a,b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0];
-  const reason=product?.summary || (prior ? 'Existe registro histórico de homologação, mas não uma decisão de maturidade do produto. Verifique seu escopo e registre o estado com evidência.' :
-      'Não há estado do produto comprovado e registrado no histórico. Atividade no Git não comprova seu ciclo de vida.');
-  return result(maturity,phase,reason,delivery?.summary || 'A fase ainda não foi registrada com evidência.',
-      product?.observedAt ?? null, httpsUrl(product?.sourceUrl), product?.version ?? null,
-      delivery?.observedAt ?? null, httpsUrl(delivery?.sourceUrl));
+  const declared = repositories.filter(repo => repo.lifecycle != null);
+  const unknownReason = declared.length===0
+    ? 'O JSON canônico .portal-governanca.json não contém o ciclo de vida.'
+    : 'Mais de um marcador declara ciclo de vida; resolva a fonte canônica no Git.';
+  if (declared.length!==1) return result('unknown','unknown',unknownReason,unknownReason);
+  const marker=declared[0].lifecycle!;
+  const observed=(d:LifecycleDimension|{invalid:true}|null|undefined):d is LifecycleDimension=>
+    Boolean(d && !('invalid' in d) && validDate(d.observedAt)!==null && Date.parse(d.observedAt)<=(validDate(now)??Date.now()) && httpsUrl(d.sourceUrl) && typeof d.summary==='string' && d.summary.trim() && typeof d.responsible==='string' && d.responsible.trim());
+  const product=observed(marker.product)&&known(productStatusLabels,marker.product.state) ? marker.product:null;
+  const phase=observed(marker.delivery)&&known(deliveryPhaseLabels,marker.delivery.state) ? marker.delivery:null;
+  const maturity=product&&known(productStatusLabels,product.state)?product.state:'unknown';
+  const delivery=phase&&known(deliveryPhaseLabels,phase.state)?phase.state:'unknown';
+  return result(maturity,delivery,product?.summary||'Estado ausente ou inválido no JSON canônico.',phase?.summary||'Fase ausente ou inválida no JSON canônico.',
+    product?.observedAt??null,httpsUrl(product?.sourceUrl),product?.version??null,phase?.observedAt??null,httpsUrl(phase?.sourceUrl));
 }
