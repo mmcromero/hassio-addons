@@ -1,13 +1,16 @@
 """Forced command for the dedicated Raspberry SSH public key. No agent-facing lease controls."""
 from __future__ import annotations
-import fcntl, json, os, re, secrets, selectors, signal, stat, subprocess, sys, tempfile, time
+import fcntl, http.client, json, os, re, secrets, selectors, signal, stat, subprocess, sys, tempfile, time
 from pathlib import Path
 
 ROOT=Path("/data/ssh-mcp-raspberry-guard")
 PROTOCOL="rpi-ssh-guard-v1"
 DURATIONS={15,30,60}
 READ={"hostname":["hostname"],"id":["id"],"uname -m":["uname","-m"]}
-WRITE={"ha store reload":["/bin/bash","-lc","ha store reload"]}
+WRITE={"ha store reload"}
+SUPERVISOR_TOKEN=Path("/run/s6/container_environment/SUPERVISOR_TOKEN")
+OWNER_INFO="/addons/45c28620_ssh_mcp_raspberry/info"
+STORE_RELOAD="/store/reload"
 MODES={"leitura","leitura_escrita","administracao"}
 MAX_INPUT=65536
 MAX_OUTPUT=262144
@@ -67,7 +70,7 @@ class State:
 def command_args(mode,command):
     require(mode in MODES and isinstance(command,str) and 0<len(command.encode())<=MAX_COMMAND and "\x00" not in command,"command")
     if command in READ:return READ[command]
-    if mode in {"leitura_escrita","administracao"} and command in WRITE:return WRITE[command]
+    if mode in {"leitura_escrita","administracao"} and command in WRITE:return None
     if mode=="administracao":
         # Intentionally privileged only with independent active owner lease.
         return ["/bin/bash","-ls"]
@@ -111,16 +114,41 @@ def run_bounded(argv,check=lambda:True,limit=MAX_OUTPUT,timeout=90,input_bytes=N
         sel.close();p.stdout.close()
         if p.poll() is None:_kill(p)
 
-def owner_selected(duration):
-    # Independent target-side witness, using the *already installed* Advanced
-    # SSH application's Supervisor access; never trust only the caller flag.
-    # Fixed slug from the owner's registered catalogue, no command interpolation.
+def native_supervisor_token(path=None):
+    # Existing Advanced SSH s6 service credential; never export to commands.
+    fd=os.open(SUPERVISOR_TOKEN if path is None else path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+    with os.fdopen(fd,"rb") as f:
+        a=os.fstat(f.fileno())
+        require(stat.S_ISREG(a.st_mode) and a.st_uid==0 and a.st_nlink==1 and not a.st_mode&0o022 and 0<a.st_size<4096,"supervisor_credential")
+        raw=f.read(4096);require(len(raw)==a.st_size,"supervisor_credential")
+    value=raw.decode("ascii").rstrip("\n")
+    require(re.fullmatch(r"[!-~]{1,4095}",value),"supervisor_credential")
+    return value
+def native_supervisor(method,path):
+    # Fixed routes only, no passthrough, no redirects, no outputs containing provider body.
+    require((method,path) in {("GET",OWNER_INFO),("POST",STORE_RELOAD)},"supervisor_route")
+    c=http.client.HTTPConnection("supervisor",timeout=5)
     try:
-        r=run_bounded(["/bin/bash","-lc","ha apps info 45c28620_ssh_mcp_raspberry --raw-json"],limit=65536,timeout=10)
-        if r["exit_code"]!=0:return False
-        j=json.loads(r["output"]);o=j["data"]["options"];v=o["admin_access_duration"]
-        return j.get("result")=="ok" and j["data"]["slug"]=="45c28620_ssh_mcp_raspberry" and type(o["admin_access"]) is bool and o["admin_access"] and o["mode"]=="universal" and (type(v) is int and v==duration or type(v) is str and v==str(duration))
+        c.request(method,path,headers={"Authorization":"Bearer "+native_supervisor_token()})
+        with c.getresponse() as r:
+            require(r.status==200,"supervisor_denied")
+            raw=r.read(65537);require(len(raw)<=65536,"supervisor_response_limit")
+        j=json.loads(raw);require(type(j) is dict and j.get("result")=="ok","supervisor_denied");return j.get("data")
+    except Denied:raise
+    except Exception:raise Denied("supervisor_unknown") from None
+    finally:c.close()
+def owner_selected(duration):
+    # Independent target side witness reads only the exact registered slug.
+    try:
+        require(type(duration) is int and duration in DURATIONS,"duration")
+        a=native_supervisor("GET",OWNER_INFO);o=a["options"];v=o["admin_access_duration"]
+        return a["slug"]=="45c28620_ssh_mcp_raspberry" and type(o["admin_access"]) is bool and o["admin_access"] and o["mode"]=="universal" and (type(v) is int and v==duration or type(v) is str and v==str(duration))
     except Exception:return False
+def reload_store(check=lambda:True):
+    require(check(),"lease_required")
+    native_supervisor("POST",STORE_RELOAD)
+    require(check(),"lease_revoked")
+    return {"exit_code":0,"output":"Supervisor store reload accepted"}
 def dispatch(state,request,runner=run_bounded,owner=owner_selected):
     require(type(request) is dict and request.get("protocol")==PROTOCOL,"protocol")
     op=request.get("operation")
@@ -145,8 +173,10 @@ def dispatch(state,request,runner=run_bounded,owner=owner_selected):
                 last[:]=[now,owner(current["duration_minutes"])]
             return last[1]
         require(valid(),"lease_required")
+        if args is None:return reload_store(valid)
         return runner(args,check=valid,timeout=900,input_bytes=request["command"].encode()+b"\n" if args==["/bin/bash","-ls"] else None)
     require(lease is None,"unexpected_lease")
+    if args is None:return reload_store()
     return runner(args,timeout=60)
 
 def main():

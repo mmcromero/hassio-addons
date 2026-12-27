@@ -31,8 +31,9 @@ class Tests(unittest.TestCase):
         with self.assertRaises(g.Denied):self.b.request("Muse","leitura","ssh_execute",{"session_id":a,"command":"hostname"})
         self.assertEqual(self.b.request("Muse","leitura","ssh_list_sessions",{}),{"sessions":[]})
         with self.assertRaises(g.Denied):self.b.request("Claude","leitura","ssh_execute",{"session_id":a,"command":"ha store reload"})
-        self.assertEqual(self.b.request("Claude","leitura_escrita","ssh_execute",{"session_id":a,"command":"ha store reload"})["exit_code"],0)
-        self.assertEqual(self.calls[-1],["/bin/bash","-lc","ha store reload"])
+        with patch.object(g,"native_supervisor",return_value={}) as native:
+            self.assertEqual(self.b.request("Claude","leitura_escrita","ssh_execute",{"session_id":a,"command":"ha store reload"})["exit_code"],0)
+            native.assert_called_once_with("POST",g.STORE_RELOAD)
         for cmd in ("hostname; echo injected","ha store reload && false","cat /etc/passwd","lease_enable"):
             with self.assertRaises(g.Denied):self.b.request("Claude","leitura_escrita","ssh_execute",{"session_id":a,"command":cmd})
         self.assertTrue(self.b.request("Claude","leitura","ssh_disconnect",{"session_id":a})["disconnected"])
@@ -101,13 +102,32 @@ class Tests(unittest.TestCase):
         for v in (True,"030","30.0",31):
             with self.assertRaises(g.Denied):s.validate_options({**OPT,"admin_access_duration":v})
     def test_owner_witness_reads_only_fixed_supervisor_target(self):
-        good={"result":"ok","data":{"slug":"45c28620_ssh_mcp_raspberry","options":{"admin_access":True,"mode":"universal","admin_access_duration":"15"}}}
-        with patch.object(g,"run_bounded",return_value={"exit_code":0,"output":json.dumps(good)}) as run:
+        good={"slug":"45c28620_ssh_mcp_raspberry","options":{"admin_access":True,"mode":"universal","admin_access_duration":"15"}}
+        with patch.object(g,"native_supervisor",return_value=good) as call:
             self.assertTrue(g.owner_selected(15));self.assertFalse(g.owner_selected(30))
-            self.assertEqual(run.call_args.args[0],["/bin/bash","-lc","ha apps info 45c28620_ssh_mcp_raspberry --raw-json"])
-        for bad in ({**good,"result":"error"},{"result":"ok","data":{**good["data"],"slug":"local_ssh_mcp_raspberry"}},{"result":"ok","data":{**good["data"],"options":{**good["data"]["options"],"admin_access":False}}}):
-            with patch.object(g,"run_bounded",return_value={"exit_code":0,"output":json.dumps(bad)}):
+            call.assert_called_with("GET",g.OWNER_INFO)
+        for bad in ({**good,"slug":"local_ssh_mcp_raspberry"},{**good,"options":{**good["options"],"admin_access":False}},{**good,"options":{**good["options"],"mode":"qualification"}}):
+            with patch.object(g,"native_supervisor",return_value=bad):
                 self.assertFalse(g.owner_selected(15))
+        with patch.object(g,"native_supervisor",side_effect=g.Denied("supervisor_unknown")):
+            self.assertFalse(g.owner_selected(15))
+    def test_native_supervisor_exact_path_and_no_untrusted_response(self):
+        from unittest.mock import MagicMock
+        c=MagicMock();r=c.getresponse.return_value.__enter__.return_value
+        r.status=200;r.read.return_value=b'{"result":"ok","data":{"fixture":true}}'
+        with patch.object(g,"native_supervisor_token",return_value="synthetic-test"),patch.object(g.http.client,"HTTPConnection",return_value=c):
+            self.assertEqual(g.native_supervisor("GET",g.OWNER_INFO),{"fixture":True})
+            c.request.assert_called_once_with("GET",g.OWNER_INFO,headers={"Authorization":"Bearer synthetic-test"})
+            with self.assertRaisesRegex(g.Denied,"supervisor_route"):g.native_supervisor("GET","/addons/other/info")
+            r.status=403
+            with self.assertRaisesRegex(g.Denied,"supervisor_denied"):g.native_supervisor("GET",g.OWNER_INFO)
+            r.status=200;r.read.return_value=b"x"*65537
+            with self.assertRaisesRegex(g.Denied,"supervisor_response_limit"):g.native_supervisor("GET",g.OWNER_INFO)
+        with patch.object(g,"native_supervisor",return_value={"secret":"not displayed"}):
+            self.assertEqual(g.reload_store(),{"exit_code":0,"output":"Supervisor store reload accepted"})
+        with patch.object(g,"native_supervisor",side_effect=g.Denied("supervisor_unknown")) as call:
+            with self.assertRaisesRegex(g.Denied,"supervisor_unknown"):g.reload_store()
+            call.assert_called_once_with("POST",g.STORE_RELOAD)
 
     def test_ambiguous_enable_is_not_repeated(self):
         self.options["admin_access"]=True
