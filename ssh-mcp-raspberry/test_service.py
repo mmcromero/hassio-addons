@@ -78,6 +78,40 @@ class Tests(unittest.TestCase):
         for _ in range(3):self.lease.tick();self.assertEqual(self.lease.view()["estado"],"desligando")
         with self.assertRaises(g.Denied):self.lease.authorize()
         self.lease.apply=real;self.lease.tick();self.assertEqual(self.lease.view()["estado"],"desligado");self.assertFalse(self.options["admin_access"])
+    def test_failed_change_of_term_never_extends_the_window(self):
+        # Review of dev.4: the refused change used to leave "off" saved with the switch
+        # still on, and the next check opened a whole new window by itself.
+        v=self.lease.switch_on("60",0);end=v["ate"];self.pass_time(3000);real=self.lease.apply
+        def refuse(before,after):raise g.Denied("supervisor_unavailable")
+        self.lease.apply=refuse
+        with self.assertRaises(g.Denied):self.lease.switch_on("15",v["desde"])
+        for _ in range(2):self.lease.tick();self.assertEqual(self.lease.view()["ate"],end)
+        self.lease=self.new_lease();self.lease.tick();self.assertEqual(self.lease.view()["ate"],end)
+        self.pass_time(600);self.lease.tick();self.assertEqual(self.lease.view()["motivo"],"prazo")
+        # A switch-off still pending is not undone by a refused switch-on either.
+        self.lease.switch_on("indefinido",0);self.lease.apply=refuse
+        with self.assertRaises(g.Denied):self.lease.switch_off()
+        with self.assertRaises(g.Denied):self.lease.switch_on("15",0)
+        self.lease.apply=real;self.lease.tick();self.assertEqual(self.lease.view()["estado"],"desligado");self.assertFalse(self.options["admin_access"])
+    def test_switch_off_is_kept_when_supervisor_does_not_answer(self):
+        # Review of dev.4: the click was lost when the first read failed.
+        self.lease.switch_on("indefinido",0);read=self.lease.read
+        def broken():raise OSError("supervisor")
+        self.lease.read=broken
+        with self.assertRaises(OSError):self.lease.switch_off()
+        self.assertEqual(self.lease.view()["estado"],"desligando");self.assertEqual(self.state.transact("status"),{"status":"inactive"})
+        self.lease.read=read
+        with self.assertRaises(g.Denied):self.lease.authorize()
+        self.lease=self.new_lease();self.lease.tick();self.assertEqual((self.lease.view()["estado"],self.lease.view()["motivo"]),("desligado","proprietario"));self.assertFalse(self.options["admin_access"])
+    def test_switch_off_works_with_a_full_disk(self):
+        # Review of dev.4: with /data full nothing was revoked and the switch stayed on.
+        self.lease.switch_on("indefinido",0);first=self.lease.authorize()
+        with patch.object(s,"atomic",side_effect=OSError(28,"No space left on device")):
+            with self.assertRaises(OSError):self.lease.switch_off()
+            self.assertEqual(self.state.transact("status"),{"status":"inactive"});self.assertFalse(self.options["admin_access"])
+            self.lease.tick()
+            with self.assertRaises(g.Denied):self.lease.authorize()
+        self.lease.tick();self.assertEqual(self.lease.view()["estado"],"desligado")
     def test_failures_deny_without_flipping_the_switch(self):
         self.lease.switch_on("60",0);end=self.lease.view()["ate"];self.down=True
         for _ in range(3):self.lease.tick()

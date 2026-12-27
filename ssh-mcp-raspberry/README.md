@@ -1,5 +1,5 @@
 # Fábrica de Ideias - SSH MCP Raspberry
-Versão **0.1.0-dev.4**. Transporte independente para a administração autorizada do Home Assistant/Raspberry, sem usar o túnel OpenAI, sem usar Forja como pivot e sem credenciais por agente. Qualificação inicial comprovou criação da chave e Self API; dev.2 normalizou exclusivamente representação de duração (lista Supervisor). Homologação operacional pendente.
+Versão **0.1.0-dev.6**. Transporte independente para a administração autorizada do Home Assistant/Raspberry, sem usar o túnel OpenAI, sem usar Forja como pivot e sem credenciais por agente. Qualificação inicial comprovou criação da chave e Self API; dev.2 normalizou exclusivamente representação de duração (lista Supervisor). Homologação operacional pendente.
 
 ## Janela administrativa — decisão do Marco, 27/12/2026 (dev.4)
 Substitui as regras anteriores "expira no reinício" e "restart não prolonga" deste documento.
@@ -10,6 +10,8 @@ Substitui as regras anteriores "expira no reinício" e "restart não prolonga" d
 - **Desligar** grava a intenção antes de tudo, revoga a lease do guard (corta comando em andamento) e só então confirma a opção no Supervisor. Escrita não confirmada nunca reabre.
 - O guard do alvo **não mudou** (SHA-256 `4d4601f6…`): segue com leases de até 60 minutos e testemunho próprio da opção. No modo Indefinido o serviço renova a lease, sem cortar comando em andamento.
 - Testes: `python3 -B -m unittest test_service`; processo real reiniciado em `operator/test_reinicio.py` (root); clique real em `operator/test_painel.mjs`. `painel/ds.*` é gerado por `operator/build_ds.mjs` a partir do Design System.
+- **dev.6, revisão independente da dev.4 (27/12):** troca de prazo recusada pelo Supervisor não abre mais uma janela nova nem muda o término; "Desligar" vale mesmo se o Supervisor não responder na hora ou se o disco estiver cheio; a tela deixa de mostrar "Ativo" depois de um desligamento ainda não confirmado. (dev.5 é o número reservado à volta.)
+- **Limites conhecidos:** com o modo administrativo ligado, o agente tem root no Raspberry e conseguiria alterar esta própria opção; o prazo protege contra esquecimento, não contra um agente com root. Se o Raspberry ligar sem internet, o relógio pode voltar atrasado e uma janela com prazo dura mais até a hora ser corrigida pela rede.
 - Volta para a dev.3: o código antigo recusa a opção nova; use a branch `reversao-ssh-raspberry-dev3` do catálogo, que a tolera.
 
 ## Fronteira

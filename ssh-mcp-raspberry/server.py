@@ -191,13 +191,17 @@ class Lease:
         return s["until"] is None or now<s["until"]
     def _close(self,options,reason):
         # "closing" first: a crash or a refused write can never reopen the window.
-        self._mark("closing",reason);self._off_verified=False
-        failure=None
+        # Without the Supervisor's answer (options None) the intention and the
+        # revocation still count; a full disk does not stop the rest either.
+        self._off_verified=False;unsaved=None
+        try:self._mark("closing",reason)
+        except OSError as e:unsaved=e
         try:self._revoke();self._off_verified=True
-        except Denied as e:failure=e
+        except Denied:pass
+        if options is None:return
         if options["admin_access"]:self.apply(options,disabled(options))
+        if unsaved:raise unsaved
         self._mark("off",reason)
-        return failure is None
     def _ensure(self,options,s,commanding=False):
         """One valid guard lease for this window; returns it."""
         minutes=duration(options);current=self._status();lease=s["lease"]
@@ -257,12 +261,19 @@ class Lease:
             options=self.read();require(target(options)==target(self.o),"target_changed")
             s,_=self._saved()
             require(seen==(s["since"] if s and s["status"]=="active" else 0),"estado_mudou")
-            if not s or s["status"]!="off":self._mark("off")
+            # Nothing is saved before the Supervisor confirms: a refused change leaves
+            # the window, its end or a pending switch-off exactly as they were.
             self.apply(options,enabled(options,term))
             self._open(term,s);self.tick();return self.view()
     def switch_off(self):
         with self.lock:
-            options=self.read();self._close(options,"proprietario")
+            try:
+                try:options=self.read()
+                except Exception:self._close(None,"proprietario");raise
+                self._close(options,"proprietario")
+            except Exception as e:
+                # The screen must not keep saying "on" until the next check.
+                self._show(self._saved()[0],problem=str(e) if isinstance(e,Denied) else "internal_error");raise
             self.tick();return self.view()
     def close(self):
         # Shutdown is not the owner's decision: only stop what is running now. The

@@ -1,5 +1,5 @@
 name: "Fábrica de Ideias - SSH MCP Raspberry"
-version: "0.1.0-dev.4"
+version: "0.1.0-dev.6"
 slug: ssh_mcp_raspberry
 description: "SSH administrativo privado do Raspberry/Home Assistant; modos por agente e lease do proprietário"
 arch: [aarch64, amd64]
