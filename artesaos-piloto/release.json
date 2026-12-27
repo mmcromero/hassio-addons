@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0-dev.47",
+  "version": "0.2.0-dev.48",
   "stage": "offline-catalog",
   "distributions": [
     "home-assistant",
@@ -12,8 +12,8 @@
     "support": 2,
     "legal": 3
   },
-  "releaseVersion": "0.2.0-dev.47",
-  "sourceCommit": "a7344b3ac5196bdd73abfa437c711d5fb1126ef1",
+  "releaseVersion": "0.2.0-dev.48",
+  "sourceCommit": "0bd2d12fc5a1e6ca67f7dc60f8b7e931446482c6",
   "distribution": "home-assistant",
   "packageKind": "source-addon",
   "architecture": "linux/arm64",
@@ -22,17 +22,17 @@
   "repositoryPath": "artesaos-piloto",
   "baseVersion": "0.1.23",
   "metadataVersion": 1,
-  "preparedAt": "2026-12-27T03:57:38Z",
+  "preparedAt": "2026-12-27T15:13:15Z",
   "builtAt": null,
-  "businessSourceSha256": "eab270732ee6dc27810c008ce510650bfdb48b19ac71795a0ee424323814a370",
+  "businessSourceSha256": "0b34d150dde821009ccf4d307bdbea57e2ecfafdb8f2d90c7d83ad360c64259e",
   "validation": {
-    "sourceCommit": "a7344b3ac5196bdd73abfa437c711d5fb1126ef1",
+    "sourceCommit": "0bd2d12fc5a1e6ca67f7dc60f8b7e931446482c6",
     "status": "pending-supervisor",
     "directedChecks": [
       {
         "name": "scoped-source-delta",
         "status": "passed",
-        "evidence": "Base .46; delta só em src/, versão e manifests."
+        "evidence": "Base .47; delta só em src/, versão e manifests."
       },
       {
         "name": "local-build-tests-schema",
@@ -176,7 +176,7 @@
   "schemaEvidence": {
     "mode": "unchanged-from-validated-source",
     "sourceCommit": "79dbdaeb6fc88be22176027d850e65c5afb1f8f9",
-    "publishedCommit": "dfb2167bfe2d56cc7d1bc67f24949a17bdef7939",
+    "publishedCommit": "0cb08855db4407a6d5a2ae582428bd0d8e9f3b09",
     "supervisorCheck": "pending",
     "localExecutableChecks": "passed",
     "profile": "ux-exact-delta"

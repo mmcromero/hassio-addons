@@ -108,7 +108,12 @@
 .products-screen .products-list-row .list-row-actions button{height:36px;min-height:36px}
 .products-screen .products-list-row .list-row-actions button:not(.list-archive):not(.list-fabricate){background:#fff;color:#1e4d3b;border-color:#1e4d3b}
 .product-catalog-unavailable{color:#55665d}
+@media(min-width:901px){
+ .products-list-heading,.products-list-row{--list-columns:96px minmax(0,230px) minmax(210px,1fr) 68px var(--action-width)}
+ .product-list-prices,.products-list-heading .list-heading-prices{justify-self:center;width:200px}
+}
 @media(min-width:601px) and (max-width:900px){
+ .products-list-heading .list-heading-prices{display:none}
  .products-list-heading,.products-list-row{--list-columns:96px minmax(0,1fr) 68px var(--action-width)}
  .data-list-row.products-list-row{grid-template-areas:"foto dados catalogo acoes" "foto precos catalogo acoes"}
  .data-list-row.products-list-row.has-selection{grid-template-areas:"selecao foto dados catalogo acoes" "selecao foto precos catalogo acoes"}

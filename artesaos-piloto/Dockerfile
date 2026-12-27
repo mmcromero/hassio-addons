@@ -10,9 +10,9 @@ RUN npm run build && npm test && node scripts/verify-ha-source-schema.mjs && npm
     chmod a+r /app/package.json /app/pilot-build.json
 
 FROM node:24.19.0-bookworm-slim
-LABEL org.opencontainers.image.revision="a7344b3ac5196bdd73abfa437c711d5fb1126ef1" \
-      org.opencontainers.image.version="0.2.0-dev.47" \
-      org.opencontainers.image.created="2026-12-27T03:57:38Z" \
+LABEL org.opencontainers.image.revision="0bd2d12fc5a1e6ca67f7dc60f8b7e931446482c6" \
+      org.opencontainers.image.version="0.2.0-dev.48" \
+      org.opencontainers.image.created="2026-12-27T15:13:15Z" \
       org.opencontainers.image.source="https://github.com/mmcromero/fabricacao_e_orcamentos" \
       dev.artesao.distribution="home-assistant"
 WORKDIR /app
