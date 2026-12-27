@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0-dev.44",
+  "version": "0.2.0-dev.45",
   "stage": "offline-catalog",
   "distributions": [
     "home-assistant",
@@ -12,8 +12,8 @@
     "support": 2,
     "legal": 3
   },
-  "releaseVersion": "0.2.0-dev.44",
-  "sourceCommit": "e33a417785021a14c34c86beea0853efeb3a68e8",
+  "releaseVersion": "0.2.0-dev.45",
+  "sourceCommit": "ca88d725a42655b9b1ba8c9bf50f1c50903c34c5",
   "distribution": "home-assistant",
   "packageKind": "source-addon",
   "architecture": "linux/arm64",
@@ -22,26 +22,29 @@
   "repositoryPath": "artesaos-piloto",
   "baseVersion": "0.1.23",
   "metadataVersion": 1,
-  "preparedAt": "2026-12-06T21:44:52Z",
+  "preparedAt": "2026-12-27T03:23:21Z",
   "builtAt": null,
-  "businessSourceSha256": "91b2222707fd7a9f2b8348571aa18ca53c23b842c7f82350448e7b492ce2c849",
+  "businessSourceSha256": "8d68f4ae9a0d79b3f9a2681adab8db1468d82a0493a0bd7e0107afc5c2633e86",
   "validation": {
-    "sourceCommit": "e33a417785021a14c34c86beea0853efeb3a68e8",
+    "sourceCommit": "ca88d725a42655b9b1ba8c9bf50f1c50903c34c5",
     "status": "pending-supervisor",
     "directedChecks": [
       {
         "name": "scoped-source-delta",
         "status": "passed",
-        "evidence": "Base .43 com checksums íntegros; apenas fonte do lote, teste e manifests. OAuth, dependências, marca, rede e schema preservados."
+        "evidence": "Base .44 com SHA256SUMS íntegros; fonte igual à publicada antes do delta; alteração só em src/, CSS de brand.ts, versão e manifests."
       },
       {
         "name": "local-build-tests-schema",
         "status": "passed",
-        "evidence": "Node 24.22.3 x86_64: build, 47 testes e conferência dos cinco schemas. Caso de lote inclui prévia, preservação de campos e foto existente, conflito, vínculo ausente e PNG inválido."
+        "evidence": "Node 24.24.0 x86_64 sobre o pacote: SHA256SUMS, npm ci, build, 47/47 testes, checksums de schema e runtime portável."
+      },
+      {
+        "name": "header-browser",
+        "status": "passed",
+        "evidence": "Chromium, commit final: 1 estado de cabeçalho em 1280px na sequência de navegação; em 390px variam só os estados de menu aberto/fechado."
       }
-    ],
-    "build": "not-performed",
-    "physicalValidation": "not-performed"
+    ]
   },
   "schemaChecksums": {
     "tenant": [
@@ -173,10 +176,10 @@
   "schemaEvidence": {
     "mode": "unchanged-from-validated-source",
     "sourceCommit": "79dbdaeb6fc88be22176027d850e65c5afb1f8f9",
-    "publishedCommit": "a762e9acddf1feda71c6d58dc224616858e80c99",
+    "publishedCommit": "8516f72662a42851c595f77de589df45b53d6276",
     "supervisorCheck": "pending",
     "localExecutableChecks": "passed",
-    "profile": "photo-only-exact-catalog-delta"
+    "profile": "ux-exact-delta"
   },
   "compatibility": {
     "policy": "same-schema-only",

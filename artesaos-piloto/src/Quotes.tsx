@@ -1,3 +1,4 @@
+import {markUnsaved} from './navigation';
 import ModuleHeading from './ModuleHeading';
 import SectionTabs from './SectionTabs';
 import ActionButton from './ActionButton';
@@ -76,6 +77,7 @@ export default function Quotes(){
  function closeEditor(){if(busy||!canDiscard())return;setChanged(false);editorDialog.current?.close();setEditor(false);}
  useEffect(()=>{if(quick&&!dialog.current?.open)dialog.current?.showModal();else if(!quick&&quickTrigger.current?.isConnected)quickTrigger.current.focus();},[quick]);
  useEffect(()=>{const guard=(e:BeforeUnloadEvent)=>{if(unsaved){e.preventDefault();e.returnValue='';}};window.addEventListener('beforeunload',guard);return()=>window.removeEventListener('beforeunload',guard);},[unsaved]);
+ useEffect(()=>{if(unsaved)return markUnsaved();},[unsaved]);
  function canDiscard(){return !unsaved||confirm('Descartar as alterações não salvas deste orçamento?');}
  async function open(target?:Summary){if(!canDiscard())return;editorTrigger.current=document.activeElement as HTMLElement;savedScroll.current=window.scrollY;setBusy(true);try{const saved:Saved|undefined=target?await api(`api/quotes/${target.id}`):undefined;setLinkedOrder(saved?.orderId?{id:saved.orderId,status:saved.orderStatus??'open'}:null);setActionError('');setPackageData({...emptyPackage(),...saved?.data.package});setQuoteStatus(saved?.data.status??'draft');setDelivery(saved?.data.delivery??emptyDelivery());setTitle(saved?.data.title??'');setId(saved?.id??null);setRevision(saved?.revision??0);setClient(saved?.data.client??null);setItems(structuredClone(saved?.data.items??[]));setNotes(saved?.data.notes??'');baseline.current=JSON.stringify({title:saved?.data.title??'',client:saved?.data.client??null,items:saved?.data.items??[],notes:saved?.data.notes??'',delivery:saved?.data.delivery??emptyDelivery(),package:{...emptyPackage(),...saved?.data.package}});setChanged(false);setSelected([]);setChoices({});setEditor(true);nextItem.current=Math.max(0,...(saved?.data.items??[]).map(i=>i.id))+1;setMessage(saved?'Orçamento carregado. Os preços e dados salvos são preservados.':'Novo rascunho. Salve para guardar os dados.');}catch(e){setMessage(e instanceof Error?e.message:'Não foi possível abrir o orçamento.');}finally{setBusy(false);}}
 

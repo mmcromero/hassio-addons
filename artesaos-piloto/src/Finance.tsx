@@ -1,3 +1,4 @@
+import {markUnsaved} from './navigation';
 import ModuleHeading from './ModuleHeading';
 import ActionButton from './ActionButton';
 import {useEffect,useRef,useState} from 'react';
@@ -29,6 +30,7 @@ export default function Finance(){
  const formBaseline=useRef(''),headingRef=useRef<HTMLHeadingElement>(null);
  const dirtyForm=!!form&&JSON.stringify(form)!==formBaseline.current;
  useEffect(()=>{const guard=(event:BeforeUnloadEvent)=>{if(dirtyForm){event.preventDefault();event.returnValue='';}};window.addEventListener('beforeunload',guard);return()=>window.removeEventListener('beforeunload',guard);},[dirtyForm]);
+ useEffect(()=>{if(dirtyForm)return markUnsaved();},[dirtyForm]);
  const focusHeading=()=>requestAnimationFrame(()=>headingRef.current?.focus({preventScroll:false}));
  function open(kind:string,extra:Record<string,unknown>={}){const next={kind,...extra};formBaseline.current=JSON.stringify(next);setForm(next);focusHeading();}
  function cancelForm(){if(busy||(dirtyForm&&!confirm('Descartar os dados ainda não salvos desta operação?')))return;setForm(null);focusHeading();}

@@ -1,3 +1,4 @@
+import {markUnsaved} from './navigation';
 import {moduleEnabled} from './module-access';
 import ActionButton from './ActionButton';
 import ClientPicker from './ClientPicker';
@@ -167,6 +168,7 @@ export default function Sales(){
  const remaining = Math.max(0,total-received);
  const paymentReady = !!preview && payments.every(row=>row.saved) && nonCash<=total;
  useEffect(()=>{if(!itemCount||completed)return;const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue='';};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[itemCount,completed]);
+ useEffect(()=>{if(itemCount&&!completed)return markUnsaved();},[itemCount,completed]);
 
  function editPayment(row: PaymentRow) {
   setPaymentId(row.id);

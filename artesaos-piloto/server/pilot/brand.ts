@@ -41,8 +41,10 @@ export const identityCss=`
 :root #pilot-navigation{background:var(--linho);color:var(--mata);border-bottom:1px solid var(--areia);max-height:calc(100dvh - 120px);overflow:auto}
 :root .pilot-menu{max-width:1200px;margin:auto}
 :root #pilot-navigation nav{display:flex;align-items:center;gap:12px;padding:0 20px;flex-wrap:nowrap}
-:root #pilot-navigation a{display:flex;align-items:center;gap:10px;padding:16px 18px;color:var(--mata);text-decoration:none;white-space:nowrap;border-bottom:3px solid transparent;min-height:52px}
-:root #pilot-navigation a[aria-current=page]{border-color:var(--mata);font-weight:700;background:#1e4d3b08}
+:root #pilot-navigation a{display:flex;align-items:center;gap:10px;padding:16px 18px;font-weight:600;color:var(--mata);text-decoration:none;white-space:nowrap;border-bottom:3px solid transparent;min-height:52px}
+/* Cabeçalho estável: o item ativo muda só de cor, nunca de largura. */
+:root #pilot-navigation a[aria-current=page]{border-color:var(--mata);background:#1e4d3b14}
+:root:has(>body.pilot-session-active){overflow-y:scroll}
 :root .pilot-menu-toggle{display:none}
 :root .pilot-icon{width:22px;height:22px;flex:none;vertical-align:middle;margin-right:8px}
 :root #pilot-navigation .pilot-icon{margin:0}

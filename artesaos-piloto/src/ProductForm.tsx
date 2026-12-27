@@ -1,3 +1,4 @@
+import {markUnsaved} from './navigation';
 import {loadPhoto,releasePhoto,type LocalCatalog} from './offline-storage';
 import ProductImagePicker from './ProductImagePicker';
 import {moduleEnabled} from './module-access';
@@ -38,6 +39,7 @@ export default function ProductForm({initial,context,onSaved,onCancel,onDirtyCha
  useEffect(()=>{onDirtyChange?.(dirty);if(dirty)setSuccess('');},[dirty,onDirtyChange]);
  useEffect(()=>{let active=true;fetch(new URL('api/settings/fabricacao',document.baseURI)).then(async r=>{const data=await r.json();if(!r.ok)throw Error(data.message);return data;}).then(r=>{if(active){setSettings(r.data);setRevision(r.revision);if(appName!=='Artesão Digital')setReady(true);else fetch(new URL('api/inventory/material-references',document.baseURI)).then(async response=>{if(!response.ok)throw Error();return response.json();}).then(ref=>{if(active){setReferences(ref.materials);setCostRevision(ref.purchaseRevision);setReady(true);}}).catch(()=>{if(active)setError('Referências atuais indisponíveis. Reabra antes de aplicar preços.');});}}).catch(()=>{if(active)setError('Não foi possível carregar os parâmetros de fabricação. Preços manuais continuam disponíveis.');});return()=>{active=false;};},[]);
  useEffect(()=>{const guard=(e:BeforeUnloadEvent)=>{if(dirty){e.preventDefault();e.returnValue='';}};window.addEventListener('beforeunload',guard);return()=>window.removeEventListener('beforeunload',guard);},[dirty]);
+ useEffect(()=>{if(dirty)return markUnsaved();},[dirty]);
  const production=value.manufacturing??emptyProduction();const result=calculateManufacturing(appName==='Artesão Digital'?applyMaterialReferences(production,references):production,settings,appName==='Artesão Digital');
  function updateProduction(next:Production){setStockTiers([]);setValue({...value,manufacturing:next});setAppliedTiers([]);}
  async function save(e:FormEvent){e.preventDefault();const form=e.currentTarget as HTMLFormElement;setBusy(true);onBusyChange?.(true);setError('');setSuccess('');try{

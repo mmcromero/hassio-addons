@@ -214,10 +214,3 @@
 .products-screen .product-offline-group{margin:12px 0}
 .products-screen .product-offline-group>summary{cursor:pointer;min-height:44px;align-content:center}
 @media(max-width:600px){.products-screen .product-filter-toolbar:has(.product-batch-toggle){flex-wrap:wrap}.products-screen .product-filter-toolbar:has(.product-batch-toggle) .product-filter-search{flex:1 0 100%}.products-screen .product-filter-toolbar:has(.product-batch-toggle) .product-filter-actions{flex:1 0 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.products-screen .product-filter-actions>button{min-width:0;margin:0;white-space:normal}}
-
-/* Original PDV logo condition: hide the official identity only after the registered client image loads. */
-:root #pilot-shell .pilot-account-title:has(>.ad-company-identity[data-ready="true"])>:not(.ad-company-identity){display:none!important}
-:root #pilot-shell .ad-company-identity[data-ready="false"]{position:absolute;visibility:hidden;width:0;height:0;min-height:0;overflow:hidden}
-:root #pilot-shell .ad-company-identity{display:flex;align-items:center;min-width:0;max-width:min(38vw,240px);min-height:44px}
-:root #pilot-shell .ad-company-identity img{display:block;width:auto!important;min-width:0!important;max-width:100%;max-height:72px;height:auto;object-fit:contain}
-@media(max-width:700px){:root #pilot-shell .ad-company-identity img{max-height:56px}}

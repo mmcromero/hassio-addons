@@ -1,3 +1,4 @@
+import {markUnsaved} from './navigation';
 import ModuleHeading from './ModuleHeading';
 import ActionButton from './ActionButton';
 import ShippingPanel from './ShippingPanel';
@@ -18,6 +19,7 @@ export default function Orders(){
  const formSnapshot=useRef('');
  const dirty=!!form&&JSON.stringify({form,client})!==formSnapshot.current;
  useEffect(()=>{const guard=(event:BeforeUnloadEvent)=>{if(dirty){event.preventDefault();event.returnValue='';}};window.addEventListener('beforeunload',guard);return()=>window.removeEventListener('beforeunload',guard);},[dirty]);
+ useEffect(()=>{if(dirty)return markUnsaved();},[dirty]);
  const rememberList=()=>{listScroll.current=window.scrollY;listTrigger.current=document.activeElement as HTMLElement;};
  const focusHeading=()=>requestAnimationFrame(()=>heading.current?.focus({preventScroll:false}));
  const returnList=()=>{requestAnimationFrame(()=>{const target=listTrigger.current?.isConnected?listTrigger.current:heading.current;target?.focus({preventScroll:true});window.scrollTo({top:listScroll.current,behavior:'auto'});});};
