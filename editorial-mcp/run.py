@@ -129,6 +129,7 @@ def start():
     http = make_server(origin, port=PORT)
     daemon = None
     worker = None
+    delegated = None
     try:
         if opts.get('funnel_enabled') is True:
             STATE.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -168,6 +169,12 @@ def start():
                 threading.Thread(target=collect_probes, args=(cli, host, PORT), daemon=True).start()
         else:
             print('MCP local iniciado; Funnel desativado. Sem exposição pública.', flush=True)
+        try:
+            import editorial_delegated
+            delegated=editorial_delegated.start_optional(Path('/data/editorial-delegation'))
+            if delegated:print('EDITORIAL_DELEGATION=READY_PRIVATE',flush=True)
+        except (OSError,ValueError,TypeError):
+            print('EDITORIAL_DELEGATION=UNAVAILABLE',flush=True)
         if opts.get("drive_queue_enabled") is True:
             from drive_queue import run_queue
             threading.Thread(target=run_queue, args=(opts.get("drive_queue_config", ""), origin, STOP), daemon=True).start()
@@ -175,6 +182,9 @@ def start():
             if not worker.is_alive() or (daemon and daemon.poll() is not None):
                 raise RuntimeError('Processo dedicado interrompido')
     finally:
+        if delegated:
+            from delegated_tls import stop as stop_delegation
+            stop_delegation(delegated)
         if worker and worker.is_alive(): http.shutdown()
         http.server_close()
         if worker: worker.join(timeout=3)

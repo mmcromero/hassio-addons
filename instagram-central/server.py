@@ -3008,9 +3008,19 @@ if __name__ == "__main__":
         engagement_worker = threading.Thread(target=run_engagement, args=(ENGAGEMENT,),
                                              name="editorial-engagement", daemon=True)
         engagement_worker.start()
+        delegated=None
+        try:
+            import editorial_delegated
+            delegated=editorial_delegated.start_optional(DATA_DIR/'editorial-delegation',multi_connections,settings,multi_store)
+            if delegated:LOGGER.info('EDITORIAL_DELEGATION=READY_PRIVATE')
+        except (OSError,ValueError,TypeError):
+            LOGGER.warning('EDITORIAL_DELEGATION=UNAVAILABLE')
         try:
             internal.serve_forever()
         finally:
+            if delegated:
+                from delegated_tls import stop as stop_delegation
+                stop_delegation(delegated)
             PUBLICATIONS.stop.set()
             PUBLICATIONS.wake.set()
             HISTORY.stop.set()

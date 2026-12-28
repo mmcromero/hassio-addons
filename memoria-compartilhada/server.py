@@ -205,7 +205,7 @@ class Authentication:
         finally:
             principal.reset(ctx)
 
-def make_app(root, identities, hosts, temp_dir=None, *, publisher_uid=0, publisher_socket=None):
+def make_app(root, identities, hosts, temp_dir=None, *, publisher_uid=0, publisher_socket=None, delegated=False):
     if not identities or len(set(identities.values())) != len(identities):
         raise ValueError("Identidades inválidas")
     for name,digest in identities.items():
@@ -265,6 +265,10 @@ def make_app(root, identities, hosts, temp_dir=None, *, publisher_uid=0, publish
         def publicar_revisao_projeto(filename:str,reviewed_digest:str)->dict:
             """Publica revisão de projeto existente com digest exato, predecessor e evidência própria; sem alterar originais ou regras."""
             return project_request(publisher_socket,principal.get(),filename,reviewed_digest,helper_uid=publisher_uid)
+    if delegated:
+        from delegated_mtls import existing_actors, DelegatedAuthentication
+        # Admission is the existing vault folder, not a personal bearer.
+        return DelegatedAuthentication(mcp.streamable_http_app(),existing_actors(vault),principal)
     return Authentication(mcp.streamable_http_app(),identities)
 
 def transport_settings(env):
@@ -282,5 +286,11 @@ if __name__=="__main__":
     with open(os.environ["MEMORIA_IDENTITIES_FILE"],encoding="utf-8") as f:
         identities=json.load(f)
     host,port,hosts,socket_path=transport_settings(os.environ)
-    app=make_app(os.environ["MEMORIA_VAULT"],identities,hosts,os.environ.get("MEMORIA_TEMP_DIR"),publisher_socket=socket_path)
-    uvicorn.run(app,host=host,port=port,access_log=False)
+    delegated=os.environ.get("MEMORIA_DELEGATED_MTLS")=="1"
+    if delegated:
+        from delegated_mtls import PORTS,serve
+        private=socket_path is not None
+        hosts=[f"127.0.0.1:{PORTS[private]}"]
+    app=make_app(os.environ["MEMORIA_VAULT"],identities,hosts,os.environ.get("MEMORIA_TEMP_DIR"),publisher_socket=socket_path,delegated=delegated)
+    if delegated:serve(app,private)
+    else:uvicorn.run(app,host=host,port=port,access_log=False)

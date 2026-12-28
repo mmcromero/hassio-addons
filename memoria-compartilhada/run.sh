@@ -19,12 +19,12 @@ fi
 umask 027
 node /app/dist/index.cjs "$root/db" --vault "$root/vault" --settings "$root/settings.json" daemon &
 sync_pid=$!
-pub_pid= mcp_pid= project_pid= pubdir=
+pub_pid= mcp_pid= project_pid= delegated_pid= delegated_project_pid= pubdir=
 cleanup() {
-    for pid in "$sync_pid" "${mcp_pid:-}" "${project_pid:-}" "${pub_pid:-}"; do
+    for pid in "$sync_pid" "${mcp_pid:-}" "${project_pid:-}" "${delegated_pid:-}" "${delegated_project_pid:-}" "${pub_pid:-}"; do
         if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; fi
     done
-    for pid in "$sync_pid" "${mcp_pid:-}" "${project_pid:-}" "${pub_pid:-}"; do
+    for pid in "$sync_pid" "${mcp_pid:-}" "${project_pid:-}" "${delegated_pid:-}" "${delegated_project_pid:-}" "${pub_pid:-}"; do
         if [[ -n "$pid" ]]; then wait "$pid" 2>/dev/null || true; fi
     done
     if [[ -n "$pubdir" ]]; then rm -f "$pubdir/socket"; rmdir "$pubdir"; fi
@@ -37,8 +37,13 @@ export MEMORIA_ALLOWED_HOSTS="$(cat /config/allowed_hosts)"
 export MEMORIA_HOST=127.0.0.1 MEMORIA_PORT=8789
 # Legacy worker starts exactly as before and is independent of the optional
 # private publisher's health. Failure never routes writes to the public API.
-MEMORIA_PROJECT_PRIVATE=0 setpriv --reuid=10001 --regid=10001 --clear-groups --no-new-privs /opt/memoria/bin/python /opt/memoria/server.py &
+MEMORIA_DELEGATED_MTLS=0 MEMORIA_PROJECT_PRIVATE=0 setpriv --reuid=10001 --regid=10001 --clear-groups --no-new-privs /opt/memoria/bin/python /opt/memoria/server.py &
 mcp_pid=$!
+# Optional dedicated transport; failure never disables an existing listener.
+if [[ -e /config/delegated-mtls/config.json ]]; then
+    MEMORIA_DELEGATED_MTLS=1 MEMORIA_PROJECT_PRIVATE=0 setpriv --reuid=10001 --regid=10001 --clear-groups --no-new-privs /opt/memoria/bin/python /opt/memoria/server.py &
+    delegated_pid=$!
+fi
 if pubdir=$(mktemp -d /run/memoria-publisher.XXXXXX) && chown root:10001 "$pubdir" && chmod 0750 "$pubdir"; then
     export MEMORIA_PUBLISHER_SOCKET="$pubdir/socket"
     /opt/memoria/bin/python -I -B -c 'import sys; sys.path.insert(0,"/opt/memoria"); from wiki_ipc import main; main()' "$MEMORIA_PUBLISHER_SOCKET" &
@@ -50,7 +55,7 @@ if pubdir=$(mktemp -d /run/memoria-publisher.XXXXXX) && chown root:10001 "$pubdi
         sleep .1
     done
     if [[ -S "$MEMORIA_PUBLISHER_SOCKET" && "$(stat -c %a "$MEMORIA_PUBLISHER_SOCKET")" == 660 ]]; then
-        MEMORIA_PROJECT_PRIVATE=1 setpriv --reuid=10001 --regid=10001 --clear-groups --no-new-privs /opt/memoria/bin/python /opt/memoria/server.py &
+        MEMORIA_DELEGATED_MTLS=0 MEMORIA_PROJECT_PRIVATE=1 setpriv --reuid=10001 --regid=10001 --clear-groups --no-new-privs /opt/memoria/bin/python /opt/memoria/server.py &
         project_pid=$!
         # Require private listener to reject unauthenticated calls; no tokens.
         private_ready=0
@@ -63,6 +68,10 @@ if pubdir=$(mktemp -d /run/memoria-publisher.XXXXXX) && chown root:10001 "$pubdi
         done
         if [[ "$private_ready" == 1 ]] && kill -0 "$project_pid" 2>/dev/null; then
             echo "MEMORIA=PROJECT_PRIVATE_READY_18789"
+            if [[ -n "$delegated_pid" ]]; then
+                MEMORIA_DELEGATED_MTLS=1 MEMORIA_PROJECT_PRIVATE=1 setpriv --reuid=10001 --regid=10001 --clear-groups --no-new-privs /opt/memoria/bin/python /opt/memoria/server.py &
+                delegated_project_pid=$!
+            fi
         else
             kill "$project_pid" 2>/dev/null || true
             echo "MEMORIA=PROJECT_PRIVATE_UNAVAILABLE"

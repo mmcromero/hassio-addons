@@ -60,10 +60,10 @@ def _single(headers, name):
     return values[0]
 
 
-def handle(handler, connections, settings, store_for, *, drive_download=None):
+def handle(handler, connections, settings, store_for, *, drive_download=None, delegated_authorize=None):
     # Never intercept/upgrade legacy cei1 credentials.
     auth = handler.headers.get('Authorization', '')
-    if not isinstance(auth, str) or not auth.startswith('Bearer cei2.'):
+    if delegated_authorize is None and (not isinstance(auth, str) or not auth.startswith('Bearer cei2.')):
         return False
     def reply(status, body):
         handler.respond(status, body)
@@ -77,30 +77,37 @@ def handle(handler, connections, settings, store_for, *, drive_download=None):
         return reply(404, {'error': 'Rota de integração indisponível.'})
     if action not in _ACTIONS or (action == 'upload') != (route.path == '/editorial/api/media'):
         return reply(403, {'error': 'Operação não autorizada.'})
-    if (len(handler.headers.get_all('Authorization', [])) != 1
-            or len(handler.headers.get_all('X-Editorial-Action', [])) != 1
-            or not grants.TOKEN.fullmatch(auth[7:])):
+    if len(handler.headers.get_all('X-Editorial-Action', [])) != 1:
         return reply(403, {'error': 'Conexão não autorizada.'})
-    token = auth[7:]
+    if delegated_authorize is not None:
+        if handler.headers.get_all('Authorization', []):return reply(403, {'error': 'Conexão não autorizada.'})
+        authorize=delegated_authorize
+    else:
+        if len(handler.headers.get_all('Authorization', [])) != 1 or not grants.TOKEN.fullmatch(auth[7:]):
+            return reply(403, {'error': 'Conexão não autorizada.'})
+        token=auth[7:]
+        authorize=lambda:connections.authorize(token)
     drive_download = drive.download if drive_download is None else drive_download
     acquired = False
     try:
         cfg = settings()
         origin = urlsplit(cfg.get('public_base_url', ''))
-        if (origin.scheme != 'https' or len(handler.headers.get_all('Host', [])) != 1
+        if delegated_authorize is None and (origin.scheme != 'https' or len(handler.headers.get_all('Host', [])) != 1
                 or handler.headers.get('Host', '').lower() != origin.netloc.lower()
                 or not handler.transport_https()):
             return reply(421, {'error': 'Use o endereço HTTPS configurado.'})
         import editorial_http as http
         # Authenticate before reading any media. Do not hold the main SQLite lock
         # across network I/O or image normalization.
-        with connections.authorize(token) as (row, accounts):
+        with authorize() as (row, accounts):
             if action in ('accounts', 'resolve'):
                 if handler.headers.get_all('X-Editorial-Account', []):
                     raise grants.Denied('Destino inválido.')
                 account, root = None, row['drive_root']
             else:
                 account, root = selected(accounts, handler.headers), row['drive_root']
+        if action in ('drive_stage', 'drive_validate') and not root:
+            raise grants.Denied('Pasta Drive não provisionada.')
         if action in ('upload', 'drive_stage', 'drive_validate'):
             acquired = http._UPLOAD_SLOTS.acquire(blocking=False)
             if not acquired:
@@ -135,9 +142,9 @@ def handle(handler, connections, settings, store_for, *, drive_download=None):
         # The grant is stored in the same SQLite DB as the account registry.
         # The immediate transaction serializes account/grant changes with stage
         # and commit; never call a helper that reopens that DB inside this lock.
-        with connections.authorize(token) as (row, accounts):
+        with authorize() as (row, accounts):
             def active():
-                if row['expires'] <= int(connections.clock()):
+                if row['expires'] is not None and row['expires'] <= int(connections.clock()):
                     raise core.EditorialError('A conexão expirou.')
             active()
             if action == 'accounts':

@@ -96,6 +96,15 @@ def main():
         or st.st_mode&0o022 or st.st_size>CAP):raise ValueError('identity_file')
     with cfg.open() as f: identities=json.load(f,object_pairs_hook=_unique)
     if type(identities) is not dict or not identities:raise ValueError('identities')
-    serve(sys.argv[1],Vault(Path('/config/bridge/vault')),frozenset(identities))
+    vault=Vault(Path('/config/bridge/vault'))
+    agents=set(identities)
+    # Only admit resource folders already present when the optional private
+    # service cert is provisioned. No new legacy digests are needed.
+    try:
+        from delegated_mtls import existing_actors, configuration
+        configuration()
+        agents.update(existing_actors(vault))
+    except (OSError,ValueError,TypeError):pass  # legacy publisher stays healthy
+    serve(sys.argv[1],vault,frozenset(agents))
 
 if __name__=='__main__': main()

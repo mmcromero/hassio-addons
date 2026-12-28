@@ -2,89 +2,117 @@
   "schema": 1,
   "state": "candidate_source_only_not_installed",
   "source_repo": "mmcromero/memoria-compartilhada",
-  "source_commit": "6df198be70f058f6a1d6c2af42349a18490fe5a8",
+  "source_commit": "841278f0b8ec1ee0ec77f2c1e54c6927eed11d89",
   "source_dir": "addon",
-  "version": "0.1.0-dev.5",
+  "version": "0.1.0-dev.6",
   "method": "Git Data API exact source export; Supervisor builds at install/update per Plan C",
   "source_files": [
     {
       "path": "config.yaml",
-      "git_blob_sha1": "add5f070db5013994a4531a9f68ae04e3fdebb39",
+      "git_blob_sha1": "6cc8ed78d096c72ec8f82471372e3e3f179481ed",
+      "distribution_blob_sha1": "c27de1f93660332ecfabd193aeb88a76eb1786c8",
       "distribution_changed": true
     },
     {
       "path": "Dockerfile",
-      "git_blob_sha1": "c63f0af6e2f6d81e0470c57e923881e2e94cda5f",
+      "git_blob_sha1": "28a56f4463e6e3f7bf2839056ca51d3995312231",
+      "distribution_blob_sha1": "28a56f4463e6e3f7bf2839056ca51d3995312231",
       "distribution_changed": false
     },
     {
       "path": "requirements.txt",
-      "git_blob_sha1": "a98805177c3c8e71f41a3c218f6150cc7b577709",
+      "git_blob_sha1": "66c72ba226aa7d6e9e2ed84c629d5e54b5ab8864",
+      "distribution_blob_sha1": "66c72ba226aa7d6e9e2ed84c629d5e54b5ab8864",
       "distribution_changed": false
     },
     {
       "path": "run.sh",
-      "git_blob_sha1": "2044aee431717c605a638079d1e1fc7b9b8978d0",
+      "git_blob_sha1": "8d70e9ee7baac0cd29d2e629a7f1a23d46823bc4",
+      "distribution_blob_sha1": "8d70e9ee7baac0cd29d2e629a7f1a23d46823bc4",
       "distribution_changed": false
     },
     {
       "path": "server.py",
-      "git_blob_sha1": "1f0536c8c9819d30f9cebae4ea05050352a7aec5",
+      "git_blob_sha1": "e8aa0bf6b5feee92a994dd77f912d57daa7bf9a4",
+      "distribution_blob_sha1": "e8aa0bf6b5feee92a994dd77f912d57daa7bf9a4",
       "distribution_changed": false
     },
     {
       "path": "wiki.py",
       "git_blob_sha1": "faf7ff39713528717042cbddba0afefb82ef2378",
+      "distribution_blob_sha1": "faf7ff39713528717042cbddba0afefb82ef2378",
       "distribution_changed": false
     },
     {
       "path": "wiki_publisher.py",
       "git_blob_sha1": "b8ca2faf03b66cf85966249b9dcf0d5d4a263023",
+      "distribution_blob_sha1": "b8ca2faf03b66cf85966249b9dcf0d5d4a263023",
       "distribution_changed": false
     },
     {
       "path": "wiki_operator.py",
       "git_blob_sha1": "da9ab7089420f43cf79d14715ed6f2040807b898",
+      "distribution_blob_sha1": "da9ab7089420f43cf79d14715ed6f2040807b898",
       "distribution_changed": false
     },
     {
       "path": "wiki_project.py",
       "git_blob_sha1": "91f03363739466528ea962d3d4b4aa21f4cb5181",
+      "distribution_blob_sha1": "91f03363739466528ea962d3d4b4aa21f4cb5181",
       "distribution_changed": false
     },
     {
       "path": "wiki_ipc.py",
-      "git_blob_sha1": "705b1523ad561cf93b0be212cec6c3d67b4d12a8",
+      "git_blob_sha1": "fe3eadca1aca452a289301fddf4e2fb57bb5d982",
+      "distribution_blob_sha1": "fe3eadca1aca452a289301fddf4e2fb57bb5d982",
       "distribution_changed": false
     },
     {
       "path": "test_server.py",
       "git_blob_sha1": "176a90160c4ed69a038a3768afb9555ec940a68d",
+      "distribution_blob_sha1": "176a90160c4ed69a038a3768afb9555ec940a68d",
       "distribution_changed": false
     },
     {
       "path": "test_wiki.py",
       "git_blob_sha1": "e2e85c2111ca53826f3c568cc2039316a34fcbc2",
+      "distribution_blob_sha1": "e2e85c2111ca53826f3c568cc2039316a34fcbc2",
       "distribution_changed": false
     },
     {
       "path": "test_wiki_publisher.py",
       "git_blob_sha1": "3401278fc719cc6de946ac0d8d1e02519fd52b6a",
+      "distribution_blob_sha1": "3401278fc719cc6de946ac0d8d1e02519fd52b6a",
       "distribution_changed": false
     },
     {
       "path": "test_wiki_reader.py",
       "git_blob_sha1": "9ca959822589b3c7082b352889889d229054a928",
+      "distribution_blob_sha1": "9ca959822589b3c7082b352889889d229054a928",
       "distribution_changed": false
     },
     {
       "path": "test_wiki_operator.py",
       "git_blob_sha1": "374a2838e2ce8b257f2091e13f457420ac0fd368",
+      "distribution_blob_sha1": "374a2838e2ce8b257f2091e13f457420ac0fd368",
       "distribution_changed": false
     },
     {
       "path": "test_wiki_project.py",
       "git_blob_sha1": "4d44835000a71adce2745ba4662fa977bdf2d4c5",
+      "distribution_blob_sha1": "4d44835000a71adce2745ba4662fa977bdf2d4c5",
+      "distribution_changed": false
+    },
+    {
+      "path": "delegated_mtls.py",
+      "git_blob_sha1": "96a7ccdd39134d2a6cf9be0b31fe0ab60960df4b",
+      "distribution_blob_sha1": "96a7ccdd39134d2a6cf9be0b31fe0ab60960df4b",
+      "distribution_changed": false
+    },
+    {
+      "path": "test_delegated_mtls.py",
+      "git_blob_sha1": "98b86c4fd2273966b6fb46d53db2224d24b76e3a",
+      "distribution_blob_sha1": "98b86c4fd2273966b6fb46d53db2224d24b76e3a",
       "distribution_changed": false
     }
   ],
@@ -92,16 +120,17 @@
     "boot": "auto -> manual until migration accepted"
   },
   "local_verification": {
-    "pinned_blobs": "16/16",
+    "pinned_blobs": "18/18",
     "syntax": "PASS",
-    "secret_scan": "no concrete credential or data found in exported selection",
+    "secret_scan": "No concrete credential patterns or persistent data found in selected source",
     "unittest": {
-      "total": 33,
-      "passed": 32,
+      "total": 36,
+      "passed": 35,
       "skipped": 1,
-      "reason": "Unix socket restricted by local sandbox"
+      "reason": "Requires root Docker build and real Unix listener"
     },
-    "strict_bound_socket": "not executable in local sandbox; Dockerfile retains required gate"
+    "strict_bound_socket": "pending physical Docker build; mandatory gates retained",
+    "tls_fixture": "PASS on local loopback; not proof of deployment"
   },
   "supervisor_build": "not_executed",
   "install": "not_executed",
