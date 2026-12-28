@@ -1,5 +1,5 @@
 name: "Fábrica de Ideias - Memória Compartilhada"
-version: "0.1.0-dev.5"
+version: "0.1.0-dev.6"
 slug: "memoria_compartilhada"
 description: "Sincronização Obsidian e MCP independente para agentes"
 arch:
