@@ -1,6 +1,6 @@
-# 0.1.1-rc.5 — volta para o código da rc.3
+# 0.1.1-rc.6 — volta para o código da rc.3
 
-- Só para reverter a rc.4. Aceita e descarta a opção `admin_access_indefinite`. O modo administrativo volta desligado.
+- Só para reverter a rc.4 e a rc.5. Aceita e descarta a opção `admin_access_indefinite`. O modo administrativo volta desligado.
 
 # 0.1.1-rc.3 — 25/12/2026
 
