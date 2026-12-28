@@ -1,6 +1,6 @@
 {
   "name": "Fábrica de Ideias - SSH MCP Forja",
-  "version": "0.1.1-rc.6",
+  "version": "0.1.1-rc.7",
   "slug": "ssh_mcp",
   "description": "MCP SSH nativo HTTP com perfil administrativo habilitado exclusivamente pelo proprietário; sem túnel de IA.",
   "url": "https://github.com/n0madic/ssh-mcp",
