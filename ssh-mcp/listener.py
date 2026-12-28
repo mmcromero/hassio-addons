@@ -8,13 +8,24 @@ import threading
 from universal_http import PORT, launch_http
 
 
-def busy_connections(port=PORT, table="/proc/net/tcp"):
+def busy_connections(port=PORT, tables=("/proc/net/tcp", "/proc/net/tcp6")):
     """How many callers are connected to the server now. Each call keeps its connection
-    open until the answer, so none means no command is running through it."""
-    suffix = ":%04X" % port
-    with open(table, encoding="ascii") as stream:
-        rows = [line.split() for line in stream.readlines()[1:]]
-    return sum(1 for r in rows if r[1].endswith(suffix) and r[3] == "01")
+    open until the answer, so none means no command is running through it. The server
+    listens on both families where IPv6 exists, and then every caller is in tcp6."""
+    listening, callers = 0, 0
+    for table in tables:
+        try:
+            with open(table, encoding="ascii") as stream:
+                rows = [line.split() for line in stream.readlines()[1:]]
+        except FileNotFoundError:
+            continue
+        mine = [r[3] for r in rows if r[1].endswith(":%04X" % port)]
+        listening += mine.count("0A")
+        callers += mine.count("01")
+    # Without seeing the server itself, "nobody connected" would mean nothing.
+    if not listening:
+        raise OSError("server not visible in the connection tables")
+    return callers
 
 
 class Listener:

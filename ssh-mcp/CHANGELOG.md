@@ -1,3 +1,7 @@
+# 0.1.1-rc.5 — 28/12/2026
+
+- Corrige a troca da autorização sem prazo: no Raspberry o servidor atende também por IPv6, e o app não via os comandos em andamento. A troca poderia encerrar um comando. Achado na conferência da rc.4, antes de o modo ser ligado.
+
 # 0.1.1-rc.4 — 28/12/2026
 
 - Opção "Indefinido" no modo administrativo, ao lado de 15, 30 e 60 minutos. Não é o padrão. Fica ligado até o proprietário desligar.

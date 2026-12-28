@@ -12,7 +12,7 @@ Abra **Abrir interface web** e escolha 15, 30, 60 minutos ou **Indefinido**. Tam
 
 Testes: `python3 -m unittest test_universal_http test_independent_runtime test_admin_access test_owner_window`. Com processos, SSH e o auxiliar reais da Forja: `operator/test_reinicio.py` e `operator/test_painel.mjs` (ver `operator/bancada.py`).
 
-Volta: ramo `reversao-ssh-forja-rc3`, versão 0.1.1-rc.5, com o código da rc.3. O modo volta desligado.
+Volta: ramo `reversao-ssh-forja-rc3`, versão 0.1.1-rc.6, com o código da rc.3. O modo volta desligado.
 
 # SSH MCP Forja — configuração e operação
 

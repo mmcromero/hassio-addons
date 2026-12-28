@@ -4,6 +4,7 @@ import http.client
 import json
 import os
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -359,12 +360,35 @@ class ListenerTests(unittest.TestCase):
         self.l.restart()
         self.assertEqual(self.launched, [False])
 
-    def test_counts_only_established_connections_of_the_port(self):
-        with tempfile.NamedTemporaryFile("w") as f:
-            f.write("header\n 0: 00000000:2257 00000000:0000 0A x\n 1: 0100007F:2257 0100007F:9999 01 x\n"
-                    " 2: 0100007F:2257 0100007F:9998 06 x\n 3: 0100007F:9999 0100007F:2257 01 x\n")
-            f.flush()
-            self.assertEqual(busy_connections(8791, f.name), 1)
+    def test_counts_callers_in_both_families(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            four, six = Path(tmp) / "tcp", Path(tmp) / "tcp6"
+            any6, mapped = "0" * 32, "0000000000000000FFFF0000010011AC"
+            other = " 3: 0100007F:9999 0100007F:2257 01 x\n"
+            four.write_text("header\n 0: 00000000:2257 00000000:0000 0A x\n 1: 0100007F:2257 0100007F:9999 01 x\n"
+                            " 2: 0100007F:2257 0100007F:9998 06 x\n" + other)
+            self.assertEqual(busy_connections(8791, (four, six)), 1)
+            # As on the Raspberry: one dual-stack socket, callers only in tcp6.
+            four.write_text("header\n" + other)
+            six.write_text("header\n 0: %s:2257 %s:0000 0A x\n" % (any6, any6))
+            self.assertEqual(busy_connections(8791, (four, six)), 0)
+            six.write_text(six.read_text() + " 1: %s:2257 %s:9999 01 x\n" % (mapped, mapped))
+            self.assertEqual(busy_connections(8791, (four, six)), 1)
+            six.write_text("header\n")
+            with self.assertRaises(OSError):
+                busy_connections(8791, (four, six))
+
+    def test_counts_a_real_caller_of_a_real_server(self):
+        for family, address in ((socket.AF_INET, "127.0.0.1"), (socket.AF_INET6, "::")):
+            try:
+                server = socket.create_server((address, 0), family=family, dualstack_ipv6=family == socket.AF_INET6)
+            except (OSError, ValueError):
+                continue  # No IPv6 here.
+            with server:
+                port = server.getsockname()[1]
+                self.assertEqual(busy_connections(port), 0)
+                with socket.create_connection(("127.0.0.1", port)):
+                    self.assertEqual(busy_connections(port), 1)
 
 
 if __name__ == "__main__":

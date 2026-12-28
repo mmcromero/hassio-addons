@@ -1,6 +1,6 @@
 # Fábrica de Ideias - SSH MCP Forja
 
-Versão **0.1.1-rc.4**: modo administrativo com opção "Indefinido", que sobrevive a reinícios, e tela do proprietário. Ver `DOCS.md`.
+Versão **0.1.1-rc.5**: modo administrativo com opção "Indefinido", que sobrevive a reinícios, e tela do proprietário. Ver `DOCS.md`.
 
 ## Candidata operacional 0.1.1-rc.1 — transporte MCP Universal
 
