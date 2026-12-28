@@ -151,6 +151,31 @@ class Connections:
             yield dict(row), accounts
 
 
+    @contextmanager
+    def authorize_delegated(self, actor, common_accounts, mapped_connections):
+        # Called ONLY by the pinned private service listener. Mapping is
+        # protected owner config, never client input or a token.
+        if actor not in ("Dot","Claude","Muse","Antigravity"):
+            raise Denied('Conexão não autorizada.')
+        with self.transaction() as db:
+            accounts=self.current_accounts(db)
+            if actor in mapped_connections:
+                row=db.execute('SELECT * FROM editorial_connections WHERE id=? AND revoked=0 AND expires>?',
+                               (mapped_connections[actor],int(self.clock()))).fetchone()
+                if not row:raise Denied('Conexão não autorizada.')  # never fallback
+                row=dict(row)
+                if row['scope']=='selected':
+                    allowed=set(json.loads(row['grants']));accounts=[a for a in accounts if a['id'] in allowed]
+                elif row['scope']!='owner_all':raise Denied('Conexão não autorizada.')
+            else:
+                accounts=[a for a in accounts if a['id'] in common_accounts]
+                # No personal secret or token row. Stable distinct namespace;
+                # legacy IDs are 32 hex, so they cannot collide with this ID.
+                row={'id':'universal-delegated-v1:'+actor,'drive_root':'','expires':None}
+            if not accounts:raise Denied('Nenhuma conta editorial provisionada para esta conexão.')
+            yield row, accounts
+
+
 def resolve(accounts, destination=None):
     if destination is None:
         if len(accounts) == 1:

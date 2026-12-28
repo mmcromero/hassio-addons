@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "status": "candidate_only_not_published_or_installed",
+  "source_repository": "mmcromero/instagram-automacoes",
+  "source_commit": "483b3ce22e7ec57b7366195808f64b0ebcf626d9",
+  "source_base": "285d0bc7f951becacd50937eecca293737c96e5c",
+  "original_catalog_baseline": "c8d0164a74b9a153635e4f6fcd34ba7ed29729d3",
+  "catalog_parent": "95fcc5dbcf852bd433974c42340759d863a5c2b1",
+  "target_folder": "instagram-central/",
+  "previous_version": "0.1.79-rc.19",
+  "release_version": "0.1.79-rc.20",
+  "files": [
+    {
+      "path": "instagram-central/Dockerfile",
+      "expected_previous_git_blob": "42a7758bedc5e5c49c077d570d04e91312058124",
+      "source_git_blob": "b3b336c9693798f6125a5788a8466e7385f7542d"
+    },
+    {
+      "path": "instagram-central/config.yaml",
+      "expected_previous_git_blob": "aae86647482be4375358dafc6b7df200a129396f",
+      "source_git_blob": "5df5d80bd2ae849d9d7f067776ede7233a96c20c"
+    },
+    {
+      "path": "instagram-central/delegated_tls.py",
+      "expected_previous_git_blob": null,
+      "source_git_blob": "4488e13470aba809830197f8be108749f37508f5"
+    },
+    {
+      "path": "instagram-central/editorial_connections.py",
+      "expected_previous_git_blob": "07825d7eea064d1403d73f6a27ccfbe6229a0d71",
+      "source_git_blob": "a3740e154f14be343aef81bc0d64eb023e235f1f"
+    },
+    {
+      "path": "instagram-central/editorial_delegated.py",
+      "expected_previous_git_blob": null,
+      "source_git_blob": "e476ff845d6a43f6e4d9b83a6761f85183705c2d"
+    },
+    {
+      "path": "instagram-central/editorial_multi_api.py",
+      "expected_previous_git_blob": "4c107f43c267bf2feec4d8606d8960b4fe1f49dd",
+      "source_git_blob": "17e41a2c508ae6d916000431a67e56107eeae232"
+    },
+    {
+      "path": "instagram-central/server.py",
+      "expected_previous_git_blob": "d8ac20e2ea77d00b82ae50827c1034accad98154",
+      "source_git_blob": "f5157ab5031ed46927936d0c2f5ebda42008259f"
+    },
+    {
+      "path": "instagram-central/tests/test_editorial_delegated.py",
+      "expected_previous_git_blob": null,
+      "source_git_blob": "7862a1a76a8f078c3c8f99c76e71195e44df8d6f"
+    }
+  ],
+  "preservation": {
+    "registry_unchanged": true,
+    "manifest_delta": "version only",
+    "existing_assets_preserved": true,
+    "docker_copy_inputs_present": true,
+    "existing_legacy_tests_preserved": true,
+    "private_runtime_data_excluded": true
+  },
+  "dependency": {
+    "paired_addon": "editorial-mcp 0.1.20",
+    "gateway_candidate_separate": "0fd4d3b22371d4c404c16d61028d8b7350b135c8",
+    "gateway_release_not_included": true,
+    "default_private_listener_disabled_until_provisioned": true
+  },
+  "qa": {
+    "independent_offline_directed_pass": 28,
+    "independent_cross_service_tls_integration_pass": 1,
+    "source_fixture": "tests/test_editorial_delegation_integration.py@483b3ce22e7ec57b7366195808f64b0ebcf626d9",
+    "secret_data_pattern_scan": "no alerts on 15 changed source files",
+    "docker_arm64": "pending",
+    "real_ha": "pending",
+    "real_origin_credentials": "not used"
+  },
+  "future_release_gate": "Review current catalog HEAD and exact source pins, build ARM64 both original gates plus delegated TLS; preserve existing data/legacy; normal Central then bridge update in approved window; independently provision mTLS and explicitly owner-proven account scope; qualify both service hops, no publication or real message effects; keep prior release rollback and no data deletion."
+}
