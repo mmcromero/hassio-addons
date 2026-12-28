@@ -1,10 +1,84 @@
 {
   "source_repository": "mmcromero/central-de-credenciais",
-  "source_commit": "b09ce61bd276ab8568cf4d5eb3647c2e9a43a0de",
-  "candidate": "0.1.0-dev.35",
+  "source_base": "b09ce61bd276ab8568cf4d5eb3647c2e9a43a0de",
+  "source_commit": "3cd73e45dce836a072bb3240b1c0a8ddd77b3c3a",
+  "candidate": "0.1.0-dev.38",
+  "catalog_base": "2dee14ddcd5aa90a90980d93a0b8147226af7058",
+  "previous_installed_version": "0.1.0-dev.35",
   "validation": {
-    "status": "LOCAL_BUILD_AND_186_CHECKS_PASS_PENDING_ARM64",
-    "previous_installed_version": "0.1.0-dev.34"
+    "status": "CANDIDATE_ONLY_FOCAL_OFFLINE_PASS_PENDING_FULL_ARM64_AND_PHYSICAL",
+    "source_delta_base_match": "16/16",
+    "focal_offline_tests": "4/4 PASS synthetic local HTTP",
+    "secret_scan": "No real secret or personal data in changed distribution files; credential-shaped test literal is synthetic",
+    "full_build": "PENDING_FORJA_OR_SUPERVISOR",
+    "installation": "NOT_RUN",
+    "physical_homologation": "NOT_RUN"
   },
-  "scope": "Somente Central. OpenBao, cofres, segredos, vínculos e demais apps não alterados nesta publicação."
+  "scope": "Additive private Universal metadata listener independent from legacy transport. No secret values or production data included.",
+  "delta": [
+    {
+      "path": "CHANGELOG.md",
+      "source_blob": "2f44b501b7917d8925af6efff905cf0133ad445b"
+    },
+    {
+      "path": "Dockerfile",
+      "source_blob": "9074d5267de88da31f8650841433d266c9e2335a"
+    },
+    {
+      "path": "README.md",
+      "source_blob": "6c56042fc20427a7722c140925a9a156275c2d19"
+    },
+    {
+      "path": "config.yaml",
+      "source_blob": "27ca28b3f2290f48dd7565b38e889e1f97f91214"
+    },
+    {
+      "path": "package-lock.json",
+      "source_blob": "3379a653da4f91020b3ae9165edfdb1cfe3d11f6"
+    },
+    {
+      "path": "package.json",
+      "source_blob": "1b418bea5026df55935162ef66baf1c92a44d3bc"
+    },
+    {
+      "path": "run.sh",
+      "source_blob": "e9a0349e5f42e883b51c80311a26ba36e681fd5e"
+    },
+    {
+      "path": "server/index.mjs",
+      "source_blob": "ec150548bfa7d122395a7bced7de737f23889d1e"
+    },
+    {
+      "path": "server/metadata-mcp-native.mjs",
+      "source_blob": "19f2a92c4f8a49a0fc25cdbac02dafee01cdb024"
+    },
+    {
+      "path": "server/metadata-tools.mjs",
+      "source_blob": "29623aae184d0ddd28575f28419a7ff8eca6311f"
+    },
+    {
+      "path": "server/native-token-prepare.mjs",
+      "source_blob": "3c712739704b6908eb30065e2523207fa0be39c4"
+    },
+    {
+      "path": "src/api/client.ts",
+      "source_blob": "145f66cd7b7e6586cbf9f6b3d68133de5bbdb660"
+    },
+    {
+      "path": "src/main.ts",
+      "source_blob": "0c7969ac47cf6f863a5f0a5744542651a4ff6b65"
+    },
+    {
+      "path": "tests/metadata-dual.fixture.mjs",
+      "source_blob": "5ce3e462fa3b26109b46241610a31feea186e4a2"
+    },
+    {
+      "path": "tests/metadata-inventory.fixture.mjs",
+      "source_blob": "178724cf376e5ea569c528449df712f288ef9e9f"
+    },
+    {
+      "path": "tests/metadata-native.fixture.mjs",
+      "source_blob": "9579759716653398ab50a335a2bbf88e69870641"
+    }
+  ]
 }

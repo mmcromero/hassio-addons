@@ -36,6 +36,14 @@ export function readMcpPolicy(raw,targets,{catalog=false}={}){
  return {grant,boardId,gatewayFingerprint};
 }
 
+function readPeerPolicies(raw,targets,{catalog=false}={}){
+ const data=JSON.parse(raw);
+ if(!Array.isArray(data))return [readMcpPolicy(raw,targets,{catalog})];
+ if(!catalog||data.length<1||data.length>2||data.some(p=>p?.mode!=='owner-catalog'))throw invalid();
+ const peers=data.map(p=>readMcpPolicy(JSON.stringify(p),targets,{catalog}));
+ if(new Set(peers.map(p=>p.gatewayFingerprint)).size!==peers.length)throw invalid();
+ return peers;
+}
 export function sharedMcpHandler({targets,domain,loadPolicy,sendJson,readJson,now=Date.now,
  catalog,runWithCredentials=action=>action()}){
  if(typeof domain?.dispatch!=='function')throw invalid();
@@ -48,8 +56,10 @@ export function sharedMcpHandler({targets,domain,loadPolicy,sendJson,readJson,no
   try{
    const raw=req.socket.getPeerCertificate()?.raw;
    if(!raw)return deny();
-   const {grant,boardId,gatewayFingerprint}=readMcpPolicy(await loadPolicy(),targets,{catalog:!!catalog});
-   if(!timingSafeEqual(Buffer.from(hash(raw),'hex'),Buffer.from(gatewayFingerprint,'hex'))||grant.expiresAt<=now())return deny();
+   const pins=readPeerPolicies(await loadPolicy(),targets,{catalog:!!catalog});
+   const peer=pins.find(p=>timingSafeEqual(Buffer.from(hash(raw),'hex'),Buffer.from(p.gatewayFingerprint,'hex')));
+   if(!peer||peer.grant.expiresAt<=now())return deny();
+   const {grant,boardId}=peer;
    const authenticated=boardId?{...grant,expectedBoardId:boardId}:grant;
    const grantId=hash(JSON.stringify(authenticated)).slice(0,32);
    if(req.url===statusPath){
@@ -69,7 +79,7 @@ export async function createSharedMcpServer({directory,targets,domain,sendJson,r
  if(transport){
   if(!catalog||transport.policy?.mode!=='owner-catalog')throw invalid();
   settings=transport.tls;
-  loadPolicy=async()=>JSON.stringify(transport.policy);
+  loadPolicy=async()=>JSON.stringify(transport.policies||transport.policy);
  }else{
   const info=await lstat(directory);
   if(!info.isDirectory()||info.uid!==process.getuid()||(info.mode&0o077))throw invalid();
@@ -78,7 +88,7 @@ export async function createSharedMcpServer({directory,targets,domain,sendJson,r
   settings={cert,key,ca};
   loadPolicy=()=>readPrivate(path.join(directory,'grant.json'),4096).then(v=>v.toString('utf8'));
  }
- readMcpPolicy(await loadPolicy(),targets,{catalog:!!catalog});
+ readPeerPolicies(await loadPolicy(),targets,{catalog:!!catalog});
  const handler=sharedMcpHandler({targets,domain,loadPolicy,sendJson,readJson,catalog,runWithCredentials});
  return https.createServer({...settings,minVersion:'TLSv1.2',requestCert:true,rejectUnauthorized:true},handler);
 }

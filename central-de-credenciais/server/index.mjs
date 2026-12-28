@@ -16,6 +16,7 @@ import {verifyOwnerConnection} from "./connection-verification.mjs";
 import {initializeAssistedRequests} from "./assisted-initial.mjs";
 import {createMetadataDispatch} from "./metadata-tools.mjs";
 import {createMetadataInternalServer} from "./metadata-mcp-internal.mjs";
+import {openNativeTransport} from "./metadata-mcp-native.mjs";
 import {createMetadataStdioTunnel} from "./metadata-stdio-tunnel.mjs";
 import {resolveWritePolicy} from "./write-policy.mjs";
 import {ensureCentralClientIdentity,configureOpenBaoConnection} from "./openbao-identity.mjs";
@@ -45,17 +46,22 @@ const tunnelId=process.env.CENTRAL_MCP_TUNNEL_ID||"";
 const tunnelKeyFile=process.env.CENTRAL_MCP_TUNNEL_API_KEY_FILE||"";
 const tunnelKeyState=process.env.CENTRAL_MCP_TUNNEL_KEY_STATE||"missing";
 const internalToken=randomBytes(32).toString("base64url");
-const metadataDispatch=createMetadataDispatch({
+const metadataOperations={
  prepare:input=>serialize(async()=>{if(!metadataWritesEnabled)fail(503,"METADATA_WRITES_DISABLED");return catalog.prepare(input);}),
  status:id=>catalog.requestStatus(id),
  edit:(id,patch)=>serialize(async()=>{if(!metadataWritesEnabled)fail(503,"METADATA_WRITES_DISABLED");return catalog.changeRequest(id,patch);}),
  remove:id=>serialize(async()=>{if(!metadataWritesEnabled)fail(503,"METADATA_WRITES_DISABLED");return catalog.removeEmpty(id,"mcp-metadata");})
-});
+};
+const metadataDispatch=createMetadataDispatch(metadataOperations);
+const nativeDispatch=createMetadataDispatch({...metadataOperations,inventory:()=>catalog.list(),capabilities:()=>({metadataWritesEnabled})});
 const metadataInternalServer=createMetadataInternalServer({dispatch:metadataDispatch,token:internalToken});
 await new Promise((resolve,reject)=>{metadataInternalServer.once("error",reject);metadataInternalServer.listen(18100,"127.0.0.1",resolve);});
 const tunnel=createMetadataStdioTunnel({mode:transportMode,tunnelId,keyFile:tunnelKeyFile,keyState:tunnelKeyState,internalToken,report});
 void tunnel.start();
-function metadataStatus(){return tunnel.status();}
+const nativeTransport=openNativeTransport({dispatch:nativeDispatch,mode:process.env.CENTRAL_NATIVE_MCP_ENABLED==="true"?"universal":"qualification",
+ tokenFile:"/data/central/native-mcp-token",credentialState:process.env.CENTRAL_NATIVE_MCP_KEY_STATE||"missing",report});
+void nativeTransport.start();
+function metadataStatus(){return {...tunnel.status(),universal:nativeTransport.status()};}
 function safeCode(value,fallback){return typeof value==="string"&&/^[A-Z][A-Z0-9_]{1,63}$/.test(value)?value:fallback;}
 async function metadataOnly(body){
  if(!body||typeof body!=="object"||Array.isArray(body))fail(400,"INVALID_CREDENTIAL");
@@ -200,4 +206,4 @@ const httpServer=createServer(async(req,res)=>{
  }
 });
 httpServer.listen(Number(process.env.PORT||8099),"0.0.0.0",()=>report({stage:"startup",code:"CENTRAL_READY",metadataWritesEnabled,secretWritesEnabled}));
-for(const sig of ["SIGTERM","SIGINT"])process.once(sig,()=>{void tunnel.stop().finally(()=>{metadataInternalServer.close();httpServer.close(()=>process.exit(0));});});
+for(const sig of ["SIGTERM","SIGINT"])process.once(sig,()=>{void Promise.allSettled([tunnel.stop(),nativeTransport.stop()]).finally(()=>{metadataInternalServer.close();httpServer.close(()=>process.exit(0));});});

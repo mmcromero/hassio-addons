@@ -20,6 +20,8 @@ COPY --chown=root:root server/ /app/server/
 COPY --chown=root:root run.sh /app/run.sh
 RUN chmod 0755 /app /app/server /app/dist /app/run.sh \
  && chmod 0644 /app/server/*.mjs
+COPY --from=frontend-build /build/tests/universal-peer.fixture.mjs /app/tests/universal-peer.fixture.mjs
+RUN node --test /app/tests/universal-peer.fixture.mjs && rm /app/tests/universal-peer.fixture.mjs
 EXPOSE 8099 8444
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
  CMD node -e "fetch('http://127.0.0.1:8099/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
