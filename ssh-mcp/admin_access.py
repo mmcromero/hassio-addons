@@ -1,4 +1,4 @@
-"""Administrative lease client and own Supervisor options for the SSH MCP Forja add-on."""
+"""Time-limited administrative lease client for the SSH MCP Forja add-on."""
 from __future__ import annotations
 
 import json
@@ -6,7 +6,9 @@ import http.client
 import socket
 import os
 import re
+import stat
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -142,8 +144,98 @@ def remote_disable(host: str, ssh_config: Path, runner=subprocess.run) -> dict:
     return result
 
 
-_OWN_KEYS = frozenset({"mode", "host", "ssh_user", "ssh_port", "admin_access", "admin_access_duration",
-                       "admin_access_indefinite"})
+def read_local_state(path: Path) -> dict | None:
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return None
+    if (stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode)
+            or info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) != 0o600
+            or info.st_size > 4096):
+        raise AdminAccessError("admin_lease_local_state_untrusted")
+    try:
+        state = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeError) as exc:
+        raise AdminAccessError("admin_lease_local_state_invalid") from exc
+    if not isinstance(state, dict) or state.get("schema") != "ssh-mcp-admin-lease-v1":
+        raise AdminAccessError("admin_lease_local_state_invalid")
+    status = state.get("status")
+    if status not in {"active", "expired", "revoked"}:
+        raise AdminAccessError("admin_lease_local_state_invalid")
+    if status == "active":
+        if not isinstance(state.get("lease_id"), str) or not LEASE_ID.fullmatch(state["lease_id"]):
+            raise AdminAccessError("admin_lease_local_state_invalid")
+        if (isinstance(state.get("expires_at"), bool)
+                or not isinstance(state.get("expires_at"), int)
+                or state["expires_at"] <= 0):
+            raise AdminAccessError("admin_lease_local_state_invalid")
+    return state
+
+
+def write_local_state(path: Path, status: str, lease: dict | None = None) -> None:
+    if status not in {"active", "expired", "revoked"}:
+        raise AdminAccessError("admin_lease_local_state_invalid")
+    value = {"schema": "ssh-mcp-admin-lease-v1", "status": status}
+    if status == "active":
+        if not isinstance(lease, dict) or lease.get("status") != "active":
+            raise AdminAccessError("admin_lease_local_state_invalid")
+        value.update({
+            "lease_id": lease["lease_id"],
+            "expires_at": lease["expires_at"],
+            "duration_minutes": lease["duration_minutes"],
+        })
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix=".admin-lease-", dir=path.parent)
+    try:
+        os.fchmod(fd, 0o600)
+        os.fchown(fd, os.geteuid(), os.getegid())
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(value, stream, sort_keys=True)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+        directory_fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+    except Exception:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+        raise
+
+
+def remove_local_state(path: Path) -> None:
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid():
+        raise AdminAccessError("admin_lease_local_state_untrusted")
+    path.unlink()
+
+
+def matches_local_lease(local: dict | None, remote: dict) -> bool:
+    return bool(
+        isinstance(local, dict)
+        and local.get("schema") == "ssh-mcp-admin-lease-v1"
+        and local.get("status") == "active"
+        and remote.get("status") == "active"
+        and local.get("lease_id") == remote.get("lease_id")
+        and local.get("expires_at") == remote.get("expires_at")
+        and isinstance(local.get("expires_at"), int)
+        and local["expires_at"] > int(time.time())
+    )
+
+
+_OWN_KEYS = frozenset({"mode", "host", "ssh_user", "ssh_port", "admin_access", "admin_access_duration"})
 
 
 class _SupervisorSocket(http.client.HTTPConnection):
@@ -194,32 +286,34 @@ def supervisor_read_options(requester=None):
     response = requester("GET", "/addons/self/info")
     data = response.get("data") if isinstance(response, dict) else None
     opts = data.get("options") if isinstance(data, dict) else None
-    # Options saved before this version have no indefinite flag: never the default.
+    # Rollback of rc.4: its extra switch has no meaning here and is dropped on write.
     if isinstance(opts, dict):
-        opts = {"admin_access_indefinite": False, **opts}
+        opts = {k: v for k, v in opts.items() if k != "admin_access_indefinite"}
     # Unknown fields or masked/invalid data must not be echoed back.
     if (not isinstance(opts, dict) or set(opts) != _OWN_KEYS
             or type(opts.get("admin_access")) is not bool
-            or type(opts.get("admin_access_indefinite")) is not bool
             or opts.get("mode") not in {"qualification", "universal"}
             or type(opts.get("ssh_port")) is not int or not 1 <= opts["ssh_port"] <= 65535
             or any(type(opts.get(k)) is not str or "!secret" in opts[k] or "***" in opts[k]
                    for k in ("host", "ssh_user"))):
         raise AdminAccessError("supervisor_self_options_invalid")
-    return {**opts, "admin_access_duration": str(validate_duration(opts["admin_access_duration"]))}
+    validate_duration(opts["admin_access_duration"])
+    return dict(opts)
 
 
-def supervisor_apply_options(before, after, requester=None):
-    """Compare, write once, read back. Only the owner's window switches may change;
-    an ambiguous write is never repeated here."""
+def supervisor_set_admin_access(enabled: bool, requester=None) -> bool:
+    """Disable only; never grant access. Supervisor replaces the options object."""
+    if enabled is not False:
+        raise AdminAccessError("supervisor_self_enable_forbidden")
     requester = requester or _supervisor_request
-    switches = {"admin_access", "admin_access_duration", "admin_access_indefinite"}
-    if any(before[k] != after[k] for k in _OWN_KEYS - switches) or set(after) != _OWN_KEYS:
-        raise AdminAccessError("supervisor_self_options_invalid")
+    before = supervisor_read_options(requester)
+    if before["admin_access"] is False:
+        return True
+    after = {**before, "admin_access": False}
     # Re-read immediately before POST: do not overwrite an intervening owner change.
     if supervisor_read_options(requester) != before:
         raise AdminAccessError("supervisor_self_options_changed")
-    if after != before:
-        requester("POST", "/addons/self/options", {"options": after})
+    requester("POST", "/addons/self/options", {"options": after})
     if supervisor_read_options(requester) != after:
         raise AdminAccessError("supervisor_self_options_unconfirmed")
+    return True

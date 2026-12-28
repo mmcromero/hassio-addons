@@ -1,19 +1,3 @@
-# SSH MCP Forja — modo administrativo (desde 0.1.1-rc.4)
-
-Abra **Abrir interface web** e escolha 15, 30, 60 minutos ou **Indefinido**. Também vale pela configuração do app (`admin_access`, `admin_access_duration`, `admin_access_indefinite`), sem precisar reiniciar.
-
-- **Quem guarda a escolha:** a opção do próprio app no Supervisor. `/data/owner-window.json` guarda só desde quando, até quando e a autorização em uso na Forja.
-- **Quem aplica:** a Forja, a cada comando, pelo `ssh-mcp-admin-lease`. Sem autorização válida ela recusa, mesmo com o app no perfil administrativo.
-- **Reinícios:** do app, do Raspberry ou da Forja, o app pede uma autorização nova para a mesma janela. O início e o fim não mudam.
-- **Forja ou Supervisor sem resposta:** a escolha fica como está e o app tenta de novo. A tela avisa.
-- **Desligar:** o servidor volta ao perfil restrito, a autorização é revogada e os comandos em andamento são encerrados. Se a Forja não responder, o acesso já está cortado no app e a revogação é repetida.
-- **Renovação sem prazo:** faltando menos de 30 minutos, o app pausa o servidor por um instante, troca a autorização e retoma. Se houver comando em andamento, espera.
-- **Log:** `SSH MCP ADMIN_WINDOW=<situação> <prazo> <problema>`.
-
-Testes: `python3 -m unittest test_universal_http test_independent_runtime test_admin_access test_owner_window`. Com processos, SSH e o auxiliar reais da Forja: `operator/test_reinicio.py` e `operator/test_painel.mjs` (ver `operator/bancada.py`).
-
-Volta: ramo `reversao-ssh-forja-rc3`, versão 0.1.1-rc.5, com o código da rc.3. O modo volta desligado.
-
 # SSH MCP Forja — configuração e operação
 
 ## 0.1.1-rc.1: modo Universal
