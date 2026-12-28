@@ -305,10 +305,29 @@ class Tests(unittest.TestCase):
             with self.assertRaises(g.Denied):s.validate_options(opts)
         def runner(argv,**kwargs):
             self.assertIn("StrictHostKeyChecking=yes",argv);self.assertIn("ClearAllForwardings=yes",argv);self.assertEqual(argv[-2:],["172.30.32.1","rpi-guard-v1"])
-            self.assertNotIn("fixture",argv);self.assertIn(b"fixture",kwargs["input"])
+            self.assertNotIn("fixture",argv)
+            if b'"probe"' in kwargs["input"]:return SimpleNamespace(returncode=0,stdout=json.dumps({"ok":True,"result":{"guard":g.PROTOCOL}}).encode())
+            self.assertIn(b"fixture",kwargs["input"])
             return SimpleNamespace(returncode=0,stdout=b'{"ok":true,"result":{"exit_code":0,"output":"ok"}}')
         self.assertEqual(s.Remote(OPT,runner)("execute",command="fixture")["output"],"ok")
         with self.assertRaises(g.Denied):self.b.request("Dot","leitura","ssh_connect",{"host":"evil"})
+    def test_host_is_found_after_the_router_changes_its_address(self):
+        old={**OPT,"host":"192.168.0.6"};up={"172.30.32.1"};calls=[]
+        def runner(argv,**kwargs):
+            address=argv[-2];op=json.loads(kwargs["input"])["operation"];calls.append((address,op))
+            self.assertIn("HostKeyAlias=192.168.0.6",argv);self.assertIn("StrictHostKeyChecking=yes",argv)
+            if address not in up:return SimpleNamespace(returncode=255,stdout=b"")
+            return SimpleNamespace(returncode=0,stdout=json.dumps({"ok":True,"result":{"guard":g.PROTOCOL,"status":"inactive"}}).encode())
+        r=s.Remote(old,runner);r("lease_status");r("lease_status");self.assertEqual(calls,[("172.30.32.1","probe"),("172.30.32.1","lease_status"),("172.30.32.1","lease_status")])
+        # Internal address refused: the configured one still serves.
+        calls.clear();up={"192.168.0.6"};r=s.Remote(old,runner);r("lease_status");self.assertEqual([c[0] for c in calls],["172.30.32.1","192.168.0.6","192.168.0.6"])
+        # A command whose outcome is unknown is sent once and only once.
+        calls.clear();up=set()
+        with self.assertRaisesRegex(g.Denied,"transport_unknown"):r("execute",command="x")
+        self.assertEqual(calls,[("192.168.0.6","execute")]);self.assertIsNone(r.address)
+        calls.clear()
+        with self.assertRaisesRegex(g.Denied,"transport_unknown"):r("execute",command="x")
+        self.assertEqual([c[1] for c in calls],["probe","probe"])
     def test_forced_key_line_syntax_public_key(self):
         key=self.r/"fixture-key";subprocess.run(["ssh-keygen","-q","-t","ed25519","-N","","-f",str(key)],check=True)
         keyline=line(key.with_suffix(".pub").read_text())

@@ -125,13 +125,39 @@ def bounded_ssh(argv,*,input,timeout,env,**_):
                 except ProcessLookupError:pass
                 try:p.wait(timeout=3)
                 except subprocess.TimeoutExpired:pass
+# Home Assistant's own internal address for the host: it does not come from the router.
+HOST_INTERNAL="172.30.32.1"
 class Remote:
+    """Reaches the one pinned host. The router may give it another address, so the
+    internal one is tried first and the configured one after it. Neither is trusted:
+    both must present the exact host key pinned by the owner for the configured host.
+    """
     def __init__(self,o,runner=None):
-        self.o=o;self.runner=runner or bounded_ssh
+        self.o=o;self.runner=runner or bounded_ssh;self.address=None
+    def _address(self):
+        # Only the harmless probe is ever tried on more than one address.
+        if self.address:return self.address
+        last=Denied("transport_unknown")
+        for address in dict.fromkeys((HOST_INTERNAL,self.o["host"])):
+            try:
+                require(self._run(address,"probe",15).get("guard")==PROTOCOL,"target_guard")
+                self.address=address;return address
+            except Denied as e:
+                if str(e)!="transport_unknown":raise
+                last=e
+        raise last
     def __call__(self,operation,timeout=15,**kwargs):
+        address=self._address()
+        try:return self._run(address,operation,timeout,**kwargs)
+        except Denied as e:
+            # Never replayed: the next call looks for the host again.
+            if str(e)=="transport_unknown":self.address=None
+            raise
+    def _run(self,address,operation,timeout,**kwargs):
         packet=json.dumps({"protocol":PROTOCOL,"operation":operation,**kwargs},ensure_ascii=False,separators=(",",":")).encode();require(len(packet)<=65536,"request_limit")
         o=self.o
-        args=["/usr/bin/ssh","-F","/dev/null","-o","BatchMode=yes","-o","IdentitiesOnly=yes","-o","StrictHostKeyChecking=yes","-o","HostKeyAlgorithms=ssh-ed25519","-o","UserKnownHostsFile="+str(CFG/"known_hosts"),"-o","GlobalKnownHostsFile=/dev/null","-o","CheckHostIP=yes","-o","UpdateHostKeys=no","-o","ClearAllForwardings=yes","-o","ControlMaster=no","-o","ConnectTimeout=5","-o","ServerAliveInterval=5","-o","ServerAliveCountMax=2","-i",str(HOME/"id_ed25519"),"-l",o["ssh_user"],"-p",str(o["ssh_port"]),"-T",o["host"],"rpi-guard-v1"]
+        pinned=o["host"] if o["ssh_port"]==22 else f"[{o['host']}]:{o['ssh_port']}"
+        args=["/usr/bin/ssh","-F","/dev/null","-o","BatchMode=yes","-o","IdentitiesOnly=yes","-o","StrictHostKeyChecking=yes","-o","HostKeyAlgorithms=ssh-ed25519","-o","HostKeyAlias="+pinned,"-o","UserKnownHostsFile="+str(CFG/"known_hosts"),"-o","GlobalKnownHostsFile=/dev/null","-o","UpdateHostKeys=no","-o","ClearAllForwardings=yes","-o","ControlMaster=no","-o","ConnectTimeout=5","-o","ServerAliveInterval=5","-o","ServerAliveCountMax=2","-i",str(HOME/"id_ed25519"),"-l",o["ssh_user"],"-p",str(o["ssh_port"]),"-T",address,"rpi-guard-v1"]
         try:
             r=self.runner(args,input=packet,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=timeout,check=False,env={"PATH":"/usr/bin:/bin","HOME":str(HOME),"LANG":"C"})
             require(r.returncode==0 and len(r.stdout)<=MAX_RESPONSE,"transport_unknown")
@@ -287,7 +313,8 @@ class Lease:
         if not self.lock.acquire(timeout=3):return
         try:
             s,_=self._saved()
-            if s and s["status"]=="active":self.remote("lease_disable",timeout=4)
+            # With no working path there is nothing to stop, and no time to look for one.
+            if s and s["status"]=="active" and getattr(self.remote,"address",True):self.remote("lease_disable",timeout=4)
         except Exception:pass
         finally:self.lock.release()
 class Broker:
