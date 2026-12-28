@@ -124,6 +124,7 @@ class OwnerWindow:
         self._closing = None  # Reason of a switch-off the disk has not accepted yet.
         self._off_verified = False
         self._ready_until = 0.0  # Steady window: next time the Forja is asked again.
+        self._heard = False  # The Supervisor has answered since this start.
 
     # State file: {"version", "status": "off"|"closing", "reason"} or the active window.
     def _saved(self):
@@ -248,11 +249,27 @@ class OwnerWindow:
     def view(self):
         return dict(self._view)
 
+    def _switches(self):
+        """The Supervisor's answer. Right after a start, while it is silent, the options it
+        started this app with are enough to go on with the very window that was already
+        open. They never open, change or end one."""
+        try:
+            options = self.read()
+        except AdminAccessError:
+            s, _ = self._saved()
+            if (self._heard or not self.options.get("admin_access") or not s
+                    or s["status"] != "active" or s["choice"] != choice(self.options)
+                    or not self._running(s)):
+                raise
+            return self.options
+        self._heard = True
+        return options
+
     def tick(self):
         with self.lock:
             problem = ""
             try:
-                options = self.read()
+                options = self._switches()
                 require(target(options) == target(self.options), "target_changed")
                 s, damage = self._saved()
                 if not options["admin_access"]:

@@ -1,3 +1,8 @@
+# 0.1.1-rc.6 — 28/12/2026
+
+- Depois de um reinício, o modo já ligado volta na hora mesmo com o Supervisor sem responder. Na atualização para a rc.5, às 2h29, o Indefinido continuou ligado, mas o acesso ficou restrito por 2min36 esperando o Supervisor.
+- Documenta que `id` sozinho responde sempre como `ssh_mcp`; o teste certo é `whoami; id`.
+
 # 0.1.1-rc.5 — 28/12/2026
 
 - Corrige a troca da autorização sem prazo: no Raspberry o servidor atende também por IPv6, e o app não via os comandos em andamento. A troca poderia encerrar um comando. Achado na conferência da rc.4, antes de o modo ser ligado.

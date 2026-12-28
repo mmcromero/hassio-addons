@@ -199,6 +199,69 @@ class OwnerWindowTests(unittest.TestCase):
         self.later(5)
         self.assertTrue(self.listener.admin)
 
+    def test_supervisor_silent_at_start_goes_on_with_the_open_window(self):
+        for term in ("indefinido", "60"):
+            v = self.on(term)
+            self.w.stop()
+            self.supervisor_down = True
+            self.boot()
+            self.w.tick()
+            now = self.w.view()
+            self.assertEqual((now["pronto"], now["desde"], now["ate"], self.listener.admin),
+                             (True, v["desde"], v["ate"], True), term)
+            self.supervisor_down = False
+            self.later(5)
+            self.assertTrue(self.w.view()["pronto"])
+            # Once heard, its silence is a problem again; an owner's change is then obeyed.
+            self.supervisor_down = True
+            self.later(5)
+            self.assertFalse(self.w.view()["pronto"])
+            self.supervisor_down = False
+            self.w.switch_off()
+
+    def test_supervisor_silent_at_start_never_opens_changes_or_ends_a_window(self):
+        def start():
+            self.supervisor_down = True
+            self.boot()
+            self.w.tick()
+            self.supervisor_down = False
+            return self.w.view()["estado"], self.listener.admin
+        self.assertEqual(start(), ("desligado", False))
+        self.o = {**self.o, "admin_access": True, "admin_access_indefinite": True}
+        self.assertEqual(start(), ("desligado", False))  # Off in the file: wait for the answer.
+        self.w.tick()
+        self.assertTrue(self.listener.admin)
+        self.o = {**self.o, "admin_access_indefinite": False}
+        self.assertEqual(start(), ("ativo", False))  # Another term was asked.
+        self.o = {**self.o, "admin_access": False, "admin_access_indefinite": True}
+        self.assertEqual(start(), ("ativo", False))  # Switched off meanwhile.
+        self.w.tick()
+        self.assertEqual(self.w.view()["estado"], "desligado")
+        self.on("15")
+        self.now += 16 * 60
+        self.assertEqual(start(), ("ativo", False))  # Its time is over.
+        self.w.tick()
+        self.on()
+        self.w._mark("closing", "proprietario")
+        self.assertEqual(start(), ("desligando", False))
+        self.path.unlink()
+        self.assertEqual(start(), ("indisponivel", False))
+
+    def test_supervisor_silent_at_start_still_obeys_the_panel_switch_off(self):
+        self.on()
+        self.supervisor_down = True
+        self.boot()
+        self.w.tick()
+        self.assertTrue(self.listener.admin)
+        with self.assertRaises(AdminAccessError):
+            self.w.switch_off()
+        self.assertEqual((self.listener.admin, self.forja.lease), (False, None))
+        self.later(5)
+        self.assertFalse(self.listener.admin)
+        self.supervisor_down = False
+        self.later(5)
+        self.assertEqual((self.w.view()["estado"], self.o["admin_access"]), ("desligado", False))
+
     def test_switch_off_cuts_at_once_whatever_is_down(self):
         self.on()
         v = self.w.switch_off()

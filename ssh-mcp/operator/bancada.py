@@ -64,13 +64,13 @@ class Bench:
         (CFG/"known_hosts").write_text("[%s]:2222 %s\n"%(HOST," ".join((ROOT/"hostkey.pub").read_text().split()[:2])))
         self.token="t"*43;t=CFG/"universal-http-token";t.write_text(self.token+"\n");t.chmod(0o600)
         self.save({"mode":"universal","host":HOST,"ssh_user":USER,"ssh_port":2222,"admin_access":False,"admin_access_duration":"30","admin_access_indefinite":False})
-        self.sshd=None;self.forja_up();self.posts,self.refuse,self.delay=0,False,0;bench=self
+        self.sshd=None;self.forja_up();self.posts,self.refuse,self.delay,self.silent=0,False,0,False;bench=self
         class H(http.server.BaseHTTPRequestHandler):
             def log_message(self,*a):pass
             def address_string(self):return "unix"
             def answer(self,code,data):
                 b=json.dumps({"result":"ok" if code==200 else "error","data":data}).encode();self.send_response(code);self.send_header("Content-Length",str(len(b)));self.end_headers();self.wfile.write(b)
-            def do_GET(self):self.answer(200,{"options":bench.options()})
+            def do_GET(self):self.answer(500 if bench.silent else 200,{} if bench.silent else {"options":bench.options()})
             def do_POST(self):
                 b=json.loads(self.rfile.read(int(self.headers["Content-Length"])));time.sleep(bench.delay)
                 if bench.refuse:return self.answer(400,{})

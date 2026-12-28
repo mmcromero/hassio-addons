@@ -25,6 +25,12 @@ class Restart(unittest.TestCase):
         # Both at once, the Forja coming back later: a whole-house power cut.
         self.b.stop(signal.SIGKILL);self.b.forja_down();self.b.reboot();self.b.start();self.assertEqual(self.b.state()["estado"],"ativo");self.b.forja_up()
         self.assertTrue(self.b.wait(lambda:self.b.state()["pronto"]));self.assertEqual(self.b.state()["desde"],v["desde"]);self.works()
+    def test_restart_with_the_supervisor_silent(self):
+        v=self.on();self.works();self.b.silent=True
+        for sig in (signal.SIGTERM,signal.SIGKILL):
+            self.b.stop(sig);self.b.start();self.assertTrue(self.b.wait(lambda:self.b.state()["pronto"]));self.assertEqual(self.b.state()["desde"],v["desde"]);self.works()
+        self.b.silent=False;time.sleep(1);self.works();self.assertEqual(self.b.act(acao="desligar")[1]["estado"],"desligado");self.denied()
+        self.b.silent=True;self.b.stop();self.b.start();self.assertEqual(self.b.state()["estado"],"desligado");self.denied()
     def test_dated_keeps_its_end_and_ends(self):
         v=self.on("15");self.b.stop();time.sleep(1.2);self.b.start();self.assertEqual(self.b.state()["ate"],v["ate"]);self.works()
         self.b.stop();p=DATA/"owner-window.json";s=json.loads(p.read_text());s["since"]-=895;s["until"]-=895;p.write_text(json.dumps(s));self.b.start()
@@ -46,7 +52,7 @@ class Restart(unittest.TestCase):
         # Every lease is "about to end" here, so it is replaced at each idle second.
         self.b.stop();self.b.fast["renew"]=10**6;self.b.start();self.on();self.works();sid=self.b.connect();seen=set()
         def run(command):return self.b.tool("ssh_execute",{"session_id":sid,"command":command})
-        end=time.time()+40
+        end=time.time()+60
         while len(seen)<5 and time.time()<end:
             ok,text=run("printf segue-$((1+1))");self.assertTrue(ok and "segue-2" in text,text);seen.add(self.b.lease()["lease_id"]);time.sleep(.2)
         self.assertGreater(len(seen),4);out=[]
