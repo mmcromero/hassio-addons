@@ -1,3 +1,11 @@
+# 0.1.1-rc.4 — 28/12/2026
+
+- Opção "Indefinido" no modo administrativo, ao lado de 15, 30 e 60 minutos. Não é o padrão. Fica ligado até o proprietário desligar.
+- O modo sobrevive ao reinício do app, do Raspberry e da Forja. Com prazo, mantém o horário original de término. Antes, parar o app desligava a opção, e uma única consulta sem resposta também.
+- Tela do proprietário em "Abrir interface web" (Ingress): situação, desde quando, ligar, trocar prazo e desligar na hora. Só administrador do Home Assistant; nenhuma rota de agente chega a ela.
+- A Forja não muda: continua aceitando só autorizações de 15, 30 ou 60 minutos, presas ao boot dela. Sem prazo, o app troca a autorização antes do fim, só quando não há comando em andamento.
+- Estado novo em `/data/owner-window.json`. Ausente ou danificado, volta desligado e a tela diz isso.
+
 # 0.1.1-rc.3 — 25/12/2026
 
 - Desliga o indicador de administração via Supervisor usando o próprio socket já disponível; sem nova permissão ou elevação.

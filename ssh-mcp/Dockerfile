@@ -12,11 +12,13 @@ FROM alpine:3.24
 RUN apk add --no-cache ca-certificates openssh-client python3 su-exec && \
     addgroup -g 10001 sshmcp && adduser -D -H -u 10001 -G sshmcp sshmcp
 COPY --from=builder /out/ssh-mcp /usr/local/bin/ssh-mcp
-COPY ssh_start.py run.py admin_access.py test_admin_access.py universal_http.py test_universal_http.py test_independent_runtime.py smoke_http.py /opt/ssh-mcp/
+COPY ssh_start.py run.py admin_access.py owner_window.py listener.py panel.py universal_http.py \
+     test_admin_access.py test_owner_window.py test_universal_http.py test_independent_runtime.py smoke_http.py /opt/ssh-mcp/
+COPY painel /opt/ssh-mcp/painel
 COPY LICENSE-ssh-mcp /usr/share/licenses/ssh-mcp/
 RUN python3 -m py_compile /opt/ssh-mcp/*.py && \
     cd /opt/ssh-mcp && \
-    timeout 60 python3 -m unittest -v test_universal_http test_independent_runtime test_admin_access && \
+    timeout 60 python3 -m unittest -v test_universal_http test_independent_runtime test_admin_access test_owner_window && \
     timeout 60 python3 smoke_http.py
 ENTRYPOINT ["/usr/bin/python3", "/opt/ssh-mcp/run.py"]
 

@@ -1,0 +1,19 @@
+configuration:
+  mode:
+    name: Etapa do serviço
+    description: Use "universal" para funcionar com o MCP Universal.
+  host:
+    name: Endereço da Forja
+  ssh_user:
+    name: Usuário do SSH
+  ssh_port:
+    name: Porta do SSH
+  admin_access:
+    name: Modo administrativo
+    description: Prefira ligar e desligar em "Abrir interface web". Vale também depois de reiniciar.
+  admin_access_duration:
+    name: Prazo em minutos
+    description: Quanto tempo o modo administrativo fica ligado. Não vale quando "Indefinido" está marcado.
+  admin_access_indefinite:
+    name: Indefinido
+    description: Deixa o modo administrativo ligado, sem prazo, até você desligar.

@@ -1,23 +1,19 @@
-"""Unit tests for temporary administrative access and fail-closed state handling."""
+"""Unit tests for the remote lease client and the own Supervisor options."""
 import json
 import os
-import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, Mock, patch
 
 from admin_access import (
     AdminAccessError,
-    matches_local_lease,
     parse_remote_status,
-    read_local_state,
     remote_disable,
     remote_enable,
     remote_status,
-    remove_local_state,
-    supervisor_set_admin_access,
+    supervisor_apply_options,
+    supervisor_read_options,
     validate_duration,
-    write_local_state,
 )
 
 
@@ -50,43 +46,6 @@ class AdminAccessTests(unittest.TestCase):
             with self.subTest(raw=raw), self.assertRaises(AdminAccessError):
                 parse_remote_status(raw)
 
-    def test_local_state_round_trip_and_permissions(self):
-        with tempfile.TemporaryDirectory() as temp:
-            path = Path(temp) / "admin-lease.json"
-            write_local_state(path, "active", self.lease)
-            loaded = read_local_state(path)
-            self.assertEqual(loaded["lease_id"], self.lease["lease_id"])
-            self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
-            write_local_state(path, "expired")
-            self.assertEqual(read_local_state(path)["status"], "expired")
-            remove_local_state(path)
-            self.assertIsNone(read_local_state(path))
-
-    def test_local_state_rejects_symlink(self):
-        with tempfile.TemporaryDirectory() as temp:
-            path = Path(temp) / "admin-lease.json"
-            target = Path(temp) / "target"
-            target.write_text("{}")
-            path.symlink_to(target)
-            with self.assertRaises(AdminAccessError):
-                read_local_state(path)
-
-    def test_local_state_rejects_untrusted_schema(self):
-        with tempfile.TemporaryDirectory() as temp:
-            path = Path(temp) / "admin-lease.json"
-            path.write_text('{"schema":"wrong","status":"active"}')
-            path.chmod(0o600)
-            with self.assertRaises(AdminAccessError):
-                read_local_state(path)
-
-    def test_matches_same_active_lease_only(self):
-        local = {"schema": "ssh-mcp-admin-lease-v1", **self.lease}
-        self.assertTrue(matches_local_lease(local, self.lease))
-        changed = dict(self.lease, lease_id="b" * 32)
-        self.assertFalse(matches_local_lease(local, changed))
-        self.assertFalse(matches_local_lease(None, self.lease))
-        self.assertFalse(matches_local_lease(dict(local, status="revoked"), self.lease))
-
     def test_remote_status_uses_fixed_command(self):
         runner = Mock(return_value=Mock(returncode=0, stdout='SSH_MCP_ADMIN_LEASE={"status":"inactive"}', stderr=""))
         result = remote_status("100.91.192.102", Path("/data/ssh-home/.ssh/config"), runner=runner)
@@ -112,36 +71,36 @@ class AdminAccessTests(unittest.TestCase):
         self.assertEqual(result["status"], "inactive")
         self.assertEqual(runner.call_count, 2)
 
-    def _self_options(self, enabled=True):
+    def _self_options(self, enabled=True, **more):
         return {"mode":"universal", "host":"example.test", "ssh_user":"ssh_mcp", "ssh_port":22,
-                "admin_access":enabled, "admin_access_duration":"60"}
+                "admin_access":enabled, "admin_access_duration":"60", "admin_access_indefinite":False, **more}
 
-    def test_supervisor_updates_only_own_option(self):
-        before=self._self_options()
-        after={**before,"admin_access":False}
-        requester=Mock(side_effect=[{"data":{"options":before}}, {"data":{"options":before}},
-                                    {"result":"ok"}, {"data":{"options":after}}])
-        self.assertTrue(supervisor_set_admin_access(False, requester=requester))
-        self.assertEqual(requester.call_args_list[2].args,("POST","/addons/self/options",{"options":after}))
-        self.assertEqual(requester.call_args_list[3].args,("GET","/addons/self/info"))
+    def _requester(self, *answers):
+        return Mock(side_effect=[{"result":"ok"} if a is None else {"data":{"options":a}} for a in answers])
 
-    def test_supervisor_never_enables_or_overwrites_changed_options(self):
+    def test_options_saved_before_this_version_are_never_indefinite(self):
+        old=self._self_options();del old["admin_access_indefinite"];old["admin_access_duration"]=30
+        self.assertEqual(supervisor_read_options(self._requester(old)),
+                         self._self_options(admin_access_duration="30"))
+
+    def test_apply_writes_once_and_reads_back(self):
+        before=self._self_options(False);after=self._self_options(admin_access_indefinite=True)
+        requester=self._requester(before,None,after)
+        supervisor_apply_options(before,after,requester)
+        self.assertEqual(requester.call_args_list[1].args,("POST","/addons/self/options",{"options":after}))
+        same=self._requester(before,before);supervisor_apply_options(before,before,same)
+        self.assertTrue(all(c.args[0]=="GET" for c in same.call_args_list))
+
+    def test_apply_fails_closed(self):
+        before=self._self_options();after=self._self_options(False)
+        for answers,calls in (((self._self_options(ssh_port=2222),),1),((before,None,before),3),(({**before,"unexpected":"x"},),1)):
+            requester=self._requester(*answers)
+            with self.assertRaises(AdminAccessError):supervisor_apply_options(before,after,requester)
+            self.assertEqual(requester.call_count,calls)
+        # Only the owner's switches: never the target, account or mode.
         requester=Mock()
-        with self.assertRaises(AdminAccessError):supervisor_set_admin_access(True,requester=requester)
+        with self.assertRaises(AdminAccessError):supervisor_apply_options(before,{**after,"host":"10.0.0.9"},requester)
         requester.assert_not_called()
-        before=self._self_options()
-        requester=Mock(side_effect=[{"data":{"options":before}}, {"data":{"options":{**before,"ssh_port":2222}}}])
-        with self.assertRaises(AdminAccessError):supervisor_set_admin_access(False,requester=requester)
-        self.assertEqual(requester.call_count,2)
-
-    def test_supervisor_unconfirmed_and_unknown_fields_fail_closed(self):
-        before=self._self_options()
-        requester=Mock(side_effect=[{"data":{"options":before}}, {"data":{"options":before}},
-                                    {"result":"ok"}, {"data":{"options":before}}])
-        with self.assertRaises(AdminAccessError):supervisor_set_admin_access(False,requester=requester)
-        requester=Mock(return_value={"data":{"options":{**before,"unexpected":"value"}}})
-        with self.assertRaises(AdminAccessError):supervisor_set_admin_access(False,requester=requester)
-        self.assertEqual(requester.call_count,1)
 
     def test_native_socket_preferred_and_no_token_transmitted(self):
         from admin_access import _supervisor_request
@@ -154,11 +113,6 @@ class AdminAccessTests(unittest.TestCase):
             native.assert_called_once_with("/run/app/supervisor.sock");tcp.assert_not_called()
             self.assertNotIn("Authorization",conn.request.call_args.kwargs["headers"])
             conn.close.assert_called_once()
-
-    def test_supervisor_already_disabled_no_post(self):
-        requester=Mock(return_value={"data":{"options":self._self_options(False)}})
-        self.assertTrue(supervisor_set_admin_access(False,requester=requester))
-        requester.assert_called_once_with("GET","/addons/self/info")
 
 
 if __name__ == "__main__":
