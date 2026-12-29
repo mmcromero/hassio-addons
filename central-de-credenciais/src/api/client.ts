@@ -28,7 +28,7 @@ export type OwnerInventoryStatus={state:"ready"|"blocked"|"unavailable"|"disable
 export type OwnerInventoryItem={id:string;credential:string;label:string;state:string};
 export type OpenBaoVerification={state:"verified"|"identity_missing"|"identity_invalid"|"configuration_missing"|"configuration_invalid"|"connection_failed";checkedAt:string;expiresAt?:string};
 export type MetadataMcpStatus={mode:"qualification"|"active";configured:boolean;ready:boolean;connected:boolean;tunnelId:string;tunnelState:string;credentialState?:string;clientErrorCode?:string|null;tools:string[];universal?:{mode:"qualification"|"universal";configured:boolean;ready:boolean;connected:boolean;tunnelState:string;credentialState?:string;tools:string[]}};
-export type CredentialCatalog={metadataMcp?:MetadataMcpStatus;openBaoVerification?:OpenBaoVerification;items:CredentialRecord[];total:number;audit:CredentialAuditEvent[];integrity:"valid";adminEnabled?:boolean;externalProfilesEnabled?:boolean;ownerInventoryEnabled?:boolean;ownerInventoryStatus?:OwnerInventoryStatus;ownerInventoryItems?:OwnerInventoryItem[];centralMetadataWritesEnabled?:boolean;centralSecretWritesEnabled?:boolean};
+export type CredentialCatalog={accessRequests?:AccessRequest[];metadataMcp?:MetadataMcpStatus;openBaoVerification?:OpenBaoVerification;items:CredentialRecord[];total:number;audit:CredentialAuditEvent[];integrity:"valid";adminEnabled?:boolean;externalProfilesEnabled?:boolean;ownerInventoryEnabled?:boolean;ownerInventoryStatus?:OwnerInventoryStatus;ownerInventoryItems?:OwnerInventoryItem[];centralMetadataWritesEnabled?:boolean;centralSecretWritesEnabled?:boolean};
 export type ExternalProfileReceipt={
  profiles?:Array<{id:string;label:string;state:string}>;
  id?:string;
@@ -92,6 +92,17 @@ export type SharedCommand=
 export async function sharedCredentialApi(input:SharedCommand):Promise<{credentials?:SharedCredential[];sources?:Array<{id:string;label:string}>;writable?:boolean;version?:number;prepared?:boolean;changed?:boolean}>{
  try{return await apiRequest("api/v1/shared-credentials",{method:"POST",body:JSON.stringify(input)});}
  finally{if(input.operation==="shared_rotate")input.value="";}
+}
+
+export type AccessRequest={
+ id:string;action:"use"|"rotate"|"revoke";credential:string;consumer:string;purposes:string[];agents:string[];
+ created:number;digest:string;needsValue:boolean;
+ item:{id:string;name:string;provider:string;service:string;account:string;purpose:string;notes:string;expiresAt:string;guidance:IssuanceGuidance|null}|null;
+};
+export type AccessDecision={operation:"approve"|"deny";id:string;digest:string;secret?:string};
+export async function decideAccessRequest(input:AccessDecision):Promise<{id:string;state:"approved"|"denied"}>{
+ try{return await apiRequest("api/v1/access-requests",{method:"POST",body:JSON.stringify(input)});}
+ finally{if(input.secret)input.secret="";}
 }
 
 export type DeliveryScope={consumer:string;credential:string;purpose:string};

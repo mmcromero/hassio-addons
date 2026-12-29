@@ -311,7 +311,8 @@ export function credentialCatalogPage(options:CredentialCatalogPageOptions):stri
   const label=event.action==="created"?"Criada":event.action==="updated"?"Atualizada":event.action==="vault:stored"?"Segredo armazenado no OpenBao":event.action==="vault:pending"?"Armazenamento iniciado":event.action==="vault:unconfirmed"?"Armazenamento não confirmado":event.action.startsWith("status:")?"Situação: "+(STATUS_LABELS[event.action.slice(7)]||event.action.slice(7)):"Alteração";
   return '<li><b>'+esc(label)+'</b> · '+dateLabel(event.at)+' · registro <code>'+esc(event.credentialId.slice(0,8))+'</code></li>';
  }).join("");
- const prepared=items.filter(item=>!["revoked","compromised"].includes(item.status)&&item.vaultState!=="stored");
+ const requested=new Set((catalog?.accessRequests||[]).map(request=>request.item?.id));
+ const prepared=items.filter(item=>!requested.has(item.id)&&!["revoked","compromised"].includes(item.status)&&item.vaultState!=="stored");
  const preparedCards=prepared.map(item=>{
   const pending=["pending","unconfirmed"].includes(item.vaultState);
   // Abrir cadastro não depende do cofre nem do gate de escrita de

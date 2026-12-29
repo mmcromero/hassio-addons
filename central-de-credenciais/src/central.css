@@ -90,3 +90,14 @@ Salvar ao alcance inclusive com teclado virtual e área segura do Android. */
 .application-access dialog::backdrop{background:#11182785}
 .application-access dialog form{display:grid;gap:.7rem}
 .application-access dialog input,.application-access dialog select{min-width:0;width:100%;min-height:44px}
+
+.access-requests{border-inline-start:4px solid var(--ds-color-focus,#1d4ed8)}
+.access-requests[hidden]{display:none}
+.access-request{align-items:stretch}
+.access-request form{display:grid;gap:.75rem}
+.access-request h3{font-size:1.05rem;margin:0;overflow-wrap:anywhere}
+.access-request dl{display:grid;gap:.5rem;margin:0}
+.access-request dt{font-size:.75rem;font-weight:700;color:var(--muted)}
+.access-request dd{margin:0;overflow-wrap:anywhere}
+.access-request ol{margin:0;padding-left:1.25rem;font-size:.88rem;line-height:1.5}
+.access-request__feedback:empty{display:none}

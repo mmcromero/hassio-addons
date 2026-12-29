@@ -21,10 +21,13 @@ import {createMetadataStdioTunnel} from "./metadata-stdio-tunnel.mjs";
 import {resolveWritePolicy} from "./write-policy.mjs";
 import {ensureCentralClientIdentity,configureOpenBaoConnection} from "./openbao-identity.mjs";
 import {createCredentialDelivery,loadDeliveryTransport} from "./credential-delivery.mjs";
+import {createAccessRequests,loadVaultFingerprints} from "./access-requests.mjs";
+import {httpsPanelUrl,withHttpsAction} from "./access-notice.mjs";
 
 const dist=fileURLToPath(new URL("../dist/",import.meta.url));
 const catalog=createCredentialCatalog({filePath:process.env.CENTRAL_CATALOG_PATH||"/data/central/credential-catalog.json"});
 const {metadataWritesEnabled,secretWritesEnabled}=resolveWritePolicy(process.env);
+const panelUrl=httpsPanelUrl(process.env.CENTRAL_HTTPS_URL);
 const report=record=>console.log("[central-credentials] "+JSON.stringify(record));
 let admin=null;
 try{admin=await configureExternalProfileAdmin(process.env.CENTRAL_OPENBAO_ADMIN_DIRECTORY);}catch{report({stage:"admin_configuration",code:"OPENBAO_ADMIN_CONFIGURATION_INVALID"});}
@@ -47,22 +50,29 @@ const tunnelId=process.env.CENTRAL_MCP_TUNNEL_ID||"";
 const tunnelKeyFile=process.env.CENTRAL_MCP_TUNNEL_API_KEY_FILE||"";
 const tunnelKeyState=process.env.CENTRAL_MCP_TUNNEL_KEY_STATE||"missing";
 const internalToken=randomBytes(32).toString("base64url");
+let accessRequests=null;
 const metadataOperations={
  prepare:input=>serialize(async()=>{if(!metadataWritesEnabled)fail(503,"METADATA_WRITES_DISABLED");return catalog.prepare(input);}),
- status:id=>catalog.requestStatus(id),
+ status:async id=>accessRequests?.status(id)??catalog.requestStatus(id),
  edit:(id,patch)=>serialize(async()=>{if(!metadataWritesEnabled)fail(503,"METADATA_WRITES_DISABLED");return catalog.changeRequest(id,patch);}),
- remove:id=>serialize(async()=>{if(!metadataWritesEnabled)fail(503,"METADATA_WRITES_DISABLED");return catalog.removeEmpty(id,"mcp-metadata");})
+ remove:id=>serialize(async()=>{if(!metadataWritesEnabled)fail(503,"METADATA_WRITES_DISABLED");return await accessRequests?.cancel(id)??catalog.removeEmpty(id,"mcp-metadata");})
 };
 const metadataDispatch=createMetadataDispatch(metadataOperations);
 const nativeDispatch=createMetadataDispatch({...metadataOperations,inventory:()=>catalog.list(),capabilities:()=>({metadataWritesEnabled})});
 let delivery, deliveryTransport;
+const accessOperations={prepare:(access,metadata)=>serialize(async()=>{if(!metadataWritesEnabled)fail(503,"METADATA_WRITES_DISABLED");return accessRequests.prepare(access,metadata);})};
 if(process.env.CENTRAL_DELIVERY_ENABLED==="true"&&process.env.CENTRAL_NATIVE_MCP_ENABLED==="true"){
  try{
   const transport=await loadDeliveryTransport(path.join(dataDirectory,"delivery-transport"));
   delivery=await createCredentialDelivery({
    journal:path.join(dataDirectory,"delivery.sqlite"),...transport,admin:()=>admin,report
   });
-  const dispatch=createMetadataDispatch({...metadataOperations,inventory:()=>catalog.list(),capabilities:()=>({metadataWritesEnabled}),delivery:{
+  try{accessRequests=await createAccessRequests({
+   journal:path.join(dataDirectory,"access-requests.sqlite"),catalog,delivery,admin:()=>admin,report,guidance:buildIssuanceGuidance,
+   fingerprints:await loadVaultFingerprints(path.join(dataDirectory,"delivery-transport"),transport.targets.keys()),
+   store:({principal,input,secret})=>storeOwnerCredential({catalog,externalProfileAdmin:admin,principal,input,secret})
+  });}catch{report({stage:"access_request",code:"ACCESS_REQUESTS_UNAVAILABLE"});}
+  const dispatch=createMetadataDispatch({...metadataOperations,...(accessRequests?{access:accessOperations}:{}),inventory:()=>catalog.list(),capabilities:()=>({metadataWritesEnabled}),delivery:{
    use:(actor,args)=>serialize(()=>delivery.use(actor,args)),status:delivery.status
   }});
   deliveryTransport=openNativeTransport({dispatch,tls:{...transport.identity,...transport.gateway},mode:"universal",
@@ -93,7 +103,8 @@ async function staticFile(res,pathname,embedded,method){
  if(name!=="/index.html"&&!/^\/assets\/[a-zA-Z0-9._-]+$/.test(name))return error(res,404,"NOT_FOUND");
  const file=path.resolve(dist,"."+name);if(!file.startsWith(path.resolve(dist)+path.sep))return error(res,404,"NOT_FOUND");
  let data;try{data=await readFile(file);}catch{return error(res,404,"NOT_FOUND");}
- if(name==="/index.html"&&embedded)data=Buffer.from(data.toString("utf8").replace("<body>","<body data-portal-embedded=\"1\">"));
+ if(name==="/index.html")data=Buffer.from(withHttpsAction(data.toString("utf8"),panelUrl));
+ if(name==="/index.html"&&embedded)data=Buffer.from(data.toString("utf8").replace("<body","<body data-portal-embedded=\"1\""));
  const types={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".svg":"image/svg+xml",".woff2":"font/woff2",".png":"image/png",".ico":"image/x-icon"};
  res.writeHead(200,{...headers,"Content-Type":types[path.extname(name)]||"application/octet-stream"});res.end(method==="HEAD"?undefined:data);
 }
@@ -109,7 +120,7 @@ const httpServer=createServer(async(req,res)=>{
   const principal=ownerPrincipal(req,true,{allowMissingOrigin:req.method==="GET"||req.method==="HEAD"});
   if(!principal){
    report({stage:"owner_session",code:"ADMIN_FORBIDDEN",principalHeaderPresent:Boolean(req.headers["x-remote-user-id"]),originPresent:Boolean(req.headers.origin)});
-   const document=deniedIngressDocument(req,pathname);
+   const document=deniedIngressDocument(req,pathname,panelUrl);
    if(document!==null){
     res.writeHead(403,{...headers,"Content-Type":"text/html; charset=utf-8"});
     return res.end(req.method==="HEAD"?undefined:document);
@@ -169,6 +180,21 @@ const httpServer=createServer(async(req,res)=>{
     return await serialize(run);
    }finally{if(Object.hasOwn(operation,"value"))operation.value="";}
   }
+  if(pathname==="/api/v1/access-requests"){
+   if(req.method!=="POST")return error(res,405,"METHOD_NOT_ALLOWED");
+   if(!accessRequests)return error(res,503,"ACCESS_REQUESTS_UNAVAILABLE","Os pedidos dos agentes não estão disponíveis.");
+   body=await readJson(req);
+   if(!metadataWritesEnabled||body?.secret&&!secretWritesEnabled)return error(res,503,"WRITES_DISABLED","As alterações estão pausadas na Central.");
+   return await serialize(async()=>{
+    try{return json(res,200,await accessRequests.manage(principal,body));}
+    catch(cause){
+     // Mensagens próprias da Central; nada da resposta do cofre chega à tela.
+     if(cause?.stage!=="access_request")throw cause;
+     report({stage:cause.stage,code:cause.code,status:cause.status});
+     return error(res,cause.status,cause.code,cause.message,cause.stage);
+    }
+   });
+  }
   if(pathname==="/api/v1/credential-delivery"){
    if(req.method!=="POST")return error(res,405,"METHOD_NOT_ALLOWED");
    if(!delivery)return error(res,503,"DELIVERY_UNAVAILABLE","O consumo integrado ainda não foi configurado.");
@@ -203,7 +229,7 @@ const httpServer=createServer(async(req,res)=>{
    const items=listed.items.map(item=>{const row=live.items.find(r=>r.id===item.vaultItemId);return {...item,vaultState:reconcileVaultState(item.vaultState,row?.state),issuanceGuidance:buildIssuanceGuidance(item)};});
    const status={...live.status,write_enabled:secretWritesEnabled&&live.status.write_enabled};
    if(!secretWritesEnabled&&status.state==="ready")status.state="blocked";
-   return json(res,200,{...listed,items,centralMetadataWritesEnabled:metadataWritesEnabled,centralSecretWritesEnabled:secretWritesEnabled,openBaoVerification:verification,metadataMcp:metadataStatus(),ownerInventoryStatus:status,ownerInventoryItems:live.items,ownerInventoryEnabled:status.write_enabled});
+   return json(res,200,{...listed,items,centralMetadataWritesEnabled:metadataWritesEnabled,centralSecretWritesEnabled:secretWritesEnabled,openBaoVerification:verification,metadataMcp:metadataStatus(),accessRequests:await accessRequests?.list()??[],ownerInventoryStatus:status,ownerInventoryItems:live.items,ownerInventoryEnabled:status.write_enabled});
   }
   if(pathname.startsWith("/api/")){
    if(req.method!=="POST"||!allowedWrites.has(pathname))return error(res,404,"ROUTE_NOT_ALLOWED");
@@ -233,4 +259,4 @@ const httpServer=createServer(async(req,res)=>{
  }
 });
 httpServer.listen(Number(process.env.PORT||8099),"0.0.0.0",()=>report({stage:"startup",code:"CENTRAL_READY",metadataWritesEnabled,secretWritesEnabled}));
-for(const sig of ["SIGTERM","SIGINT"])process.once(sig,()=>{void Promise.allSettled([tunnel.stop(),nativeTransport.stop(),deliveryTransport?.stop()]).finally(()=>{metadataInternalServer.close();httpServer.close(()=>{delivery?.close();process.exit(0);});});});
+for(const sig of ["SIGTERM","SIGINT"])process.once(sig,()=>{void Promise.allSettled([tunnel.stop(),nativeTransport.stop(),deliveryTransport?.stop()]).finally(()=>{metadataInternalServer.close();httpServer.close(()=>{accessRequests?.close();delivery?.close();process.exit(0);});});});

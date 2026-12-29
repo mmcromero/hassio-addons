@@ -1,4 +1,5 @@
 import {exact, matches, operationId, purposeId, slug} from "../clients/delivery-protocol.mjs";
+import {accessSchema} from "./access-requests.mjs";
 
 const props={
  name:{type:"string",maxLength:160},type:{type:"string",enum:["password","api_token","api_key","ssh_key","certificate","license","database","totp","other"]},
@@ -45,12 +46,16 @@ const useTools=[
   inputSchema:{type:"object",properties:{operationId:useProperties.operationId},required:["operationId"],additionalProperties:false},
   annotations:{readOnlyHint:true}}
 ];
+// Mesmo nome de ferramenta: o MCP Universal já a conhece e usa este esquema.
+const prepareWithAccess={...metadataTools[0],
+ description:metadataTools[0].description+" Informe name e type para uma credencial nova; inclua access para o proprietário liberar tudo no mesmo clique em que digita o valor, ou envie só access para credencial existente. Avise o proprietário do pedido e acompanhe por credential_request_status.",
+ inputSchema:{type:"object",properties:{...props,access:accessSchema},additionalProperties:false}};
 export function createMetadataDispatch(domain,{beforeCall=()=>{}}={}){
  return async (msg,actor)=>{
   if(msg.method==="initialize")return result(msg.id,{protocolVersion:"2025-11-25",capabilities:{tools:{listChanged:false}},serverInfo:{name:"central-credential-metadata",version:"0.1.0"}});
   if(msg.method==="notifications/initialized")return;
   if(msg.method==="ping")return result(msg.id,{});
-  if(msg.method==="tools/list")return result(msg.id,{tools:[...metadataTools,...inventoryTools.filter(t=>t.name==="credential_list"?typeof domain.inventory==="function"&&typeof domain.capabilities==="function":typeof domain.capabilities==="function"),...(domain.delivery?useTools:[])]});
+  if(msg.method==="tools/list")return result(msg.id,{tools:[...(domain.access?[prepareWithAccess,...metadataTools.slice(1)]:metadataTools),...inventoryTools.filter(t=>t.name==="credential_list"?typeof domain.inventory==="function"&&typeof domain.capabilities==="function":typeof domain.capabilities==="function"),...(domain.delivery?useTools:[])]});
   if(msg.method!=="tools/call")return rpcError(msg.id,-32601,"Method not found");
   try{
    beforeCall();
@@ -71,6 +76,10 @@ export function createMetadataDispatch(domain,{beforeCall=()=>{}}={}){
     if(!Number.isInteger(limit)||limit<1||limit>50||!Number.isInteger(offset)||offset<0||offset>10000||typeof query!=="string"||query.length>120)return rpcError(msg.id,-32602,"Invalid pagination");
     const capabilities=capabilityResult(await domain.capabilities());
     return result(msg.id,content(publicInventory(await domain.inventory(),{limit,offset,query},capabilities.metadataWritesEnabled)));
+   }else if(msg.params.name==="credential_prepare"&&domain.access&&Object.hasOwn(a,"access")){
+    const {access,...metadata}=a,keys=Object.keys(metadata);
+    if(keys.some(k=>!Object.hasOwn(props,k))||keys.length&&(typeof a.name!=="string"||typeof a.type!=="string"))return rpcError(msg.id,-32602,"Only credential metadata accepted");
+    receipt=await domain.access.prepare(access,keys.length?metadata:null);
    }else if(msg.params.name==="credential_prepare"){
     if(Object.keys(a).some(k=>!Object.hasOwn(props,k))||typeof a.name!=="string"||typeof a.type!=="string")return rpcError(msg.id,-32602,"Only credential metadata accepted");
     receipt=await domain.prepare(a);

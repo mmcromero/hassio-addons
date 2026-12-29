@@ -3,6 +3,7 @@ import '@mmcromero/ds-components/styles.css';
 import '@mmcromero/ds-components';
 import './styles.css';
 import './central.css';
+import {createAccessRequestsPanel} from './access-requests';
 import {createCredentialDeliveryPanel} from './credential-delivery';
 import {createSharedCatalog} from './shared-catalog';
 import {createAppAccessPanel} from './app-access';
@@ -17,6 +18,7 @@ let credentialsSnapshot: CredentialCatalog | null = null;
 const appAccessPanel=createAppAccessPanel(()=>credentialsSnapshot?.ownerInventoryItems??[]);
 const sharedCatalog=createSharedCatalog();
 const credentialDeliveryPanel=createCredentialDeliveryPanel();
+const accessRequestsPanel=createAccessRequestsPanel(async text=>{await loadCredentials();announceLive(text);});
 let credentialsLoading = false;
 let credentialsRequestVersion = 0;
 let credentialsError: string | null = null;
@@ -556,7 +558,7 @@ function renderMetadataMcpPanel():HTMLElement{
   const credentialMessages:Record<string,string>={prepared:"Credencial runtime: arquivo original aceito e cópia privada preparada. A autenticação na OpenAI ainda não foi testada.",validated:"Credencial runtime: arquivo e cópia local validados. A aceitação pela OpenAI depende da resposta do control plane.",missing:"Credencial runtime: arquivo /config/tunnel-api-key ausente.",source_symlink:"Credencial runtime: a origem é um link simbólico; use um arquivo regular.",source_not_regular:"Credencial runtime: a origem não é um arquivo regular.",source_owner_invalid:"Credencial runtime: o proprietário do arquivo de origem não é root.",source_permissions_invalid:"Credencial runtime: a origem precisa ter permissão 0600 ou 0400.",source_size_invalid:"Credencial runtime: a origem está vazia ou excede 4096 bytes.",source_read_failed:"Credencial runtime: não foi possível ler os metadados da origem.",destination_clear_failed:"Credencial runtime: não foi possível remover a cópia anterior.",destination_not_regular:"Credencial runtime: o destino da cópia não é um arquivo regular.",copy_failed:"Credencial runtime: a cópia para /data/central falhou.",destination_owner_failed:"Credencial runtime: não foi possível atribuir a cópia ao usuário central.",destination_permissions_failed:"Credencial runtime: não foi possível aplicar 0600 à cópia.",destination_missing:"Credencial runtime: a cópia privada não foi encontrada.",destination_read_failed:"Credencial runtime: não foi possível validar a cópia privada.",destination_symlink:"Credencial runtime: a cópia privada é um link simbólico.",destination_owner_invalid:"Credencial runtime: a cópia não pertence ao usuário central.",destination_permissions_invalid:"Credencial runtime: a cópia não está em 0600.",destination_size_invalid:"Credencial runtime: o tamanho da cópia não confere.",configuration_invalid:"Credencial runtime: configuração interna incompleta.",preparation_failed:"Credencial runtime: falha inesperada na preparação."};
   if(status?.credentialState){const credential=document.createElement("p");credential.setAttribute("role","status");credential.textContent=credentialMessages[status.credentialState]||"Credencial runtime: "+status.credentialState;panel.append(credential);}
   if(status?.clientErrorCode){const diagnostic=document.createElement("p");diagnostic.className="repo-detail";diagnostic.textContent="Código do cliente: "+status.clientErrorCode;panel.append(diagnostic);}
-  const tools=document.createElement("p");tools.textContent="Ferramentas exclusivas: credential_prepare e credential_request_status. Nenhuma delas acessa valores secretos.";panel.append(tools);
+  const tools=document.createElement("p");tools.textContent="O agente prepara o pedido com credential_prepare e acompanha com credential_request_status. Nenhuma ferramenta acessa valores secretos nem libera acesso.";panel.append(tools);
  if(status?.tunnelId){const id=document.createElement("p");id.textContent="Tunnel ID: "+status.tunnelId;panel.append(id);}
  const native=status?.universal;
  if(native){const line=document.createElement("p");line.setAttribute("role","status");line.textContent="MCP Universal (rede privada): "+(native.connected?"conectado":native.ready?"disponível; aguardando consulta":native.mode==="qualification"?"desativado":native.tunnelState==="MCP_NATIVE_CREDENTIAL_REQUIRED"?"credencial técnica não provisionada":"indisponível");panel.append(line);}
@@ -578,6 +580,10 @@ function render(){
   diagnostic.dataset.credentialMcpDetails="true";
   const heading=document.createElement("summary");heading.textContent="Detalhes do cadastro assistido";
   diagnostic.append(heading,renderMetadataMcpPanel());assisted.after(diagnostic);
+  // O que espera o proprietário vem antes do restante da página.
+  accessRequestsPanel.update(credentialsSnapshot?.accessRequests??[]);
+  const intro=main.querySelector(".credential-page .intro");
+  if(intro)intro.after(accessRequestsPanel.element,assisted,diagnostic);
  }
  ensureLiveRegion();
    main.querySelector<HTMLElement>('[data-credential-refresh]')?.addEventListener('click', () => void loadCredentials());
@@ -716,10 +722,10 @@ function render(){
  if(credentialsLoading||credentialsSaving||credentialsSnapshot?.centralMetadataWritesEnabled!==true){main.querySelectorAll<HTMLButtonElement>('[data-credential-new],[data-credential-edit],[data-credential-delete],[data-credential-status],[data-credential-submit="metadata"],[data-credential-submit="secret"]').forEach(b=>b.disabled=true);const note=document.createElement('p');note.setAttribute('role','status');note.textContent='Alterações no catálogo estão pausadas durante a migração. A consulta permanece disponível.';main.prepend(note);}
  syncDialog(activeField);
 }
-function refreshWhenIdle(){if(appAccessPanel.querySelector("dialog[open]")||sharedCatalog.querySelector("dialog[open]"))return;if(document.visibilityState==="visible"&&!credentialsFormOpen&&!credentialsLoading&&!credentialsSaving&&!openBaoIdentityLoading&&!openBaoConnectionLoading&&!document.activeElement?.matches("input,textarea,select,button"))void loadCredentials();}
+function refreshWhenIdle(){if(accessRequestsPanel.editing()||appAccessPanel.querySelector("dialog[open]")||sharedCatalog.querySelector("dialog[open]"))return;if(document.visibilityState==="visible"&&!credentialsFormOpen&&!credentialsLoading&&!credentialsSaving&&!openBaoIdentityLoading&&!openBaoConnectionLoading&&!document.activeElement?.matches("input,textarea,select,button"))void loadCredentials();}
 if(window.location.protocol==="http:"){
  // Markup is constant and shared with the no-bundle HTML and the 403 page.
- main.innerHTML=accessNoticeMarkup("http","h2");
+ main.innerHTML=accessNoticeMarkup("http","h2",document.body.dataset.httpsUrl);
 }else{
  render();void loadCredentials();
  window.addEventListener("focus",refreshWhenIdle);

@@ -1,3 +1,9 @@
+## 0.1.0-dev.40
+
+- Pedido completo por MCP: o agente envia credencial, aplicativo, finalidade e agentes em `credential_prepare`, e o proprietário salva o valor e libera tudo em um clique. Troca de valor e retirada de acesso usam o mesmo caminho.
+- Os pedidos aparecem no topo da página. Os botões mostram que estão trabalhando e ficam bloqueados até terminar.
+- O aviso de acesso por HTTP ganhou o botão **Abrir a Central por HTTPS**, com o endereço da opção `owner_https_url`.
+
 ## 0.1.0-dev.39
 
 - Consumo integrado por finalidade com permissão do proprietário, despacho mTLS e recibo durável no MCP Universal.

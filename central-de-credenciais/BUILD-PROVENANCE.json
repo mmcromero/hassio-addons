@@ -1,85 +1,89 @@
 {
   "source_repository": "mmcromero/central-de-credenciais",
-  "source_commit": "ba2b3f771e61d63029412bf84e909ecea717a46f",
-  "candidate": "0.1.0-dev.39",
-  "catalog_base": "a9911addb8bcb18caeefdafff0db4836f973b977",
-  "previous_installed_version": "0.1.0-dev.38",
+  "source_commit": "44394a030843518cf57b233b40216572c46e789b",
+  "candidate": "0.1.0-dev.40",
+  "catalog_base": "6b73b9c5c3a6691061423770fc131f8df5d340eb",
+  "previous_installed_version": "0.1.0-dev.39",
   "validation": {
     "status": "CANDIDATE_PENDING_SUPERVISOR_ARM64_AND_PHYSICAL",
-    "package_tests": "188/188 vitest PASS, 4/4 native fixtures PASS, TypeScript/Vite build PASS (linux/amd64, Node 22)",
+    "package_tests": "199/199 vitest PASS, 4/4 native fixtures PASS, TypeScript/Vite build PASS (linux/amd64, Node 22)",
     "secret_scan": "Pattern scan of every added line: no secret, personal data or private address",
     "installation": "NOT_RUN",
     "physical_homologation": "NOT_RUN"
   },
-  "scope": "Opt-in credential use by purpose over a private mTLS listener, disabled by default. Operational documents stay in the private source repository.",
+  "scope": "Agents describe a complete access request over MCP; only the owner applies it. HTTPS shortcut on the insecure-access notice. Operational documents stay in the private source repository.",
   "delta": [
     {
       "path": "CHANGELOG.md",
-      "source_blob": "1a361edd8c9d985b11e54062182f49a51b16695c"
-    },
-    {
-      "path": "Dockerfile",
-      "source_blob": "97ebee996abc19340702b06df31780ce3bdc5ca1"
-    },
-    {
-      "path": "clients/credential-consumer.mjs",
-      "source_blob": "3c49bb92f6124d6feda3f3c8e5d06125e7aa4037"
-    },
-    {
-      "path": "clients/delivery-protocol.mjs",
-      "source_blob": "fce1854ed323ad6667bced32cbd53de4dfb555ae"
+      "source_blob": "80e54719482a129aa3f967693af6e3feba28ad0b"
     },
     {
       "path": "config.yaml",
-      "source_blob": "def8f19e12bc639981a1b519c4d99ea07329a209"
+      "source_blob": "4e7472539815acc7d6c1bd093af9b19d570d9389"
     },
     {
       "path": "package-lock.json",
-      "source_blob": "97819964b05971b0d08434f6e842e58e933b5d40"
+      "source_blob": "abdd8c2eefa8916cd43714008bd0a2d40cf64bf7"
     },
     {
       "path": "package.json",
-      "source_blob": "0c50dc94b265bb4463c81c61f216f9288a8f3625"
+      "source_blob": "c13a353829e3bdc7feac1118306a06f6b4084812"
     },
     {
       "path": "run.sh",
-      "source_blob": "4a6381bf7b252aa1f7afc2c7765cc4148e4cd850"
+      "source_blob": "7a12ab41575876f3ddcd32e278b4568199f9b5f0"
     },
     {
-      "path": "server/credential-delivery.mjs",
-      "source_blob": "f51f1d2563b405c9cac86252d0586bfdb0d1763e"
+      "path": "server/access-notice.d.mts",
+      "source_blob": "b39f0b52f9259098d916079395be79addf344a5e"
+    },
+    {
+      "path": "server/access-notice.mjs",
+      "source_blob": "4b80047c827fb3ac2d53e6f9f08568a7d5ff8a9c"
+    },
+    {
+      "path": "server/access-requests.mjs",
+      "source_blob": "d3e04387b37334688e9aa34dc18c674181147b53"
     },
     {
       "path": "server/index.mjs",
-      "source_blob": "ed51786632ab80d487fb53923194c7f0149c8e34"
+      "source_blob": "2c28ed724e1e5ff2b79b4bbcbd3c4541cc863db1"
     },
     {
-      "path": "server/metadata-mcp-native.mjs",
-      "source_blob": "2d027cf4bdd576b70b7b6bc663d8a75e9b14874c"
+      "path": "server/ingress-feedback.mjs",
+      "source_blob": "059b275fb7403a796400e388765463ec34de42db"
     },
     {
       "path": "server/metadata-tools.mjs",
-      "source_blob": "e3b8908c6dfe129a24230cc60d743a1da4d30b0e"
+      "source_blob": "38a9c7f8b0916aa0744937df3faecf0f0f02f1bc"
+    },
+    {
+      "path": "src/access-requests.ts",
+      "source_blob": "1f130628e7c96fc2046c7583721304a0182adc6a"
     },
     {
       "path": "src/api/client.ts",
-      "source_blob": "75c3f705367ff05b33c0b06c19dab1ec705bcf7a"
+      "source_blob": "f58d457b38a8bf7ad7d54ed216329c06b2fbad9f"
     },
     {
-      "path": "src/credential-delivery.ts",
-      "source_blob": "4e5c4d3795767b966f1a5f205be9f181cb5c2155"
+      "path": "src/central.css",
+      "source_blob": "f7f0d7a5415e0fdf19909410459dcfbe1f551f78"
+    },
+    {
+      "path": "src/credential-catalog.ts",
+      "source_blob": "c226470bbdefb6ac44700ff6dd552c4dc61b978c"
     },
     {
       "path": "src/main.ts",
-      "source_blob": "7a8d004903d809d47e316e80503870f6d075f000"
+      "source_blob": "736c0f1b405c2fbb1bfc34cc754600619577d95a"
     },
     {
-      "path": "tests/credential-delivery.test.mjs",
-      "source_blob": "aa6c9f77a522b31dc2bf34c8740af852365fd49e"
+      "path": "tests/access-requests.test.mjs",
+      "source_blob": "e7def246801b35ffed69d27ff4941630f159c71b"
     },
     {
-      "path": "tests/fixtures/openbao-e2e.mjs",
-      "source_blob": "2e99e5283d48240d4afc2d7dbc1720d12df45e45"
+      "path": "tests/ingress-feedback.test.mjs",
+      "source_blob": "e4bebb96641fce2ceec31e1d74c26372bcefd54a"
     }
   ]
 }

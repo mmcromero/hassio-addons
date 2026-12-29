@@ -16,8 +16,8 @@ function isKnownHttpOrigin(headers){
  return origins.length===1&&hosts.length===1&&Boolean(hosts[0])&&origins[0]===`http://${hosts[0]}`;
 }
 
-export function deniedIngressDocument(req,pathname){
+export function deniedIngressDocument(req,pathname,httpsUrl=""){
  if(!isDocumentRequest(req,pathname))return null;
  const httpOrigin=isKnownHttpOrigin(req.headersDistinct);
- return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Central de Credenciais</title><style>${accessNoticeCss}</style></head><body><main>${accessNoticeMarkup(httpOrigin?"http":"denied")}</main></body></html>`;
+ return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Central de Credenciais</title><style>${accessNoticeCss}</style></head><body><main>${accessNoticeMarkup(httpOrigin?"http":"denied","h1",httpsUrl)}</main></body></html>`;
 }
