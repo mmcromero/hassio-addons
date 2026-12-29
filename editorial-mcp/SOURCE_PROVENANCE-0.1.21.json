@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "status": "catalog_candidate_pending_supervisor_build",
+  "source_repository": "mmcromero/instagram-automacoes",
+  "source_commit": "0ca198874a6bb3ed0886189b1fd1b3ec8133419e",
+  "source_branch": "release-candidate",
+  "source_base": "483b3ce22e7ec57b7366195808f64b0ebcf626d9",
+  "catalog_parent": "eaf7a45c1ab052e28b55b60bd33d459bcb7370cd",
+  "target_folder": "editorial-mcp/",
+  "previous_catalog_version": "0.1.20",
+  "release_version": "0.1.21",
+  "files": [
+    {
+      "path": "editorial-mcp/Dockerfile",
+      "expected_previous_git_blob": "a44500004bc1334b9125e39c27c346afef768360",
+      "source_git_blob": "5820f62f989584c4b42bee9ba11d3e7389ea20b9"
+    },
+    {
+      "path": "editorial-mcp/config.yaml",
+      "expected_previous_git_blob": "dbdd96cf44202da3759b02153e54880c4a69d799",
+      "source_git_blob": "05963427cff7428c11d0a76aec20a00eb832799a"
+    },
+    {
+      "path": "editorial-mcp/server.py",
+      "expected_previous_git_blob": "17b9492e541a5a9c8342c252d847a717faa0d45c",
+      "source_git_blob": "242d2673499bd68b0bad0562b0f50671a5cf74df"
+    },
+    {
+      "path": "editorial-mcp/test_editorial_delegated.py",
+      "expected_previous_git_blob": "3af9836701074a686f9139e3c54f2973b207c98d",
+      "source_git_blob": "9f12f526a0d547b9ee763a0d3600c30e1fb5c108"
+    }
+  ],
+  "qa": {
+    "local_pass": 586,
+    "local_total": 587,
+    "local_known_failure": "PWA asset path /app/share outside Docker",
+    "cross_service_synthetic_tls_integration": "pass",
+    "forja_run": "02764b7f35c945f4c585f0a87b9ca75f3becfc56e4cd47f98909a75af5416dfb",
+    "forja_result": "failed in base acquisition: TLS handshake timeout Docker Hub; runtime build not reached",
+    "supervisor_build": "pending",
+    "real_ha": "pending",
+    "public_source_delta_secret_pattern_scan": "no alerts"
+  },
+  "preservation": {
+    "existing_assets": true,
+    "existing_slugs": true,
+    "existing_runtime_credentials_and_data": true,
+    "delegated_listener_disabled_until_provisioned": true
+  },
+  "release_gate": "Supervisor build from official catalog; sequential Central then adapter, validate runtime and legacy read-only; no new delegated ACL or credential change."
+}

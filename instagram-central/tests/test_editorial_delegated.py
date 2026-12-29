@@ -1,5 +1,5 @@
 """Synthetic real TLS delegated Central; actual SQLite import/stage/receipt domain."""
-import hashlib,http.client,io,json,os,ssl,subprocess,tempfile,threading,unittest
+import hashlib,http.client,io,json,os,ssl,tempfile,threading,unittest
 from pathlib import Path
 from PIL import Image
 import editorial_connections as acl
@@ -9,14 +9,43 @@ import editorial_multi_api as multi
 from editorial_delegated import handler_for,policy
 from delegated_tls import PrivateServer,start,stop
 
-def openssl(root,*args):
-    subprocess.run(["openssl",*args],cwd=root,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+# Fixture-only TLS certificates; no network or new apk depot dependency.
 def fixture_tls(root):
-    openssl(root,"req","-x509","-newkey","rsa:2048","-nodes","-days","2","-subj","/CN=fixture CA","-keyout","ca.key","-out","ca.pem")
-    for name,ext in (("server","subjectAltName=IP:127.0.0.1\nextendedKeyUsage=serverAuth"),("bridge","extendedKeyUsage=clientAuth"),("other","extendedKeyUsage=clientAuth")):
-        openssl(root,"req","-new","-newkey","rsa:2048","-nodes","-subj","/CN="+name,"-keyout",name+".key","-out",name+".csr")
-        (root/(name+".ext")).write_text(ext+"\n")
-        openssl(root,"x509","-req","-in",name+".csr","-CA","ca.pem","-CAkey","ca.key","-CAcreateserial","-out",name+".pem","-days","2","-extfile",name+".ext")
+    from datetime import datetime, timedelta, timezone
+    import ipaddress
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.x509.oid import NameOID, ExtendedKeyUsageOID
+    now=datetime.now(timezone.utc)
+    def subject(name):
+        return x509.Name([x509.NameAttribute(NameOID.COMMON_NAME,name)])
+    def builder(name,issuer,key):
+        return (x509.CertificateBuilder().subject_name(subject(name)).issuer_name(issuer)
+                .public_key(key.public_key()).serial_number(x509.random_serial_number())
+                .not_valid_before(now-timedelta(minutes=1)).not_valid_after(now+timedelta(days=2)))
+    ca_key=rsa.generate_private_key(public_exponent=65537,key_size=2048)
+    ca_name=subject("fixture CA")
+    ca=(builder("fixture CA",ca_name,ca_key)
+        .add_extension(x509.BasicConstraints(ca=True,path_length=0),critical=True)
+        .add_extension(x509.SubjectKeyIdentifier.from_public_key(ca_key.public_key()),critical=False)
+        .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()),critical=False)
+        .add_extension(x509.KeyUsage(False,False,False,False,False,True,True,False,False),critical=True)
+        .sign(ca_key,hashes.SHA256()))
+    (root/"ca.pem").write_bytes(ca.public_bytes(serialization.Encoding.PEM))
+    for name in ("server","bridge","other"):
+        key=rsa.generate_private_key(public_exponent=65537,key_size=2048)
+        cert=(builder(name,ca_name,key).add_extension(x509.BasicConstraints(ca=False,path_length=None),critical=True)
+            .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()),critical=False)
+            .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()),critical=False)
+            .add_extension(x509.KeyUsage(True,False,True,False,False,False,False,False,False),critical=True)
+            .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH if name=="server" else ExtendedKeyUsageOID.CLIENT_AUTH]),critical=False))
+        if name=="server":
+            cert=cert.add_extension(x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]),critical=False)
+        (root/(name+".pem")).write_bytes(cert.sign(ca_key,hashes.SHA256()).public_bytes(serialization.Encoding.PEM))
+        key_path=root/(name+".key")
+        key_path.write_bytes(key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption()))
+        key_path.chmod(0o600)
 
 class CentralDelegation(unittest.TestCase):
     def setUp(self):

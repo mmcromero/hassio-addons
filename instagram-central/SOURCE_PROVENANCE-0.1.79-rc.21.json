@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "status": "catalog_candidate_pending_supervisor_build",
+  "source_repository": "mmcromero/instagram-automacoes",
+  "source_commit": "0ca198874a6bb3ed0886189b1fd1b3ec8133419e",
+  "source_branch": "release-candidate",
+  "source_base": "483b3ce22e7ec57b7366195808f64b0ebcf626d9",
+  "catalog_parent": "eaf7a45c1ab052e28b55b60bd33d459bcb7370cd",
+  "target_folder": "instagram-central/",
+  "previous_catalog_version": "0.1.79-rc.20",
+  "release_version": "0.1.79-rc.21",
+  "files": [
+    {
+      "path": "instagram-central/Dockerfile",
+      "expected_previous_git_blob": "b3b336c9693798f6125a5788a8466e7385f7542d",
+      "source_git_blob": "1b24fc8065d585ec0cbdba0f285af46f8297cb25"
+    },
+    {
+      "path": "instagram-central/config.yaml",
+      "expected_previous_git_blob": "5df5d80bd2ae849d9d7f067776ede7233a96c20c",
+      "source_git_blob": "691fd9f6f405c4ae9819d7331388cc86ec2310b4"
+    },
+    {
+      "path": "instagram-central/tests/test_editorial_delegated.py",
+      "expected_previous_git_blob": "7862a1a76a8f078c3c8f99c76e71195e44df8d6f",
+      "source_git_blob": "9c4b51a07b75ecdf94401c29343a1f34195797a3"
+    }
+  ],
+  "qa": {
+    "local_pass": 586,
+    "local_total": 587,
+    "local_known_failure": "PWA asset path /app/share outside Docker",
+    "cross_service_synthetic_tls_integration": "pass",
+    "forja_run": "02764b7f35c945f4c585f0a87b9ca75f3becfc56e4cd47f98909a75af5416dfb",
+    "forja_result": "failed in base acquisition: TLS handshake timeout Docker Hub; runtime build not reached",
+    "supervisor_build": "pending",
+    "real_ha": "pending",
+    "public_source_delta_secret_pattern_scan": "no alerts"
+  },
+  "preservation": {
+    "existing_assets": true,
+    "existing_slugs": true,
+    "existing_runtime_credentials_and_data": true,
+    "delegated_listener_disabled_until_provisioned": true
+  },
+  "release_gate": "Supervisor build from official catalog; sequential Central then adapter, validate runtime and legacy read-only; no new delegated ACL or credential change."
+}
