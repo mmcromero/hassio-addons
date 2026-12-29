@@ -20,6 +20,7 @@ import {openNativeTransport} from "./metadata-mcp-native.mjs";
 import {createMetadataStdioTunnel} from "./metadata-stdio-tunnel.mjs";
 import {resolveWritePolicy} from "./write-policy.mjs";
 import {ensureCentralClientIdentity,configureOpenBaoConnection} from "./openbao-identity.mjs";
+import {createCredentialDelivery,loadDeliveryTransport} from "./credential-delivery.mjs";
 
 const dist=fileURLToPath(new URL("../dist/",import.meta.url));
 const catalog=createCredentialCatalog({filePath:process.env.CENTRAL_CATALOG_PATH||"/data/central/credential-catalog.json"});
@@ -54,12 +55,28 @@ const metadataOperations={
 };
 const metadataDispatch=createMetadataDispatch(metadataOperations);
 const nativeDispatch=createMetadataDispatch({...metadataOperations,inventory:()=>catalog.list(),capabilities:()=>({metadataWritesEnabled})});
+let delivery, deliveryTransport;
+if(process.env.CENTRAL_DELIVERY_ENABLED==="true"&&process.env.CENTRAL_NATIVE_MCP_ENABLED==="true"){
+ try{
+  const transport=await loadDeliveryTransport(path.join(dataDirectory,"delivery-transport"));
+  delivery=await createCredentialDelivery({
+   journal:path.join(dataDirectory,"delivery.sqlite"),...transport,admin:()=>admin,report
+  });
+  const dispatch=createMetadataDispatch({...metadataOperations,inventory:()=>catalog.list(),capabilities:()=>({metadataWritesEnabled}),delivery:{
+   use:(actor,args)=>serialize(()=>delivery.use(actor,args)),status:delivery.status
+  }});
+  deliveryTransport=openNativeTransport({dispatch,tls:{...transport.identity,...transport.gateway},mode:"universal",
+   tokenFile:path.join(dataDirectory,"native-mcp-token"),
+   credentialState:process.env.CENTRAL_NATIVE_MCP_KEY_STATE||"missing",report});
+  void deliveryTransport.start();
+ }catch{report({stage:"credential_delivery",code:"DELIVERY_CONFIGURATION_UNAVAILABLE"});}
+}
 const metadataInternalServer=createMetadataInternalServer({dispatch:metadataDispatch,token:internalToken});
 await new Promise((resolve,reject)=>{metadataInternalServer.once("error",reject);metadataInternalServer.listen(18100,"127.0.0.1",resolve);});
 const tunnel=createMetadataStdioTunnel({mode:transportMode,tunnelId,keyFile:tunnelKeyFile,keyState:tunnelKeyState,internalToken,report});
 void tunnel.start();
 const nativeTransport=openNativeTransport({dispatch:nativeDispatch,mode:process.env.CENTRAL_NATIVE_MCP_ENABLED==="true"?"universal":"qualification",
- tokenFile:"/data/central/native-mcp-token",credentialState:process.env.CENTRAL_NATIVE_MCP_KEY_STATE||"missing",report});
+ tokenFile:path.join(dataDirectory,"native-mcp-token"),credentialState:process.env.CENTRAL_NATIVE_MCP_KEY_STATE||"missing",report});
 void nativeTransport.start();
 function metadataStatus(){return {...tunnel.status(),universal:nativeTransport.status()};}
 function safeCode(value,fallback){return typeof value==="string"&&/^[A-Z][A-Z0-9_]{1,63}$/.test(value)?value:fallback;}
@@ -148,8 +165,18 @@ const httpServer=createServer(async(req,res)=>{
      if(reply.status!==200)return error(res,reply.status===409?409:503,"SHARED_NOT_CONFIRMED","O cofre não confirmou. Atualize a lista antes de repetir.");
      return json(res,200,sharedReceipt(operation,reply.data));
     };
-    return await (["shared_list","shared_sources"].includes(operation.operation)?run():serialize(run));
+    // OpenBao takes a non-blocking lock even for listing shared grants.
+    return await serialize(run);
    }finally{if(Object.hasOwn(operation,"value"))operation.value="";}
+  }
+  if(pathname==="/api/v1/credential-delivery"){
+   if(req.method!=="POST")return error(res,405,"METHOD_NOT_ALLOWED");
+   if(!delivery)return error(res,503,"DELIVERY_UNAVAILABLE","O consumo integrado ainda não foi configurado.");
+   body=await readJson(req,4096);
+   return await serialize(async()=>json(res,200,{
+    ...await delivery.manage(principal,body,metadataWritesEnabled),
+    ready:deliveryTransport?.status().ready===true
+   }));
   }
   if(pathname==="/api/v1/consumer-access"){
    if(req.method!=="POST")return error(res,405,"METHOD_NOT_ALLOWED");
@@ -206,4 +233,4 @@ const httpServer=createServer(async(req,res)=>{
  }
 });
 httpServer.listen(Number(process.env.PORT||8099),"0.0.0.0",()=>report({stage:"startup",code:"CENTRAL_READY",metadataWritesEnabled,secretWritesEnabled}));
-for(const sig of ["SIGTERM","SIGINT"])process.once(sig,()=>{void Promise.allSettled([tunnel.stop(),nativeTransport.stop()]).finally(()=>{metadataInternalServer.close();httpServer.close(()=>process.exit(0));});});
+for(const sig of ["SIGTERM","SIGINT"])process.once(sig,()=>{void Promise.allSettled([tunnel.stop(),nativeTransport.stop(),deliveryTransport?.stop()]).finally(()=>{metadataInternalServer.close();httpServer.close(()=>{delivery?.close();process.exit(0);});});});

@@ -33,6 +33,7 @@ WORKDIR /app
 COPY --from=tunnel /usr/bin/tunnel-client /usr/local/bin/tunnel-client
 COPY --from=build /app/dist ./dist
 COPY server ./server
+COPY clients ./clients
 COPY scripts ./scripts
 COPY run.sh ./run.sh
 RUN chmod 0755 /app/run.sh

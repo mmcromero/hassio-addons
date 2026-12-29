@@ -93,3 +93,16 @@ export async function sharedCredentialApi(input:SharedCommand):Promise<{credenti
  try{return await apiRequest("api/v1/shared-credentials",{method:"POST",body:JSON.stringify(input)});}
  finally{if(input.operation==="shared_rotate")input.value="";}
 }
+
+export type DeliveryScope={consumer:string;credential:string;purpose:string};
+export type DeliveryPermission=DeliveryScope&{actor:string};
+export type DeliveryState={
+ destinations:string[]; options:DeliveryScope[];
+ permissions:Array<DeliveryPermission&{active:boolean;available:boolean}>;
+ history:Array<DeliveryPermission&{id:string;state:"confirmed"|"refused"|"unconfirmed";created:number}>;
+ writable:boolean; ready:boolean;
+};
+
+export function deliveryApi<T=DeliveryState>(input:{operation:"list"}|DeliveryPermission&{operation:"authorize"|"revoke"}):Promise<T>{
+ return apiRequest("api/v1/credential-delivery",{method:"POST",body:JSON.stringify(input)});
+}

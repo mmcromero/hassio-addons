@@ -3,6 +3,7 @@ import '@mmcromero/ds-components/styles.css';
 import '@mmcromero/ds-components';
 import './styles.css';
 import './central.css';
+import {createCredentialDeliveryPanel} from './credential-delivery';
 import {createSharedCatalog} from './shared-catalog';
 import {createAppAccessPanel} from './app-access';
 import {OPENBAO_PANEL_PATH,vaultSummary} from "./vault-summary.mjs";
@@ -15,6 +16,7 @@ const contextProjectId=null;
 let credentialsSnapshot: CredentialCatalog | null = null;
 const appAccessPanel=createAppAccessPanel(()=>credentialsSnapshot?.ownerInventoryItems??[]);
 const sharedCatalog=createSharedCatalog();
+const credentialDeliveryPanel=createCredentialDeliveryPanel();
 let credentialsLoading = false;
 let credentialsRequestVersion = 0;
 let credentialsError: string | null = null;
@@ -569,7 +571,7 @@ function render(){
   ?(document.activeElement.getAttribute("name")||null):null;
  captureWorkingDraft();
  main.innerHTML=credentialCatalogPage({catalog:credentialsSnapshot,projects:projects(),contextProjectId,filter:credentialsFilter,draft:credentialsWorkingDraft||credentialsDraft,formOpen:credentialsFormOpen,loading:credentialsLoading,error:credentialsError,message:credentialsMessage,saving:credentialsSaving,quickMode:credentialsQuickPreset!==null,modalMode:credentialsModalMode??undefined,rowFeedback:credentialsRowFeedback,formErrors:credentialsFormErrors,validityDays:credentialsValidityDays,daysResult:credentialsDaysResult,secretAttempted:credentialsSecretAttempted,verifyingId:credentialsVerifyingId});
- const page=main.querySelector<HTMLElement>(".credential-page");if(page){const panel=renderVaultSummary(vaultDetailsOpen);const intro=page.querySelector(".intro");if(intro?.nextSibling)page.insertBefore(panel,intro.nextSibling);else page.prepend(panel);panel.after(sharedCatalog,appAccessPanel);}
+ const page=main.querySelector<HTMLElement>(".credential-page");if(page){const panel=renderVaultSummary(vaultDetailsOpen);const intro=page.querySelector(".intro");if(intro?.nextSibling)page.insertBefore(panel,intro.nextSibling);else page.prepend(panel);panel.after(sharedCatalog,appAccessPanel,credentialDeliveryPanel);}
  const assisted=main.querySelector<HTMLElement>(".credential-presets");if(assisted){
   const diagnostic=document.createElement("details");diagnostic.className="credential-vault-details";
   diagnostic.open=metadataDetailsOpen;

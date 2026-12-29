@@ -32,9 +32,12 @@ if(stage==="identity"){
   operations.push(input.operation);
   return client.ownerInventory(input);
  }};
- assert.deepEqual(await readOwnerInventory(externalProfileAdmin,principal),{
-  status:{state:"ready",write_enabled:true,risk_state:"MONITOR_UNAVAILABLE"},items:[]
- });
+ const initial=await readOwnerInventory(externalProfileAdmin,principal);
+ assert.equal(initial.status.state,"ready");
+ assert.equal(initial.status.write_enabled,true);
+ assert.equal(initial.status.risk_state,"MONITOR_UNAVAILABLE");
+ assert.ok(initial.status.vault_state===undefined||initial.status.vault_state==="unlocked");
+ assert.deepEqual(initial.items,[]);
  const catalogPath=path.join(root,"catalog.json");
  const catalog=createCredentialCatalog({filePath:catalogPath});
  const result=await storeOwnerCredential({catalog,externalProfileAdmin,principal,secret:value,

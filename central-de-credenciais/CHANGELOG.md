@@ -1,3 +1,7 @@
+## 0.1.0-dev.39
+
+- Consumo integrado por finalidade com permissão do proprietário, despacho mTLS e recibo durável no MCP Universal.
+
 ## 0.1.0-dev.38 (candidata, não instalada)
 - Preserva transporte legado/opções dev35, novo listener Universal privado opcional e independente, metadados sem segredos; não cria/ativa túnel novo.
 - Inventário paginado/capabilities e testes de separação entre os dois transportes.

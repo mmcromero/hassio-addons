@@ -1,84 +1,85 @@
 {
   "source_repository": "mmcromero/central-de-credenciais",
-  "source_base": "b09ce61bd276ab8568cf4d5eb3647c2e9a43a0de",
-  "source_commit": "3cd73e45dce836a072bb3240b1c0a8ddd77b3c3a",
-  "candidate": "0.1.0-dev.38",
-  "catalog_base": "2dee14ddcd5aa90a90980d93a0b8147226af7058",
-  "previous_installed_version": "0.1.0-dev.35",
+  "source_commit": "ba2b3f771e61d63029412bf84e909ecea717a46f",
+  "candidate": "0.1.0-dev.39",
+  "catalog_base": "a9911addb8bcb18caeefdafff0db4836f973b977",
+  "previous_installed_version": "0.1.0-dev.38",
   "validation": {
-    "status": "CANDIDATE_ONLY_FOCAL_OFFLINE_PASS_PENDING_FULL_ARM64_AND_PHYSICAL",
-    "source_delta_base_match": "16/16",
-    "focal_offline_tests": "4/4 PASS synthetic local HTTP",
-    "secret_scan": "No real secret or personal data in changed distribution files; credential-shaped test literal is synthetic",
-    "full_build": "PENDING_FORJA_OR_SUPERVISOR",
+    "status": "CANDIDATE_PENDING_SUPERVISOR_ARM64_AND_PHYSICAL",
+    "package_tests": "188/188 vitest PASS, 4/4 native fixtures PASS, TypeScript/Vite build PASS (linux/amd64, Node 22)",
+    "secret_scan": "Pattern scan of every added line: no secret, personal data or private address",
     "installation": "NOT_RUN",
     "physical_homologation": "NOT_RUN"
   },
-  "scope": "Additive private Universal metadata listener independent from legacy transport. No secret values or production data included.",
+  "scope": "Opt-in credential use by purpose over a private mTLS listener, disabled by default. Operational documents stay in the private source repository.",
   "delta": [
     {
       "path": "CHANGELOG.md",
-      "source_blob": "2f44b501b7917d8925af6efff905cf0133ad445b"
+      "source_blob": "1a361edd8c9d985b11e54062182f49a51b16695c"
     },
     {
       "path": "Dockerfile",
-      "source_blob": "9074d5267de88da31f8650841433d266c9e2335a"
+      "source_blob": "97ebee996abc19340702b06df31780ce3bdc5ca1"
     },
     {
-      "path": "README.md",
-      "source_blob": "6c56042fc20427a7722c140925a9a156275c2d19"
+      "path": "clients/credential-consumer.mjs",
+      "source_blob": "3c49bb92f6124d6feda3f3c8e5d06125e7aa4037"
+    },
+    {
+      "path": "clients/delivery-protocol.mjs",
+      "source_blob": "fce1854ed323ad6667bced32cbd53de4dfb555ae"
     },
     {
       "path": "config.yaml",
-      "source_blob": "27ca28b3f2290f48dd7565b38e889e1f97f91214"
+      "source_blob": "def8f19e12bc639981a1b519c4d99ea07329a209"
     },
     {
       "path": "package-lock.json",
-      "source_blob": "3379a653da4f91020b3ae9165edfdb1cfe3d11f6"
+      "source_blob": "97819964b05971b0d08434f6e842e58e933b5d40"
     },
     {
       "path": "package.json",
-      "source_blob": "1b418bea5026df55935162ef66baf1c92a44d3bc"
+      "source_blob": "0c50dc94b265bb4463c81c61f216f9288a8f3625"
     },
     {
       "path": "run.sh",
-      "source_blob": "e9a0349e5f42e883b51c80311a26ba36e681fd5e"
+      "source_blob": "4a6381bf7b252aa1f7afc2c7765cc4148e4cd850"
+    },
+    {
+      "path": "server/credential-delivery.mjs",
+      "source_blob": "f51f1d2563b405c9cac86252d0586bfdb0d1763e"
     },
     {
       "path": "server/index.mjs",
-      "source_blob": "ec150548bfa7d122395a7bced7de737f23889d1e"
+      "source_blob": "ed51786632ab80d487fb53923194c7f0149c8e34"
     },
     {
       "path": "server/metadata-mcp-native.mjs",
-      "source_blob": "19f2a92c4f8a49a0fc25cdbac02dafee01cdb024"
+      "source_blob": "2d027cf4bdd576b70b7b6bc663d8a75e9b14874c"
     },
     {
       "path": "server/metadata-tools.mjs",
-      "source_blob": "29623aae184d0ddd28575f28419a7ff8eca6311f"
-    },
-    {
-      "path": "server/native-token-prepare.mjs",
-      "source_blob": "3c712739704b6908eb30065e2523207fa0be39c4"
+      "source_blob": "e3b8908c6dfe129a24230cc60d743a1da4d30b0e"
     },
     {
       "path": "src/api/client.ts",
-      "source_blob": "145f66cd7b7e6586cbf9f6b3d68133de5bbdb660"
+      "source_blob": "75c3f705367ff05b33c0b06c19dab1ec705bcf7a"
+    },
+    {
+      "path": "src/credential-delivery.ts",
+      "source_blob": "4e5c4d3795767b966f1a5f205be9f181cb5c2155"
     },
     {
       "path": "src/main.ts",
-      "source_blob": "0c7969ac47cf6f863a5f0a5744542651a4ff6b65"
+      "source_blob": "7a8d004903d809d47e316e80503870f6d075f000"
     },
     {
-      "path": "tests/metadata-dual.fixture.mjs",
-      "source_blob": "5ce3e462fa3b26109b46241610a31feea186e4a2"
+      "path": "tests/credential-delivery.test.mjs",
+      "source_blob": "aa6c9f77a522b31dc2bf34c8740af852365fd49e"
     },
     {
-      "path": "tests/metadata-inventory.fixture.mjs",
-      "source_blob": "178724cf376e5ea569c528449df712f288ef9e9f"
-    },
-    {
-      "path": "tests/metadata-native.fixture.mjs",
-      "source_blob": "9579759716653398ab50a335a2bbf88e69870641"
+      "path": "tests/fixtures/openbao-e2e.mjs",
+      "source_blob": "2e99e5283d48240d4afc2d7dbc1720d12df45e45"
     }
   ]
 }

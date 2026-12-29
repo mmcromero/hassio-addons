@@ -1,3 +1,5 @@
+import {exact, matches, operationId, purposeId, slug} from "../clients/delivery-protocol.mjs";
+
 const props={
  name:{type:"string",maxLength:160},type:{type:"string",enum:["password","api_token","api_key","ssh_key","certificate","license","database","totp","other"]},
  credentialFormat:{type:"string",maxLength:100},provider:{type:"string",maxLength:120},service:{type:"string",maxLength:120},purpose:{type:"string",maxLength:300},account:{type:"string",maxLength:160},scope:{type:"string",maxLength:500},projectIds:{type:"array",maxItems:30,items:{type:"string",maxLength:64}},consumers:{type:"array",maxItems:30,items:{type:"string",maxLength:180}},environment:{type:"string",maxLength:100},configLocation:{type:"string",maxLength:200},expiresAt:{type:"string",description:"Data real AAAA-MM-DD ou vazio se desconhecida."},responsible:{type:"string",maxLength:100},rotationMethod:{type:"string",maxLength:300},revokeUrl:{type:"string",maxLength:500},notes:{type:"string",maxLength:1000},issuanceUrl:{type:"string",maxLength:500,description:"URL HTTPS oficial de emissão no fornecedor, quando conhecida e verificada. Opcional; quando ausente, a Central deriva a orientação dos demais metadados."},issuanceSteps:{type:"array",maxItems:10,items:{type:"string",maxLength:300},description:"Passos manuais de emissão no fornecedor, sem segredos. Opcional; quando ausente, a Central deriva os passos dos demais metadados."}
@@ -33,19 +35,34 @@ function capabilityResult(value){
 const result=(id,value)=>({jsonrpc:"2.0",id,result:value});
 const rpcError=(id,code,message)=>({jsonrpc:"2.0",id,error:{code,message}});
 const content=(v,isError=false)=>({content:[{type:"text",text:JSON.stringify(v)}],isError});
+const pattern=regex=>({type:"string",pattern:regex.source});
+const useProperties={operationId:pattern(operationId),consumer:pattern(slug),credential:pattern(slug),purpose:pattern(purposeId)};
+const useTools=[
+ {name:"credential_use",description:"Solicita que o consumidor autorizado execute a finalidade cadastrada. Retorna apenas estado e recibo. Reutilize o mesmo operationId UUID v4 para consultar o resultado de uma tentativa.",
+  inputSchema:{type:"object",properties:useProperties,required:Object.keys(useProperties),additionalProperties:false},
+  annotations:{readOnlyHint:false,idempotentHint:true,openWorldHint:true}},
+ {name:"credential_use_status",description:"Consulta o estado do pedido desta identidade pelo operationId original.",
+  inputSchema:{type:"object",properties:{operationId:useProperties.operationId},required:["operationId"],additionalProperties:false},
+  annotations:{readOnlyHint:true}}
+];
 export function createMetadataDispatch(domain,{beforeCall=()=>{}}={}){
- return async msg=>{
+ return async (msg,actor)=>{
   if(msg.method==="initialize")return result(msg.id,{protocolVersion:"2025-11-25",capabilities:{tools:{listChanged:false}},serverInfo:{name:"central-credential-metadata",version:"0.1.0"}});
   if(msg.method==="notifications/initialized")return;
   if(msg.method==="ping")return result(msg.id,{});
-  if(msg.method==="tools/list")return result(msg.id,{tools:[...metadataTools,...inventoryTools.filter(t=>t.name==="credential_list"?typeof domain.inventory==="function"&&typeof domain.capabilities==="function":typeof domain.capabilities==="function")]});
+  if(msg.method==="tools/list")return result(msg.id,{tools:[...metadataTools,...inventoryTools.filter(t=>t.name==="credential_list"?typeof domain.inventory==="function"&&typeof domain.capabilities==="function":typeof domain.capabilities==="function"),...(domain.delivery?useTools:[])]});
   if(msg.method!=="tools/call")return rpcError(msg.id,-32601,"Method not found");
   try{
    beforeCall();
    const a=msg.params?.arguments;
    if(!a||typeof a!=="object"||Array.isArray(a))return rpcError(msg.id,-32602,"Invalid arguments");
    let receipt;
-   if(msg.params.name==="credential_capabilities"&&typeof domain.capabilities==="function"){
+   if(msg.params.name==="credential_use"&&domain.delivery&&actor){
+    return result(msg.id,content(await domain.delivery.use(actor,a)));
+   }else if(msg.params.name==="credential_use_status"&&domain.delivery&&actor){
+    if(!exact(a,"operationId")||!matches(operationId,a.operationId))return rpcError(msg.id,-32602,"Invalid operation ID");
+    return result(msg.id,content(await domain.delivery.status(actor,a.operationId)));
+   }else if(msg.params.name==="credential_capabilities"&&typeof domain.capabilities==="function"){
     if(Object.keys(a).length)return rpcError(msg.id,-32602,"Invalid arguments");
     return result(msg.id,content(capabilityResult(await domain.capabilities())));
    }else if(msg.params.name==="credential_list"&&typeof domain.inventory==="function"&&typeof domain.capabilities==="function"){
