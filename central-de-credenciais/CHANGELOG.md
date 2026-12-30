@@ -1,3 +1,7 @@
+## 0.1.0-dev.41
+
+- Corrige o uso por agente que voltava `unavailable` quando a página da Central relia o cofre no mesmo instante. As leituras entram na mesma fila, e uma leitura barrada pela trava de outro aplicativo é repetida por até 1,5 segundo. Gravações não são repetidas.
+
 ## 0.1.0-dev.40
 
 - Pedido completo por MCP: o agente envia credencial, aplicativo, finalidade e agentes em `credential_prepare`, e o proprietário salva o valor e libera tudo em um clique. Troca de valor e retirada de acesso usam o mesmo caminho.

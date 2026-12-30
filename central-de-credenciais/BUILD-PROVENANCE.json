@@ -1,89 +1,45 @@
 {
   "source_repository": "mmcromero/central-de-credenciais",
-  "source_commit": "44394a030843518cf57b233b40216572c46e789b",
-  "candidate": "0.1.0-dev.40",
-  "catalog_base": "6b73b9c5c3a6691061423770fc131f8df5d340eb",
-  "previous_installed_version": "0.1.0-dev.39",
+  "source_commit": "556cdb8db989c454e678871db58b9338fe88b431",
+  "candidate": "0.1.0-dev.41",
+  "catalog_base": "b0d6c0c0b4d60fad5f5683e6c6657d9c5e629bc0",
+  "previous_installed_version": "0.1.0-dev.40",
   "validation": {
     "status": "CANDIDATE_PENDING_SUPERVISOR_ARM64_AND_PHYSICAL",
-    "package_tests": "199/199 vitest PASS, 4/4 native fixtures PASS, TypeScript/Vite build PASS (linux/amd64, Node 22)",
+    "package_tests": "200/200 vitest PASS, 4/4 native fixtures PASS, TypeScript/Vite build PASS (linux/amd64, Node 22)",
     "secret_scan": "Pattern scan of every added line: no secret, personal data or private address",
     "installation": "NOT_RUN",
     "physical_homologation": "NOT_RUN"
   },
-  "scope": "Agents describe a complete access request over MCP; only the owner applies it. HTTPS shortcut on the insecure-access notice. Operational documents stay in the private source repository.",
+  "scope": "Vault reads from the page share the agent queue; reads refused by another holder of the vault lock are retried briefly. Writes are never retried.",
   "delta": [
     {
       "path": "CHANGELOG.md",
-      "source_blob": "80e54719482a129aa3f967693af6e3feba28ad0b"
+      "source_blob": "85cfb69b0f9b65bbcfce4007b300c1858ce9dd52"
     },
     {
       "path": "config.yaml",
-      "source_blob": "4e7472539815acc7d6c1bd093af9b19d570d9389"
+      "source_blob": "c67dee517890ecd78da73cab8eec792722cdbf57"
     },
     {
       "path": "package-lock.json",
-      "source_blob": "abdd8c2eefa8916cd43714008bd0a2d40cf64bf7"
+      "source_blob": "5bd4fd3bacf4e9d76cfbfae7dd5b4a64d9cda8b9"
     },
     {
       "path": "package.json",
-      "source_blob": "c13a353829e3bdc7feac1118306a06f6b4084812"
+      "source_blob": "6a8e1913b817ec03387f5dc391e8655d46720d6b"
     },
     {
-      "path": "run.sh",
-      "source_blob": "7a12ab41575876f3ddcd32e278b4568199f9b5f0"
-    },
-    {
-      "path": "server/access-notice.d.mts",
-      "source_blob": "b39f0b52f9259098d916079395be79addf344a5e"
-    },
-    {
-      "path": "server/access-notice.mjs",
-      "source_blob": "4b80047c827fb3ac2d53e6f9f08568a7d5ff8a9c"
-    },
-    {
-      "path": "server/access-requests.mjs",
-      "source_blob": "d3e04387b37334688e9aa34dc18c674181147b53"
+      "path": "server/credential-admin.mjs",
+      "source_blob": "91cecdaf44ae1a547a58327ebb99f348a49c6406"
     },
     {
       "path": "server/index.mjs",
-      "source_blob": "2c28ed724e1e5ff2b79b4bbcbd3c4541cc863db1"
+      "source_blob": "371faea95c53675e41c9f8525572de3e04851f94"
     },
     {
-      "path": "server/ingress-feedback.mjs",
-      "source_blob": "059b275fb7403a796400e388765463ec34de42db"
-    },
-    {
-      "path": "server/metadata-tools.mjs",
-      "source_blob": "38a9c7f8b0916aa0744937df3faecf0f0f02f1bc"
-    },
-    {
-      "path": "src/access-requests.ts",
-      "source_blob": "1f130628e7c96fc2046c7583721304a0182adc6a"
-    },
-    {
-      "path": "src/api/client.ts",
-      "source_blob": "f58d457b38a8bf7ad7d54ed216329c06b2fbad9f"
-    },
-    {
-      "path": "src/central.css",
-      "source_blob": "f7f0d7a5415e0fdf19909410459dcfbe1f551f78"
-    },
-    {
-      "path": "src/credential-catalog.ts",
-      "source_blob": "c226470bbdefb6ac44700ff6dd552c4dc61b978c"
-    },
-    {
-      "path": "src/main.ts",
-      "source_blob": "736c0f1b405c2fbb1bfc34cc754600619577d95a"
-    },
-    {
-      "path": "tests/access-requests.test.mjs",
-      "source_blob": "e7def246801b35ffed69d27ff4941630f159c71b"
-    },
-    {
-      "path": "tests/ingress-feedback.test.mjs",
-      "source_blob": "e4bebb96641fce2ceec31e1d74c26372bcefd54a"
+      "path": "tests/openbao-transport.test.mjs",
+      "source_blob": "f7dfbea72f2ad92883796f89d3dc03cd4040b433"
     }
   ]
 }

@@ -80,13 +80,26 @@ export const INVENTORY_SECRET_BYTES=8*1024;
 // 64 rows, up to 160 Unicode code points per label, escaped as ASCII JSON.
 const INVENTORY_RESPONSE_BYTES=144*1024;
 
+// Outro aplicativo pode estar com a trava do cofre neste instante. Só leituras
+// são repetidas; uma gravação sem confirmação nunca é reenviada daqui.
+const READS=new Set(["inventory_list","shared_list","shared_sources","access_list"]);
+async function sendRead(endpoint,tls,input,...rest){
+ let reply=await send(endpoint,tls,input,...rest);
+ for(const delay of [150,400,900]){
+  if(reply.status!==409||!READS.has(input.operation))break;
+  await new Promise(resolve=>setTimeout(resolve,delay));
+  reply=await send(endpoint,tls,input,...rest);
+ }
+ return reply;
+}
+
 function createOwnerInventory(endpoint,tls,timeoutMs){
  return async(input)=>{
   if(!input||typeof input!=="object"||Array.isArray(input))return {status:400,error:"OWNER_INVENTORY_REQUEST_INVALID"};
   const {operation,principal,...payload}=input;
   if(typeof principal!=="string"||!/^[a-f0-9]{32}$/.test(principal))return {status:400,error:"OWNER_INVENTORY_PRINCIPAL_INVALID"};
   const keys=Object.keys(input).sort().join(",");
-  if(operation==="inventory_list"&&keys==="operation,principal")return send(endpoint,tls,input,INVENTORY_RESPONSE_BYTES,INVENTORY_REQUEST_BYTES,timeoutMs);
+  if(operation==="inventory_list"&&keys==="operation,principal")return sendRead(endpoint,tls,input,INVENTORY_RESPONSE_BYTES,INVENTORY_REQUEST_BYTES,timeoutMs);
   if(operation==="inventory_register"&&keys==="contract,operation,principal"){
    const c=payload.contract;
    if(!c||typeof c!=="object"||Array.isArray(c)||Object.keys(c).sort().join(",")!=="consumer,credential,label,purpose,scope,service"||
@@ -122,7 +135,7 @@ export function configureOwnerInventory({origin,ca,cert,key,fingerprint},{lookup
   const expected=sharedRequest(payload,principal);
   try{
    if(!expected)return {status:400,error:"SHARED_REQUEST_INVALID"};
-   return await send(endpoint,tls,expected,144*1024,INVENTORY_REQUEST_BYTES,timeoutMs);
+   return await sendRead(endpoint,tls,expected,144*1024,INVENTORY_REQUEST_BYTES,timeoutMs);
   }finally{
    if(Object.hasOwn(payload,"value"))payload.value="";
    if(expected&&Object.hasOwn(expected,"value"))expected.value="";
@@ -132,7 +145,7 @@ export function configureOwnerInventory({origin,ca,cert,key,fingerprint},{lookup
   const expected=consumerAccessRequest(payload,principal);
   try{
    if(!expected)return {status:400,error:"CONSUMER_ACCESS_REQUEST_INVALID"};
-   return await send(endpoint,tls,expected,64*1024,INVENTORY_REQUEST_BYTES,timeoutMs);
+   return await sendRead(endpoint,tls,expected,64*1024,INVENTORY_REQUEST_BYTES,timeoutMs);
   }finally{
    if(Object.hasOwn(payload,"value"))payload.value="";
    if(expected&&Object.hasOwn(expected,"value"))expected.value="";

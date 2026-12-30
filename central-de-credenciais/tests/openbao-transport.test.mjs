@@ -137,3 +137,21 @@ it("transporta ações de acesso explícitas usando o mesmo mTLS fixado, sem rot
  const result=await client.consumerAccess({operation:"access_suspend",profile:"d".repeat(32),principal});
  expect(result).toEqual({status:200,data:{id:"d".repeat(32),state:"suspended"}});
 });
+
+it("repete só leituras quando outro aplicativo está com a trava do cofre",async()=>{
+ const list={credentials:[],writable:true};
+ let left=2;
+ reply=res=>left-->0?res.writeHead(409).end("{}"):res.end(JSON.stringify(list));
+ let before=requests;
+ expect(await client.sharedCredentials({operation:"shared_list",principal})).toEqual({status:200,data:list});
+ expect(requests-before).toBe(3);
+ reply=res=>res.writeHead(409).end("{}");
+ before=requests;
+ expect((await client.sharedCredentials({operation:"shared_list",principal})).status).toBe(409);
+ expect(requests-before).toBe(4);
+ for(const write of [{operation:"shared_revoke",name:"x",app:"y",principal},{operation:"shared_rotate",name:"x",expected:1,value:"synthetic",principal}]){
+  before=requests;
+  expect((await client.sharedCredentials(write)).status).toBe(409);
+  expect(requests-before).toBe(1);
+ }
+});

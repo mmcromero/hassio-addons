@@ -224,7 +224,8 @@ const httpServer=createServer(async(req,res)=>{
   if(pathname==="/api/v1/credentials"&&req.method==="GET"){
    const projectId=url.searchParams.get("project")||null;
    if(projectId&&!/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/.test(projectId))return error(res,400,"INVALID_PROJECT_FILTER");
-   const {live,verification}=await verifyOwnerConnection(process.env.CENTRAL_OPENBAO_ADMIN_DIRECTORY,principal,report);
+   // O cofre usa trava sem espera: a leitura da página entra na mesma fila dos pedidos dos agentes.
+   const {live,verification}=await serialize(()=>verifyOwnerConnection(process.env.CENTRAL_OPENBAO_ADMIN_DIRECTORY,principal,report));
    const listed=await catalog.list({projectId});
    const items=listed.items.map(item=>{const row=live.items.find(r=>r.id===item.vaultItemId);return {...item,vaultState:reconcileVaultState(item.vaultState,row?.state),issuanceGuidance:buildIssuanceGuidance(item)};});
    const status={...live.status,write_enabled:secretWritesEnabled&&live.status.write_enabled};
