@@ -2,25 +2,25 @@
   "schema_version": 1,
   "product": "Fábrica de Ideias - WhatsApp Umdoislab",
   "source_repository": "mmcromero/whatsapp-automacoes",
-  "source_commit": "197a792c22cb5d3b436ac70c02d80f35c1e62e28",
-  "frozen_release_candidate_commit": "197a792c22cb5d3b436ac70c02d80f35c1e62e28",
-  "baseline_catalog_commit": "e831cf410545b539c9e3a40ec85ebce9362095ea",
-  "release_version": "0.5.0-rc.11",
+  "source_commit": "d34b8b84bd3562e271f7fe1c69e8a03f4fbd1044",
+  "frozen_release_candidate_commit": "d34b8b84bd3562e271f7fe1c69e8a03f4fbd1044",
+  "baseline_catalog_commit": "d3e54c35e432f873ed8b1126516b53af2f307296",
+  "release_version": "0.5.0-rc.12",
   "target_folder": "umdoislab-central/",
   "test_result_reported": {
-    "combined_directed_pass": 315,
+    "combined_directed_pass": 326,
     "arm64_build": "pending_supervisor"
   },
   "files": [
     {
       "path": "umdoislab-central/CHANGELOG.md",
-      "git_blob_sha": "74ebf864ea535c238646b57c3d09c8dd91b2d6ee",
-      "bytes": 13223
+      "git_blob_sha": "33d81654190bdcaed7f2cc964dc027b66b26ef87",
+      "bytes": 13971
     },
     {
       "path": "umdoislab-central/Dockerfile",
-      "git_blob_sha": "7e6535fa7dcb38cb6b9a0831bc075b23b74935f3",
-      "bytes": 2325
+      "git_blob_sha": "d7fba31964f1c97759a6150f22eb67cedf7e71e7",
+      "bytes": 2427
     },
     {
       "path": "umdoislab-central/README.md",
@@ -43,8 +43,13 @@
       "bytes": 5416
     },
     {
+      "path": "umdoislab-central/autoatendimento_comando.py",
+      "git_blob_sha": "8a828c96f6b858482b2c792481fd994ee0361374",
+      "bytes": 2539
+    },
+    {
       "path": "umdoislab-central/config.yaml",
-      "git_blob_sha": "c27ec763bf4e6ac1b445e6208e2e2854e20ce3c4",
+      "git_blob_sha": "2962e38dbd0594338f754e9bd469603d91a3c97b",
       "bytes": 869
     },
     {
@@ -84,8 +89,8 @@
     },
     {
       "path": "umdoislab-central/outgoing_verification.py",
-      "git_blob_sha": "3867417fde2f42d945b5e6aab28f1a75b8b9ddd3",
-      "bytes": 4844
+      "git_blob_sha": "b20356109a31c96167210394868c6ebb092f98d3",
+      "bytes": 5082
     },
     {
       "path": "umdoislab-central/pinkman_intro_receipt.py",
@@ -104,8 +109,8 @@
     },
     {
       "path": "umdoislab-central/server.py",
-      "git_blob_sha": "f1f9b75286785f3ed15255135f7644a9d4ece74d",
-      "bytes": 66474
+      "git_blob_sha": "ee5f296960355adbc5446e61e432106afafe11ab",
+      "bytes": 67675
     },
     {
       "path": "umdoislab-central/stage2_bridge.py",
@@ -131,6 +136,11 @@
       "path": "umdoislab-central/test_atendimento_relatorio.py",
       "git_blob_sha": "1e96c5c8ac499f859314b07773b5444dcaa72bbe",
       "bytes": 2960
+    },
+    {
+      "path": "umdoislab-central/test_autoatendimento_comando.py",
+      "git_blob_sha": "f6cd06d620e9ac6721a79d041b7311edd5e26439",
+      "bytes": 8030
     },
     {
       "path": "umdoislab-central/test_central.py",

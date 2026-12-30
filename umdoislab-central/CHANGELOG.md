@@ -1,3 +1,10 @@
+## 0.5.0-rc.12 — comando de autoatendimento dentro da conversa
+
+- O proprietário escreve `desativar autoatendimento` na conversa, pelo WhatsApp da loja, e aquele contato entra nas exceções. `ativar autoatendimento` tira das exceções. Maiúsculas, acento, hífen e ponto final não importam; a mensagem inteira precisa ser o comando.
+- Só vale para mensagem enviada pela própria conta e confirmada na Evolution autenticada. O texto é lido desse registro, nunca do webhook. Cliente, grupo e resposta do robô não disparam o comando.
+- Depois de gravar, a Central apaga a mensagem do comando para todos. Se não conseguir apagar, a regra continua gravada.
+- Os dois comandos encerram a pendência da conversa. Nenhuma mensagem é enviada.
+
 ## 0.5.0-rc.11 — Retomada do Pinkman no WhatsApp
 
 - Uma mensagem enviada pela conta já não pausa a conversa inteira. A Central cancela respostas automáticas anteriores ainda pendentes.

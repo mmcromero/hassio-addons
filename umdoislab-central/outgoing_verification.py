@@ -11,12 +11,18 @@ from urllib.request import Request, urlopen
 
 
 def verify_outgoing(sender, message_id, *, base_url, instance, api_key,
-                    timeout=8, opener=None, account=None):
+                    timeout=8, opener=None, account=None, evidence=None):
     """Confere PN e, só após ausência comprovada, LID vinculado ao PN exato.
 
     Não consulta a alternativa quando há prova PN válida ou falha na principal.
     Não comprova autoria humana nem entrega ao WhatsApp.
+    ``evidence``: lista opcional que recebe o registro comprovado.
     """
+    def confirmed(records):
+        if evidence is not None:
+            evidence.append(json.loads(next(iter(records))))
+        return True
+
     if account is not None and (not account.enabled or instance != account.instance or
             base_url != account.config.get("evolution_url") or api_key != account.config.get("evolution_api_key")):
         return False
@@ -55,10 +61,10 @@ def verify_outgoing(sender, message_id, *, base_url, instance, api_key,
     if primary is None:
         return False  # Erro/dado inválido nunca vira ausência comprovada.
     if primary:
-        return True
+        return confirmed(primary)
     # Somente uma página vazia e válida autoriza consultar a partição LID.
     alternate = query("remoteJidAlt")
-    return alternate is not None and bool(alternate)
+    return bool(alternate) and confirmed(alternate)
 
 
 def _verified_records(result, sender, message_id, key_field):

@@ -4,6 +4,7 @@ import hashlib
 import stage2_bridge
 import atendimento_agente
 import atendimento_relatorio
+import autoatendimento_comando
 import instagram_transition
 import handoff_prompt
 import json
@@ -143,10 +144,15 @@ def update_contacts(category, submitted, account=None):
             unique.append(number)
     with account.lock, connect(account) as db:
         for number in unique:
-            db.execute("INSERT OR IGNORE INTO contact_rules(sender_id,category) VALUES(?,?)",
-                       (number,category))
-            stage2_bridge.revoke(db, number)
+            add_contact_rule(db, number, category)
     return unique
+
+
+def add_contact_rule(db, sender, category):
+    """Add one exact rule and revoke temporary admissions (panel, agent and chat command)."""
+    db.execute("INSERT OR IGNORE INTO contact_rules(sender_id,category) VALUES(?,?)",
+               (sender, category))
+    stage2_bridge.revoke(db, sender)
 
 
 def remove_contact_rule(db, sender, category):
@@ -552,11 +558,14 @@ def observe_outgoing(ev, account=None):
     # Não confiar no webhook: conferir a existência e autoria do ID na API
     # autenticada da Evolution antes de alterar a Central ou cancelar a fila.
     cfg = account.config
-    if not verify_outgoing(sender, mid,
-            base_url=str(cfg.get("evolution_url") or ""),
-            instance=str(cfg.get("evolution_instance") or ""),
-            api_key=str(cfg.get("evolution_api_key") or ""), account=account):
+    evolution = {"base_url": str(cfg.get("evolution_url") or ""),
+                 "instance": str(cfg.get("evolution_instance") or ""),
+                 "api_key": str(cfg.get("evolution_api_key") or "")}
+    evidence = []
+    if not verify_outgoing(sender, mid, account=account, evidence=evidence, **evolution):
         return None
+    record = evidence[0] if evidence else None
+    command = None
     with account.lock, connect(account) as db:
         previous = db.execute("""SELECT classification FROM outgoing_observations
             WHERE sender_id=? AND message_id=?""", (sender, mid)).fetchone()
@@ -572,13 +581,28 @@ def observe_outgoing(ev, account=None):
             # humano. Revogar trabalhos antigos sem mudar a fila do contato.
             cancel_for_manual(db, sender)
             stage2_bridge.revoke(db, sender)
+            command = autoatendimento_comando.interpretar(
+                autoatendimento_comando.texto_da_mensagem(record))
+            if command == "desativar":
+                add_contact_rule(db, sender, "excluded")
+            elif command == "ativar":
+                remove_contact_rule(db, sender, "excluded")
+            if command:
+                # Exceção fixa sai da fila; reativação volta a responder.
+                apply_conversation_action(db, sender, "resolve")
         observed_at = datetime.now(timezone.utc).isoformat(timespec="microseconds")
         db.execute("""INSERT INTO outgoing_observations
             (sender_id,message_id,classification,created_at) VALUES(?,?,?,?)""",
             (sender, mid, classification, observed_at))
         if classification == "uncertain":
             atendimento_relatorio.record(db,"outgoing_uncertain",sender,mid,observed_at)
-    return {"ok": True, "classification": classification, "duplicate": False}
+    result = {"ok": True, "classification": classification, "duplicate": False}
+    if command:
+        # Fora da trava e só depois de gravar: a mensagem apagada confirma o comando.
+        deleted = autoatendimento_comando.apagar_mensagem(record, **evolution)
+        print("central-autoatendimento", command, "apagada" if deleted else "nao-apagada", flush=True)
+        result.update(command=command, commandMessageDeleted=deleted)
+    return result
 
 
 def record_operator_activity(ev, account=None):
