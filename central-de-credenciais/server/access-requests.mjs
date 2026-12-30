@@ -192,7 +192,22 @@ export async function createAccessRequests({journal,catalog,fingerprints,admin,d
    await vault(principal,{operation:"shared_revoke",name:credential,app:consumer});
  }
 
+ async function directUse(principal,input){
+  // This method is exposed solely via the existing authenticated owner
+  // HTTP handler. It is not part of metadata MCP dispatch.
+  if(!exact(input,"access,operation")||input.operation!=="direct_use")
+   fail(400,"ACCESS_REQUEST_INVALID","Pedido inválido.");
+  const access=normalize(input.access,false);
+  if(access.action!=="use"||!access.credentialId)
+   fail(400,"ACCESS_REQUEST_INVALID","Selecione uma credencial cadastrada.");
+  const item=await itemOf(access.credentialId);
+  if(!item||item.vaultState!=="stored")fail(409,"ACCESS_CREDENTIAL_UNAVAILABLE","O valor não está armazenado.");
+  await applyUse(principal,access,access.credentialId);
+  report({stage:"access_request",event:"owner_direct_use",action:"use",credential:access.credential});
+  return {changed:true};
+ }
  async function manage(principal,input){
+  if(input?.operation==="direct_use")return directUse(principal,input);
   const approving=input?.operation==="approve";
   if(!(approving?exact(input,"digest,id,operation")||exact(input,"digest,id,operation,secret"):
        input?.operation==="deny"&&exact(input,"digest,id,operation"))||!matches(UUID,input.id))

@@ -101,3 +101,66 @@ Salvar ao alcance inclusive com teclado virtual e área segura do Android. */
 .access-request dd{margin:0;overflow-wrap:anywhere}
 .access-request ol{margin:0;padding-left:1.25rem;font-size:.88rem;line-height:1.5}
 .access-request__feedback:empty{display:none}
+
+/* Shell de tarefas (DS-STD-SCREEN-PATTERNS / SETTINGS). A navegação
+   permanece no DOM entre mudanças, e a atualização passiva só muda o aviso. */
+.central-shell{display:grid!important;grid-template-columns:minmax(13rem,16rem) minmax(0,1fr);grid-template-rows:auto 1fr auto;min-height:100dvh}
+.central-shell>.central-header{grid-column:1/-1;z-index:20}
+.central-shell>.central-main{width:100%;margin:0 auto;grid-column:2;min-width:0;align-self:start}
+.central-shell>.central-footer{grid-column:1/-1;padding:1rem;color:var(--muted);background:var(--ds-sys-color-surface-default,#fff)}
+.central-shell>.central-navigation{grid-column:1;grid-row:2;position:sticky;top:var(--central-header-height,3rem);align-self:start;max-height:calc(100dvh - var(--central-header-height,3rem));overflow-y:auto;padding:1rem .75rem;border-inline-end:1px solid var(--line);background:var(--ds-sys-color-surface-default,#fff)}
+.central-menu{display:grid;gap:.35rem}
+.central-menu [data-central-nav]{display:flex;align-items:center;justify-content:space-between;gap:.5rem;min-height:44px;width:100%;text-align:left;background:transparent;color:inherit;border:1px solid transparent;border-radius:var(--ds-radius-md,.5rem);padding:.6rem .7rem;cursor:pointer;font-weight:600}
+.central-menu [data-central-nav][aria-current=page]{background:var(--ds-sys-color-action-primary-default,var(--accent));color:var(--ds-sys-color-action-primary-text,#fff)}
+.central-menu [data-central-nav]:hover:not([aria-current=page]){background:var(--ds-sys-color-surface-subtle,#f3f6fb)}
+.central-menu-toggle{display:none}
+.central-request-count{min-width:2.5rem;text-align:center;border-radius:1rem;padding:.2rem;background:var(--ds-sys-color-surface-subtle,#e4ebf4);color:#172033;font-variant-numeric:tabular-nums}
+.central-refresh-status{height:3.2rem;overflow:auto;color:var(--muted);font-size:.8rem;margin:.25rem 0 0}
+.central-refresh{min-height:44px;margin-top:.75rem}
+[data-central-view][hidden]{display:none!important}
+.credential-record-details summary{cursor:pointer;color:var(--accent);font-size:.86rem;min-height:44px;padding:.65rem 0}
+.credential-record-details[open]{border-top:1px solid var(--line);padding-top:.25rem}
+.credential-record-details[open]>*:not(summary){margin:.65rem 0}
+.credential-record .credential-actions .repo-action,.credential-record .credential-actions .btn,.credential-preset>.btn{min-height:44px}
+.credential-record{grid-template-columns:minmax(0,1fr);gap:.35rem}
+.credential-preset>button{width:100%}
+.credential-record h3,.credential-preset h3{overflow-wrap:anywhere}
+.contextual-access{border:1px solid var(--line);border-radius:.75rem;background:#fff;padding:1rem;display:grid;gap:.75rem}
+.contextual-access label{display:grid;gap:.35rem}
+.contextual-access select,.contextual-access input{min-width:0;min-height:44px;width:100%}
+.contextual-access [role=status]{min-height:2rem}
+@media(max-width:899px){
+ .central-shell{display:flex!important;flex-direction:column}
+ .central-shell>.central-navigation{position:sticky;top:var(--central-header-height,3rem);z-index:15;align-self:stretch;width:100%;max-height:calc(100dvh - var(--central-header-height,3rem));overflow-y:auto;padding:.45rem .75rem;border-inline-end:0;border-bottom:1px solid var(--line)}
+ .central-menu-toggle{display:block!important;min-height:44px;width:100%;text-align:left}
+ .central-navigation:not([data-open=true]) .central-menu{display:none}
+ .central-menu{margin-top:.35rem}
+ .central-shell>.central-main{flex:1;margin:auto}
+}
+body[data-portal-embedded="1"] .central-navigation{top:0}
+/* Focus on the list itself, rather than a dashboard above the list. */
+.catalog-toolbar{margin:.7rem 0;align-items:center}
+.catalog-toolbar p{margin:0}
+.credential-page .credential-metrics{margin:.65rem 0;gap:.35rem;grid-template-columns:repeat(4,minmax(0,1fr))}
+.credential-page .credential-metrics>div{padding:.5rem .6rem;display:flex;gap:.45rem;align-items:baseline;min-height:0}
+.credential-page .credential-metrics strong{font-size:1.2rem;line-height:1.2}
+.credential-page .credential-metrics span{font-size:.69rem;line-height:1.2}
+.credential-page .credential-filters{grid-template-columns:minmax(0,1fr) auto auto;gap:.5rem;align-items:end;margin-bottom:.75rem}
+.catalog-filter-details{position:relative;min-width:0}
+.catalog-filter-details summary{display:flex;align-items:center;min-height:44px;border:1px solid var(--line);background:white;border-radius:.5rem;padding:.4rem .75rem;cursor:pointer;font-weight:600}
+.catalog-filter-details[open]>div{position:absolute;z-index:3;right:0;top:100%;width:min(21rem,80vw);background:white;border:1px solid var(--line);padding:.75rem;display:grid;gap:.65rem;border-radius:.5rem;box-shadow:0 6px 18px #0002}
+.credential-page .credential-filters>.btn{min-height:44px}
+.credential-page [data-credential-refresh]{display:none}
+@media(max-width:600px){
+ .credential-page .credential-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .credential-page .credential-metrics>div{padding:.4rem .6rem;min-height:36px}
+ .central-main .credential-page .intro{margin:.5rem 0;gap:.2rem}
+ .central-main .catalog-toolbar{flex-direction:row;justify-content:space-between;align-items:center;gap:.5rem}
+ .central-main .catalog-toolbar .credential-actions{width:auto}
+ .central-main .catalog-toolbar .credential-actions .btn{width:auto;min-height:44px}
+ .credential-page .credential-filters{grid-template-columns:minmax(0,1fr) auto auto;align-items:end}
+ .credential-page .credential-filters input{min-width:0;width:100%}
+ .credential-page .credential-filters label{min-width:0}
+ .credential-record .credential-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}
+ .credential-record .credential-actions .repo-action{white-space:normal;font-size:.8rem;padding:.4rem .5rem}
+}

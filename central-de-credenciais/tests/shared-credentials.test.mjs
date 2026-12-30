@@ -20,6 +20,9 @@ describe("shared catalog",()=>{
  });
  it("retorna apenas metadados e amarra recibos à versão e ao registro",()=>{
   expect(sharedReceipt({operation:"shared_list"},{writable:true,credentials:[{...row,value:token,apps:[{...row.apps[0],fingerprint:"d".repeat(64)}]}]})).toEqual({writable:true,credentials:[row]});
+  const source_id="b".repeat(32);
+  expect(sharedReceipt({operation:"shared_list"},{source_mapping:true,writable:true,credentials:[{...row,source_id,value:token,apps:[{...row.apps[0],fingerprint:"d".repeat(64)}]}]})).toEqual({source_mapping:true,writable:true,credentials:[{...row,source_id}]});
+  expect(()=>sharedReceipt({operation:"shared_list"},{writable:true,credentials:[{...row,source_id:"invalid"}]})).toThrow();
   const cmd={operation:"shared_rotate",name,expected:2};
   expect(()=>sharedReceipt(cmd,{name,version:2})).toThrow();
   expect(()=>sharedReceipt(cmd,{name:"another",version:3})).toThrow();

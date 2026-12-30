@@ -148,7 +148,9 @@ class SharedCredentials:
                     version = self._version(path, profile) if prepared else None
                 except (KeyError, OSError, ValueError, RuntimeError):
                     version = None
-                out.append({**{k: rec[k] for k in ("name","label","provider","scope")}, "version": version, "apps": safe})
+                out.append({**{k: rec[k] for k in ("name","label","provider","scope")},
+                            **({"source_id": rec["source"]} if "source" in rec else {}),
+                            "version": version, "apps": safe})
         return out
 
     def register(self, record):

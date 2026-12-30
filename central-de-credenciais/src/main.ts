@@ -3,6 +3,7 @@ import '@mmcromero/ds-components/styles.css';
 import '@mmcromero/ds-components';
 import './styles.css';
 import './central.css';
+import {createCredentialAccessDetail} from './credential-access-detail';
 import {createAccessRequestsPanel} from './access-requests';
 import {createCredentialDeliveryPanel} from './credential-delivery';
 import {createSharedCatalog} from './shared-catalog';
@@ -53,6 +54,62 @@ let credentialsDaysResult:string|null=null;
 let credentialsVerifyingId:string|null=null;
 let modalFocusSelector:string|null=null;
 let liveRegion:HTMLElement|null=null;
+type CentralView="catalogo"|"solicitacoes"|"acessos"|"cofre"|"atividade";
+const views:Record<CentralView,string>={catalogo:"Credenciais",solicitacoes:"Solicitações",acessos:"Acessos",cofre:"Cofre",atividade:"Atividade"};
+let activeView:CentralView=Object.hasOwn(views,location.hash.slice(1))?location.hash.slice(1) as CentralView:"catalogo";
+let navigation:HTMLElement|null=null;
+let navigationOpen=false;
+let refreshAvailable=false;
+let backgroundRead=false;
+let contextualCredential:CredentialRecord|null=null;
+function ensureNavigation(){
+ if(navigation?.isConnected)return;
+ navigation=document.querySelector("#central-navigation");
+ if(!navigation){navigation=document.createElement("nav");navigation.id="central-navigation";navigation.className="central-navigation";navigation.setAttribute("aria-label","Navegação principal");main.before(navigation);}
+ navigation.innerHTML='<button type="button" class="btn central-menu-toggle" aria-expanded="false" aria-controls="central-menu">Menu · <span data-current-view></span></button><div id="central-menu" class="central-menu">'+Object.entries(views).map(([id,label])=>'<button type="button" data-central-nav="'+id+'">'+label+(id==="solicitacoes"?'<span class="central-request-count" aria-label="Pendentes">0</span>':'')+'</button>').join("")+'<button class="btn central-refresh" type="button" data-central-refresh>Atualizar</button><p class="central-refresh-status" role="status" aria-live="polite"></p></div>';
+ navigation.querySelector(".central-menu-toggle")?.addEventListener("click",()=>{navigationOpen=!navigationOpen;syncNavigation();});
+ navigation.addEventListener("keydown",e=>{if(e.key==="Escape"&&navigationOpen){navigationOpen=false;syncNavigation();navigation?.querySelector<HTMLElement>(".central-menu-toggle")?.focus();}});
+ navigation.querySelectorAll<HTMLButtonElement>("[data-central-nav]").forEach(button=>button.addEventListener("click",()=>{
+  contextualCredential=null; switchView(button.dataset.centralNav as CentralView,true);
+ }));
+ navigation.querySelector("[data-central-refresh]")?.addEventListener("click",()=>{if(!credentialsFormOpen&&!accessRequestsPanel.editing())void loadCredentials();});
+ const header=document.querySelector<HTMLElement>(".central-header");
+ if(header&&typeof ResizeObserver!=="undefined")new ResizeObserver(()=>document.documentElement.style.setProperty("--central-header-height",header.offsetHeight+"px")).observe(header);
+}
+function pendingCount(catalog:CredentialCatalog|null){
+ if(!catalog)return 0;
+ const requested=new Set((catalog.accessRequests||[]).map(r=>r.item?.id));
+ return (catalog.accessRequests||[]).length+catalog.items.filter(item=>!requested.has(item.id)&&!["revoked","compromised"].includes(item.status)&&item.vaultState!=="stored").length;
+}
+function syncNavigation(count=pendingCount(credentialsSnapshot)){
+ if(!navigation)return;
+ navigation.dataset.open=String(navigationOpen);
+ navigation.querySelector(".central-menu-toggle")?.setAttribute("aria-expanded",String(navigationOpen));
+ const current=navigation.querySelector("[data-current-view]");if(current)current.textContent=views[activeView];
+ navigation.querySelectorAll<HTMLElement>("[data-central-nav]").forEach(b=>{if(b.dataset.centralNav===activeView)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});
+ const badge=navigation.querySelector(".central-request-count");if(badge)badge.textContent=String(count);
+ const status=navigation.querySelector(".central-refresh-status");if(status)status.textContent=credentialsLoading?"Atualizando…":refreshAvailable?"Há alterações. Atualize quando quiser.":"";
+}
+function showView(){
+ main.querySelectorAll<HTMLElement>("[data-central-view]").forEach(panel=>{panel.hidden=panel.dataset.centralView!==activeView;});
+ syncNavigation();
+}
+function renderContextualAccess(){
+ const host=main.querySelector<HTMLElement>("[data-contextual-access]");
+ if(!host)return;
+ host.replaceChildren();
+ sharedCatalog.hidden=credentialDeliveryPanel.hidden=!!contextualCredential;
+ if(contextualCredential)host.append(createCredentialAccessDetail(contextualCredential,()=>{contextualCredential=null;switchView("catalogo",true);}));
+}
+function switchView(view:CentralView,focus=false){
+ if(credentialsFormOpen||accessRequestsPanel.editing()||document.querySelector("dialog[open]"))return;
+ activeView=view;navigationOpen=false;
+ if(location.hash!=="#"+view)history.replaceState(null,"","#"+view);
+ showView();
+ if(view==="acessos")renderContextualAccess();
+ if(focus){window.scrollTo(0,0);main.querySelector<HTMLElement>('[data-central-view="'+view+'"] h2')?.setAttribute("tabindex","-1");main.querySelector<HTMLElement>('[data-central-view="'+view+'"] h2')?.focus({preventScroll:true});}
+}
+
 
 
 function projects():Project[]{return [...new Set((credentialsSnapshot?.items||[]).flatMap(item=>item.projectIds))].map(id=>({id,name:id,domain:'',summary:'',repositories:[]}));}
@@ -279,7 +336,7 @@ async function loadCredentials() {
   const requestVersion = ++credentialsRequestVersion;
   credentialsLoading = true;
   credentialsError = null;
-  render();
+  if(!credentialsSnapshot)render();else syncNavigation();
   try {
     const result = await getCredentialCatalog(undefined);
     if (requestVersion === credentialsRequestVersion) credentialsSnapshot = result;
@@ -289,7 +346,7 @@ async function loadCredentials() {
     }
   } finally {
     if (requestVersion === credentialsRequestVersion) {
-      credentialsLoading = false;
+      credentialsLoading = false;refreshAvailable=false;
       render();
     }
   }
@@ -383,10 +440,22 @@ async function saveCredentialForm(form: HTMLFormElement) {
   }
 }
 
+async function confirmEmptyRequest(item:CredentialRecord):Promise<boolean>{
+ const dialog=document.createElement("dialog");dialog.className="ds-dialog-native credential-dialog";dialog.setAttribute("aria-label","Cancelar solicitação");
+ const header=document.createElement("header");header.className="ds-dialog-header";
+ const title=document.createElement("h2");title.textContent="Cancelar solicitação?";header.append(title);
+ const body=document.createElement("div");body.className="ds-dialog-body";
+ const text=document.createElement("p");text.textContent="Cancelar “"+item.name+"” remove somente o cadastro vazio. Nenhum valor no cofre será apagado.";body.append(text);
+ const footer=document.createElement("footer");footer.className="ds-dialog-footer";
+ const cancel=document.createElement("button");cancel.type="button";cancel.className="btn";cancel.textContent="Manter";
+ const ok=document.createElement("button");ok.type="button";ok.className="btn primary";ok.textContent="Cancelar solicitação";footer.append(cancel,ok);
+ dialog.append(header,body,footer);main.append(dialog);
+ return new Promise(resolve=>{let accepted=false;dialog.addEventListener("close",()=>{dialog.remove();resolve(accepted);},{once:true});cancel.onclick=()=>dialog.close();ok.onclick=()=>{accepted=true;dialog.close();};dialog.showModal();cancel.focus();});
+}
 async function removeCredentialRecord(id:string){
   if(credentialsLoading||credentialsSaving)return;
   const item=credentialsSnapshot?.items.find(x=>x.id===id);
-  if(!item||!window.confirm('Excluir o cadastro sem segredo "'+item.name+'"?'))return;
+  if(!item||!await confirmEmptyRequest(item))return;
   credentialsLoading=true;credentialsError=null;credentialsMessage=null;credentialsRowFeedback=null;render();
   try{
     await deleteCredential(id);
@@ -564,6 +633,66 @@ function renderMetadataMcpPanel():HTMLElement{
  if(native){const line=document.createElement("p");line.setAttribute("role","status");line.textContent="MCP Universal (rede privada): "+(native.connected?"conectado":native.ready?"disponível; aguardando consulta":native.mode==="qualification"?"desativado":native.tunnelState==="MCP_NATIVE_CREDENTIAL_REQUIRED"?"credencial técnica não provisionada":"indisponível");panel.append(line);}
  return panel;
 }
+function bindRecordActions(root:ParentNode){
+  root.querySelectorAll<HTMLButtonElement>('[data-credential-preset]').forEach(button => {
+    button.addEventListener('click', () => {
+      const presetId=button.dataset.credentialPreset;
+      const existing=credentialsSnapshot?.items.find(item=>item.id===presetId);
+      if(!presetId||!existing)return;
+      openModal("assisted",existing,{kind:"preset",id:presetId});
+    });
+  });
+  root.querySelector<HTMLElement>('[data-credential-new]')?.addEventListener('click', () => {
+    openModal("new",null,{kind:"new"});
+  });
+  root.querySelectorAll<HTMLButtonElement>('[data-credential-assist]').forEach(button => {
+    button.addEventListener('click', () => {
+      const item=credentialsSnapshot?.items.find(entry=>entry.id===button.dataset.credentialAssist);
+      if(!item)return;
+      openModal("assisted",item,{kind:"assist",id:item.id});
+    });
+  });
+  root.querySelectorAll<HTMLButtonElement>('[data-credential-consult]').forEach(button => {
+    button.addEventListener('click', () => {
+      const item=credentialsSnapshot?.items.find(entry=>entry.id===button.dataset.credentialConsult);
+      if(!item)return;
+      openModal("consult",item,{kind:"consult",id:item.id});
+    });
+  });
+  root.querySelectorAll<HTMLButtonElement>('[data-credential-verify]').forEach(button => {
+    button.addEventListener('click', () => {
+      const id=button.dataset.credentialVerify;
+      if(id)void verifyCredentialStatus(id);
+    });
+  });
+  root.querySelectorAll<HTMLButtonElement>('[data-credential-feedback-dismiss]').forEach(button => {
+    button.addEventListener('click', () => {
+      const id=button.dataset.credentialFeedbackDismiss;
+      credentialsRowFeedback=null;
+      render();
+      if(id)focusRowTrigger({kind:"edit",id});
+    });
+  });
+  root.querySelectorAll<HTMLButtonElement>('[data-credential-edit]').forEach(button => {
+    button.addEventListener('click', () => {
+      const item = credentialsSnapshot?.items.find(entry => entry.id === button.dataset.credentialEdit);
+      if (!item) return;
+      openModal("edit",item,{kind:"edit",id:item.id});
+    });
+  });
+  root.querySelectorAll<HTMLButtonElement>('[data-credential-access]').forEach(button=>button.addEventListener("click",()=>{
+   const item=credentialsSnapshot?.items.find(x=>x.id===button.dataset.credentialAccess);if(!item)return;
+   contextualCredential=item;switchView("acessos",true);
+  }));
+  root.querySelectorAll<HTMLButtonElement>('[data-credential-delete],[data-credential-cancel-request]').forEach(button=>{button.addEventListener('click',()=>{const id=button.dataset.credentialDelete||button.dataset.credentialCancelRequest;if(id)void removeCredentialRecord(id);});});
+   root.querySelectorAll<HTMLButtonElement>('[data-credential-status]').forEach(button => {
+    button.addEventListener('click', () => {
+      const id = button.dataset.credentialId;
+      const status = button.dataset.credentialStatus as CredentialStatus | undefined;
+      if (id && status) void changeCredentialStatus(id,status);
+    });
+  });
+}
 function render(){
  // Antes de reconstruir o DOM, preservar o rascunho em edição e o campo
  // com foco, para restaurar ambos depois (o diálogo é recriado).
@@ -573,59 +702,18 @@ function render(){
   ?(document.activeElement.getAttribute("name")||null):null;
  captureWorkingDraft();
  main.innerHTML=credentialCatalogPage({catalog:credentialsSnapshot,projects:projects(),contextProjectId,filter:credentialsFilter,draft:credentialsWorkingDraft||credentialsDraft,formOpen:credentialsFormOpen,loading:credentialsLoading,error:credentialsError,message:credentialsMessage,saving:credentialsSaving,quickMode:credentialsQuickPreset!==null,modalMode:credentialsModalMode??undefined,rowFeedback:credentialsRowFeedback,formErrors:credentialsFormErrors,validityDays:credentialsValidityDays,daysResult:credentialsDaysResult,secretAttempted:credentialsSecretAttempted,verifyingId:credentialsVerifyingId});
- const page=main.querySelector<HTMLElement>(".credential-page");if(page){const panel=renderVaultSummary(vaultDetailsOpen);const intro=page.querySelector(".intro");if(intro?.nextSibling)page.insertBefore(panel,intro.nextSibling);else page.prepend(panel);panel.after(sharedCatalog,appAccessPanel,credentialDeliveryPanel);}
- const assisted=main.querySelector<HTMLElement>(".credential-presets");if(assisted){
-  const diagnostic=document.createElement("details");diagnostic.className="credential-vault-details";
-  diagnostic.open=metadataDetailsOpen;
-  diagnostic.dataset.credentialMcpDetails="true";
-  const heading=document.createElement("summary");heading.textContent="Detalhes do cadastro assistido";
-  diagnostic.append(heading,renderMetadataMcpPanel());assisted.after(diagnostic);
-  // O que espera o proprietário vem antes do restante da página.
-  accessRequestsPanel.update(credentialsSnapshot?.accessRequests??[]);
-  const intro=main.querySelector(".credential-page .intro");
-  if(intro)intro.after(accessRequestsPanel.element,assisted,diagnostic);
- }
+ const vault=main.querySelector<HTMLElement>('[data-central-view="cofre"]');
+ if(vault){vault.append(renderVaultSummary(vaultDetailsOpen),appAccessPanel);const diagnostic=document.createElement("details");diagnostic.className="credential-vault-details";diagnostic.open=metadataDetailsOpen;diagnostic.dataset.credentialMcpDetails="true";const heading=document.createElement("summary");heading.textContent="Detalhes do cadastro assistido";diagnostic.append(heading,renderMetadataMcpPanel());vault.append(diagnostic);}
+ const requests=main.querySelector<HTMLElement>('[data-central-view="solicitacoes"]');
+ if(requests){accessRequestsPanel.update(credentialsSnapshot?.accessRequests??[]);requests.querySelector(".intro")?.after(accessRequestsPanel.element);}
+ const accesses=main.querySelector<HTMLElement>('[data-central-view="acessos"]');
+ if(accesses)accesses.append(sharedCatalog,credentialDeliveryPanel);
+ ensureNavigation();
+ showView();
+ if(activeView==="acessos")renderContextualAccess();
  ensureLiveRegion();
    main.querySelector<HTMLElement>('[data-credential-refresh]')?.addEventListener('click', () => void loadCredentials());
-  main.querySelectorAll<HTMLButtonElement>('[data-credential-preset]').forEach(button => {
-    button.addEventListener('click', () => {
-      const presetId=button.dataset.credentialPreset;
-      const existing=credentialsSnapshot?.items.find(item=>item.id===presetId);
-      if(!presetId||!existing)return;
-      openModal("assisted",existing,{kind:"preset",id:presetId});
-    });
-  });
-  main.querySelector<HTMLElement>('[data-credential-new]')?.addEventListener('click', () => {
-    openModal("new",null,{kind:"new"});
-  });
-  main.querySelectorAll<HTMLButtonElement>('[data-credential-assist]').forEach(button => {
-    button.addEventListener('click', () => {
-      const item=credentialsSnapshot?.items.find(entry=>entry.id===button.dataset.credentialAssist);
-      if(!item)return;
-      openModal("assisted",item,{kind:"assist",id:item.id});
-    });
-  });
-  main.querySelectorAll<HTMLButtonElement>('[data-credential-consult]').forEach(button => {
-    button.addEventListener('click', () => {
-      const item=credentialsSnapshot?.items.find(entry=>entry.id===button.dataset.credentialConsult);
-      if(!item)return;
-      openModal("consult",item,{kind:"consult",id:item.id});
-    });
-  });
-  main.querySelectorAll<HTMLButtonElement>('[data-credential-verify]').forEach(button => {
-    button.addEventListener('click', () => {
-      const id=button.dataset.credentialVerify;
-      if(id)void verifyCredentialStatus(id);
-    });
-  });
-  main.querySelectorAll<HTMLButtonElement>('[data-credential-feedback-dismiss]').forEach(button => {
-    button.addEventListener('click', () => {
-      const id=button.dataset.credentialFeedbackDismiss;
-      credentialsRowFeedback=null;
-      render();
-      if(id)focusRowTrigger({kind:"edit",id});
-    });
-  });
+  bindRecordActions(main);
   // Ciclo de vida do diálogo: Escape (cancel), clique no backdrop, X,
   // Cancelar, confirmação de descarte, envio, validade em dias e foco.
   const dialog=main.querySelector<HTMLDialogElement>('[data-credential-dialog]');
@@ -688,21 +776,6 @@ function render(){
       if(daysResult)daysResult.textContent="";
     });
   }
-  main.querySelectorAll<HTMLButtonElement>('[data-credential-edit]').forEach(button => {
-    button.addEventListener('click', () => {
-      const item = credentialsSnapshot?.items.find(entry => entry.id === button.dataset.credentialEdit);
-      if (!item) return;
-      openModal("edit",item,{kind:"edit",id:item.id});
-    });
-  });
-  main.querySelectorAll<HTMLButtonElement>('[data-credential-delete]').forEach(button=>{button.addEventListener('click',()=>{if(button.dataset.credentialDelete)void removeCredentialRecord(button.dataset.credentialDelete);});});
-   main.querySelectorAll<HTMLButtonElement>('[data-credential-status]').forEach(button => {
-    button.addEventListener('click', () => {
-      const id = button.dataset.credentialId;
-      const status = button.dataset.credentialStatus as CredentialStatus | undefined;
-      if (id && status) void changeCredentialStatus(id,status);
-    });
-  });
   const credentialFilterForm = main.querySelector<HTMLFormElement>('[data-credential-filter]');
   credentialFilterForm?.addEventListener('submit', event => {
     event.preventDefault();
@@ -719,10 +792,56 @@ function render(){
  // O gate de escrita de metadados não desabilita Abrir cadastro (a emissão
  // não precisa do cofre); o botão só pausa durante carregamento/salvamento.
  if(credentialsLoading||credentialsSaving){main.querySelectorAll<HTMLButtonElement>('[data-credential-preset]').forEach(b=>b.disabled=true);}
- if(credentialsLoading||credentialsSaving||credentialsSnapshot?.centralMetadataWritesEnabled!==true){main.querySelectorAll<HTMLButtonElement>('[data-credential-new],[data-credential-edit],[data-credential-delete],[data-credential-status],[data-credential-submit="metadata"],[data-credential-submit="secret"]').forEach(b=>b.disabled=true);const note=document.createElement('p');note.setAttribute('role','status');note.textContent='Alterações no catálogo estão pausadas durante a migração. A consulta permanece disponível.';main.prepend(note);}
+ if(credentialsLoading||credentialsSaving||credentialsSnapshot?.centralMetadataWritesEnabled!==true){main.querySelectorAll<HTMLButtonElement>('[data-credential-new],[data-credential-edit],[data-credential-delete],[data-credential-cancel-request],[data-credential-status],[data-credential-submit="metadata"],[data-credential-submit="secret"]').forEach(b=>b.disabled=true);const note=document.createElement('p');note.setAttribute('role','status');note.textContent='Alterações no catálogo estão pausadas durante a migração. A consulta permanece disponível.';main.prepend(note);}
  syncDialog(activeField);
 }
-function refreshWhenIdle(){if(accessRequestsPanel.editing()||appAccessPanel.querySelector("dialog[open]")||sharedCatalog.querySelector("dialog[open]"))return;if(document.visibilityState==="visible"&&!credentialsFormOpen&&!credentialsLoading&&!credentialsSaving&&!openBaoIdentityLoading&&!openBaoConnectionLoading&&!document.activeElement?.matches("input,textarea,select,button"))void loadCredentials();}
+function updateKeyedRows(current:HTMLElement,next:HTMLElement){
+ const existing=new Map([...current.children].map(el=>[(el as HTMLElement).dataset.rowKey,el as HTMLElement]));
+ const wanted=new Set([...next.children].map(el=>(el as HTMLElement).dataset.rowKey));
+ for(const [key,el] of existing)if(!wanted.has(key))el.remove();
+ let previous:HTMLElement|null=null;
+ for(const fresh of [...next.children] as HTMLElement[]){
+  const key=fresh.dataset.rowKey;const old=existing.get(key);
+  let currentNode=old;
+  if(old){const oldCopy=old.cloneNode(true) as HTMLElement;oldCopy.querySelectorAll("details[open]").forEach(d=>d.removeAttribute("open"));if(!oldCopy.isEqualNode(fresh)){
+   const oldOpen=[...old.querySelectorAll<HTMLDetailsElement>("details")].map(d=>d.open);
+   fresh.querySelectorAll<HTMLDetailsElement>("details").forEach((d,i)=>d.open=!!oldOpen[i]);
+   old.replaceWith(fresh);bindRecordActions(fresh);currentNode=fresh;
+  }}else{current.insertBefore(fresh,previous?previous.nextSibling:current.firstChild);bindRecordActions(fresh);currentNode=fresh;}
+  if(currentNode&&(previous?previous.nextSibling!==currentNode:current.firstChild!==currentNode))current.insertBefore(currentNode,previous?previous.nextSibling:current.firstChild);
+  previous=currentNode||previous;
+ }
+}
+let lastInteraction=0;
+for(const event of ["pointerdown","pointermove","keydown","touchstart","scroll"])document.addEventListener(event,()=>{lastInteraction=Date.now();},{passive:true});
+function safeToPatch(){return !credentialsFormOpen&&!accessRequestsPanel.editing()&&!document.querySelector("dialog[open]")&&!main.contains(document.activeElement)&&!main.matches(":hover")&&Date.now()-lastInteraction>1500;}
+function patchBackground(latest:CredentialCatalog){
+ if(!credentialsSnapshot||!safeToPatch())return false;
+ if(latest.centralMetadataWritesEnabled!==credentialsSnapshot.centralMetadataWritesEnabled||latest.centralSecretWritesEnabled!==credentialsSnapshot.centralSecretWritesEnabled||latest.ownerInventoryStatus?.write_enabled!==credentialsSnapshot.ownerInventoryStatus?.write_enabled||activeView==="acessos"||activeView==="cofre")return false;
+ const detached=document.createElement("div");detached.innerHTML=credentialCatalogPage({catalog:latest,projects:projects(),contextProjectId,filter:credentialsFilter,draft:null,formOpen:false,loading:false,error:null,message:null,saving:false,rowFeedback:credentialsRowFeedback,verifyingId:credentialsVerifyingId});
+ const y=window.scrollY;
+ for(const selector of [".credential-list","[data-central-view=solicitacoes] .credential-presets:not(.access-requests) .credential-preset-list",".credential-audit"]){
+  const target=main.querySelector<HTMLElement>(selector),next=detached.querySelector<HTMLElement>(selector);
+  if(target&&next)updateKeyedRows(target,next);
+ }
+ const currentMetrics=main.querySelector(".credential-metrics"),newMetrics=detached.querySelector(".credential-metrics");
+ if(currentMetrics&&newMetrics&&!currentMetrics.isEqualNode(newMetrics))currentMetrics.replaceWith(newMetrics);
+ const count=main.querySelector("[data-catalog-count]"),nextCount=detached.querySelector("[data-catalog-count]");if(count&&nextCount&&count.textContent!==nextCount.textContent)count.textContent=nextCount.textContent;
+ accessRequestsPanel.update(latest.accessRequests??[]);
+ credentialsSnapshot=latest;window.scrollTo(0,y);return true;
+}
+async function refreshWhenIdle(){
+ if(backgroundRead||credentialsLoading||credentialsSaving||credentialsFormOpen||accessRequestsPanel.editing()||document.querySelector("dialog[open]")||document.visibilityState!=="visible")return;
+ backgroundRead=true;const version=credentialsRequestVersion;
+ try{const latest=await getCredentialCatalog(undefined);if(version!==credentialsRequestVersion||credentialsLoading)return;
+  // Compare metadata, request IDs/digests, and audit IDs, not changing probe timestamps.
+  const changes=(c:CredentialCatalog|null)=>JSON.stringify([c?.items,c?.accessRequests,c?.audit?.map(e=>e.id)]);
+  refreshAvailable=changes(latest)!==changes(credentialsSnapshot);
+  if(refreshAvailable&&patchBackground(latest))refreshAvailable=false;
+  syncNavigation(pendingCount(latest));
+ }catch{/* visual state is left intact; explicit refresh reports failures */}
+ finally{backgroundRead=false;}
+}
 if(window.location.protocol==="http:"){
  // Markup is constant and shared with the no-bundle HTML and the 403 page.
  main.innerHTML=accessNoticeMarkup("http","h2",document.body.dataset.httpsUrl);

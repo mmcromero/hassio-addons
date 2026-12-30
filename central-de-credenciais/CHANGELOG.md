@@ -1,3 +1,10 @@
+# 0.1.0-dev.42 — Central organizada por tarefas
+
+- Navegação lateral persistente: credenciais, solicitações, acessos, cofre e atividade.
+- Leitura periódica compara snapshots e atualiza elementos por ID somente fora da interação; aviso de atualização sem reconstruir a página.
+- Cancelamento explícito de solicitações vazias, com proteção server-side existente.
+- Controle de acessos no registro com vínculo de origem confirmado, usando o mesmo fluxo de autorização do proprietário. Requer resposta de mapeamento do OpenBao para habilitar vínculos contextuais; não infere por nome.
+
 ## 0.1.0-dev.41
 
 - Corrige o uso por agente que voltava `unavailable` quando a página da Central relia o cofre no mesmo instante. As leituras entram na mesma fila, e uma leitura barrada pela trava de outro aplicativo é repetida por até 1,5 segundo. Gravações não são repetidas.

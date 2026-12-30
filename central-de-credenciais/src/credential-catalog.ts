@@ -275,16 +275,17 @@ function recordCard(item:CredentialRecord,projectNames:Map<string,string>,option
  const feedback=options.rowFeedback&&options.rowFeedback.id===item.id
   ?'<p class="credential-row-feedback credential-row-feedback--'+options.rowFeedback.variant+'" data-row-feedback="'+esc(item.id)+'">'+esc(options.rowFeedback.text)+' <button type="button" data-credential-feedback-dismiss="'+esc(item.id)+'" aria-label="Dispensar mensagem">✕</button></p>'
   :'<p class="credential-row-feedback" data-row-feedback="'+esc(item.id)+'"></p>';
- return '<article class="credential-record"><div class="credential-record-top"><div><h3>'+esc(item.name)+'</h3><p>'+esc(TYPE_LABELS[item.type]||"Outro")+(item.credentialFormat?" · "+esc(item.credentialFormat):"")+' · '+esc([item.provider,item.service].filter(Boolean).join(" / ")||"Provedor não informado")+'</p></div><span class="credential-status '+status.variant+'">'+status.label+'</span></div>'+
-  '<div class="credential-facts"><span><b>Projetos:</b> '+esc(projectLabels.join(", ")||"Não associados")+'</span><span><b>Conta:</b> '+esc(item.account||"Não informada")+'</span><span><b>Ambiente:</b> '+esc(item.environment||"Não informado")+'</span><span><b>Validade:</b> '+dateLabel(item.expiresAt)+'</span><span><b>Finalidade:</b> '+esc(item.purpose||"Não informada")+'</span><span><b>Local da configuração:</b> '+esc(item.configLocation||"Não informado")+'</span>'+vault+'</div>'+
+ return '<article class="credential-record" data-row-key="'+esc(item.id)+'"><div class="credential-record-top"><div><h3>'+esc(item.name)+'</h3><p>'+esc(TYPE_LABELS[item.type]||"Outro")+(item.credentialFormat?" · "+esc(item.credentialFormat):"")+' · '+esc([item.provider,item.service].filter(Boolean).join(" / ")||"Provedor não informado")+'</p></div><span class="credential-status '+status.variant+'">'+status.label+'</span></div>'+
+  '<details class="credential-record-details"><summary>Detalhes e impacto</summary><div class="credential-facts"><span><b>Projetos:</b> '+esc(projectLabels.join(", ")||"Não associados")+'</span><span><b>Conta:</b> '+esc(item.account||"Não informada")+'</span><span><b>Ambiente:</b> '+esc(item.environment||"Não informado")+'</span><span><b>Validade:</b> '+dateLabel(item.expiresAt)+'</span><span><b>Finalidade:</b> '+esc(item.purpose||"Não informada")+'</span><span><b>Local da configuração:</b> '+esc(item.configLocation||"Não informado")+'</span>'+vault+'</div>'+
   '<div class="credential-consumers"><b>Consumidores / locais de uso</b>'+consumers+'</div>'+
   '<details class="credential-advanced"><summary>Impacto da mudança</summary>'+
   '<p>'+esc(item.service||"Serviço ainda não mapeado")+' · '+item.projectIds.length+' projeto(s) · '+item.consumers.length+' consumidor(es)</p>'+
   (item.rotationMethod?'<p><b>Procedimento de rotação:</b> '+esc(item.rotationMethod)+'</p>':'')+'</details>'+
   (item.scope?'<p class="repo-detail"><b>Escopo:</b> '+esc(item.scope)+'</p>':'')+
   (item.notes?'<p class="repo-detail">'+esc(item.notes)+'</p>':'')+
-  '<div class="credential-actions">'+
+  '</details><div class="credential-actions">'+
   primaryAction+
+  (vaultState==="stored"?'<button class="repo-action" type="button" data-credential-access="'+esc(item.id)+'">Acessos autorizados</button>':'')+
   '<button class="repo-action" type="button" data-credential-edit="'+esc(item.id)+'">Editar metadados</button>'+
   (vaultState==="not_stored"&&!item.vaultItemId&&!item.vaultItemName&&!item.vaultVersion?'<button class="repo-action" type="button" data-credential-delete="'+esc(item.id)+'">Excluir cadastro</button>':'')+
    statusAction+
@@ -309,7 +310,7 @@ export function credentialCatalogPage(options:CredentialCatalogPageOptions):stri
  const projectContext=contextProjectId?'<p class="repo-detail">Filtro global de projeto: <b>'+esc(names.get(contextProjectId)||contextProjectId)+'</b>. Use o seletor do cabeçalho para trocar o contexto.</p>':'<p class="repo-detail">Exibindo credenciais de todos os projetos.</p>';
  const audit=(catalog?.audit||[]).slice(0,10).map(event=>{
   const label=event.action==="created"?"Criada":event.action==="updated"?"Atualizada":event.action==="vault:stored"?"Segredo armazenado no OpenBao":event.action==="vault:pending"?"Armazenamento iniciado":event.action==="vault:unconfirmed"?"Armazenamento não confirmado":event.action.startsWith("status:")?"Situação: "+(STATUS_LABELS[event.action.slice(7)]||event.action.slice(7)):"Alteração";
-  return '<li><b>'+esc(label)+'</b> · '+dateLabel(event.at)+' · registro <code>'+esc(event.credentialId.slice(0,8))+'</code></li>';
+  return '<li data-row-key="'+esc(event.id)+'"><b>'+esc(label)+'</b> · '+dateLabel(event.at)+' · registro <code>'+esc(event.credentialId.slice(0,8))+'</code></li>';
  }).join("");
  const requested=new Set((catalog?.accessRequests||[]).map(request=>request.item?.id));
  const prepared=items.filter(item=>!requested.has(item.id)&&!["revoked","compromised"].includes(item.status)&&item.vaultState!=="stored");
@@ -321,24 +322,23 @@ export function credentialCatalogPage(options:CredentialCatalogPageOptions):stri
   // Somente carregamento/salvamento em andamento e estado não confirmado
   // do registro desabilitam o botão.
   const disabled=loading||options.saving||pending;
-  return '<article class="credential-preset"><div><h3>'+esc(item.name)+'</h3><p>'+esc(item.credentialFormat||TYPE_LABELS[item.type]||"Credencial")+' · '+esc(item.provider||item.service||"")+'</p><p>'+esc(item.scope||item.purpose||"")+'</p></div><button class="btn" type="button" data-credential-preset="'+esc(item.id)+'" '+(disabled?"disabled":"")+'>'+(pending?"Gravação não confirmada":"Abrir cadastro")+'</button></article>';
+  const cancellable=(item.vaultState||"not_stored")==="not_stored"&&!item.vaultItemId&&!item.vaultItemName&&!item.vaultVersion&&!(catalog?.audit||[]).some(e=>e.credentialId===item.id&&e.action.startsWith("vault:"));
+  return '<article class="credential-preset" data-row-key="'+esc(item.id)+'"><div><h3>'+esc(item.name)+'</h3><p>'+esc(item.credentialFormat||TYPE_LABELS[item.type]||"Credencial")+' · '+esc(item.provider||item.service||"")+'</p><p>'+esc(item.scope||item.purpose||"")+'</p></div><button class="btn" type="button" data-credential-preset="'+esc(item.id)+'" '+(disabled?"disabled":"")+'>'+(pending?"Gravação não confirmada":"Abrir cadastro")+'</button>'+(cancellable?'<button class="btn" type="button" data-credential-cancel-request="'+esc(item.id)+'" '+(disabled||!catalog?.centralMetadataWritesEnabled?"disabled":"")+'>Cancelar solicitação</button>':'')+'</article>';
  }).join("");
- const quickPresets='<section class="credential-presets"><div><p class="eyebrow">CADASTRO ASSISTIDO</p><h2>Solicitações de credenciais</h2><p>Metadados preparados no catálogo. Revise e insira somente o valor secreto.</p></div><div class="credential-preset-list">'+(preparedCards||'<p>Nenhum cadastro pendente.</p>')+'</div></section>';
- return '<section class="credential-page"><div class="intro"><div><h2>Inventário de Credenciais</h2><p>Cadastro rastreável de chaves e tokens; segredos protegidos no OpenBao.</p></div></div>'+
+ const quickPresets='<section class="credential-presets"><div><p class="eyebrow">CADASTRO ASSISTIDO</p><h2>Solicitações de credenciais</h2><p>Metadados preparados no catálogo. Revise e insira somente o valor secreto.</p></div><div class="credential-preset-list">'+(preparedCards||'<p data-row-key="empty">Nenhum cadastro pendente.</p>')+'</div></section>';
+ return '<section class="credential-page">'+credentialDialog(options)+'<section data-central-view="catalogo"><div class="intro"><div><h2>Credenciais</h2><p>Encontre e gerencie chaves, senhas e tokens.</p></div></div>'+
   '<div class="credential-metrics"><div><strong>'+items.length+'</strong><span>Registros</span></div><div><strong>'+active+'</strong><span>Ativas</span></div><div><strong>'+expiring+'</strong><span>Vencem em até 30 dias</span></div><div><strong>'+revoked+'</strong><span>Revogadas</span></div></div>'+
   projectContext+
-  quickPresets+
-  '<div class="section-head"><div><h2>Catálogo</h2><p>'+filtered.length+' exibidas · '+(catalog?.total??0)+' no contexto atual</p></div><div class="credential-actions"><button class="btn" type="button" data-credential-refresh>Atualizar catálogo</button><button class="btn primary" type="button" data-credential-new>Nova credencial</button></div></div>'+
+  '<div class="section-head catalog-toolbar"><div><p data-catalog-count>'+filtered.length+' exibidas · '+(catalog?.total??0)+' no contexto atual</p></div><div class="credential-actions"><button class="btn" type="button" data-credential-refresh>Atualizar catálogo</button><button class="btn primary" type="button" data-credential-new>Nova credencial</button></div></div>'+
   // Com o modal aberto, o erro pertence ao diálogo (a página fica inerte
   // atrás do backdrop); sem modal, o alerta fica no topo da página.
   (!formOpen&&error?'<ds-alert variant="warning" title="Catálogo indisponível">'+esc(error)+'</ds-alert>':'')+
   // Sucesso de uma ação de linha aparece junto à linha; o alerta de topo
   // só é usado quando não há linha para ancorar o feedback.
   (message&&!rowFeedback?'<ds-alert variant="success" title="Registro atualizado">'+esc(message)+'</ds-alert>':'')+
-  credentialDialog(options)+
-  '<form class="credential-filters" data-credential-filter><label>Buscar<input name="q" value="'+esc(filter.q)+'" placeholder="Nome, provedor, serviço ou consumidor"></label><label>Tipo<select name="type"><option value="">Todos os tipos</option>'+typeOptions+'</select></label><label>Situação<select name="status"><option value="">Todas as situações</option>'+statusOptions+'</select></label><button class="btn" type="submit">Filtrar</button></form>'+
-  (loading?'<ds-card><p>Carregando catálogo de credenciais…</p></ds-card>':filtered.length?'<div class="credential-list">'+filtered.map(item=>recordCard(item,names,options)).join("")+'</div>':'<ds-card><h3>Nenhuma credencial cadastrada</h3><p>Cadastre a identificação e os metadados da credencial. Quando o cofre estiver liberado, o segredo poderá ser armazenado pelo mesmo formulário.</p></ds-card>')+
-  '<div class="section-head"><div><h2>Atividade recente</h2><p>Auditoria de metadados; nenhum valor secreto é registrado.</p></div></div>'+
-  (audit?'<ul class="credential-audit">'+audit+'</ul>':'<ds-card><p>Nenhuma alteração registrada ainda.</p></ds-card>')+
-  '<p class="credential-footnote">A Central não revela segredos armazenados. Alterar a situação no catálogo não executa rotação ou revogação no provedor externo; essa ação continua manual.</p></section>';
+  '<form class="credential-filters" data-credential-filter><label>Buscar<input name="q" value="'+esc(filter.q)+'" placeholder="Nome, provedor, serviço ou consumidor"></label><details class="catalog-filter-details"><summary>Filtros</summary><div><label>Tipo<select name="type"><option value="">Todos os tipos</option>'+typeOptions+'</select></label><label>Situação<select name="status"><option value="">Todas as situações</option>'+statusOptions+'</select></label></div></details><button class="btn" type="submit">Buscar</button></form>'+
+  '<div class="credential-list">'+(loading?'<ds-card data-row-key="loading"><p>Carregando catálogo de credenciais…</p></ds-card>':filtered.length?filtered.map(item=>recordCard(item,names,options)).join(""):'<ds-card data-row-key="empty"><h3>Nenhuma credencial cadastrada</h3><p>Cadastre a identificação e os metadados da credencial. Quando o cofre estiver liberado, o segredo poderá ser armazenado pelo mesmo formulário.</p></ds-card>')+'</div>'+
+  '</section><section data-central-view="solicitacoes" hidden><div class="intro"><div><h2>Solicitações</h2><p>Revise os pedidos pendentes ou cancele cadastros que não precisa mais.</p></div></div>'+quickPresets+'</section><section data-central-view="acessos" hidden><div class="intro"><div><h2>Acessos autorizados</h2><p>Gerencie o acesso dos aplicativos e agentes às credenciais.</p></div></div><div data-contextual-access></div></section><section data-central-view="cofre" hidden><div class="intro"><div><h2>Cofre e integrações</h2><p>Conexão, diagnóstico e provisionamento.</p></div></div></section><section data-central-view="atividade" hidden><div class="section-head"><div><h2>Atividade recente</h2><p>Auditoria de metadados; nenhum valor secreto é registrado.</p></div></div>'+
+  '<ul class="credential-audit">'+(audit||'<li data-row-key="empty">Nenhuma alteração registrada ainda.</li>')+'</ul>'+
+  '<p class="credential-footnote">A Central não revela segredos armazenados. Alterar a situação no catálogo não executa rotação ou revogação no provedor externo; essa ação continua manual.</p></section></section>';
 }

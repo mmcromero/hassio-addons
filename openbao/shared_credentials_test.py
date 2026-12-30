@@ -190,6 +190,10 @@ process.stdout.write(JSON.stringify({version:current.version,sha256:createHash('
                     self.assertNotIn(fingerprint(certs/"first.pem"),listing)
                     self.assertNotIn(fixture_value,listing)
                     self.assertEqual(len(listed["credentials"]),4)
+                    self.assertIs(listed["source_mapping"], True)
+                    mapped = {row["name"]: row.get("source_id") for row in listed["credentials"]}
+                    self.assertEqual(mapped["repo-write"], source)
+                    self.assertEqual(mapped["shared-approved"], fixture_source)
             finally:
                 stop(proc)
 

@@ -17,15 +17,18 @@ A Central é uma aplicação independente: add-on Home Assistant, UI, API e cat�
 - `metadata_writes_enabled` e `secret_writes_enabled` são gates distintos. Ambos iniciam desabilitados. A gravação de segredo exige os dois gates e o OpenBao confirmar que está pronto.
 - O comando `npm run import:catalog -- /caminho/catalogo-origem.json` importa apenas um arquivo regular e privado, valida os metadados e a cadeia de auditoria, preserva IDs e rejeita um destino que já contenha dados diferentes. O corte só ocorre depois de validar a cópia e desabilitar o escritor anterior. Não migrar segredos.
 
-## Identidade OpenBao — dependência identificada
+## Identidade OpenBao e consumo
 
-O transporte atual da Issue #19 usa o endpoint mTLS `/v1/external-profiles`. A implementação vigente do OpenBao associa a administração owner-only ao fingerprint do cliente Portal e ao principal do proprietário registrado no namespace. A Central não pode copiar o certificado/chave privada do Portal.
+A Central tem identidade mTLS própria para o endpoint administrativo `/v1/external-profiles`. O OpenBao valida o certificado autorizado e o principal de proprietário do namespace. Leitura de valores no fluxo compartilhado exige o certificado específico do aplicativo, vinculado no OpenBao por alias e escopo.
 
-Para acesso independente, é necessário provisionar uma identidade mTLS própria da Central, autorizar o novo fingerprint no OpenBao e manter o fingerprint Portal existente. O principal de proprietário continua vinculado ao recibo do namespace. Essa mudança aditiva ainda precisa ser implementada e qualificada no OpenBao; até lá, a Central permanece sem acesso administrativo ao cofre e com escrita de segredos desabilitada.
+O [consumo integrado](CONSUMO-INTEGRADO.md) confere a permissão por identidade do Universal, destino e finalidade antes de encaminhar um pedido à aplicação. O OpenBao entrega a versão atual diretamente ao aplicativo autorizado. A Central e o Universal usam recibos com metadados sanitizados.
 
-## Fora desta missão
+As integrações G6 e Kanban, o piloto #21 e a custódia do OpenBao seguem seus contratos vigentes.
 
-- Grants, leases e distribuição automática para consumidores.
-- Integração G6/MCP Kanban e alterações do piloto #21.
-- Alterações no swap, host, bootstrap/unseal ou custódia do OpenBao.
-- Remoção do fluxo antigo do Portal antes da validação e rollback da Central.
+### Interface por tarefas — dev.42 candidata
+
+O App Shell do Design System permanece; navegação lateral (compacta no celular), catálogo, solicitações, acessos, cofre e atividade têm superfícies distintas. O catálogo resume cada registro; dados secundários são expansíveis. A leitura periódica não chama `render()` e não substitui a página: compara os dados, atualiza a contagem, e reconcilia linhas por ID apenas fora de interação. Solicitações, filtros e posição não pulam durante o clique. Quando o usuário está interagindo ou há mudanças nos gates, a interface apresenta o aviso de atualização e não altera controles em uso.
+
+Cancelar solicitação vazia usa a proteção já existente de `catalog.removeEmpty`, com confirmação contextual; registros vinculados, valores e histórico seguem protegidos. O proprietário pode consultar e autorizar acesso no cadastro armazenado mediante o vínculo de origem explícito do OpenBao. A autorização direta utiliza o mesmo `applyUse` de pedidos preparados e a sessão administrativa; não é método MCP. Sem a associação de origem comprovada não se adivinham aliases por nome. A atualização complementar do OpenBao é de metadados, compatível com listagens antigas; não altera autenticação, grants existentes, valores ou transporte.
+
+Referências: DS-STD-SCREEN-PATTERNS, DS-STD-SETTINGS, DS-STD-RECORD-LIST e DS-STD-APP-SHELL no repositório Design System. O componente `ds-app-shell` já faz parte do snapshot fixado; não foi criada segunda biblioteca. Ensaio browser sintético `tests/browser-navigation.py` (requer Playwright Python e navegador; servir dist via HTTPS local, definir CENTRAL_QA_URL/CHROMIUM_PATH conforme ambiente). Não usar contra dados reais; a rota API é simulada. Verifica 320/360/390/768/899/1024/1280/1440, navegação, ausência de overflow, identidade de nó durante leitura, inclusão incremental, acesso contextual e cancelamento.

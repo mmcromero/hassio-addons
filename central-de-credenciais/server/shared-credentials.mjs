@@ -39,12 +39,13 @@ export function sharedReceipt(req,data){
  }
  if(req.operation==="shared_list"&&Array.isArray(data?.credentials)&&data.credentials.length<=32&&typeof data.writable==="boolean"){
   const names=new Set();
-  return {writable:data.writable,credentials:data.credentials.map(row=>{
+  return {writable:data.writable,...(data.source_mapping===true?{source_mapping:true}:{}),credentials:data.credentials.map(row=>{
    if(!match(row?.name,ID)||names.has(row.name)||!match(row.provider,ID)||!label(row.label)||!scopes(row.scope)||
      !(row.version===null||version(row.version))||!Array.isArray(row.apps)||row.apps.length>32)throw Error("SHARED_RESPONSE_INVALID");
    names.add(row.name);
+   if(row.source_id!==undefined&&!match(row.source_id,PRINCIPAL))throw Error("SHARED_RESPONSE_INVALID");
    const apps=new Set();
-   return {name:row.name,provider:row.provider,label:row.label,scope:row.scope,version:row.version,apps:row.apps.map(grant=>{
+   return {name:row.name,provider:row.provider,label:row.label,scope:row.scope,version:row.version,...(row.source_id?{source_id:row.source_id}:{}),apps:row.apps.map(grant=>{
     if(!match(grant?.app,ID)||apps.has(grant.app)||typeof grant.active!=="boolean")throw Error("SHARED_RESPONSE_INVALID");
     apps.add(grant.app);return {app:grant.app,active:grant.active};
    })};

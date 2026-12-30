@@ -126,7 +126,8 @@ class ExternalProfileAdmin:
             shared = self.console_profiles.shared
             if operation == "shared_list":
                 require(set(request) == common)
-                return {"credentials": shared.list(), "writable": self.profiles.inventory._storage_ready()}
+                return {"credentials": shared.list(), "source_mapping": True,
+                        "writable": self.profiles.inventory._storage_ready()}
             if operation == "shared_sources":
                 require(set(request) == common)
                 return shared.sources()

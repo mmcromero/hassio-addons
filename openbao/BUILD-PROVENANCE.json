@@ -1,11 +1,35 @@
 {
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "3918c280ce08033fd7ff563accc4464568c2d2c5",
-  "candidate": "0.1.0-test.48",
+  "source_commit": "307bad1fc826a6da957a2f599c8a38cc5f4ef4bc",
+  "candidate": "0.1.0-test.55",
+  "catalog_base": "5b33430512afbe6f3716f7249cb1261ddd50e54b",
+  "previous_installed_version": "0.1.0-test.54",
   "validation": {
-    "status": "PENDING_SUPERVISOR_BUILD_AND_PROVISIONING",
-    "previous_installed_version": "0.1.0-test.47",
-    "local_checks": "source syntax, build or focused integration as applicable"
+    "status": "CANDIDATE_PENDING_SUPERVISOR_ARM64_AND_PHYSICAL",
+    "local_tests": "OpenBao v2.7.3 real mTLS isolated shared credential integration PASS, inventory test PASS; exact installed source base",
+    "installation": "NOT_RUN",
+    "physical_homologation": "NOT_RUN"
   },
-  "scope": "Final shared credential integration, read and write. No credential data is included."
+  "delta": [
+    {
+      "path": "shared_credentials.py",
+      "source_blob": "4720834cafadb9363c96cc7eb02a48b5af8b64ad"
+    },
+    {
+      "path": "external_profiles.py",
+      "source_blob": "5c0c292451bd3c30157329f707bad58956a1ae0b"
+    },
+    {
+      "path": "shared_credentials_test.py",
+      "source_blob": "b8e75894059da6b9db8517e03bd0ce401fc9e694"
+    },
+    {
+      "path": "config.yaml",
+      "source_blob": "5a609d2595fc9ab04ad7e1577a053495fe4237d7"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "source_blob": "579cf3613a607392b707f9e37675622abd007080"
+    }
+  ]
 }

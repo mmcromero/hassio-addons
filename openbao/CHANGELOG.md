@@ -1,3 +1,6 @@
+# 0.1.0-test.55
+- Lista administrativa de credenciais compartilhadas inclui identificador opaco da origem somente quando há vínculo, com capacidade explícita de mapeamento. Nenhum segredo, grant ou comportamento de autenticação é alterado.
+
 # 0.1.0-test.52
 - No consumo de credenciais compartilhadas, swap ativo com medição válida passa a ser aviso auditável para qualquer app autorizado. Cadastro de vínculos, verificações TLS e políticas de consumo legado permanecem intactos.
 

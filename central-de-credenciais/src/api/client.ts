@@ -81,7 +81,7 @@ export async function appAccessApi(input:AppAccessCommand):Promise<{profiles?:Ap
 }
 
 export type SharedContract={name:string;label:string;provider:string;scope:string[]};
-export type SharedCredential=SharedContract&{version:number|null;apps:Array<{app:string;active:boolean}>};
+export type SharedCredential=SharedContract&{version:number|null;source_id?:string;apps:Array<{app:string;active:boolean}>};
 export type SharedCommand=
  |{operation:"shared_list"|"shared_sources"}
  |{operation:"shared_link";source_id:string;name:string;scope:string[]}
@@ -89,7 +89,7 @@ export type SharedCommand=
  |{operation:"shared_rotate";name:string;expected:number;value:string}
  |{operation:"shared_grant";name:string;app:string;fingerprint:string}
  |{operation:"shared_revoke";name:string;app:string};
-export async function sharedCredentialApi(input:SharedCommand):Promise<{credentials?:SharedCredential[];sources?:Array<{id:string;label:string}>;writable?:boolean;version?:number;prepared?:boolean;changed?:boolean}>{
+export async function sharedCredentialApi(input:SharedCommand):Promise<{credentials?:SharedCredential[];source_mapping?:boolean;sources?:Array<{id:string;label:string}>;writable?:boolean;version?:number;prepared?:boolean;changed?:boolean}>{
  try{return await apiRequest("api/v1/shared-credentials",{method:"POST",body:JSON.stringify(input)});}
  finally{if(input.operation==="shared_rotate")input.value="";}
 }
@@ -105,6 +105,9 @@ export async function decideAccessRequest(input:AccessDecision):Promise<{id:stri
  finally{if(input.secret)input.secret="";}
 }
 
+export function authorizeRecordedCredential(access:{action:"use";credential:string;credentialId:string;consumer:string;purposes:string[];agents:string[]}):Promise<{changed:true}>{
+ return apiRequest("api/v1/access-requests",{method:"POST",body:JSON.stringify({operation:"direct_use",access})});
+}
 export type DeliveryScope={consumer:string;credential:string;purpose:string};
 export type DeliveryPermission=DeliveryScope&{actor:string};
 export type DeliveryState={

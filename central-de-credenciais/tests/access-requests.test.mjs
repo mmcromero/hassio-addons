@@ -201,3 +201,18 @@ it("na tela, um erro continua visível e o botão volta",async()=>{
  expect(panel.element.textContent).toContain("O cofre não confirmou.");
  expect([...panel.element.querySelectorAll("button")].map(x=>[x.textContent,x.disabled])).toEqual([["Retirar acesso",false],["Recusar",false]]);
 });
+
+it("proprietário autoriza acesso no cadastro já armazenado, sem segredo novo; MCP não expõe operação direta",async()=>{
+ const first=await call("credential_prepare",{...meta,access:{...access,agents:["Claude"]}});
+ await approve((await requests.list())[0],secret);
+ const direct={operation:"direct_use",access:{...access,credentialId:first.id,agents:["Dot"]}};
+ await expect(requests.manage("b".repeat(32),direct)).rejects.toThrow();
+ expect(await active()).toEqual(["Claude"]);
+ expect(await requests.manage(owner,direct)).toEqual({changed:true});
+ expect((await active()).sort()).toEqual(["Claude","Dot"]);
+ expect(vault.shared.get("teste-valor").version).toBe(1);
+ expect(await requests.list()).toEqual([]);
+ await expect(requests.manage(owner,{...direct,access:{...direct.access,credential:"alias-conflitante"}})).rejects.toMatchObject({code:"SHARED_NOT_CONFIRMED"});
+ expect(vault.shared.size).toBe(1);
+ expect(await call("direct_use",direct)).toMatchObject({code:-32602,message:"Tool not allowed"});
+});
