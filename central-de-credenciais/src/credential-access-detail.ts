@@ -1,3 +1,4 @@
+import {agentPicker} from "./agent-picker";
 import {sharedCredentialApi,deliveryApi,authorizeRecordedCredential,type CredentialRecord,type DeliveryPermission,type DeliveryState,type SharedCredential} from "./api/client";
 
 const node=<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
@@ -33,16 +34,15 @@ export function createCredentialAccessDetail(record:CredentialRecord,back:()=>vo
    group.append(row);
   }
   if(state.writable&&alias.version&&state.destinations.length){
-   const form=node("form");form.autocomplete="off";const actor=node("input");actor.required=true;actor.maxLength=64;actor.pattern="[A-Za-z0-9_\\-]{1,64}";
-   const label=node("label","Agente (identidade no Universal)");label.append(actor);
+   const form=node("form");form.autocomplete="off";const actor=agentPicker();
    const consumer=node("select");consumer.required=true;const consumerLabel=node("label","Aplicativo");consumerLabel.append(consumer);
    for(const name of state.destinations){const o=node("option",name);o.value=name;consumer.append(o);}
    const scope=node("select");scope.required=true;const scopeLabel=node("label","Finalidade");scopeLabel.append(scope);
    for(const purpose of alias.scope){const o=node("option",purpose);o.value=purpose;scope.append(o);}
    const submit=node("button","Autorizar agente e aplicativo");submit.type="submit";submit.className="btn primary";
-   form.append(label,consumerLabel,scopeLabel,submit);
-   form.addEventListener("submit",event=>{event.preventDefault();if(!form.checkValidity())return;
-    void execute(()=>authorizeRecordedCredential({action:"use",credential:alias.name,credentialId:record.id,consumer:consumer.value,purposes:[scope.value],agents:[actor.value]}),"Acesso concedido.");});
+   form.append(actor.element,consumerLabel,scopeLabel,submit);
+   form.addEventListener("submit",event=>{event.preventDefault();if(!form.checkValidity())return;if(!actor.selected()){status.textContent="Escolha um agente.";return;}
+    void execute(()=>authorizeRecordedCredential({action:"use",credential:alias.name,credentialId:record.id,consumer:consumer.value,purposes:[scope.value],agents:[actor.selected()]}),"Acesso concedido.");});
    group.append(form);
   }else group.append(node("p","Novos acessos estão indisponíveis neste momento."));
   body.append(group);
@@ -71,10 +71,10 @@ export function createCredentialAccessDetail(record:CredentialRecord,back:()=>vo
     const consumer=node("select");const consumerLabel=node("label","Aplicativo");consumerLabel.append(consumer);
     for(const app of state.destinations){const o=node("option",app);o.value=app;consumer.append(o);}
     const purpose=node("input");purpose.required=true;purpose.maxLength=80;purpose.pattern="[a-z0-9][a-z0-9:_-]{0,79}";const purposeLabel=node("label","Finalidade de uso");purposeLabel.append(purpose);
-    const actor=node("input");actor.required=true;actor.maxLength=64;actor.pattern="[A-Za-z0-9_\\-]{1,64}";const actorLabel=node("label","Agente");actorLabel.append(actor);
+    const actor=agentPicker();
     const submit=node("button","Vincular e autorizar");submit.type="submit";submit.className="btn primary";
-    form.append(identifierLabel,consumerLabel,purposeLabel,actorLabel,submit);
-    form.addEventListener("submit",event=>{event.preventDefault();if(!form.checkValidity())return;void execute(()=>authorizeRecordedCredential({action:"use",credential:identifier.value,credentialId:record.id,consumer:consumer.value,purposes:[purpose.value],agents:[actor.value]}),"Credencial vinculada e acesso concedido.");});
+    form.append(identifierLabel,consumerLabel,purposeLabel,actor.element,submit);
+    form.addEventListener("submit",event=>{event.preventDefault();if(!form.checkValidity())return;if(!actor.selected()){status.textContent="Escolha um agente.";return;}void execute(()=>authorizeRecordedCredential({action:"use",credential:identifier.value,credentialId:record.id,consumer:consumer.value,purposes:[purpose.value],agents:[actor.selected()]}),"Credencial vinculada e acesso concedido.");});
     body.append(form);
    }else body.append(node("p","Nenhum vínculo de origem confirmado pelo cofre. O cadastro e os valores continuam intactos. Consulte os vínculos na área Acessos."));
    status.textContent=message;

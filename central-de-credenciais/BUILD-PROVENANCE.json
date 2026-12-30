@@ -1,83 +1,67 @@
 {
   "source_repository": "mmcromero/central-de-credenciais",
-  "source_commit": "8f3c18ea730448ac84f172728f8f42b2ee315be1",
-  "candidate": "0.1.0-dev.42",
-  "catalog_base": "5b33430512afbe6f3716f7249cb1261ddd50e54b",
-  "previous_installed_version": "0.1.0-dev.41",
+  "source_commit": "fd728f7dc09843ad96f2df7f4b2861f0b246cc0e",
+  "candidate": "0.1.0-dev.43",
+  "catalog_base": "944cf7567ac28a189ef643553b29c03fef1b26fe",
+  "previous_installed_version": "0.1.0-dev.42",
   "validation": {
     "status": "CANDIDATE_PENDING_SUPERVISOR_ARM64_AND_PHYSICAL",
-    "local_tests": "203/203 tests, TypeScript/Vite build, browser synthetic 8 viewports, direct owner-only permission and cancellation tests",
+    "local_tests": "205/205, TypeScript/Vite, Chromium synthetic 8 viewports, exact agent buttons, no grant without choice, existing source mapping and one click",
     "installation": "NOT_RUN",
     "physical_homologation": "NOT_RUN"
   },
   "delta": [
     {
-      "path": "index.html",
-      "source_blob": "ab2084159d466a22e4cd634e6635432cd2a2fc6e"
-    },
-    {
-      "path": "src/main.ts",
-      "source_blob": "a2a0dbd5ac90100937cc2216c3aa2ac42e3e48af"
-    },
-    {
-      "path": "src/central.css",
-      "source_blob": "01545b98bb81077b4cd6be42f54789b545aee8fc"
-    },
-    {
-      "path": "src/credential-catalog.ts",
-      "source_blob": "13566dd300667ad04b0e2582ae51d51824683895"
-    },
-    {
-      "path": "src/credential-access-detail.ts",
-      "source_blob": "6b1722c1f9dc65ed502e9fe5225aa15308e82b8e"
-    },
-    {
-      "path": "src/api/client.ts",
-      "source_blob": "ba42e1ff9728bfa3a6de460648eec14daa4c02e4"
-    },
-    {
-      "path": "server/shared-credentials.mjs",
-      "source_blob": "a0912f6b91f56cb9ca354655550daf29ecc6ff72"
-    },
-    {
-      "path": "server/access-requests.mjs",
-      "source_blob": "3bd7cb7ed97ecb4c7519e709e725080e2b1a3941"
-    },
-    {
-      "path": "tests/access-requests.test.mjs",
-      "source_blob": "006dd30e90ea89169983ac914ac57e467e791049"
-    },
-    {
-      "path": "tests/shared-credentials.test.mjs",
-      "source_blob": "3894a53ff1123670cdbca92f0a0158ce254d5c92"
-    },
-    {
-      "path": "tests/credential-navigation.test.mjs",
-      "source_blob": "5c1cc4725fb14f63bd697e481641543fa165091d"
-    },
-    {
-      "path": "tests/browser-navigation.py",
-      "source_blob": "6f862aa281aff9aed288cbd30e94b0c82f326a22"
-    },
-    {
       "path": "config.yaml",
-      "source_blob": "68b3ca0417ca2faf50c63416ea1a2d2ad8b8869a"
+      "source_blob": "9bee340b2fc023fe8962db367509d01fa4561621"
     },
     {
       "path": "package.json",
-      "source_blob": "15529c0e33eb739a18d11fd098e856a83585a5f3"
+      "source_blob": "75ea1351fc0e938b3d068fb294dbb7f566cfe32f"
     },
     {
       "path": "package-lock.json",
-      "source_blob": "a070d852cd0079e1d8e822ea8023196006f128eb"
+      "source_blob": "4163b8f9d1767d2aa6061fac79ce4f24a0d9ba38"
     },
     {
       "path": "CHANGELOG.md",
-      "source_blob": "c041f411b6fd956122c7ee9cb6496a7f2a54e593"
+      "source_blob": "023a0cd7afefaf02864512ad6adc8d8b4c45a21b"
     },
     {
-      "path": "docs/ARQUITETURA.md",
-      "source_blob": "f7fcae7506ec2892bece4bf5d5ea26f4fe08a42c"
+      "path": "docs/CONSUMO-INTEGRADO.md",
+      "source_blob": "f8e340f48f7f5acb7297517ba76bd1d6ee1706ca"
+    },
+    {
+      "path": "src/agent-picker.ts",
+      "source_blob": "7b4e3ce5b20f4dd70e393d4b6217774d26c3b76b"
+    },
+    {
+      "path": "src/credential-access-detail.ts",
+      "source_blob": "3096cdb12713df78bb66eaf0c2a45bc9990353be"
+    },
+    {
+      "path": "src/credential-delivery.ts",
+      "source_blob": "e2537cdc4422e005c8233fc617e160a8ba7d9992"
+    },
+    {
+      "path": "src/central.css",
+      "source_blob": "eb3eb2ac9662a914191bad86cc5ea380a31d9b75"
+    },
+    {
+      "path": "server/access-requests.mjs",
+      "source_blob": "5e872d2cf2e68e14b3f1868e45440d388ffe13dd"
+    },
+    {
+      "path": "tests/access-requests.test.mjs",
+      "source_blob": "39ea201a2757b6c968da024c4bbbc92641959544"
+    },
+    {
+      "path": "tests/agent-picker.test.mjs",
+      "source_blob": "c336dcdf99318e169c53d5283a8a66ae6f255c59"
+    },
+    {
+      "path": "tests/browser-navigation.py",
+      "source_blob": "a7c33127a3343a8209b7b7c5b3ba4e46012d2f97"
     }
   ]
 }

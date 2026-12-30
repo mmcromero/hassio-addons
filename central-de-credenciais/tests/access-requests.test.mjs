@@ -33,7 +33,7 @@ function createVault(){
    if(this.failNext===input.operation){this.failNext=null;return {status:409};}
    const row=shared.get(input.name);
    if(input.principal!==owner)return {status:409};
-   if(input.operation==="shared_list")return {status:200,data:{writable:true,credentials:[...shared.values()].map(({source,...rest})=>({...rest,
+   if(input.operation==="shared_list")return {status:200,data:{writable:true,source_mapping:true,credentials:[...shared.values()].map(({source,...rest})=>({...rest,source_id:source,
     apps:rest.apps.map(({app,active})=>({app,active}))}))}};
    if(input.operation==="shared_link"){
     if([...shared.values()].some(other=>other.source===input.source_id&&other.name!==input.name)||
@@ -212,7 +212,22 @@ it("proprietário autoriza acesso no cadastro já armazenado, sem segredo novo; 
  expect((await active()).sort()).toEqual(["Claude","Dot"]);
  expect(vault.shared.get("teste-valor").version).toBe(1);
  expect(await requests.list()).toEqual([]);
- await expect(requests.manage(owner,{...direct,access:{...direct.access,credential:"alias-conflitante"}})).rejects.toMatchObject({code:"SHARED_NOT_CONFIRMED"});
+ await expect(requests.manage(owner,{...direct,access:{...direct.access,credential:"alias-conflitante"}})).rejects.toMatchObject({code:"ACCESS_NAME_CONFLICT"});
  expect(vault.shared.size).toBe(1);
  expect(await call("direct_use",direct)).toMatchObject({code:-32602,message:"Tool not allowed"});
+});
+
+
+it("aprovação de vínculo existente com origem comprovada não tenta recriar vínculo e não altera o escopo",async()=>{
+ const first=await call("credential_prepare",{...meta,access:{...access,agents:["Claude"]}});
+ await approve((await requests.list())[0],secret);
+ vault.failNext="shared_link";
+ const receipt=await call("credential_prepare",{access:{...access,credentialId:first.id,agents:["Dot"]}});
+ const [pending]=await requests.list();expect(pending.needsValue).toBe(false);
+ const before=vault.calls.filter(x=>x==="shared_link").length;
+ await approve(pending);
+ expect(vault.calls.filter(x=>x==="shared_link").length).toBe(before);
+ expect(await active()).toEqual(["Claude","Dot"]);
+ expect(await call("credential_request_status",{id:receipt.id})).toMatchObject({state:"stored"});
+ expect(vault.shared.get("teste-valor").scope).toEqual(["teste:usar"]);
 });

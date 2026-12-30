@@ -149,8 +149,9 @@ export async function createAccessRequests({journal,catalog,fingerprints,admin,d
   const {credential,consumer,purposes,agents}=access;
   const fingerprint=fingerprints.get(consumer);
   if(!fingerprint)fail(409,"ACCESS_CONSUMER_UNAVAILABLE","O aplicativo deste pedido não está mais provisionado na Central.");
-  const find=async()=>(await vault(principal,{operation:"shared_list"})).credentials.find(row=>row.name===credential);
-  let shared=await find();
+  const listShared=async()=>vault(principal,{operation:"shared_list"});
+  let mapping=await listShared();
+  let shared=mapping.credentials.find(row=>row.name===credential);
   let item=await itemOf(itemId);
   if(itemId&&!item)fail(404,"CREDENTIAL_NOT_FOUND","O cadastro deste pedido não existe mais.");
   // Conferido antes de guardar o valor: um identificador já existente nunca é ampliado.
@@ -164,9 +165,19 @@ export async function createAccessRequests({journal,catalog,fingerprints,admin,d
     await store({principal,input:{...item,status:item.status==="unknown"?"active":item.status},secret});
     item=await itemOf(itemId);
    }
-   // Repetir o vínculo só é aceito pelo cofre para a mesma credencial de origem.
-   await vault(principal,{operation:"shared_link",source_id:item.vaultItemId,name:credential,scope:shared?.scope??purposes});
-   shared=await find();
+   // Nunca substituir silenciosamente a credencial que o proprietário aprovou.
+   // Um vínculo existente deve corresponder à origem comprovada pelo cofre.
+   if(mapping.source_mapping===true){
+    const other=mapping.credentials.find(row=>row.source_id===item.vaultItemId&&row.name!==credential);
+    if(other)fail(409,"ACCESS_NAME_CONFLICT","O cadastro já está vinculado a outro identificador. Recuse este pedido e solicite que o agente o corrija.");
+    if(shared&&shared.source_id!==item.vaultItemId)fail(409,"ACCESS_NAME_CONFLICT","O identificador pertence a outra origem. Recuse este pedido e solicite a correção.");
+   }
+   // Com identidade de origem verificada e vínculo ativo, não recrie o contrato.
+   // A autorização do aplicativo continua sendo conferida pelo cofre abaixo.
+   if(!(mapping.source_mapping===true&&shared?.source_id===item.vaultItemId&&shared.version>0)){
+    await vault(principal,{operation:"shared_link",source_id:item.vaultItemId,name:credential,scope:shared?.scope??purposes});
+    mapping=await listShared();shared=mapping.credentials.find(row=>row.name===credential);
+   }
   }
   if(!(shared?.version>0))fail(409,"ACCESS_CREDENTIAL_UNAVAILABLE","A credencial deste pedido ainda não tem valor no cofre.");
   await vault(principal,{operation:"shared_grant",name:credential,app:consumer,fingerprint});

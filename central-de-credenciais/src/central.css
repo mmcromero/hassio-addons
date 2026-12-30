@@ -164,3 +164,10 @@ body[data-portal-embedded="1"] .central-navigation{top:0}
  .credential-record .credential-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}
  .credential-record .credential-actions .repo-action{white-space:normal;font-size:.8rem;padding:.4rem .5rem}
 }
+
+.central-agent-picker{min-width:0;border:0;padding:0;margin:0 0 .75rem;}
+.central-agent-picker legend{font-weight:600;margin-bottom:.5rem;}
+.central-agent-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;}
+.central-agent-options button{min-height:44px;padding:.6rem .4rem;text-align:center;}
+.central-agent-options button[aria-pressed=true]{outline:2px solid currentColor;outline-offset:-2px;font-weight:700;}
+.central-agent-options button:focus-visible{outline:3px solid currentColor;outline-offset:2px;}

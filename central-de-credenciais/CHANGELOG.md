@@ -1,3 +1,8 @@
+# 0.1.0-dev.43 — seleção de agente e aprovação de vínculo existente
+
+- Botões com as quatro identidades canônicas do Universal, sem digitação de identidade e sem pré-seleção.
+- Aprovação usa vínculo de origem já confirmado pelo OpenBao; não recria contrato ativo, não substitui identificadores nem amplia finalidade. Divergências de origem são recusadas com mensagem explícita. Autorização do proprietário e verificações do aplicativo permanecem obrigatórias.
+
 # 0.1.0-dev.42 — Central organizada por tarefas
 
 - Navegação lateral persistente: credenciais, solicitações, acessos, cofre e atividade.

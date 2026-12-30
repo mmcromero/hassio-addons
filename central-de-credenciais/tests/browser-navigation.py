@@ -4,12 +4,16 @@ from pathlib import Path
 base={'id':'12345678-1234-4123-8123-123456789abc','name':'Credencial de demonstração','type':'other','credentialFormat':'Senha','provider':'Laboratório','service':'Serviço de teste','purpose':'Teste de interface','account':'','scope':'teste:usar','projectIds':[],'consumers':[],'environment':'teste','configLocation':'','vaultItemName':'','vaultItemId':'','vaultState':'not_stored','vaultVersion':0,'expiresAt':'','status':'active','responsible':'Proprietário','rotationMethod':'','revokeUrl':'','notes':'','createdAt':'2026-12-05T12:00:00Z','updatedAt':'2026-12-05T12:00:00Z'}
 items=[base,{**base,'id':'22345678-1234-4123-8123-123456789abc','name':'Credencial armazenada','vaultState':'stored','vaultItemId':'b'*32,'vaultVersion':1}]
 def catalog():return {'items':items,'total':len(items),'audit':[],'integrity':'valid','centralMetadataWritesEnabled':True,'centralSecretWritesEnabled':True,'openBaoVerification':{'state':'verified'},'ownerInventoryStatus':{'state':'ready','write_enabled':True},'accessRequests':[]}
+approvals=[]
 def route(r):
  url=r.request.url
  if url.endswith('/delete'):
   items[:] = [x for x in items if x['id']!=base['id']]
   r.fulfill(json={'id':base['id'],'state':'deleted'})
  elif url.endswith('/shared-credentials'):r.fulfill(json={'writable':True,'credentials':[{'name':'fixture','source_id':'b'*32,'label':'Credencial armazenada','provider':'fixture','scope':['teste:usar'],'version':1,'apps':[{'app':'forja-fixture','active':True}]}]})
+ elif url.endswith('/access-requests'):
+  approvals.append(r.request.post_data_json)
+  r.fulfill(json={'changed':True})
  elif url.endswith('/credential-delivery'):r.fulfill(json={'writable':True,'ready':True,'destinations':['forja-fixture'],'options':[{'consumer':'forja-fixture','credential':'fixture','purpose':'teste:usar'}],'permissions':[],'history':[]})
  else:r.fulfill(json=catalog())
 with sync_playwright() as p:
@@ -61,6 +65,23 @@ with sync_playwright() as p:
  page.locator('[data-credential-access]').click()
  page.get_by_text('Autorizar agente e aplicativo',exact=True).wait_for()
  assert page.get_by_text('Credencial armazenada',exact=True).count()>=1
+ for w in [320,390,768,1280]:
+  page.set_viewport_size({'width':w,'height':800})
+  assert page.evaluate('document.documentElement.scrollWidth<=window.innerWidth')
+  assert page.locator('.central-agent-options button').count()==4
+  assert page.locator('.central-agent-picker input').count()==0
+ page.get_by_text('Autorizar agente e aplicativo',exact=True).click()
+ assert not approvals
+ page.get_by_role('button',name='Dot',exact=True).click()
+ assert page.get_by_role('button',name='Dot',exact=True).get_attribute('aria-pressed')=='true'
+ page.get_by_role('button',name='Claude',exact=True).click()
+ assert page.get_by_role('button',name='Dot',exact=True).get_attribute('aria-pressed')=='false'
+ page.get_by_role('button',name='Dot',exact=True).click()
+ page.get_by_text('Autorizar agente e aplicativo',exact=True).click()
+ page.get_by_text('Acesso concedido.',exact=True).wait_for()
+ assert len(approvals)==1 and approvals[0]['access']['agents']==['Dot']
+ assert approvals[0]['access']['credential']=='fixture'
+ assert approvals[0]['access']['purposes']==['teste:usar']
  page.locator('[data-central-nav=solicitacoes]').click()
  page.locator('[data-credential-cancel-request]').first.click()
  assert page.get_by_role('dialog',name='Cancelar solicitação').is_visible()

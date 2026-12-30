@@ -1,3 +1,4 @@
+import {agentPicker} from "./agent-picker";
 import {deliveryApi,type DeliveryPermission,type DeliveryState} from "./api/client";
 
 function element<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string){
@@ -47,12 +48,7 @@ export function createCredentialDeliveryPanel(){
   if(state.destinations.length)body.append(element("p","Consumidores configurados — "+state.destinations.join(", ")));
   const form=element("form");
   form.autocomplete="off";
-  const actor=element("input");
-  actor.required=true;
-  actor.maxLength=64;
-  actor.pattern="[A-Za-z0-9_\\-]{1,64}";
-  const actorLabel=element("label","Identidade no MCP Universal");
-  actorLabel.append(actor);
+  const actor=agentPicker();
   const scope=element("select");
   scope.required=true;
   const empty=element("option","Selecione o consumidor, a credencial e a finalidade");
@@ -68,11 +64,12 @@ export function createCredentialDeliveryPanel(){
   const submit=element("button","Autorizar agente");
   submit.type="submit";
   submit.className="btn primary";
-  form.append(actorLabel,scopeLabel,submit);
+  form.append(actor.element,scopeLabel,submit);
   form.addEventListener("submit",event=>{
    event.preventDefault();
    const selection=scope.value!==""&&state.options[Number(scope.value)];
-   if(selection&&actor.checkValidity())void change("authorize",{...selection,actor:actor.value},submit);
+   if(!actor.selected()){status.textContent="Escolha um agente.";return;}
+   if(selection)void change("authorize",{...selection,actor:actor.selected()},submit);
   });
   if(state.writable&&state.options.length)body.append(form);
   else body.append(element("p","Para conceder acesso, vincule uma credencial e autorize o aplicativo em Credenciais compartilhadas."));
