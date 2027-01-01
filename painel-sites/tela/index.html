@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painel dos Sites</title>
+<link rel="icon" href="icone.png">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header>
+  <img src="icone.png" alt="" width="36" height="36">
+  <div><h1>Painel dos Sites</h1><p id="situacao" role="status">Carregando…</p></div>
+  <button id="atualizar" type="button">Atualizar</button>
+</header>
+<nav id="periodos" role="group" aria-label="Período">
+  <button type="button" data-periodo="hoje" aria-pressed="true">Hoje</button>
+  <button type="button" data-periodo="7" aria-pressed="false">7 dias</button>
+  <button type="button" data-periodo="30" aria-pressed="false">30 dias</button>
+  <button type="button" data-periodo="mes" aria-pressed="false">Este mês</button>
+</nav>
+<main>
+  <form id="ligar" autocomplete="off" hidden>
+    <h2>Ligar a Cloudflare</h2>
+    <ol>
+      <li><a id="criar" target="_blank" rel="noopener">Abrir a Cloudflare com tudo preenchido</a>. Lá, toque em <b>Continue to summary</b> e depois em <b>Create Token</b>.</li>
+      <li>Copie a chave que aparece e cole aqui. Ela só consegue ler.</li>
+    </ol>
+    <label for="chave">Chave de leitura</label>
+    <input id="chave" type="password" required autocomplete="off" spellcheck="false">
+    <button type="submit">Ligar</button>
+    <p id="resposta" role="status"></p>
+  </form>
+  <section id="sites" aria-label="Sites"></section>
+  <section id="metas" aria-label="Metas do mês" hidden></section>
+  <section id="fontes" aria-label="De onde vem cada número"></section>
+</main>
+<div id="dica" role="tooltip" hidden></div>
+<noscript>Ligue o JavaScript para ver o painel.</noscript>
+<script src="app.js"></script>
+</body>
+</html>
