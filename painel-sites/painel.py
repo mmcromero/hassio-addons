@@ -226,6 +226,16 @@ class Tela(BaseHTTPRequestHandler):
     def do_POST(self): self.atende("POST")
 
 
+class Servidor(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, pedido, endereco):
+        """Quem fecha a conexão antes da resposta não é falha e não enche o registro."""
+        import sys
+        if not isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):
+            super().handle_error(pedido, endereco)
+
+
 def main():
     pasta = "/data"
     with open(os.path.join(pasta, "options.json")) as f:
@@ -234,8 +244,7 @@ def main():
     print("LOJA_RESUMO=" + loja.preparar(), flush=True)
     Tela.painel = painel
     painel.comecar()
-    s = ThreadingHTTPServer(("0.0.0.0", 8099), Tela)
-    s.daemon_threads = True
+    s = Servidor(("0.0.0.0", 8099), Tela)
     print("PAINEL=PRONTO", flush=True)
     s.serve_forever()
 

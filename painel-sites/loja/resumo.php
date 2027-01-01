@@ -1,7 +1,7 @@
 /**
  * Painel dos Sites: resumo só de leitura para o painel do Home Assistant.
  * Devolve somas por dia (visitas do Jetpack e pedidos pagos). Nunca devolve pedido, cliente ou endereço.
- * Só responde a quem tem a chave; aqui fica apenas o resumo SHA-256 dela. Para desligar, desative este trecho.
+ * Só responde por HTTPS e a quem tem a chave, que vem no cabeçalho, nunca no endereço; aqui fica apenas o resumo SHA-256 dela. Para desligar, desative este trecho.
  */
 add_action(
 	'rest_api_init',
@@ -13,7 +13,7 @@ add_action(
 				'methods'             => 'GET',
 				'permission_callback' => static function ( $pedido ) {
 					$chave = (string) $pedido->get_header( 'X-Painel-Chave' );
-					return '' !== $chave && hash_equals( 'RESUMO_DA_CHAVE', hash( 'sha256', $chave ) );
+					return is_ssl() && '' !== $chave && hash_equals( 'RESUMO_DA_CHAVE', hash( 'sha256', $chave ) );
 				},
 				'callback'            => static function ( $pedido ) {
 					global $wpdb;
