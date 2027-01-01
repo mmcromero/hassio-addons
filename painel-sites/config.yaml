@@ -1,5 +1,5 @@
 name: "Fábrica de Ideias - Painel dos Sites"
-version: "0.1.1"
+version: "0.1.2"
 slug: painel_sites
 description: "Visitas e vendas dos quatro sites numa tela só, lidas direto das fontes, sem IA no meio"
 arch: [aarch64, amd64]

@@ -22,6 +22,31 @@ class Soma(unittest.TestCase):
     def test_sem_visita_nenhuma(self):
         self.assertEqual(fontes.somar_medidor({"horas": [], "recente": []}, "x"), {"dias": {}, "medidores": 0, "agora": 0})
 
+    def test_medidor_so_pede_a_semana_exata(self):
+        c, pedidos = fontes.Cloudflare(None), []
+        c.conta = lambda d: "conta"
+        c._grafo = lambda consulta, v: pedidos.append(v) or {"accounts": [{"horas": [], "recente": []}]}
+        semana = (fontes.agora() - timedelta(days=6)).strftime("%Y-%m-%d")
+        self.assertEqual(c.medidor("x.com", 62)["desde"], semana)
+        self.assertEqual(c.medidor("x.com", 1)["desde"], HOJE)
+
+    def test_estimativa_antiga_sai_uma_vez_so(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = os.path.join(pasta, "p.db")
+            g = painel.Guarda(caminho)
+            for f in ("medidor_artesao", "loja"):
+                g.deu_certo(f, [HOJE], {"dias": {HOJE: {"visitas": 10}}}, 1)
+            with g.db:
+                g.db.execute("PRAGMA user_version=0")
+            g.db.close()
+            g = painel.Guarda(caminho)
+            self.assertEqual((g.tudo("medidor_artesao", "")[0], len(g.tudo("loja", "")[0])), ({}, 1))
+            g.deu_certo("medidor_artesao", [HOJE], {"dias": {HOJE: {"visitas": 3}}}, 2)
+            g.db.close()
+            g = painel.Guarda(caminho)
+            self.assertEqual(g.tudo("medidor_artesao", "")[0][HOJE], {"visitas": 3})
+            g.db.close()
+
     def test_vendas_do_cartao(self):
         import sqlite3
         db = sqlite3.connect(":memory:")

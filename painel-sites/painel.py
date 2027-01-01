@@ -39,6 +39,10 @@ class Guarda:
         self.db.executescript("""PRAGMA journal_mode=WAL;
           CREATE TABLE IF NOT EXISTS dias(fonte TEXT, dia TEXT, numeros TEXT NOT NULL, PRIMARY KEY(fonte,dia));
           CREATE TABLE IF NOT EXISTS leituras(fonte TEXT PRIMARY KEY, ok_em INTEGER, agora INTEGER, erro TEXT, erro_em INTEGER, falta INTEGER NOT NULL DEFAULT 0);""")
+        if self.db.execute("PRAGMA user_version").fetchone()[0] < 1:  # até a 0.1.1 os medidores guardaram estimativas por amostra
+            with self.db:
+                self.db.execute("DELETE FROM dias WHERE fonte LIKE 'medidor_%'")
+                self.db.execute("PRAGMA user_version=1")
 
     def deu_certo(self, fonte, janela, resultado, quando):
         with self.trava, self.db:

@@ -131,8 +131,10 @@ class Cloudflare:
     CAMPOS = "count sum{visits} dimensions{%s}"
 
     def medidor(self, dominio, dias, marca=""):
-        """Web Analytics: navegadores de verdade, sem robôs. `marca` escolhe um medidor quando o endereço tem mais de um."""
-        fim = agora()
+        """Web Analytics: navegadores de verdade, sem robôs. `marca` escolhe um medidor quando o endereço tem mais de um.
+
+        Só a última semana sai exata; pedindo mais, a Cloudflare responde por amostra de 10%. O histórico maior é o que o painel guarda."""
+        fim, dias = agora(), min(dias, 7)
         de = inicio_do_dia(fim) - timedelta(days=dias - 1)
         filtro = "{datetime_geq:$de,datetime_lt:$ate,requestHost_in:$hosts,bot:0}"
         v = self._grafo("""query($conta:string!,$de:Time!,$ate:Time!,$agora:Time!,$hosts:[string!]){viewer{accounts(filter:{accountTag:$conta}){
@@ -141,7 +143,9 @@ class Cloudflare:
             filtro, self.CAMPOS % "datetimeHour siteTag", filtro.replace("$de", "$agora"), self.CAMPOS % "siteTag"),
             {"conta": self.conta(dominio), "de": iso(de), "ate": iso(fim), "agora": iso(fim - timedelta(minutes=30)),
              "hosts": [dominio, "www." + dominio]})
-        return somar_medidor(v["accounts"][0], marca)
+        r = somar_medidor(v["accounts"][0], marca)
+        r["desde"] = de.strftime("%Y-%m-%d")
+        return r
 
     def caminhos(self, dominio, caminhos, dias):
         """Visitas que a Cloudflare conta na entrada do site. Pode incluir robôs. O plano grátis só aceita um dia por consulta."""
