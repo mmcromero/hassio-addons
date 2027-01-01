@@ -1,52 +1,33 @@
 {
   "source_repository": "mmcromero/fabrica-de-ideias-central-kanban",
-  "source_base": "045bacd9aea937e2221fb6a6316df71376bf43d6",
-  "source_commit": "b48d108a5aed740fb519e3d2a94675808c977874",
-  "candidate": "0.1.0-dev.19",
-  "catalog_base": "2dee14ddcd5aa90a90980d93a0b8147226af7058",
-  "previous_installed_version": "0.1.0-dev.18",
+  "source_base": "b48d108a5aed740fb519e3d2a94675808c977874",
+  "source_commit": "0c4f66bc6653bdf8357799644e400329a8377a69",
+  "candidate": "0.1.0-dev.20",
+  "catalog_base": "9f92eaa09ab2fcb94a7f40218b17439d9a1ed281",
+  "previous_installed_version": "0.1.0-dev.19",
   "validation": {
-    "status": "CANDIDATE_ONLY_FOCAL_OFFLINE_PASS_PENDING_FULL_ARM64_AND_PHYSICAL",
-    "source_delta_base_match": "8/8",
-    "focal_offline_tests": "2/2 PASS synthetic TLS",
-    "secret_scan": "No real secret or personal data in changed distribution files; credential-shaped test literal is synthetic",
-    "full_build": "PENDING_FORJA_OR_SUPERVISOR",
+    "status": "CANDIDATE_PENDING_SUPERVISOR_ARM64",
+    "local_tests": "190/190, TypeScript/Vite build, 2 fixtures TLS",
     "installation": "NOT_RUN",
     "physical_homologation": "NOT_RUN"
   },
-  "scope": "Additive Universal mTLS peer, existing legacy peer retained. No credential material or provider state changed.",
+  "scope": "Só dependências de build: Vite 6.4.6 e Vitest 3.2.7 (CVE-2026-140097).",
   "delta": [
     {
-      "path": "Dockerfile",
-      "source_blob": "69d923e1d4c1c0c8d1e301761cdd23e1b88c850e"
-    },
-    {
       "path": "config.yaml",
-      "source_blob": "ca187a3339e0b53390758f2fc73a56ec13a204d9"
-    },
-    {
-      "path": "package-lock.json",
-      "source_blob": "03bbe3245d8040c99d3757fbbe1ab997a60ae61d"
+      "source_blob": "c4ee0a6b0efa3df4bc995df459991d1f6033767a"
     },
     {
       "path": "package.json",
-      "source_blob": "58651ef7b73320d5dd5b706d98e88ef83ff727dd"
+      "source_blob": "3473b65d7540985ac8200bb0a4b171d8c680c9c9"
     },
     {
-      "path": "server/automatic-kanban-identity.mjs",
-      "source_blob": "f2c25b02c7f4e8865590caf36be9449644c6a0b2"
+      "path": "package-lock.json",
+      "source_blob": "e523da85ba081662595ffa07d84eb23ab0fa3bd7"
     },
     {
-      "path": "server/index.mjs",
-      "source_blob": "404fe6924680f811c370f35eb93a8d8c44443278"
-    },
-    {
-      "path": "server/shared-mcp.mjs",
-      "source_blob": "117f43f419dfd73e1528b0dc8b5524d9e4d274d3"
-    },
-    {
-      "path": "tests/universal-peer.fixture.mjs",
-      "source_blob": "ddec6d13963d807bf5b5fb46bd01e1f60cdddb35"
+      "path": "CHANGELOG.md",
+      "source_blob": "ed4835fe6e7fb5b8be943c7094cb5223356f6350"
     }
   ]
 }

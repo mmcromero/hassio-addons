@@ -1,17 +1,16 @@
 {
   "product": "Portal de Governança",
-  "addon_version": "0.1.0-dev.146",
+  "addon_version": "0.1.0-dev.147",
   "source_repository": "mmcromero/portal-governanca",
-  "source_commit": "a4c430c189eb935ed4a8e402b2cd190d4889e477",
+  "source_commit": "6b1ebd8810d20a352916c6ef5089ea70aef4a777",
   "source_worktree": {
     "state": "catalog_overlay",
     "status_entries": [
-      "Exportação Git Data API sobre catálogo dev.145 (verificado pela comparação desde dev.143 6f973da). Somente JSON canônico de ciclo de vida; sem componentes MCP Universal ou outros apps.",
-      "Hashes de arquivos alterados desde provenance dev.143 recomputados. Arquivos não alterados preservados do catálogo; não foi executado npm run package:addon."
+      "Sobreposição ao catálogo dev.146: só config.yaml, CHANGELOG.md, package.json e package-lock.json (Vite 6.4.6 e Vitest 3.2.7, CVE-2026-140097). Demais arquivos iguais aos instalados."
     ],
-    "fingerprint_sha256": "4ccafc01f361f38fff6b1d92af0adfa04c33e16bb792acd8a2822a7fb4c8a957"
+    "fingerprint_sha256": "c9a63dad4f9957053dade5237d60383a6350cbbfb8eb251c886e3a5b9ff7aa8a"
   },
-  "base_catalog_commit": "35cdd15eb0bd85ca66e9ecc14d47ab4be2aabc5a",
+  "base_catalog_commit": "9f92eaa09ab2fcb94a7f40218b17439d9a1ed281",
   "design_system_repository": "mmcromero/design-system",
   "design_system_commit": "feaae354526a6b5c4b1c4786374057c759de9b37",
   "design_system_packages": {
@@ -20,16 +19,16 @@
   },
   "design_system_snapshot": "vendor/design-system",
   "npm_lockfile_version": 3,
-  "npm_lockfile_sha256": "f6308c4e3e68b536fba3faa64fde27f3a0aa6cf41c86c28dfcc5f7591b9cd843",
+  "npm_lockfile_sha256": "f3c309f7731996c33c96e14d43666677b8eaba2919c4e5f32a6076199bb46928",
   "build_strategy": "Supervisor Docker multi-stage build; npm ci + npm test + npm run build on target architecture",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "8870773920a6acc1a7242eae923f0dfa8d3e48adf51c743b45889acef13c86ae"
+      "sha256": "82127f2e110122bba9d4ba528e54b0fa883960c4a545a58f03228cb2513c1e77"
     },
     {
       "path": "config.yaml",
-      "sha256": "509011c780066c7506553fdcc020016ea56b117156f441b555db4eb900ba11f3"
+      "sha256": "f6b50e66787ce6aacf1a972be049d0320a4217cea68a230d342378ce9ffba42b"
     },
     {
       "path": "config/design-system.lock.json",
@@ -61,11 +60,11 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "f6308c4e3e68b536fba3faa64fde27f3a0aa6cf41c86c28dfcc5f7591b9cd843"
+      "sha256": "f3c309f7731996c33c96e14d43666677b8eaba2919c4e5f32a6076199bb46928"
     },
     {
       "path": "package.json",
-      "sha256": "b6fb0f23dd35961d25abecb25ef110b85316d24627a1c41693524e6c4af14382"
+      "sha256": "ebcb1a998e2a9a6efb00948fbf1f46de19c2207fbf166f2eadd7b5f89c09206e"
     },
     {
       "path": "public/brand-icon.png",
@@ -792,8 +791,8 @@
       "sha256": "5004a1cfd3bad6346e04979f8ffc58cb8e769283dba4705edf32e3438a9e3ae3"
     }
   ],
-  "generated_by": "GitHub Git Data API scoped overlay; actual source and preserved catalogue blobs verified",
-  "package_manifest_sha256": "40fb360c643cbc8da58b536e7e971dc3ea10e16cfc533842501a793a5398442e",
+  "generated_by": "Sobreposição limitada pelo Git; blobs preservados do catálogo conferidos",
+  "package_manifest_sha256": "72d7e63856325945ac3dd035143e4711d3aa561f4e1268177a124cb2c1c35a26",
   "sourceCommit": "51defae057834a4f4646676d49dae679aade8ee9",
   "version": "0.1.0-dev.144"
 }

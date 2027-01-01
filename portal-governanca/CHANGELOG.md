@@ -1,3 +1,7 @@
+## 0.1.0-dev.147 — 31/12/2026
+- Vite 5.4.21 atualizado para 6.4.6 e Vitest 2.1.9 para 3.2.7, por causa da falha CVE-2026-140097 (a linha 5 do Vite não tem correção). O Vite só monta a interface; não roda no aplicativo instalado.
+- Nenhuma mudança de tela, regra, dado, credencial ou permissão.
+
 ## 0.1.0-dev.146 — 27/12/2026
 - Ciclo de vida de produto e fase da entrega passam a vir de project.lifecycle em .portal-governanca.json da branch padrão.
 - Escrever pelo Portal exige CAS e releitura do Git antes de espelhar o histórico. Preserva ledger e painel mobile.

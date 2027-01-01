@@ -81,7 +81,7 @@ it.each([
  reply=respond;
  const result=await readOwnerInventory(client,principal);
  expect(result).toMatchObject({status:{state:"unavailable",code},items:[]});
-});
+},10000); // o caso "timeout" espera os 5 s do cliente; precisa de folga acima do limite padrão do Vitest
 
 it("impõe limites de bytes no valor e no JSON antes de enviar",async()=>{
  const before=requests;

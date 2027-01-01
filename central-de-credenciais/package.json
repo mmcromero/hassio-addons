@@ -1,6 +1,6 @@
 {
   "name": "@mmcromero/central-de-credenciais",
-  "version": "0.1.0-dev.43",
+  "version": "0.1.0-dev.44",
   "private": true,
   "type": "module",
   "engines": {
@@ -23,8 +23,8 @@
     "concurrently": "^9.1.2",
     "cross-env": "^7.0.3",
     "typescript": "^5.7.2",
-    "vite": "^5.4.21",
-    "vitest": "^2.1.8",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.7",
     "happy-dom": "^21.0.4"
   }
 }

@@ -1,3 +1,8 @@
+# 0.1.0-dev.44 — atualização de segurança do Vite
+
+- Vite 5.4.21 atualizado para 6.4.6 e Vitest 2.1.9 para 3.2.7, por causa da falha CVE-2026-140097 (a linha 5 do Vite não tem correção). O Vite só monta a interface; não roda no aplicativo instalado.
+- Nenhuma mudança de tela, regra, dado, credencial ou permissão.
+
 # 0.1.0-dev.43 — seleção de agente e aprovação de vínculo existente
 
 - Botões com as quatro identidades canônicas do Universal, sem digitação de identidade e sem pré-seleção.
