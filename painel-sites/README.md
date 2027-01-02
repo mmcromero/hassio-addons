@@ -3,9 +3,10 @@
 Visitas e vendas de UmDoisLab, Artesão Digital, Avisaqui e Cartão Virtual numa tela só, feita primeiro para o celular. O app lê as fontes sozinho; nenhuma IA alimenta os números.
 
 - **Quem abre:** só administrador do Home Assistant, pelo botão **Abrir interface** ou pela barra lateral. Sem porta aberta.
-- **Fontes:** Web Analytics e entrada de zona da Cloudflare, banco do Cartão Virtual (só somas), resumo da loja (`loja/resumo.php`) e Google Analytics. Cada uma é lida a cada 2 a 5 minutos.
+- **Fontes:** Web Analytics da Cloudflare, banco do Cartão Virtual (só somas), resumo da loja (`loja/resumo.php`) e Google Analytics. Cada uma é lida a cada 2 a 5 minutos.
 - **Honestidade dos números:** a tela mostra a hora da última leitura de cada fonte. Fonte que falha aparece como falha, com o número antigo esmaecido e datado; fonte que não existe aparece como "sem leitura", nunca como zero. Dias anteriores ao início da medição aparecem como "sem medição".
 - **Dados pessoais:** nenhum. Só contagens e somas por dia, em `/data/painel.db`.
+- **Troca de contador:** em 01/01/2027 o Cartão Virtual passou da entrada de zona da Cloudflare, que podia incluir robôs, para o Web Analytics da página inicial. Os dias antigos ficam em `entrada_cartao`, sem leitura nova, e a tela mostra em coluna separada.
 
 ## Ligar as fontes
 

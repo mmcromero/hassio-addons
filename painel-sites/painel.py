@@ -19,9 +19,10 @@ SITES = [
     {"id": "umdoislab", "nome": "UmDoisLab", "dominio": "umdoislab.com.br", "visitas": "loja_visitas", "extra": "google", "vendas": "loja"},
     {"id": "artesao", "nome": "Artesão Digital", "dominio": "artesaodigital.com.br", "visitas": "medidor_artesao", "vendas": None},
     {"id": "avisaqui", "nome": "Avisaqui", "dominio": "avisaqui.com.br", "visitas": "medidor_avisaqui", "vendas": None},
-    {"id": "cartao", "nome": "Cartão Virtual", "dominio": "appcartaovirtual.com.br", "visitas": "entrada_cartao", "vendas": "vendas_cartao"},
+    {"id": "cartao", "nome": "Cartão Virtual", "dominio": "appcartaovirtual.com.br", "visitas": "medidor_cartao", "vendas": "vendas_cartao",
+     "troca": {"dia": "2027-01-01", "fonte": "entrada_cartao"}},  # até esse dia a contagem era outra; fica guardada e nunca entra na soma
 ]
-NUVEM = ("medidor_artesao", "medidor_avisaqui", "entrada_cartao", "vendas_cartao")
+NUVEM = ("medidor_artesao", "medidor_avisaqui", "medidor_cartao", "vendas_cartao")
 BANCO = "cartoes-wallet-comercial"
 
 
@@ -133,7 +134,9 @@ class Painel:
                 estado = "ok" if t - e["ok_em"] < f.intervalo * 3 + 120 else "parado"
             saida[f.nome] = {"titulo": f.titulo, "conta": f.conta, "estado": estado, "ok_em": e["ok_em"], "erro": e["erro"], "erro_em": e["erro_em"],
                              "agora": e["agora"] if estado == "ok" else None, "primeiro": primeiro, "dias": guardados}
-        return {"hora": t, "hoje": dias[-1], "dias": dias, "sites": SITES, "fontes": saida, "ligar_cloudflare": any(saida[n]["estado"] == "falta" or (saida[n]["erro"] or "").startswith("a Cloudflare recusou") for n in NUVEM if n in saida),
+        antigas = {s["troca"]["fonte"]: {d: n for d, n in self.guarda.tudo(s["troca"]["fonte"], dias[0])[0].items() if n and d <= s["troca"]["dia"]}
+                   for s in SITES if s.get("troca")}
+        return {"hora": t, "hoje": dias[-1], "dias": dias, "sites": SITES, "fontes": saida, "antigas": antigas, "ligar_cloudflare": any(saida[n]["estado"] == "falta" or (saida[n]["erro"] or "").startswith("a Cloudflare recusou") for n in NUVEM if n in saida),
                 "metas": self.metas if self.mes and dias[-1].startswith(self.mes) else []}
 
 
@@ -142,11 +145,6 @@ def montar(pasta, opcoes):
     nuvem = fontes.Cloudflare(chaves)
     google = fontes.Google(chaves, opcoes.get("propriedade_google") or "")
     loja = fontes.Loja(chaves, "umdoislab.com.br")
-
-    def entrada(dias):
-        r = nuvem.caminhos("appcartaovirtual.com.br", ["/", "/comprar"], min(dias, 8))
-        r["desde"] = min(r["dias"])
-        return r
 
     def da_loja(parte):
         def ler(dias):
@@ -161,7 +159,7 @@ def montar(pasta, opcoes):
         Fonte("loja", "Pedidos da loja", "Pedidos pagos no site e valor dos produtos, sem frete e já sem estornos. Venda fora do site não entra.", 180, da_loja("vendas")),
         Fonte("medidor_artesao", "Medidor da Cloudflare", "Visitas vindas de fora do site, sem robôs. Quem abre várias páginas seguidas conta uma visita.", 120, lambda n: nuvem.medidor("artesaodigital.com.br", n), 2),
         Fonte("medidor_avisaqui", "Medidor da Cloudflare", "Visitas vindas de fora do site, sem robôs. Quem abre várias páginas seguidas conta uma visita.", 120, lambda n: nuvem.medidor("avisaqui.com.br", n, "2059b2f8"), 2),
-        Fonte("entrada_cartao", "Entrada do site na Cloudflare", "Visitas à página inicial e à página de compra. Pode incluir robôs, porque o medidor próprio ainda não está no ar.", 300, entrada, 2),
+        Fonte("medidor_cartao", "Medidor da Cloudflare", "Visitas à página inicial vindas de fora do site, sem robôs. A página de compra não entra. Começou na manhã de 01/01/2027; antes, a contagem era outra e podia incluir robôs.", 120, lambda n: nuvem.medidor("appcartaovirtual.com.br", n, "6f7872f7"), 2),
         Fonte("vendas_cartao", "Pagamentos do Cartão Virtual", "Cartões e renovações com pagamento aprovado, valor cheio, antes da taxa do Mercado Pago. Estorno e cupom sem valor não entram.", 300, lambda n: nuvem.vendas_cartao("appcartaovirtual.com.br", BANCO, n)),
     ]
     metas = [m for m in (

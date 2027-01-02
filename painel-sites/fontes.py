@@ -90,9 +90,8 @@ class Cloudflare:
             raise Falha("isso não parece uma chave da Cloudflare")
         nova = Cloudflare(self.chaves)
         nova._teste = chave
-        for dominio in ("artesaodigital.com.br", "avisaqui.com.br"):
+        for dominio in ("artesaodigital.com.br", "avisaqui.com.br", "appcartaovirtual.com.br"):
             nova.medidor(dominio, 1)
-        nova.caminhos("appcartaovirtual.com.br", ["/"], 1)
         nova.vendas_cartao("appcartaovirtual.com.br", banco, 1)
         self.chaves.guardar("cloudflare", chave)
         self._conta, self._zonas = nova._conta, nova._zonas
@@ -146,27 +145,6 @@ class Cloudflare:
         r = somar_medidor(v["accounts"][0], marca)
         r["desde"] = de.strftime("%Y-%m-%d")
         return r
-
-    def caminhos(self, dominio, caminhos, dias):
-        """Visitas que a Cloudflare conta na entrada do site. Pode incluir robôs. O plano grátis só aceita um dia por consulta."""
-        fim, zona, saida = agora(), self.zona(dominio), {}
-        consulta = """query($zona:string!,$de:Time!,$ate:Time!,$hosts:[string!],$caminhos:[string!]){viewer{zones(filter:{zoneTag:$zona}){
-          horas:httpRequestsAdaptiveGroups(limit:1000,filter:{datetime_geq:$de,datetime_lt:$ate,clientRequestHTTPHost_in:$hosts,
-          clientRequestPath_in:$caminhos,requestSource:"eyeball"}){count sum{visits}}}}}"""
-        def ler(de, ate):
-            z = self._grafo(consulta, {"zona": zona, "de": iso(de), "ate": iso(ate), "hosts": [dominio, "www." + dominio], "caminhos": caminhos})
-            g = z["zones"][0]["horas"]
-            return {"visitas": sum(x["sum"]["visits"] for x in g), "paginas": sum(x["count"] for x in g)}
-        hoje = inicio_do_dia(fim)
-        for n in range(dias):
-            de = hoje - timedelta(days=n)
-            try:
-                saida[de.strftime("%Y-%m-%d")] = ler(de, min(de + timedelta(days=1), fim))
-            except Falha:
-                if n < 2:
-                    raise
-                break  # passou do limite de dias que a Cloudflare guarda no plano grátis
-        return {"dias": saida, "agora": ler(fim - timedelta(minutes=30), fim)["visitas"]}
 
     def vendas_cartao(self, dominio, banco, dias):
         """Soma por dia de aprovação. Estorno, cupom sem valor e teste ficam de fora."""

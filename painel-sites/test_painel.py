@@ -47,6 +47,28 @@ class Soma(unittest.TestCase):
             self.assertEqual(g.tudo("medidor_artesao", "")[0][HOJE], {"visitas": 3})
             g.db.close()
 
+    def test_troca_de_contador_nao_mistura(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            p, _ = painel.montar(pasta, {})
+            dias, n = painel.dias_ate_hoje(4), {"visitas": 99, "paginas": 120}
+            p.guarda.deu_certo("entrada_cartao", dias[:3], {"dias": {d: n for d in dias[:3]}}, 1)
+            f = p.fontes["medidor_cartao"]
+            sites = [{**s, "troca": {**s["troca"], "dia": dias[1]}} if s.get("troca") else s for s in painel.SITES]
+            with mock.patch.object(painel, "SITES", sites):
+                f.ler = lambda _: {"dias": {}, "agora": 0}
+                p.uma_leitura(f)
+                self.assertIsNone(p.dados()["fontes"]["medidor_cartao"]["primeiro"])  # sem visita medida ainda: a tela mostra traço, não zero
+                f.ler = lambda _: {"dias": {dias[2]: {"visitas": 8, "paginas": 8}}, "agora": 0}
+                p.uma_leitura(f)
+                d = p.dados()
+                f.ler = mock.Mock(side_effect=fontes.Falha("sem resposta do serviço"))
+                p.uma_leitura(f)
+                self.assertEqual(p.dados()["fontes"]["medidor_cartao"]["estado"], "falhou")
+            self.assertEqual(d["antigas"], {"entrada_cartao": {dias[0]: n, dias[1]: n}})
+            self.assertNotIn("entrada_cartao", d["fontes"])
+            self.assertEqual((d["fontes"]["medidor_cartao"]["primeiro"], d["fontes"]["medidor_cartao"]["dias"][dias[1]]), (dias[2], {}))
+            p.guarda.db.close()
+
     def test_vendas_do_cartao(self):
         import sqlite3
         db = sqlite3.connect(":memory:")
@@ -166,6 +188,7 @@ class Servidor(unittest.TestCase):
             for s in d["sites"]:
                 for k in ("visitas", "vendas", "extra"):
                     if s.get(k): self.assertIn(s[k], d["fontes"])
+                if s.get("troca"): self.assertIn(s["troca"]["fonte"], d["antigas"])
             self.assertEqual(self.pedir("/api/ligar", b'{"cloudflare":"x"}', Content_Type="application/json", Sec_Fetch_Site="cross-site", **base)[0], 400)
             self.assertEqual(self.pedir("/api/ligar", b'{"cloudflare":"x"}', Content_Type="application/json", **base)[0], 422)
 

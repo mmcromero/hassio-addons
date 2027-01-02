@@ -49,7 +49,7 @@ function dica(evento, texto) {
   d.style.left = Math.min(Math.max(8, evento.clientX - r.width / 2), innerWidth - r.width - 8) + "px";
   d.style.top = Math.max(8, evento.clientY - r.height - 14) + "px";
 }
-function grafico(f, periodoAtual) {
+function grafico(f, periodoAtual, troca) {
   const lista = dados.dias.slice(-30), L = 600, A = 92, passo = L / lista.length, largura = Math.min(24, passo - 2);
   const valor = d => f.primeiro && d >= f.primeiro && f.dias[d] ? f.dias[d].visitas || 0 : null;
   const maior = Math.max(1, ...lista.map(d => valor(d) || 0)), s = el("svg", {viewBox: `0 0 ${L} 96`, preserveAspectRatio: "none", role: "img", "aria-label": "Visitas por dia nos últimos 30 dias; os valores estão na tabela"});
@@ -62,16 +62,18 @@ function grafico(f, periodoAtual) {
     s.append(alvo);
     if (a) { const r = Math.min(4, a); s.append(el("path", {classe: periodoAtual.includes(d) ? "barra" : "fora", "pointer-events": "none", d: `M${x} ${A}V${A - a + r}Q${x} ${A - a} ${x + r} ${A - a}H${x + largura - r}Q${x + largura} ${A - a} ${x + largura} ${A - a + r}V${A}Z`})); }
   });
+  const inicio = troca ? lista.indexOf(troca.dia) : -1;
+  if (inicio > 0) s.append(el("line", {classe: "troca", x1: inicio * passo, x2: inicio * passo, y1: 0, y2: A, "vector-effect": "non-scaling-stroke"}));
   s.append(el("line", {classe: "base", x1: 0, x2: L, y1: A, y2: A, "vector-effect": "non-scaling-stroke"}));
   return [s, el("div", {classe: "eixo"}, el("span", {}, dia(lista[0])), el("span", {}, `maior dia: ${numero(Math.max(0, ...lista.map(d => valor(d) || 0)))}`), el("span", {}, "hoje"))];
 }
-function tabela(site, v, vendas) {
+function tabela(site, v, vendas, antiga) {
   const linhas = dados.dias.slice(-30).reverse().map(d => {
     const m = v.primeiro && d >= v.primeiro && v.dias[d];
-    return el("tr", {}, el("td", {}, dia(d)), el("td", {}, m ? numero(m.visitas || 0) : "sem medição"), el("td", {}, m ? numero(m.paginas || 0) : ""),
+    return el("tr", {}, el("td", {}, dia(d)), el("td", {}, m ? numero(m.visitas || 0) : "sem medição"), el("td", {}, m ? numero(m.paginas || 0) : ""), antiga ? el("td", {}, antiga[d] ? numero(antiga[d].visitas || 0) : "") : null,
       vendas ? el("td", {}, vendas.dias[d] ? numero(vendas.dias[d].pedidos || 0) : "") : null, vendas ? el("td", {}, vendas.dias[d] ? reais(vendas.dias[d].centavos || 0) : "") : null);
   });
-  return el("details", {"data-abre": site.id}, el("summary", {}, "Ver dia a dia"), el("div", {classe: "rolagem"}, el("table", {}, el("thead", {}, el("tr", {}, ...["Dia", "Visitas", "Páginas", ...(vendas ? ["Pedidos", "Receita"] : [])].map(t => el("th", {scope: "col"}, t)))), el("tbody", {}, ...linhas))));
+  return el("details", {"data-abre": site.id}, el("summary", {}, "Ver dia a dia"), el("div", {classe: "rolagem"}, el("table", {}, el("thead", {}, el("tr", {}, ...["Dia", "Visitas", "Páginas", ...(antiga ? ["Contagem antiga"] : []), ...(vendas ? ["Pedidos", "Receita"] : [])].map(t => el("th", {scope: "col"}, t)))), el("tbody", {}, ...linhas))));
 }
 function caixa(nome, valor, velho, nota) { return el("div", {classe: velho ? "velho" : null}, el("dt", {}, nome), el("dd", {}, el("b", {}, valor), nota ? el("small", {}, " " + nota) : null)); }
 
@@ -86,12 +88,14 @@ function cartao(site) {
     if (r) caixas.push(caixa("Receita", reais(r.total), atrasada(vendas)));
   } else caixas.push(caixa("Vendas", "sem leitura", false));
   if (extra && extra.ok_em) { const g = soma(extra, "visitas", p.atual); caixas.push(caixa("No Google", g ? numero(g.total) : "0", atrasada(extra), "com aceite")); }
+  const guardada = site.troca && dados.antigas[site.troca.fonte], antiga = guardada && dados.dias.slice(-30).some(d => guardada[d]) ? guardada : null;
   const frase = !visitas ? "" : visitas.parcial && periodo !== "hoje" ? `medindo desde ${dia(visitas.desde)}` : antes && !antes.parcial ? `${numero(antes.total)} ${p.antesNome}` : "";
   return el("article", {"data-site": site.id},
     el("div", {classe: "topo"}, el("h2", {}, el("a", {href: "https://" + site.dominio, target: "_blank", rel: "noopener"}, site.nome)),
       agora === null || agora === undefined ? null : el("span", {classe: "agora" + (agora ? " tem" : "")}, el("i"), `${numero(agora)} nos últimos 30 min`)),
     el("p", {classe: "grande" + (atrasada(v) ? " velho" : "")}, el("strong", {}, visitas ? numero(visitas.total) : "–"), el("span", {}, (visitas && visitas.total === 1 ? "visita " : "visitas ") + p.nome)),
-    el("p", {classe: "antes"}, frase), ...(v.ok_em ? grafico(v, p.atual) : []), el("dl", {}, ...caixas), aviso(v), vendas ? aviso(vendas) : null, extra ? aviso(extra) : null, v.ok_em ? tabela(site, v, vendas) : null);
+    el("p", {classe: "antes"}, frase), ...(v.ok_em ? grafico(v, p.atual, antiga && site.troca) : []),
+    antiga ? el("p", {classe: "troca"}, `O contador mudou em ${dia(site.troca.dia)}. Os números de antes podiam incluir robôs e não entram na soma; ficam separados em Ver dia a dia.`) : null, el("dl", {}, ...caixas), aviso(v), vendas ? aviso(vendas) : null, extra ? aviso(extra) : null, v.ok_em ? tabela(site, v, vendas, antiga) : null);
 }
 function desenhar() {
   const abertos = [...document.querySelectorAll("details[open]")].map(d => d.dataset.abre), rolagem = Object.fromEntries([...document.querySelectorAll("details[open] .rolagem")].map(d => [d.parentElement.dataset.abre, d.scrollTop]));

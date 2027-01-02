@@ -37,6 +37,7 @@ svg{display:block;width:100%;height:96px;margin-top:12px;overflow:visible}
 svg .barra{fill:var(--serie)}svg .fora{fill:var(--serie-fraca)}svg .base{stroke:var(--linha);stroke-width:1}
 svg .alvo{fill:transparent}svg .alvo:hover+.barra,svg .alvo:hover+.fora{opacity:.75}
 .eixo{display:flex;justify-content:space-between;font-size:.75rem;color:var(--texto2);margin-top:4px}
+svg .troca{stroke:var(--texto2);stroke-width:1;stroke-dasharray:4 3}p.troca{margin:8px 0 0;font-size:.85rem;color:var(--texto2)}
 .aviso{margin:12px 0 0;padding:8px 12px;border-radius:10px;font-size:.88rem;background:var(--alerta-fundo);color:var(--alerta)}
 .aviso.falhou{background:var(--falha-fundo);color:var(--falha)}
 details{margin-top:10px;font-size:.88rem}
